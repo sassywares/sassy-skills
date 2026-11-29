@@ -14,9 +14,20 @@ The filename is the plan's identity: `<artifacts.plans>/<type>-<slug>.md` for a 
 
 ## The frontmatter
 
-Keys, in this order: `type`, `created`, and `updated` are required; `qa` is optional.
+Keys, in this order: `type`, `status`, `created`, and `updated` are required; `qa` is optional.
 
 - **`type`** — matches the filename prefix and names the commit type the work will ship as. For a standalone plan the prefix must equal it; for a slice plan it equals the parent `goal.md`'s `type`, which the caller passes.
+- **`status`** — `draft` | `active` | `done`. Each transition has exactly one writer, and no executor sets a status it does not own:
+
+  | Status | Set by | Means | Read by |
+  |---|---|---|---|
+  | `draft` | `sassy-plan`, at the framing step | Being grilled. Nothing may run on it | `sassy-work`, `sassy-lfg`, `sassy-validate`, and `sassy-ship` refuse it and send the user back to `sassy-plan` |
+  | `active` | `sassy-plan`, immediately after the confirmed read-back | Settled. The executors may run | `sassy-work`, `sassy-lfg` |
+  | `done` | `sassy-ship`, in the commit that closes the plan out | Closed out | `sassy-ship` does not close it twice; `sassy-work` and `sassy-lfg` refuse it; `sassy-plan` resume sets it back to `active` |
+
+  `done` records that the close-out ran. A plan earns it with no separate verification pass: a plan is one co-located piece of work whose per-phase code approval and QA tables already gate it, which is why anything multi-slice is a goal instead. A plan whose phases are all `Done` but which was never closed out stays `active` — that is the honest reading, and the file says it without anyone having to ask.
+
+  **A plan with no `status` key predates this contract** — including every plan written before it existed. Treat it as `active`: it was written to run, and refusing it would strand work the suite already shipped. The next edit that touches it adds the key.
 - **`created`** — `YYYY-MM-DD`, the day the plan was first written; never changes.
 - **`updated`** — `YYYY-MM-DD`; a revision sets it to today in the same edit, and every executor that writes a phase status or a QA row result bumps it too.
 
@@ -26,9 +37,17 @@ Slice plans add `goal` (relative path to the parent `goal.md`) and `slice` (the 
 
 The H1 title stays: frontmatter does not render on GitHub, so the heading is what a reader sees.
 
+## Written while the interview runs
+
+The plan is written at its final path while the grill is still running, as `status: draft`: the frontmatter and every section heading first, then each section appended as its branch settles. The file grows in the section order above, which is the interview's own order.
+
+Once it exists, the only permitted operations are: append a section, a row, or a decision; replace a single superseded decision in the same turn the user reopens it; set `updated`; and flip `status` on the confirmed read-back. A full-file rewrite is forbidden — it costs the run quadratically, and it swaps the text the user confirmed for a fresh paraphrase, which is the one thing the draft exists to prevent. When the user reopens a branch, the old bullet goes in the same edit as the new one.
+
+The draft is deleted, not shipped, when the run ends without a plan: the picker's `sassy-work` and `sassy-lfg` options take the in-context brief and delete the file — already `active` by then, since the confirmed read-back is what flipped it. Only the plan option keeps it.
+
 ## No open questions
 
-The plan has no open-questions section. Every branch the interview found is a decision, a deferred item, or an assumption — copy the ledger as it stood at the confirmed read-back. If you find an open branch while writing, stop and ask it before the file lands.
+The plan has no open-questions section. Every branch the interview found is a decision, a deferred item, or an assumption — the file already holds the ledger as it stood at the confirmed read-back. If you find an open branch while appending, stop and ask it before that branch's line goes in.
 
 ## Phase splitting rules
 
@@ -79,6 +98,7 @@ The user may ask in plain language for a plan with no QA gates, in which case om
 ```markdown
 ---
 type: feat
+status: draft
 created: YYYY-MM-DD
 updated: YYYY-MM-DD
 ---

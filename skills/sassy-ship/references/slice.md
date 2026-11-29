@@ -1,0 +1,21 @@
+# Target: slice
+
+A plan whose frontmatter carries `slice` (the slice ID) and `goal` (the path to the parent `goal.md`) — one slice of a `sassy-goal` goal. The goal itself is never closed here: `goal.md`'s `status: done` belongs to `sassy-goal mode:close` alone, after every slice has been checked.
+
+## Gate summary lines
+
+- The slice ID and the parent `goal.md` path.
+- That the slice's row in `goal.md` becomes `Shipped` and `goal.md` joins the commit.
+- That babysit will not merge, and why: `sassy-goal mode:check` has to run against the open PR first.
+
+## Step 4 — two writes, one commit
+
+The commit worker sets that slice's row to `Shipped` in `goal.md`'s slice tracking table and names `goal.md` in the commit, because `sassy-commit` stages named files only. It lands in the same edit set as the plan's `status: done`: a slice marked `Shipped` whose plan still reads `active` is a contradiction the next reader has to resolve by hand, and a plan marked `done` whose slice still reads `In progress` sends `mode:check` looking for work that already shipped.
+
+## Babysit
+
+Forward `merge:off` whatever `pr.merge` says or the caller asks for. Never merge: `mode:check` needs the PR open.
+
+## Closing report
+
+End with the `sassy-goal <goal path> mode:check` command in the harness's syntax, and say in one line that the goal's own `status: done` is still `mode:close`'s to write once every slice is `Done`.

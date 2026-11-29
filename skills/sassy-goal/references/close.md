@@ -2,7 +2,7 @@
 
 Runs on the last slice's branch after its `mode:check`, before its PR merges, so `status: done` rides in the last PR.
 
-1. **Precondition.** Read `goal.md`. Every slice must be `Done`. Then dispatch a probe `worker` to return:
+1. **Precondition.** Read `goal.md`. If its status is `draft`, stop: a goal that was never finished cannot be verified, and it goes back to `/sassy-goal <goal path> mode:write`. Every slice must be `Done`. Then dispatch a probe `worker` to return:
    - the `sassy-setup` skill's `scripts/detect.sh --branch` (no `--policy`) `state` and `head`;
    - `gh pr view <head> --json state,url` for the last slice's PR;
    - `gh pr view <url> --json state` for every earlier slice's PR link.

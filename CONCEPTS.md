@@ -127,26 +127,27 @@ owns it; its `identify.sh` is the query.
 
 ## Modes
 
-Three shared mode tokens: `mode:manual` (default) asks at the skill's gate; `mode:auto` means pre-authorized, no review; `mode:return` reports and changes nothing. Some skills take their own modes instead: `sassy-goal`, `sassy-handoff` (`write`, `read`), `sassy-setup` (`init`, `check`), `sassy-overview` (`identify`), `sassy-worktree` (`list`, `create`, `remove`), and `sassy-skill` (`create`, `retune`, `verify`).
+Three shared mode tokens: `mode:manual` (default) asks at the skill's gate; `mode:auto` means pre-authorized, no review; `mode:return` reports and changes nothing. Some skills take their own modes instead: `sassy-goal`, `sassy-docs` (`review`, `handbook`), `sassy-handoff` (`write`, `read`), `sassy-setup` (`init`, `check`), `sassy-overview` (`identify`), `sassy-worktree` (`list`, `create`, `remove`), and `sassy-skill` (`create`, `retune`, `verify`).
 
 - `sassy-ship` and `sassy-compound` accept `manual` and `auto`. Ship reviews the whole close-out in `mode:manual` and forwards `mode:auto` to compound once its own gate is answered.
 - `sassy-review`, `sassy-simplify`, and `sassy-validate` accept all three: `manual` asks which findings to fix, `auto` fixes them without asking, `return` hands the findings back to the caller.
 - `sassy-debug` accepts no mode. It always leaves ship's review gate in place.
 - `sassy-work` and `sassy-lfg` accept no mode.
 - `sassy-goal` takes its own modes, one per step of a goal: `mode:write` (default), `mode:next`, `mode:check`, and `mode:close`.
+- `sassy-docs` takes `mode:review` (default), which audits the docs against a change, or `mode:handbook`, which writes one handover.
 
 Everything else is decided by the artifact, not a mode:
 
-- A plan document under `docs/plans/` — `<type>-<slug>.md`, with YAML frontmatter for `type`, `created`, `updated` (plus `qa: off` when the user asks for no QA gates) — drives phased execution and carries QA tables whose rows are `Auto` or `Manual`.
+- A plan document under `docs/plans/` — `<type>-<slug>.md`, with YAML frontmatter for `type`, `status`, `created`, `updated` (plus `qa: off` when the user asks for no QA gates) — drives phased execution and carries QA tables whose rows are `Auto` or `Manual`.
 - An in-context brief drives one cycle and has no plan file and no QA tables.
 
 ## Plan
 
-A durable document under `docs/plans/<type>-<slug>.md` with frontmatter, intent, decisions, constraints, phase tracking, and per-phase QA tables.
+A durable document under `docs/plans/<type>-<slug>.md` with frontmatter, intent, decisions, constraints, phase tracking, and per-phase QA tables. Its `status` is `draft` while `sassy-plan` is still grilling — the file is opened at that final path at the framing step and appended to as branches settle — `active` once the read-back is confirmed against the file, and `done` once `sassy-ship` closes it out, ship being the only writer of `done` and only when every phase row is `Done`. A plan whose phases are all `Done` but which was never shipped stays `active`: finished, not closed out, which is a real and visible state. Every executor — `sassy-work`, `sassy-lfg`, `sassy-validate`, `sassy-ship` — refuses a `draft`, and `sassy-work` and `sassy-lfg` refuse a `done` one too, since running a closed plan means reopening it through `sassy-plan`.
 
 ## Goal
 
-Work too big for one plan — a migration, an epic — run by `sassy-goal` as a folder under `artifacts.plans`, `<type>-<slug>/`: `goal.md` (intent, cross-slice decisions, landscape, coexistence, a slice table, carry-forward) plus one plan per started slice. It turns `done` when `mode:close` verifies its done-when against the whole tree.
+Work too big for one plan — a migration, an epic — run by `sassy-goal` as a folder under `artifacts.plans`, `<type>-<slug>/`: `goal.md` (intent, cross-slice decisions, landscape, coexistence, a slice table, carry-forward) plus one plan per started slice. It turns `done` when `mode:close` verifies its done-when against the whole tree. Like a plan, it is written while it is grilled: `draft` from the framing step, `active` only after a confirmed read-back, `done` only from `mode:close` — and revising a `done` goal reopens it to `active`. `next`, `check`, and `close` all refuse a `draft`, so `before_slice` never fires for a goal that is still being written.
 
 ## Slice
 
@@ -160,9 +161,13 @@ The append-only section of `goal.md` that `mode:check` adds to once per slice: w
 
 A project skill run at a goal's boundaries, declared under `hooks.goal` and keyed by the goal's folder name under `artifacts.plans`, `<type>-<slug>` (prefix included). `before_slice` runs in `mode:next` after the previous slice's merge is confirmed and before the next slice is grilled; `after_close` runs in `mode:close` after the status is persisted, on `done` and on a goal left `active`. Neither may touch the goal itself (`goal.md`, the slice plan, the status); anything else — switching to the bases, pulling, rebasing, committing, pushing, migrating — is the project's call, provided every base ends level with its remote. `before_slice` fires before `mode:next` checks the base, so it can be what freshens it. Entries are idempotent, and both fail closed. They are not PR-keyed, so `commit.branch: current` does not suppress them, and since `sassy-goal` has no approval gate the mode's report names what ran, that none are declared, or where it stopped.
 
+## Docs
+
+`sassy-docs` in `mode:review` (default) takes a scope — a branch, a plan, a PR, a file list, or the close-out's own work — and holds every document that change invalidated against what the change actually does: it fixes each stale claim in place, names what it could not verify or does not own, and writes a handbook when a teammate would need one. `mode:handbook` is that handbook on its own: one plain-English, toolchain-free document under `artifacts.handbooks`. It never changes behavior — a code mismatch it finds is reported, not fixed, because documents are not code. `sassy-ship` dispatches `mode:review` as its docs step.
+
 ## Brief
 
-A settled in-context brief produced by `sassy-plan` when the user picks "start working" (`sassy-work`) or "implement and ship" (`sassy-lfg`). It carries the goal, decisions, constraints, work, and done-when, but no plan file and no QA tables.
+A settled in-context brief produced by `sassy-plan` when the user picks "start working" (`sassy-work`) or "implement and ship" (`sassy-lfg`). It carries the goal, decisions, constraints, work, and done-when, but no plan file and no QA tables: the plan opened during the grill is deleted when the run ends in a brief — already complete and `active` by then — because the user chose the brief over the document.
 
 ## Handoff
 

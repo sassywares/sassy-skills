@@ -7,7 +7,7 @@
 artifacts:
   plans: docs/plans               # sassy-plan writes plans here
   solutions: docs/solutions       # sassy-compound writes learnings here
-  handbooks: docs/handbooks       # sassy-handbook writes handovers here
+  handbooks: docs/handbooks       # sassy-docs writes handbooks here
   concepts: CONCEPTS.md           # the glossary sassy-compound maintains (a file)
 
 # --- Knowledge ------------------------------------------------------------

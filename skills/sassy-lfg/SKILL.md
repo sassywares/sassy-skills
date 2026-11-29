@@ -9,7 +9,7 @@ argument-hint: "<plan path | brief> [branch:infer|current|new] [worktree:on|off]
 
 # Sassy LFG
 
-**Outcome:** every phase in the plan run through `sassy-cycle`, then one gate that carries the code approval and every phase's QA checklist (`Manual` rows from the user, `Auto` rows from a `sassy-dogfood` report), phases marked `Done` only when both pass, then `sassy-ship` closes it out (compound, handbook, commit, PR, babysit; under `commit.branch: current`, commit and push with no PR). A brief runs one cycle through the same gate, then ships.
+**Outcome:** every phase in the plan run through `sassy-cycle`, then one gate that carries the code approval and every phase's QA checklist (`Manual` rows from the user, `Auto` rows from a `sassy-dogfood` report), phases marked `Done` only when both pass, then `sassy-ship` closes it out (compound, docs, commit, PR, babysit; under `commit.branch: current`, commit and push with no PR). A brief runs one cycle through the same gate, then ships.
 
 **The orchestrator does not do work.** Read the plan, dispatch `sassy-cycle` per phase, then `sassy-ship`. Never edit application code. Keep the main context small — all heavy work happens in subagents.
 
@@ -21,7 +21,7 @@ argument-hint: "<plan path | brief> [branch:infer|current|new] [worktree:on|off]
 
 Detect the shape from the argument:
 
-- **Plan input** — a path to an existing `.md` file under `artifacts.plans`.
+- **Plan input** — a path to an existing `.md` file under `artifacts.plans`. Read its frontmatter `status` first: `draft` → refuse and send the user back to `sassy-plan` to finish it; `done` → refuse, because the plan was closed out and running it again needs `sassy-plan` to reopen it; `active` → run; no `status` key at all → run, since it counts as `active` (a rule `sassy-plan`'s `references/plan-format.md` owns).
 - **Brief input** — anything else. Treat the whole argument as the settled brief from `sassy-plan`.
 
 If nothing is passed and no plan exists, run `sassy-plan` first and use what the user picks there.

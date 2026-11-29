@@ -6,6 +6,8 @@ Read this before the first question. It is how Phase A grills: the ledger, the q
 
 The ledger is the decision tree made visible. Keep it current and show it whenever it changes shape — at the map, after a branch opens new children, and at the read-back.
 
+**It is a file, not a transcript.** The ledger is persisted in the document being written — the draft plan file for `sassy-plan`, `goal.md` for `sassy-goal`'s `mode:write` — from the first settled branch onward, and showing it means rendering what the file already holds. That is the whole point: an interview that keeps its ledger only in the conversation loses it to a compaction, and a model that lost it will reconstruct decisions rather than admit it. `sassy-plan`'s `references/plan-format.md` and `sassy-goal`'s `references/goal-format.md` own the section order and the permitted operations; both forbid a full-file rewrite.
+
 ```text
 Open
 - O1: Who can send invitations? (blocks O3)
@@ -82,6 +84,6 @@ Before the read-back, walk this list against the settled tree. Every applicable 
 
 ## Read-back
 
-Show the whole ledger: decisions with provenance, constraints, non-goals, deferred items, assumptions — and an empty Open bucket. Ask one question: is this complete and correct? A correction reopens that branch and the walk resumes there. Only a confirmed read-back with zero open items reaches the picker.
+Show the whole ledger: decisions with provenance, constraints, non-goals, deferred items, assumptions — and an empty Open bucket. Ask one question: is this complete and correct? Render it from the file, not from memory: what the user confirms has to be what the document says, or the confirmation buys nothing. A correction reopens that branch, replaces its line in the same edit, and the walk resumes there. Only a confirmed read-back with zero open items lets the run proceed — to the status flip, and then the picker.
 
 If the user ends the interview early, every open item moves to Assumptions with your recommended answer, the user sees that list, and the picker follows. That is their explicit call, not your shortcut.

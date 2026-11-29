@@ -24,7 +24,7 @@ argument-hint: "<plan path | brief> [phase:<n>] [branch:infer|current|new] [work
 
 Detect the shape from the argument:
 
-- **Plan input** — a path to an existing `.md` file under `artifacts.plans`. Take an optional `phase:<n>`. Default to the first phase whose status is not `Done`.
+- **Plan input** — a path to an existing `.md` file under `artifacts.plans`. Read its frontmatter `status` first: `draft` → refuse and send the user back to `sassy-plan` to finish it; `done` → refuse, because the plan was closed out and a new phase needs `sassy-plan` to reopen it; `active` → run; no `status` key at all → run, since it counts as `active` (a rule `sassy-plan`'s `references/plan-format.md` owns). Take an optional `phase:<n>`, and default to the first phase whose status is not `Done`.
 - **Brief input** — anything else. Treat the whole argument as the settled brief from `sassy-plan`.
 
 If a plan path is given but the file does not exist, run `sassy-plan` first and stop.

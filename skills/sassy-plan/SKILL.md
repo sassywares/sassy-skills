@@ -1,18 +1,18 @@
 ---
 name: sassy-plan
 description: >-
-  Grill the user relentlessly about a piece of work, walking every branch of the
-  decision tree until nothing is assumed or open, then let the user choose:
-  write a plan document, start working via sassy-work, or implement and ship
-  via sassy-lfg.
-  Sketches UI on request. No modes, no QA flags. Use when asked to brainstorm,
-  scope, plan, or create a phased plan.
+  Grill the user relentlessly about a piece of work, walking every branch of
+  the decision tree until nothing is assumed or open, then let the user choose:
+  keep the plan it has been writing, start working via sassy-work, or implement
+  and ship via sassy-lfg. The plan file is written while the interview runs.
+  Sketches UI on request. No QA flags. Use when asked to brainstorm, scope,
+  plan, or create a phased plan.
 argument-hint: "[feature description, requirements, or idea to scope] [out:<plan path>]"
 ---
 
 # Sassy Plan
 
-**Outcome:** a decision ledger with zero open items — every branch of the work resolved by the user, explicitly delegated by them, or explicitly deferred by them — then the user's explicit choice from three options: write a plan document, start working via `sassy-work`, or implement and ship via `sassy-lfg`.
+**Outcome:** a decision ledger with zero open items — every branch of the work resolved by the user, explicitly delegated by them, or explicitly deferred by them — then the user's explicit choice from three options: keep the plan document, start working via `sassy-work`, or implement and ship via `sassy-lfg`. The ledger is written into the plan file as the grill runs, so the file — not the conversation — is the record, and a compaction mid-interview costs nothing.
 
 **Does not implement.** Planning never implements. Execution belongs to `sassy-work` or `sassy-lfg`, and only after the user picks.
 
@@ -27,22 +27,27 @@ argument-hint: "[feature description, requirements, or idea to scope] [out:<plan
 - **Explore before asking.** What the repo can answer, look up and cite.
 - **Push back** with evidence. Concede to an argument or the user's explicit call, never to fatigue.
 - **No exit with open branches.** Only a ledger with zero open items, or the user explicitly ending the interview, reaches the picker.
+- **Write as you grill.** The plan file is opened at its final path, as `status: draft`, before the second settled branch, and each branch appends its section as it closes. A plan that exists only in the conversation is a plan a compaction can erase — which is the whole reason the draft exists. `references/plan-format.md` owns the section order and the permitted operations.
+- **Append, never rewrite.** Once the file exists, only appends, single-line replacements of superseded decisions, and the `status` flip are permitted. A full-file rewrite costs the run quadratically and replaces what the user confirmed with a fresh paraphrase. Reopening a branch replaces its line in the same edit.
+- **A draft is not a plan.** It is never handed to an executor. `sassy-work`, `sassy-lfg`, `sassy-validate`, and `sassy-ship` all refuse `status: draft`, and only the confirmed read-back flips it to `active`.
 
 ## Phase A — Grill
 
 **Read `references/interview.md` first.** It owns the ledger, how to ask, the pushback lenses, the coverage sweep, and the read-back; this is only the order.
 
-1. **Frame.** Restate the goal in one or two sentences; ask the user to confirm or correct it, and what they are already thinking.
+1. **Frame, then open the draft.** Restate the goal in one or two sentences; ask the user to confirm or correct it, and what they are already thinking. On the confirmed frame, pick `<type>` and `<slug>` per `references/plan-format.md` and create the plan file at its final path — under a caller's `out:<path>`, exactly that path — with the frontmatter (`status: draft`, `created` and `updated` today) and every section heading from the template, empty. Opening it before the grill is the point: the ledger lives in the file from here on.
 2. **Ground.** Use `sassy-scout` on the area; it returns a gist and a brief path. A relevant prior learning becomes a decision the plan cites, or a pushback if it contradicts the user's direction.
 3. **Map.** Show the decision tree as the open ledger, in dependency order. The user can add, cut, or reorder.
 4. **Walk.** Resolve branches parents first, adding new ones as answers open them. Where a branch has several plausible directions, present 2–3 approaches — one non-obvious — before recommending.
-5. **Sweep and read back.** Run the coverage sweep and integration check, then the read-back.
+5. **Sweep, then read back from the file.** Run the coverage sweep and integration check against what the file holds, then read back by rendering the file rather than your memory: decisions with provenance, constraints, deferred items, assumptions, and an empty Open bucket. A correction replaces its line in the same edit. Only a read-back confirmed from that file flips `status` to `active`, with `updated` set to today in the same edit — the check comes before the flip, never after it.
 
 **UI work.** At the first layout, state, flow, or interaction-shape decision, say once that you can sketch it; when the user asks, read `references/sketches.md`.
 
 ## Caller-set output
 
-A caller that owns where the plan goes — `sassy-goal` planning a slice, for one — passes `out:<path>`. Grill exactly as usual, then read `references/plan-format.md`, write the plan to exactly that path, skip the picker entirely, and return the path to the caller. The caller owns the name and the frontmatter's `type`, `goal`, and `slice` keys; the path it passes wins over every naming rule in the format. Do not offer `sassy-work` or `sassy-lfg`; the caller hands those over. Anything the caller passes as settled enters the ledger as settled, with its provenance, and is never re-asked.
+A caller that owns where the plan goes — `sassy-goal` planning a slice, for one — passes `out:<path>`. Grill exactly as usual and skip the picker entirely: the plan is written to exactly that path as the grill runs, and the path is returned to the caller. The caller owns the name and the frontmatter's `type`, `goal`, and `slice` keys; the path it passes wins over every naming rule in the format. Do not offer `sassy-work` or `sassy-lfg`; the caller hands those over. Anything the caller passes as settled enters the ledger as settled, with its provenance, and is never re-asked.
+
+The draft discipline is unchanged under `out:`: the file is opened at that exact path as `draft`, appended to as branches settle, and flipped to `active` only on the confirmed read-back. **If the caller is a goal slice, read the parent `goal.md`'s `status` first and refuse a `draft` goal** — a goal still being written has no settled slice boundary to plan against. Report it and send the caller back to `/sassy-goal <goal path> mode:write`.
 
 ## The picker
 
@@ -50,16 +55,18 @@ Only when the read-back is confirmed with zero open items — and no `out:` was 
 
 ```text
 Settled. Pick one:
-1. Write the plan — <artifacts.plans>/<type>-<slug>.md
+1. Keep the plan — <artifacts.plans>/<type>-<slug>.md
 2. Start working via sassy-work
 3. Implement and ship it via sassy-lfg
 ```
 
+The plan file already exists and is already `active` — the confirmed read-back flipped it — so option 1 keeps it rather than writing it, and options 2 and 3 delete it: they take the in-context brief, and a plan left behind would be a document nobody chose to keep. Say that in one line when presenting the picker.
+
 The user must pick explicitly. There is no default and no auto-selection. If no human is present to answer (rare, e.g. a scripted invocation), take option 2 and say so; every branch you resolved without the user is recorded as an assumption, never as a decision.
 
-### Option 1 — Write the plan
+### Option 1 — Keep the plan
 
-Read `references/plan-format.md` and write the plan — its frontmatter and the per-phase QA tables that format defines — with each row's `Mode` decided the way that format says. Then report the absolute path and offer the remaining two options, now run on the plan file:
+The plan is already written and already `active`. Verify it against the confirmed read-back — every decision with its provenance, no Open item, a row for every coverage-sweep area that applies — fix any line that does not match in place, bump `updated` if you changed one, and report the absolute path. Then offer the remaining two options, now run on the plan file:
 
 ```text
 Plan written to <absolute path>. Pick one, or stop here:
@@ -71,11 +78,11 @@ Wait for the user. A pick loads that skill with the plan path as its argument �
 
 ### Option 2 — Start working via `sassy-work`
 
-Load the `sassy-work` skill with the settled brief as the work brief and its decisions / done-when as the intent reference. No plan file is written. It stops before ship.
+Delete the draft plan file. Load the `sassy-work` skill with the settled brief as the work brief and its decisions / done-when as the intent reference. No plan file is kept for the run. It stops before ship.
 
 ### Option 3 — Implement and ship it via `sassy-lfg`
 
-Load the `sassy-lfg` skill the same way: the settled brief as the work brief, its decisions / done-when as the intent reference. No plan file is written.
+Delete the draft plan file. Load the `sassy-lfg` skill the same way: the settled brief as the work brief, its decisions / done-when as the intent reference. No plan file is kept for the run.
 
 ## QA
 
@@ -91,6 +98,6 @@ Every phase also carries a `**Review:**` line — `logic`, `surface`, or `none` 
 
 ## Resume
 
-If the user points at an existing sassy plan, update phases, tables, and `updated` in place (`created` never changes). If they point at a raw plan from elsewhere, reshape it into this format without discarding its settled decisions — but grill whatever it leaves open or merely asserts. An existing plan is already the document.
+If the user points at an existing sassy plan, update phases, tables, and `updated` in place (`created` never changes), and let its `status` decide how: `draft` → an earlier run stopped mid-grill, so resume at its first empty section and re-ask nothing it already settled; `active` → an ordinary revision; `done` → the plan was closed out and shipped, so a revision reopens it by setting `status: active` in the first edit. If they point at a raw plan from elsewhere, reshape it into this format without discarding its settled decisions — but grill whatever it leaves open or merely asserts. An existing plan is already the document.
 
 Decisions already settled earlier in the conversation, or passed in by a caller as settled, carry forward per `references/interview.md`; never re-ask them.

@@ -855,7 +855,7 @@ artifacts:
 EOF
 kv plans "$PLANS" 34 '# sassy-plan writes plans here'
 kv solutions "$SOLUTIONS" 34 '# sassy-compound writes learnings here'
-kv handbooks "$HANDBOOKS" 34 '# sassy-handbook writes handovers here'
+kv handbooks "$HANDBOOKS" 34 '# sassy-docs writes handbooks here'
 kv concepts "$CONCEPTS" 34 '# the glossary sassy-compound maintains (a file)'
 cat <<EOF
 

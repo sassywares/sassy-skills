@@ -101,7 +101,7 @@ dogfood:
 |-----|---------|---------|
 | `artifacts.plans` | `docs/plans` | Where `sassy-plan` writes plans, and where `sassy-goal` keeps goal folders (`<type>-<slug>/goal.md` plus slice plans) |
 | `artifacts.solutions` | `docs/solutions` | Where `sassy-compound` writes learnings |
-| `artifacts.handbooks` | `docs/handbooks` | Where `sassy-handbook` writes handbooks |
+| `artifacts.handbooks` | `docs/handbooks` | Where `sassy-docs` writes handbooks, and one of the document sets its review walks |
 | `artifacts.concepts` | `CONCEPTS.md` | The glossary file compound maintains |
 | `knowledge.read` | `[docs/solutions, CONCEPTS.md]` | Paths scouted for prior learnings |
 | `knowledge.write` | `true` | `false` = this project takes no learnings |
@@ -180,7 +180,7 @@ without asking, so the version line is how staleness surfaces.
 | Step | remote | `workspace` | `none` |
 |------|--------|-------------|--------|
 | plan, cycle, work, review, validate | normal | normal | normal |
-| compound, handbook | normal | normal, at the root | normal |
+| compound, docs | normal | normal, at the root | normal |
 | commit | `git commit` | no `git commit`; run the snapshot | refused, one line |
 | PR, ship's PR step, babysit | normal | per affected repo (below) | refused, one line |
 | snapshot | not used | the commit mechanism | not used |

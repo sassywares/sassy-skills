@@ -27,7 +27,15 @@ Slice plans keep `NN-<slice-slug>.md` (written via `out:`). `NN` is the slice's 
 Required keys, in this order, and nothing else:
 
 - **`type`** — one of the list above, matching the folder prefix.
-- **`status`** — `active` | `done`.
+- **`status`** — `draft` | `active` | `done`. Each transition has exactly one writer, and no mode sets a status it does not own:
+
+  | Status | Set by | Means | Read by |
+  |---|---|---|---|
+  | `draft` | `mode:write`, when the file is created | Being grilled. Nothing may slice it | `mode:next`, `mode:check`, `mode:close`, and `sassy-plan` in caller mode refuse it and send the user back to `mode:write` |
+  | `active` | `mode:write`, immediately after the confirmed read-back, or in the first edit that reopens a `done` goal | Settled. Slices may run | `mode:next` |
+  | `done` | `mode:close`, once the done-when is verified against the whole tree | Verified as a whole | `mode:write`, which sets it back to `active` when the goal is revised |
+
+  Revising an `active` goal never returns it to `draft`: `mode:write` updates it in place and leaves it `active`. `draft` means a goal that has never been finished, and nothing else.
 - **`created`** — `YYYY-MM-DD`, the day the goal was first written; never changes.
 - **`updated`** — `YYYY-MM-DD`; set to today on every material revision, in the same edit. `mode:write`, `mode:next`, `mode:check`, and `mode:close` all set it whenever they edit the file.
 
@@ -41,6 +49,9 @@ The H1 title stays: frontmatter does not render on GitHub, so the heading is wha
 - **Every slice ships something complete.** A slice that leaves a half-built layer — a schema nobody reads, an API nobody calls — is not a slice. Re-cut it until each one ships a working outcome on its own.
 - **Carry-forward is append-only.** One entry per checked slice, added by `mode:check`, never edited afterward. Later slices read it as settled ground; a correction is a new entry.
 - **Done slices are history.** A revision never re-cuts, renumbers, or rewrites a `Done` slice or its plan.
+- **Written while it is grilled.** `mode:write` creates the folder and `goal.md` with `status: draft` and every section heading in place before the first question, then appends each section as its branch settles — the section order above is the interview order, so the file grows top to bottom. Creating it first and filling it as you go is what keeps the ledger in the file rather than only in the conversation, where a compaction erases it.
+- **Append, never rewrite.** Once the file exists, the only permitted operations are: append a section or a row; replace a single superseded decision in the same turn the user reopens it; set `updated`; and flip `status`. A full-file rewrite is forbidden — it costs the run quadratically, and worse, it replaces the text the user actually confirmed with a fresh paraphrase. If a branch is reopened, the old bullet goes in the same edit, or the file keeps two answers and the later one is a guess.
+- **`draft` is the first thing written and the last thing that leaves.** A goal exists with an unsettled status at no point, and it turns `active` only after the read-back is confirmed — never mid-grill, and never to unblock a slice.
 
 ## Slice statuses
 
@@ -59,7 +70,7 @@ Order: `Pending` > `Planned` > `Shipped` > `Done`. Only one slice is ever `Plann
 ```markdown
 ---
 type: feat
-status: active
+status: draft
 created: YYYY-MM-DD
 updated: YYYY-MM-DD
 ---
