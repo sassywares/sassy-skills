@@ -16,7 +16,8 @@ what the file lacks; a value — and its same-line trailing comment — that
 `--check` accepts stays byte for byte. `commit.branch: current` and any
 `"*": main  # confirmed: …` line are the project's decisions, not drift.
 
-**Hard rule: `--sync` is for the template note only.** A `drift:` line is a key
+**Hard rule: `--sync` is for the template note only, and only with
+`--no-agents`.** A `drift:` line is a key
 or value the check cannot accept — the project's decision, or a schema the suite
 changed, and not something a template merge may paper over. When `--check`
 reports genuine drift, stop and report it; never run `--sync --write` over it,
@@ -28,10 +29,12 @@ with or without a template note in the same output.
    root. If the output has any `drift:` line, relay each one verbatim and stop —
    real drift is not this skill's to fix, and `--sync` must not run over it.
 2. Only with no `drift:` line: if the output carries a `template:` note, run
-   `bash skills/sassy-setup/scripts/detect.sh --root . --sync --write`, then
-   re-run the check and confirm the note is gone and the check is clean. A note
-   that survives the sync, or a new `drift:` line, is a failure: report both
-   outputs and stop without committing.
+   `bash skills/sassy-setup/scripts/detect.sh --root . --sync --write --no-agents`,
+   then re-run the check and confirm the note is gone and the check is clean. The
+   flag is load-bearing: this repo's `AGENTS.md` deliberately carries no routing
+   block, so its `agents-md:` note is expected, and an unscoped sync would append
+   one. A note that survives the sync, or a new `drift:` line, is a failure:
+   report both outputs and stop without committing.
 3. Commit only the paths the sync changed — `git status --porcelain` before and
    after, or `git diff --name-only`. Use `git commit -- <paths>`, never
    `git add -A`. Subject: `chore: sync config template`. If anything else is

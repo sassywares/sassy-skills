@@ -127,7 +127,7 @@ owns it; its `identify.sh` is the query.
 
 ## Modes
 
-Three shared mode tokens: `mode:manual` (default) asks at the skill's gate; `mode:auto` means pre-authorized, no review; `mode:return` reports and changes nothing. Some skills take their own modes instead: `sassy-goal`, `sassy-docs` (`review`, `handbook`), `sassy-handoff` (`write`, `read`), `sassy-setup` (`init`, `check`), `sassy-overview` (`identify`), `sassy-worktree` (`list`, `create`, `remove`), and `sassy-skill` (`create`, `retune`, `verify`).
+Three shared mode tokens: `mode:manual` (default) asks at the skill's gate; `mode:auto` means pre-authorized, no review; `mode:return` reports and changes nothing. Some skills take their own modes instead: `sassy-goal`, `sassy-docs` (`review`, `handbook`), `sassy-dogfood` (`run`, `discover`, `check`), `sassy-handoff` (`write`, `read`), `sassy-setup` (`init`, `check`), `sassy-overview` (`identify`), `sassy-strategy` (`write`, `check`), `sassy-worktree` (`list`, `create`, `remove`), and `sassy-skill` (`create`, `retune`, `verify`).
 
 - `sassy-ship` and `sassy-compound` accept `manual` and `auto`. Ship reviews the whole close-out in `mode:manual` and forwards `mode:auto` to compound once its own gate is answered.
 - `sassy-review`, `sassy-simplify`, and `sassy-validate` accept all three: `manual` asks which findings to fix, `auto` fixes them without asking, `return` hands the findings back to the caller.
@@ -135,11 +135,30 @@ Three shared mode tokens: `mode:manual` (default) asks at the skill's gate; `mod
 - `sassy-work` and `sassy-lfg` accept no mode.
 - `sassy-goal` takes its own modes, one per step of a goal: `mode:write` (default), `mode:next`, `mode:check`, and `mode:close`.
 - `sassy-docs` takes `mode:review` (default), which audits the docs against a change, or `mode:handbook`, which writes one handover.
+- `sassy-strategy` takes `mode:write` (default), which authors or revises the strategy, or `mode:check`, which returns a read-only fit verdict on a plan, goal, proposal, or diff.
 
 Everything else is decided by the artifact, not a mode:
 
 - A plan document under `docs/plans/` — `<type>-<slug>.md`, with YAML frontmatter for `type`, `status`, `created`, `updated` (plus `qa: off` when the user asks for no QA gates) — drives phased execution and carries QA tables whose rows are `Auto` or `Manual`.
 - An in-context brief drives one cycle and has no plan file and no QA tables.
+
+## Anchor
+
+A document a run reads as intent and vocabulary rather than as work: the strategy at `artifacts.strategy` and the glossary at `artifacts.concepts`. An anchor is read where its kind of question is decided — a plan, a goal, a docs review, a setup check — and reported on, never edited, by the reader. The strategy's rules are the `sassy-setup` skill's `references/anchors.md`.
+
+## Strategy
+
+The project's direction, written by `sassy-strategy` at `artifacts.strategy` (default `docs/strategy.md`): Purpose, Positioning, Users, Boundaries, Key metrics, and Tracks, in that locked order and under a five-minute read. Its frontmatter carries `status` — `draft` while it is being written, `active` once the read-back confirms it — plus `created` and `updated`, and no date ever appears in prose. It is direction only: no roadmap, no feature list, no backlog, no status.
+
+It is read where direction is decided — `sassy-plan`, `sassy-goal`, `sassy-docs mode:review`, and `sassy-setup mode:check` — and never by an executor. A conflict with it is a question, never a veto. Revision is section-scoped: `<doc> <section>` reopens one of the six sections and leaves every other byte alone. The shared rules are the `sassy-setup` skill's `references/anchors.md`.
+
+## Conflict
+
+A quoted strategy line the work would meet: a Boundary it resists, a Positioning it would falsify, or a Track it contradicts. Purpose and Users never conflict on their own. A conflict is a question, never a veto — the run continues and the user picks one of three outs: change the work, make it a track through `sassy-strategy`, or override it, recorded in the artifact the work lives in with the line, its section, the date, and the reason. No quote, no conflict, and a `draft` strategy raises none. The mechanics are the `sassy-setup` skill's `references/anchors.md`.
+
+## Routing block
+
+The marker-delimited section of a project's `AGENTS.md` — `<!-- sassywares:skills v1 -->` and its close — that `sassy-setup` writes so the suite is visible to an agent nobody told to load a skill: what it is, where each anchor lives, and which gates a run keeps. It is shipped as one asset, `skills/sassy-setup/assets/agents-md.md`, used two ways — the whole file when the project has no `AGENTS.md`, the block alone when it does. Every path in it is rendered from the resolved `artifacts.*` values, and the strategy is named even when the file is absent, with `sassy-strategy` beside it. It is created or appended, never a rewrite: only the bytes between the markers change, and a differing block is a diff the user answers. The marker version is what lets the block move forward — `mode:check` reports a missing or stale block as a note, never drift, and `--sync --write` replaces it. In a `workspace` it goes at the root always and into a nested repo only where an `AGENTS.md` already exists.
 
 ## Plan
 

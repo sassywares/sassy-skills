@@ -51,9 +51,10 @@ artifacts:
   plans: docs/plans
   solutions: docs/solutions
   handbooks: docs/handbooks
-  concepts: CONCEPTS.md
+  concepts: docs/concepts.md
+  strategy: docs/strategy.md
 knowledge:
-  read: [docs/solutions, CONCEPTS.md]
+  read: [docs/solutions, docs/concepts.md]
   write: true
 git:
   repo: origin              # <remote name> | workspace | none
@@ -102,8 +103,9 @@ dogfood:
 | `artifacts.plans` | `docs/plans` | Where `sassy-plan` writes plans, and where `sassy-goal` keeps goal folders (`<type>-<slug>/goal.md` plus slice plans) |
 | `artifacts.solutions` | `docs/solutions` | Where `sassy-compound` writes learnings |
 | `artifacts.handbooks` | `docs/handbooks` | Where `sassy-docs` writes handbooks, and one of the document sets its review walks |
-| `artifacts.concepts` | `CONCEPTS.md` | The glossary file compound maintains |
-| `knowledge.read` | `[docs/solutions, CONCEPTS.md]` | Paths scouted for prior learnings |
+| `artifacts.concepts` | `docs/concepts.md` | The glossary file compound maintains. When the config is silent and a root `CONCEPTS.md` exists, that root file is the glossary |
+| `artifacts.strategy` | `docs/strategy.md` | The strategy file `sassy-strategy` writes and revises — where direction is decided. Absent is not drift: the file appears on the first write |
+| `knowledge.read` | `[docs/solutions, docs/concepts.md]` | Paths scouted for prior learnings |
 | `knowledge.write` | `true` | `false` = this project takes no learnings |
 | `git.repo` | `origin` | Remote name, or a reserved value (below) |
 | `git.base_map` | probed `"*"` | Head branch → the base it targets. `"*"` is required |
@@ -571,7 +573,8 @@ report layout, the verdict classes, and the lint are in
 ## Validation rules
 
 - `artifacts.*` values are repo-relative directories (or one file for
-  `concepts`), must resolve inside the project, and must not be the root itself.
+  `concepts` and `strategy`), must resolve inside the project, and must not be
+  the root itself.
 - `git.repo` is `workspace`, `none`, or one existing remote name.
 - `git.remote` is required when `git.repo: workspace`; forbidden otherwise.
   `git.mirror_branch` and `repos` are workspace-only too.
@@ -626,4 +629,6 @@ note, never as drift; [`check.md`](check.md) has the outcomes. The merge that
 closes it is `detect.sh --root <path> --sync --write`: it keeps every leaf the
 check accepts, value and same-line trailing comment byte for byte, and takes the
 rest from the template, so a comment carries the project's confirmation forward
-and a malformed value is replaced.
+and a malformed value is replaced. The same command also creates, appends, or
+replaces the `AGENTS.md` routing block; `--no-agents` scopes it to this config,
+and `--agents` to the block alone.

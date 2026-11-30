@@ -14,9 +14,11 @@
 #   detect.sh [--root DIR] --worktree-script MODE
 #                                    print the absolute path of the create or
 #                                    remove script a run executes
-#   detect.sh [--root DIR] --sync [--write]
+#   detect.sh [--root DIR] --sync [--write] [--agents|--no-agents]
 #                                    merge the existing config onto the template
 #                                    and print it (or write it with --write)
+#                                    --agents syncs only the AGENTS.md block,
+#                                    --no-agents only the config
 #
 # --policy takes infer|current|new: the skill-level token. infer (the default)
 # defers to commit.branch in the config, and new is the fallback when the config
@@ -37,6 +39,10 @@
 # proposal. A malformed value is not accepted, so it comes from the proposal,
 # exactly as --check judges it. A dry run prints the merged file and writes
 # nothing.
+# --sync owns two files: the config merge and the AGENTS.md routing block.
+# --agents scopes it to the block, --no-agents to the config, so a run that
+# declined one of the two diffs can fix the other with the same command. With
+# neither flag it does both, exactly as before.
 set -euo pipefail
 
 ROOT_ARG=""
@@ -49,6 +55,8 @@ CHECK=0
 BRANCH=0
 SYNC=0
 SINGLE=0
+AGENTS_ONLY=0
+NO_AGENTS=0
 
 while (( $# )); do
   case "$1" in
@@ -68,6 +76,8 @@ while (( $# )); do
     --check)  CHECK=1 ;;
     --sync)   SYNC=1 ;;
     --write)  SINGLE=1 ;;
+    --agents)    AGENTS_ONLY=1 ;;
+    --no-agents) NO_AGENTS=1 ;;
     -h|--help) sed -n '2,/^set -euo pipefail/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's|^# \{0,1\}||'; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -86,6 +96,12 @@ START="${ROOT_ARG:-$PWD}"
 # --write is read by --sync. Alone it would print the proposal and drop itself.
 (( ! SINGLE )) || (( SYNC )) \
   || { echo "--write is read with --sync; run them together" >&2; exit 2; }
+# --agents and --no-agents name opposite halves of --sync: together they
+# contradict, and alone they would print the proposal and drop themselves.
+(( ! AGENTS_ONLY || ! NO_AGENTS )) \
+  || { echo "--agents and --no-agents are separate scopes; pick one" >&2; exit 2; }
+(( ! AGENTS_ONLY && ! NO_AGENTS )) || (( SYNC )) \
+  || { echo "--agents and --no-agents are read with --sync; run them together" >&2; exit 2; }
 # --goal resolves hooks inside --check. Anywhere else the flag would print the
 # proposal and drop itself silently.
 (( CHECK )) || [[ -z "$GOAL_ARG" ]] || { echo "--goal is read with --check; run them together" >&2; exit 2; }
@@ -433,6 +449,13 @@ pick_artifact() {
   if path_exists "$candidate"; then printf '%s' "$candidate"; else printf '%s' "$fallback"; fi
 }
 
+# The glossary moved under docs/. Prefer the new home, and fall back to a legacy
+# root file only when that file already exists — an existing config is never
+# migrated, and a project with neither file gets the new default.
+pick_concepts() {
+  pick_artifact docs/concepts.md "$(pick_artifact CONCEPTS.md docs/concepts.md)"
+}
+
 # wt_script_reason VALUE — succeeds with the reason when a `worktrees.create|remove`
 # value has the wrong shape, fails when it is usable. One path, relative to the
 # project, no arguments: the script is the lifecycle, so a command line here would
@@ -490,7 +513,195 @@ fi
 PLANS="$(pick_artifact docs/plans docs/plans)"
 SOLUTIONS="$(pick_artifact docs/solutions docs/solutions)"
 HANDBOOKS="$(pick_artifact docs/handbooks docs/handbooks)"
-CONCEPTS="$(pick_artifact CONCEPTS.md CONCEPTS.md)"
+CONCEPTS="$(pick_concepts)"
+STRATEGY="$(pick_artifact docs/strategy.md docs/strategy.md)"
+
+# --- AGENTS.md routing block ----------------------------------------------
+# One shipped file, assets/agents-md.md, used two ways: the whole file when the
+# project has none, and the marked block appended to an existing one. The
+# version lives in the markers, so a later shipped version can replace an older
+# block by exact marker match. Placeholders are rendered from the resolved
+# artifacts.* paths, never hardcoded here.
+AGENTS_ASSET="$SKILL_DIR/assets/agents-md.md"
+# The marker grammar in one place, valid as grep ERE, sed BRE, and awk ERE.
+AGENTS_OPEN_RE='^<!-- sassywares:skills v[0-9][0-9]* -->$'
+AGENTS_CLOSE_RE='^<!-- /sassywares:skills v[0-9][0-9]* -->$'
+
+agents_md_open_no() { grep -n -E "$AGENTS_OPEN_RE" "$1" 2>/dev/null | head -n 1 | cut -d: -f1; }
+agents_md_close_no() { grep -n -E "$AGENTS_CLOSE_RE" "$1" 2>/dev/null | head -n 1 | cut -d: -f1; }
+agents_md_version() { sed -n 's/^<!-- sassywares:skills v\([0-9][0-9]*\) -->$/\1/p' "$1" 2>/dev/null | head -n 1; }
+agents_md_shipped_version() { agents_md_version "$AGENTS_ASSET"; }
+agents_md_close_version() { sed -n 's/^<!-- \/sassywares:skills v\([0-9][0-9]*\) -->$/\1/p' "$1" 2>/dev/null | head -n 1; }
+
+# agents_md_artifact KEY DEFAULT — the configured path, else the default this
+# detector already resolved. Relative to the project root, like every artifact.
+agents_md_artifact() {
+  local v
+  v="$(block_value artifacts "$1" 2>/dev/null || true)"
+  [[ -n "$v" ]] || v="$2"
+  printf '%s' "${v#./}"
+}
+
+# The shipped block, rendered, on stdout.
+agents_md_render() {
+  local strategy concepts plans solutions handbooks
+  strategy="$(agents_md_artifact strategy "$STRATEGY")"
+  concepts="$(agents_md_artifact concepts "$CONCEPTS")"
+  plans="$(agents_md_artifact plans "$PLANS")"
+  solutions="$(agents_md_artifact solutions "$SOLUTIONS")"
+  handbooks="$(agents_md_artifact handbooks "$HANDBOOKS")"
+  # Values go through the environment, not -v: awk's -v interprets escape
+  # sequences, so a configured path with a backslash would lose it.
+  SASSY_AGENTS_STRATEGY="$strategy" SASSY_AGENTS_CONCEPTS="$concepts" \
+  SASSY_AGENTS_PLANS="$plans" SASSY_AGENTS_SOLUTIONS="$solutions" \
+  SASSY_AGENTS_HANDBOOKS="$handbooks" \
+  awk -v openre="$AGENTS_OPEN_RE" -v closere="$AGENTS_CLOSE_RE" '
+    # Splice a value literally: no regex replacement, so an & or a backslash in
+    # a configured path survives. Scanning resumes past the inserted value, so a
+    # value that itself contains the placeholder cannot loop.
+    function put(line, ph, val,  i, from) {
+      from = 1
+      while ((i = index(substr(line, from), ph)) > 0) {
+        i = from + i - 1
+        line = substr(line, 1, i-1) val substr(line, i+length(ph))
+        from = i + length(val)
+      }
+      return line
+    }
+    BEGIN {
+      strategy = ENVIRON["SASSY_AGENTS_STRATEGY"]
+      concepts = ENVIRON["SASSY_AGENTS_CONCEPTS"]
+      plans = ENVIRON["SASSY_AGENTS_PLANS"]
+      solutions = ENVIRON["SASSY_AGENTS_SOLUTIONS"]
+      handbooks = ENVIRON["SASSY_AGENTS_HANDBOOKS"]
+    }
+    $0 ~ openre { f = 1 }
+    f {
+      line = $0
+      line = put(line, "{{artifacts.strategy}}", strategy)
+      line = put(line, "{{artifacts.concepts}}", concepts)
+      line = put(line, "{{artifacts.plans}}", plans)
+      line = put(line, "{{artifacts.solutions}}", solutions)
+      line = put(line, "{{artifacts.handbooks}}", handbooks)
+      print line
+    }
+    f && $0 ~ closere { exit }' "$AGENTS_ASSET"
+}
+
+# agents_md_block FILE — the block exactly as it sits in FILE, on stdout.
+agents_md_block() {
+  awk -v openre="$AGENTS_OPEN_RE" -v closere="$AGENTS_CLOSE_RE" '
+       $0 ~ openre { f = 1 }
+       f { print }
+       f && $0 ~ closere { exit }' "$1"
+}
+
+# agents_md_plan — what --sync --write would do to AGENTS.md:
+# create | append | replace | current | newer | unterminated | mismatch | unreadable
+agents_md_plan() {
+  local target="$ROOT/AGENTS.md" open_no close_no v cv shipped
+  shipped="$(agents_md_shipped_version)"
+  [[ -n "$shipped" ]] || { printf 'unreadable'; return; }
+  [[ -f "$target" ]] || { printf 'create'; return; }
+  open_no="$(agents_md_open_no "$target")"
+  [[ -n "$open_no" ]] || { printf 'append'; return; }
+  close_no="$(agents_md_close_no "$target")"
+  if [[ -z "$close_no" ]] || (( close_no < open_no )); then printf 'unterminated'; return; fi
+  v="$(agents_md_version "$target")"
+  cv="$(agents_md_close_version "$target")"
+  [[ -n "$v" && "$v" == "$cv" ]] || { printf 'mismatch'; return; }
+  if (( 10#$v < 10#$shipped )); then printf 'replace'; return; fi
+  if (( 10#$v > 10#$shipped )); then printf 'newer'; return; fi
+  if diff -q <(agents_md_block "$target") <(agents_md_render) >/dev/null 2>&1; then
+    printf 'current'
+  else
+    printf 'replace'
+  fi
+}
+
+# agents_md_write ACTION RENDERED — the block is the only region touched. The
+# file is replaced through a temp in the project root, so a failure never leaves
+# a half-written AGENTS.md.
+agents_md_write() {
+  local action="$1" rendered="$2" target="$ROOT/AGENTS.md" tmp mode rendered_file
+  case "$target" in "$ROOT"/*) ;; *) echo "sync: refusing to write outside the project root: $target" >&2; return 1 ;; esac
+  tmp="$(mktemp "$ROOT/.AGENTS.md.XXXXXX")" || return 1
+  case "$action" in
+    create)
+      printf '%s\n' "$rendered" > "$tmp"
+      ;;
+    append)
+      cat "$target" > "$tmp"
+      # Every byte the file already carried is kept; only a separator is added.
+      if [[ -n "$(tail -c 1 "$target")" ]]; then printf '\n' >> "$tmp"; fi
+      printf '\n%s\n' "$rendered" >> "$tmp"
+      ;;
+    replace)
+      # The rendered block is passed as a file, not -v: awk's -v would try to
+      # interpret the block's newlines and backslashes as escapes.
+      rendered_file="$(mktemp "${TMPDIR:-/tmp}/sassy-agents-block.XXXXXX")" || { rm -f "$tmp"; return 1; }
+      printf '%s\n' "$rendered" > "$rendered_file"
+      if ! awk -v openre="$AGENTS_OPEN_RE" -v closere="$AGENTS_CLOSE_RE" -v replf="$rendered_file" '
+        FILENAME == replf { a[++n] = $0; next }
+        $0 ~ openre { for (i = 1; i <= n; i++) print a[i]; skip = 1; next }
+        skip && $0 ~ closere { skip = 0; next }
+        !skip { print }
+      ' "$rendered_file" "$target" > "$tmp"; then
+        rm -f "$tmp" "$rendered_file"; return 1
+      fi
+      rm -f "$rendered_file"
+      ;;
+    *) rm -f "$tmp"; return 1 ;;
+  esac
+  if [[ -f "$target" ]]; then
+    mode="$(stat -f '%Lp' "$target" 2>/dev/null || stat -c '%a' "$target" 2>/dev/null || true)"
+    [[ -z "$mode" ]] || chmod "$mode" "$tmp" 2>/dev/null || true
+  fi
+  mv "$tmp" "$target"
+}
+
+# agents_md_sync DRY — create, append, or replace the block; a second run is a
+# no-op that says so. DRY 1 only reports what a write would do.
+agents_md_sync() {
+  local dry="$1" action shipped v
+  action="$(agents_md_plan)"
+  shipped="$(agents_md_shipped_version)"
+  case "$action" in
+    create|append|replace)
+      if (( dry )); then
+        case "$action" in
+          create)  echo "sync: AGENTS.md would be created with routing block v${shipped} — nothing written; rerun with --sync --write" >&2 ;;
+          append)  echo "sync: AGENTS.md would get routing block v${shipped} appended — nothing written; rerun with --sync --write" >&2 ;;
+          replace) echo "sync: AGENTS.md routing block would be replaced with v${shipped} — nothing written; rerun with --sync --write" >&2 ;;
+        esac
+        return 0
+      fi
+      agents_md_write "$action" "$(agents_md_render)" || { echo "sync: could not write AGENTS.md" >&2; return 1; }
+      case "$action" in
+        create)  echo "sync: wrote AGENTS.md (routing block v${shipped} created)" >&2 ;;
+        append)  echo "sync: wrote AGENTS.md (routing block v${shipped} appended)" >&2 ;;
+        replace) echo "sync: wrote AGENTS.md (routing block replaced with v${shipped})" >&2 ;;
+      esac
+      ;;
+    current)
+      echo "sync: AGENTS.md is already current" >&2
+      ;;
+    newer)
+      v="$(agents_md_version "$ROOT/AGENTS.md")"
+      echo "sync: AGENTS.md routing block is v${v}, newer than this skill ships (v${shipped}) — left alone" >&2
+      ;;
+    unterminated)
+      echo "sync: AGENTS.md has an opening sassywares:skills marker with no matching closing marker — fix it by hand, nothing written" >&2
+      ;;
+    mismatch)
+      echo "sync: AGENTS.md routing block markers disagree on the version — fix it by hand, nothing written" >&2
+      ;;
+    *)
+      echo "sync: no routing-block asset found — AGENTS.md untouched" >&2
+      ;;
+  esac
+  return 0
+}
 
 MIRROR_REMOTE=""
 MIRROR_BRANCH="main"
@@ -529,10 +740,12 @@ leaf_ok() { # PATH VALUE — PATH joined with US, value comment- and quote-strip
   local path="$1" v="$2" key kind rest pat point entry name
   key="${path//$US/.}"
   case "$key" in
-    artifacts.plans|artifacts.solutions|artifacts.handbooks|artifacts.concepts)
+    artifacts.plans|artifacts.solutions|artifacts.handbooks|artifacts.concepts|artifacts.strategy)
       case "$v" in ""|/*|~*|.|./) return 1 ;; esac
       escapes_root "$v" && return 1
-      [[ "$key" == "artifacts.concepts" && "$v" == */ ]] && return 1
+      case "$key" in
+        artifacts.concepts|artifacts.strategy) [[ "$v" == */ ]] && return 1 ;;
+      esac
       return 0 ;;
     knowledge.read)
       case "$v" in \[*\]) ;; *) return 1 ;; esac
@@ -857,6 +1070,7 @@ kv plans "$PLANS" 34 '# sassy-plan writes plans here'
 kv solutions "$SOLUTIONS" 34 '# sassy-compound writes learnings here'
 kv handbooks "$HANDBOOKS" 34 '# sassy-docs writes handbooks here'
 kv concepts "$CONCEPTS" 34 '# the glossary sassy-compound maintains (a file)'
+kv strategy "$STRATEGY" 34 '# the direction sassy-strategy writes (a file)'
 cat <<EOF
 
 # --- Knowledge ------------------------------------------------------------
@@ -1102,7 +1316,7 @@ if (( CHECK )); then
     [[ -n "$kpath" ]] || continue
     key="${kpath//$US/.}"
     case "$key" in
-      artifacts.plans|artifacts.solutions|artifacts.handbooks|artifacts.concepts) ;;
+      artifacts.plans|artifacts.solutions|artifacts.handbooks|artifacts.concepts|artifacts.strategy) ;;
       knowledge.read|knowledge.write) ;;
       git.repo|git.remote|git.mirror_branch) ;;
       git.default_branch) ;;                    # has its own message below
@@ -1375,7 +1589,7 @@ if (( CHECK )); then
   # artifacts is the one block that fails closed everywhere it is read, so a
   # bad value here is drift, not a note: a typo must not write docs outside the
   # project. Existence is not drift — the directory is created on first write.
-  for key in plans solutions handbooks concepts; do
+  for key in plans solutions handbooks concepts strategy; do
     val="$(block_value artifacts "$key" || true)"
     [[ -n "$val" ]] || continue
     case "$val" in
@@ -1384,8 +1598,8 @@ if (( CHECK )); then
       *)
         if escapes_root "$val"; then
           bad "artifacts.$key '$val' walks outside the project"
-        elif [[ "$key" == "concepts" && "$val" == */ ]]; then
-          bad "artifacts.concepts '$val' is a directory — concepts is one file"
+        elif [[ "$val" == */ ]] && [[ "$key" == concepts || "$key" == strategy ]]; then
+          bad "artifacts.$key '$val' is a directory — $key is one file (default docs/$key.md)"
         elif path_exists "$val"; then
           note "  artifacts.$key: $val (exists)"
         else
@@ -1399,7 +1613,7 @@ if (( CHECK )); then
   # broken value has to be visible here: nothing else will ever complain.
   while IFS= read -r kline; do
     [[ -n "$kline" ]] || continue
-    bad "knowledge.read must be an inline list — write read: [docs/solutions, CONCEPTS.md]"
+    bad "knowledge.read must be an inline list — write read: [docs/solutions, docs/concepts.md]"
   done < <(sed -n '/^knowledge:/,/^[a-z]/p' "$CONFIG" | grep -E '^[[:space:]]*-[[:space:]]' || true)
   readv="$(yflat "knowledge${US}read" || true)"
   while IFS= read -r kpath; do
@@ -1673,6 +1887,34 @@ if (( CHECK )); then
     fi
   fi
 
+  # The routing block: AGENTS.md is what an agent reads before any skill is
+  # invoked. A missing or stale block is a note, never drift — the config is
+  # complete without it, and --sync --write is the updater.
+  shipped_agents="$(agents_md_shipped_version)"
+  case "$(agents_md_plan)" in
+    create)
+      note "  agents-md: AGENTS.md is missing — --sync --write would create it with routing block v${shipped_agents}" ;;
+    append)
+      note "  agents-md: AGENTS.md has no routing block — --sync --write would append v${shipped_agents}" ;;
+    replace)
+      agents_v="$(agents_md_version "$ROOT/AGENTS.md")"
+      if [[ "$agents_v" == "$shipped_agents" ]]; then
+        note "  agents-md: routing block v${agents_v} differs from this skill's copy — --sync --write replaces it in place"
+      else
+        note "  agents-md: routing block is v${agents_v}, this skill ships v${shipped_agents} — --sync --write replaces it in place"
+      fi ;;
+    current)
+      note "  agents-md: routing block v${shipped_agents}" ;;
+    newer)
+      note "  agents-md: routing block is v$(agents_md_version "$ROOT/AGENTS.md"), newer than this skill ships (v${shipped_agents}) — left alone" ;;
+    unterminated)
+      note "  agents-md: AGENTS.md has an opening sassywares:skills marker with no matching closing marker — fix it by hand" ;;
+    mismatch)
+      note "  agents-md: AGENTS.md routing block markers disagree on the version — fix it by hand" ;;
+    *)
+      note "  agents-md: routing-block asset not found — AGENTS.md unchecked" ;;
+  esac
+
   if (( drift )); then exit 1; fi
   note "  config matches the tree"
   exit 0
@@ -1882,27 +2124,36 @@ fi
 # says so.
 if (( SYNC )); then
   [[ -n "$CONFIG" ]] || { echo "no .sassywares/config.yaml found — run sassy-setup" >&2; exit 1; }
-  merged="$(merged_config)"
-  current="$(cat "$CONFIG")"
-  if [[ "$merged" == "$current" ]]; then
-    (( SINGLE )) || printf '%s\n' "$merged"
-    echo "sync: $CONFIG is already current" >&2
-    exit 0
+  # --agents scopes the run to AGENTS.md: the config merge is skipped, not printed.
+  if (( ! AGENTS_ONLY )); then
+    merged="$(merged_config)"
+    current="$(cat "$CONFIG")"
+    if [[ "$merged" == "$current" ]]; then
+      (( SINGLE )) || printf '%s\n' "$merged"
+      echo "sync: $CONFIG is already current" >&2
+    else
+      before="$(mktemp "${TMPDIR:-/tmp}/sassy-sync-before.XXXXXX")"
+      after="$(mktemp "${TMPDIR:-/tmp}/sassy-sync-after.XXXXXX")"
+      printf '%s\n' "$current" > "$before"
+      printf '%s\n' "$merged" > "$after"
+      changed="$(diff -u "$before" "$after" 2>/dev/null | awk '/^\+[^+]|^-[^-]/{n++} END{print n+0}' || true)"
+      rm -f "$before" "$after"
+      if (( SINGLE )); then
+        printf '%s\n' "$merged" > "$CONFIG"
+        echo "sync: wrote $CONFIG ($changed line(s) changed)" >&2
+      else
+        printf '%s\n' "$merged"
+        echo "sync: $CONFIG would change ($changed line(s)) — nothing written; rerun with --sync --write" >&2
+      fi
+    fi
   fi
-  before="$(mktemp "${TMPDIR:-/tmp}/sassy-sync-before.XXXXXX")"
-  after="$(mktemp "${TMPDIR:-/tmp}/sassy-sync-after.XXXXXX")"
-  printf '%s\n' "$current" > "$before"
-  printf '%s\n' "$merged" > "$after"
-  changed="$(diff -u "$before" "$after" 2>/dev/null | awk '/^\+[^+]|^-[^-]/{n++} END{print n+0}' || true)"
-  rm -f "$before" "$after"
-  if (( SINGLE )); then
-    printf '%s\n' "$merged" > "$CONFIG"
-    echo "sync: wrote $CONFIG ($changed line(s) changed)" >&2
-  else
-    printf '%s\n' "$merged"
-    echo "sync: $CONFIG would change ($changed line(s)) — nothing written; rerun with --sync --write" >&2
-  fi
-  exit 0
+  # AGENTS.md is the second thing --sync owns. Its block is independent of the
+  # config merge, so a run whose config is already current still refreshes it,
+  # and an untouched project is a no-op that says so.
+  if (( NO_AGENTS )); then
+    echo "sync: AGENTS.md untouched (--no-agents)" >&2
+  elif (( SINGLE )); then agents_md_sync 0; else agents_md_sync 1; fi
+  exit $?
 fi
 
 emit_proposal

@@ -23,6 +23,7 @@ sassy-skills/
 │   │   └── references/        # only when conditionally needed
 │   └── sassy-setup/
 │       └── assets/          # partial: also workspace/, snapshot, dogfood-recipe.md, sassywares-readme.md
+│           ├── agents-md.md   # AGENTS.md template and its versioned routing block
 │           ├── roster         # suite skill names, one per line
 │           ├── worktree/      # _lib.sh, create, list, remove (suite-owned git)
 │           └── templates/     # worktrees-create, worktrees-remove (project scaffolds)
@@ -46,12 +47,15 @@ sassy-skills/
 │   └── workflows/
 │       └── publish.yml        # publishes on v* tags
 ├── AGENTS.md
-├── CONCEPTS.md
 ├── LICENSE
+├── docs/
+│   ├── concepts.md            # the glossary (artifacts.concepts)
+│   ├── plans/
+│   └── solutions/
 └── package.json               # npm/pi package manifest
 ```
 
-The npm package is `@sassywares/skills`. `package.json` lists `skills/` under `pi.skills`, and `files` ships `skills/`, `README.md`, `CONCEPTS.md`, and `LICENSE` — nothing else. Never add `.sassywares/` or `.agents/` to `files`.
+The npm package is `@sassywares/skills`. `package.json` lists `skills/` under `pi.skills`, and `files` ships `skills/`, `README.md`, and `LICENSE` — nothing else. Never add `.sassywares/` or `.agents/` to `files`.
 
 Keep `.github/workflows/publish.yml` in sync with the one in `sassy-pi-extensions`; it is intentionally near-identical.
 
@@ -65,15 +69,15 @@ There is nothing to build or start. Consumers install with `npx skills add sassy
 2. Use valid frontmatter: `name`, `description`, and optional `argument-hint`.
 3. Keep the body lean: outcome → hard rules → workflow → dispatch to one reference per outcome path.
 4. Link it globally — see [Global symlinks](#global-symlinks-maintainer-machine).
-5. Add its name to `skills/sassy-setup/assets/roster` (one per line, sorted) in the same commit; `tests/sassy-setup-roster.sh` and `publish.yml` fail when the roster differs from `ls skills/`.
-6. Update README.md (skill list) and CONCEPTS.md as [Docs upkeep](#docs-upkeep) says, then ship — see [Releasing](#releasing).
+5. Add its name to `skills/sassy-setup/assets/roster` (one per line, sorted) and a row to the routing block in `skills/sassy-setup/assets/agents-md.md` in the same commit; `tests/sassy-setup-roster.sh` and `publish.yml` fail when the roster differs from `ls skills/`, and the roster test also fails when a roster name has no row in the block.
+6. Update README.md (skill list) and `docs/concepts.md` as [Docs upkeep](#docs-upkeep) says, then ship — see [Releasing](#releasing).
 7. Reload your harness (`/reload` in pi, a new session in Claude Code).
 
 ## Editing or removing
 
 - Edit the files under `skills/`; the global links pick the change up with no reinstall.
-- To remove a skill, delete its directory under `skills/` and both of its global links, and remove its line from `skills/sassy-setup/assets/roster` in the same commit.
-- Adding, renaming, or removing a skill updates `skills/sassy-setup/assets/roster` in the same commit.
+- To remove a skill, delete its directory under `skills/` and both of its global links, and remove its line from `skills/sassy-setup/assets/roster` and its row from `skills/sassy-setup/assets/agents-md.md` in the same commit.
+- Adding, renaming, or removing a skill updates `skills/sassy-setup/assets/roster` and the block in `skills/sassy-setup/assets/agents-md.md` in the same commit.
 - Ship — see [Releasing](#releasing).
 
 ## Global symlinks (maintainer machine)
@@ -95,13 +99,14 @@ done
 
 ## Testing
 
-Five scripts, all offline and self-contained; skills are otherwise validated structurally.
+Six scripts, all offline and self-contained; skills are otherwise validated structurally.
 
 - **Roster and pin.** `bash tests/sassy-setup-roster.sh` checks that `skills/sassy-setup/assets/roster` equals `ls skills/` and runs `detect.sh --check` in project scope, user scope (three real Sassywares repos), and with the roster missing. It also builds its locks from `skills/sassy-setup/scripts/hash-skill.mjs` (never a private copy of the hash) and holds golden vectors for both lock eras: a change in the CLI's folder hash must break that test, not silently report every skill as drift.
 - **Identify.** `bash tests/sassy-overview-identify.sh` builds one throwaway fixture per manifest row in `sassy-overview`'s identify table (plus the lockfile, `packageManager`, `requirements.txt`, plain-pubspec, make-vs-just, assignment-line, `wired` walk-up and `.env` precedence cases) and asserts the exact `key<TAB>value<TAB>source` output, the documented exit codes (`0`, `3`, `2`), and that identify writes no file. Each fixture owns exactly one manifest, so deleting a row from the script's table fails the test instead of silently returning `unknown`.
 - **Worktree checkout.** `bash tests/worktree-create.sh` builds a throwaway repo with a real `origin` and proves the toolbox contract: `create` puts only the four `WT_*` lines on stdout with narration on stderr, a reused branch stays untracked, `list --env` hands back byte-identical identity and refuses an ambiguous match, `list` classifies `merged`/`unmerged`/`gone`, `remove` guards dirty and unpushed work and leaves the branch, a missing configured script degrades to the built-in with a named warning, legacy lifecycle keys fail `--check` by name, usage errors exit `2`, and a hand-written project pair runs create → stop → delete → dispose in order. A mutation check proves `--no-track` is load-bearing: delete it and the branch inherits its base.
 - **Worktree check.** `bash tests/worktree-check.sh` proves a stale worktree set is drift, not a note — the blind spot that let a v8 `.sassywares/worktree/` sit under v13 wrappers while every `--check` said the config matched the tree. A fixture with a lowered `# worktree-version:` header plus two retired files must report the `stale` verdict *and* name the differing files in the same run, which is the assertion that fails if the old exit-before-hashing short-circuit comes back; a set ahead of the shipped one is drift but never borrows the stale wording; an identical set reports the hash match and no drift; and end to end, `detect.sh --check` exits non-zero on a stale set and never prints `config matches the tree`. Stale fixtures are built by editing a copy's header down, never by rolling a project back.
 - **Consumer sync.** `bash tests/consumer-sync.sh` builds a throwaway source repo plus consumers with real `git init --bare` origins and proves the sync contract (the engine at `.agents/skills/sassy-skills-sync/scripts/sync`): a malformed registry line fails by name; a stale roster skill is replaced and a missing one added while a non-roster skill stays byte for byte; only our roster entries are repinned (hashes from `hash-skill.mjs`) and a foreign lock entry keeps its fields; the commit lands on the consumer's `origin/<branch>`; no checkout or scratch branch is left; a stale remote-tracking ref is fetched and the sync lands on the newer head; a push rejected once is retried and succeeds; a push rejected twice keeps one checkout and fails the run; a replay against an unchanged consumer commits nothing and reports `already current`; an unreachable consumer is skipped while another syncs; a dry run writes nothing; and a range that did not touch `skills/` touches no consumer.
+- **Agents block.** `bash tests/agents-md.sh` proves the routing block's contract against the shipped `skills/sassy-setup/assets/agents-md.md`: a project with no `AGENTS.md` gets the full template with no `{{…}}` left and the resolved anchor paths; a project that has one is byte-identical outside the appended block; a second run changes nothing; a stale `<!-- sassywares:skills vN -->` version is replaced between the markers only; and a hand-edited block is surfaced rather than clobbered. The roster test additionally asserts every name in `assets/roster` appears in the block.
 
 - **Frontmatter.** Every `skills/*/SKILL.md` starts with `---` frontmatter holding `name` and `description` (`argument-hint` optional). `publish.yml` enforces `name` and `description` and fails the publish without them, so check locally first.
 - **Config tooling.** After changing `sassy-setup` or the config schema, run `bash skills/sassy-setup/scripts/detect.sh --root . --check` (config and vendored pin versus reality) and `bash skills/sassy-setup/scripts/detect.sh --root .` (proposed config) and confirm the output matches `references/config.md`.
@@ -112,12 +117,12 @@ Five scripts, all offline and self-contained; skills are otherwise validated str
 
 Publishing is tag-driven. `publish.yml` validates every `skills/*/SKILL.md`, checks that the tag matches `package.json`, and publishes to npm. Never publish by hand. A release installs nothing on consumers' machines: `npx skills add` reads this repo directly.
 
-Releases go through `sassy-ship` (`commit.branch: current`): after the approved push, `hooks.push` `after_push` runs the `sassy-skills-release` project skill, which runs the vendored `bin/release`, then `sassy-skills-selfcheck`, which runs `detect.sh --check` and, on a `template:` note, `--sync --write`, committing and pushing only the config it changed (`detect.sh --sync` keeps every value the check accepts and only adds what the template has and the file lacks), then `sassy-skills-sync`, whose `scripts/sync` refreshes the projects listed in `.sassywares/consumers`. That script comes from [sassywares/sassy-release](https://github.com/sassywares/sassy-release); refresh the vendored copy by comparing its `# sassy-release vN` header with the repo's latest tag.
+Releases go through `sassy-ship` (`commit.branch: current`): after the approved push, `hooks.push` `after_push` runs the `sassy-skills-release` project skill, which runs the vendored `bin/release`, then `sassy-skills-selfcheck`, which runs `detect.sh --check` and, on a `template:` note, `--sync --write --no-agents`, committing and pushing only the config it changed (the flag keeps the sync to `.sassywares/config.yaml`, because this repo's `AGENTS.md` deliberately carries no routing block and its `agents-md:` note is expected; `detect.sh --sync` keeps every value the check accepts and only adds what the template has and the file lacks), then `sassy-skills-sync`, whose `scripts/sync` refreshes the projects listed in `.sassywares/consumers`. That script comes from [sassywares/sassy-release](https://github.com/sassywares/sassy-release); refresh the vendored copy by comparing its `# sassy-release vN` header with the repo's latest tag.
 
 - Patch bumps are automatic: when consumer-facing files changed since the highest `v*` tag on origin, the script bumps the patch version in `package.json`, commits `chore: release v<version>`, pushes `main`, and tags and pushes `v<version>`.
 - A version already above the highest tag (a hand-written minor or major bump, an interrupted run, the first release) is tagged as-is. Bump minor for a new skill or a new required config key: edit `package.json` by hand. A hand-written version must be >= the highest tag on origin, or the script stops.
 - A prerelease (`X.Y.Z-beta.1`) is tagged as-is and never auto-bumped: once tagged, later consumer-facing changes make the script stop until the next version is hand-set.
-- What counts as consumer-facing is every changed path not listed in `bin/release-ignore`: only `skills/`, `README.md`, `CONCEPTS.md`, `LICENSE`, and `package.json` count. The file replaces the script's defaults, so it repeats them (including `bin/release` and `bin/release-ignore`) and adds `.pi/` and `.gitignore`. `bin/` is not shipped: `package.json` `files` does not list it, and only those two files in it are ignored. `package.json` counts whole: it holds the version, the skill manifest, and the shipped file list. Publishing therefore needs a file change: with none, a hand-written version bump in `package.json` is the only way to release.
+- What counts as consumer-facing is every changed path not listed in `bin/release-ignore`: only `skills/`, `README.md`, `LICENSE`, and `package.json` count. The file replaces the script's defaults, so it repeats them (including `bin/release` and `bin/release-ignore`) and adds `.pi/` and `.gitignore`. `bin/` is not shipped: `package.json` `files` does not list it, and only those two files in it are ignored. `package.json` counts whole: it holds the version, the skill manifest, and the shipped file list. Publishing therefore needs a file change: with none, a hand-written version bump in `package.json` is the only way to release.
 - Releases only happen on `main`. A tag pushed from another branch would publish unmerged content to npm.
 - Tag only after the version bump is on `main`; the workflow fails when the tag and `package.json` disagree.
 - The first publish of a new package may need a manual `npm publish` bootstrap before the workflow can use trusted publishing.
@@ -140,7 +145,7 @@ Any change to user-visible behavior, install steps, commands or keys, configurat
 | Changed install, update, or removal steps | Installation (and Quick start if the first steps change) |
 | Release or maintenance flow | Repository maintenance |
 
-- Update `CONCEPTS.md` when a user-facing term is added or renamed.
+- Update `docs/concepts.md` when a user-facing term is added or renamed.
 - Update this file when a rule or an architecture fact changes.
 - **Version pins.** The README carries no literal version pins, and the release script never edits the README, so a pin would go stale on every release.
 
@@ -162,6 +167,6 @@ Any change to user-visible behavior, install steps, commands or keys, configurat
 
 ## Knowledge store
 
-- Vocabulary and naming: [`CONCEPTS.md`](CONCEPTS.md).
+- Vocabulary and naming: [`docs/concepts.md`](docs/concepts.md).
 - Consumer-facing guide: [`README.md`](README.md).
-- Durable learnings: `docs/solutions/`, created on the first write (`knowledge.read` also searches `CONCEPTS.md` and `README.md`).
+- Durable learnings: `docs/solutions/`, created on the first write (`knowledge.read` also searches `docs/concepts.md` and `README.md`).

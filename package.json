@@ -1,6 +1,6 @@
 {
   "name": "@sassywares/skills",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "Lean, explicit-invocation Agent Skills for shipping fast: plan, work, review, validate, ship.",
   "type": "module",
   "license": "MIT",
@@ -25,7 +25,6 @@
   "files": [
     "skills",
     "README.md",
-    "CONCEPTS.md",
     "LICENSE"
   ],
   "publishConfig": {

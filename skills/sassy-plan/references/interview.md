@@ -53,7 +53,7 @@ You are a thinking partner, not a form. Raise each lens as its gap appears, one 
 - **Specificity.** The user is "users". Ask for a specific person or narrow segment and what changes for them when this ships.
 - **Counterfactual.** Ask what people do today when this comes up, and what it costs them if nothing ships.
 - **Attachment.** The request names a solution shape, not the value it delivers. Ask for the smallest version that still delivers that value, and offer one.
-- **Contradiction.** Two answers conflict, or an answer conflicts with the code, a convention, or a prior learning. Quote both sides and ask which wins.
+- **Contradiction.** Two answers conflict, or an answer conflicts with the code, a convention, a prior learning, or a line of the project's strategy — a conflict is a quoted line, its section, and the three outs, per the `sassy-setup` skill's `references/anchors.md`; a `draft` strategy raises none. Quote both sides and ask which wins.
 - **Directive.** A bare "do it with X" that nobody examined gets exactly one challenge, backed by evidence: what X costs here and the strongest alternative. Whatever the user then chooses is settled — do not re-litigate it.
 - **Scope creep.** A "while we're at it" addition gets the same scrutiny as the core: does it need to ship with this, or is it a deferred item?
 - **Higher-upside option.** When an adjacent reframing would make the work clearly more valuable without much carrying cost, put it on the table as a challenger, not a default.
@@ -76,7 +76,7 @@ Before the read-back, walk this list against the settled tree. Every applicable 
 | Non-functional | Performance, security, privacy, accessibility, i18n — only where they bear on this work. |
 | Rollout | Flag or not, order of release, rollback, who is told. |
 | Verification | Done-when for the whole and per slice; what the user will check by hand. |
-| Non-goals | What this deliberately does not do, so the work cannot drift into it. |
+| Non-goals | What this deliberately does not do, so the work cannot drift into it. Pre-filled from an `active` strategy's **Boundaries** per the `sassy-setup` skill's `references/anchors.md`: offer each quoted line as a candidate non-goal and let the user confirm or cut it. A `draft` pre-fills nothing. |
 
 **Integration check.** Then combine what was decided and look for consequences no single answer showed: "invites expire in 7 days (D1) and revoking deletes the record (D4), so a revoked link and an expired link show the same error — intended?" One probe per real combined effect.
 

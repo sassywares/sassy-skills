@@ -38,6 +38,29 @@ lives under one directory:
 - Do **not** run the snapshot during setup. It clones and pushes; that is the
   user's call. Offer `--dry-run` and run it only if they ask.
 
+## The routing block
+
+A workspace has one config, so it has one set of `artifacts.*` paths and one routing
+block, and both belong to the root that holds `.sassywares/`. Render it from the
+shipped `assets/agents-md.md` exactly as `references/init.md` step 5 says — resolved
+paths, anchors named with the absent note, idempotent, a difference shown as a diff
+and asked about. Where it goes is the one place a workspace differs:
+
+- **The workspace root, always.** The root's `AGENTS.md` gets the block — the whole
+  template when there is none, the marked block appended when there is.
+- **A nested repo, only when that repo already keeps an `AGENTS.md`.** The agent
+  working inside a repo reads that repo's file, not the root's, so a repo that has
+  one gets the same block appended. **Never invent an `AGENTS.md` in a repo that
+  never kept one**: a file created only to hold a block is a second document the
+  project maintains and the next reader has to explain, and a repo with none was
+  never an agent's entry point here.
+- **The report names both lists** — the files written or appended, and the nested
+  repos skipped because they have no `AGENTS.md`. A skipped repo is not a gap.
+- **Nothing is committed.** The root is not a repo, so the root block rides the next
+  `snapshot` with the rest of the glue. A nested repo's `AGENTS.md` is that repo's
+  own file: setup leaves it uncommitted, says so in the report, and never sweeps it
+  into a sync.
+
 ## Script aliases (optional)
 
 The scripts are executable and tracked, so the whole contract is the path itself:

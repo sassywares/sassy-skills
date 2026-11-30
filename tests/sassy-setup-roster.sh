@@ -97,6 +97,30 @@ if diff <(ls "$REPO/skills" | sort) <(sort "$REPO/skills/sassy-setup/assets/rost
   pass "(f) roster equals ls skills/"
 else fail "(f) roster equals ls skills/" "$(diff <(ls "$REPO/skills" | sort) <(sort "$REPO/skills/sassy-setup/assets/roster"))"; fi
 
+# (f2) every roster name appears in the shipped AGENTS.md block. An agent that
+# reads AGENTS.md instead of loading a skill must see the whole suite, and a
+# name added to the roster without a row here would be invisible to it. The
+# haystack is the block between the markers only: the asset's HTML header also
+# names sassy-setup, so grepping the whole file would let a deleted row pass.
+# The boundary keeps sassy-commit from matching inside sassy-commit-push-pr.
+ASSET_MD="$REPO/skills/sassy-setup/assets/agents-md.md"
+block="$(awk '/^<!-- sassywares:skills v[0-9][0-9]* -->$/ { f = 1 }
+              f { print }
+              f && /^<!-- \/sassywares:skills v[0-9][0-9]* -->$/ { exit }' "$ASSET_MD")"
+if [[ -z "$block" ]]; then
+  fail "(f2) every roster name appears in agents-md.md" "no shipped block found in $ASSET_MD"
+else
+  missing_rows=""
+  while IFS= read -r name || [[ -n "$name" ]]; do
+    [[ -n "$name" ]] || continue
+    printf '%s\n' "$block" | grep -Eq "(^|[^a-z0-9-])${name}([^a-z0-9-]|$)" \
+      || missing_rows="${missing_rows}${missing_rows:+ }${name}"
+  done < "$REPO/skills/sassy-setup/assets/roster"
+  if [[ -z "$missing_rows" ]]; then
+    pass "(f2) every roster name appears in agents-md.md"
+  else fail "(f2) every roster name appears in agents-md.md" "missing: $missing_rows"; fi
+fi
+
 # (g) a lock v1 (skills CLI <= 1.7.x) still verifies against the older hash
 G="$TMP/g"; mkproject "$G" "$CFG_OK"
 # shellcheck disable=SC2046
@@ -379,5 +403,68 @@ if [[ "$rc" -eq 0 ]] \
   pass "(x) a check reports template drift as a note, exit 0"
 else fail "(x) a check reports template drift as a note, exit 0" "rc=$rc
 $out"; fi
+
+# (y) the concepts default is docs/concepts.md, in the proposal and in
+# knowledge.read; (z) a legacy root CONCEPTS.md is the glossary when the config
+# is silent, and naming it explicitly passes --check.
+CFG_BARE='git:
+  repo: origin
+  base_map:
+    "*": main
+commit:
+  branch: current'
+
+mkbare() { # mkbare <dir>
+  mkdir -p "$1/.sassywares"
+  git -C "$1" init -q 2>/dev/null
+  git -C "$1" remote add origin https://example.invalid/x.git 2>/dev/null
+}
+Y="$TMP/y"; mkbare "$Y"
+out="$(bash "$REPO/skills/sassy-setup/scripts/detect.sh" --root "$Y" 2>&1)"
+if printf '%s\n' "$out" | grep -q 'concepts: docs/concepts.md' \
+   && printf '%s\n' "$out" | grep -q 'read: \[docs/solutions, docs/concepts.md\]'; then
+  pass "(y) an empty project proposes docs/concepts.md"
+else fail "(y) an empty project proposes docs/concepts.md" "$out"; fi
+
+Z="$TMP/z"; mkbare "$Z"; printf '# Concepts\n' > "$Z/CONCEPTS.md"
+out="$(bash "$REPO/skills/sassy-setup/scripts/detect.sh" --root "$Z" 2>&1)"
+printf '%s\nartifacts:\n  concepts: CONCEPTS.md\n' "$CFG_BARE" > "$Z/.sassywares/config.yaml"
+out2="$(bash "$REPO/skills/sassy-setup/scripts/detect.sh" --root "$Z" --check 2>&1)"; rc=$?
+if printf '%s\n' "$out" | grep -q 'concepts: CONCEPTS.md' \
+   && ! printf '%s\n' "$out" | grep -q 'concepts: docs/concepts.md' \
+   && [[ "$rc" -eq 0 ]] && ! printf '%s' "$out2" | grep -q 'drift:'; then
+  pass "(z) a legacy root CONCEPTS.md is the glossary, and the config naming it passes"
+else fail "(z) a legacy root CONCEPTS.md is the glossary, and the config naming it passes" "rc=$rc
+$out
+---
+$out2"; fi
+
+# (aa) a fresh run proposes artifacts.strategy at docs/strategy.md; (ab) --check
+# accepts the default even though the file does not exist yet, and fails an
+# absolute or escaping path the same way it fails any other artifact.
+AA="$TMP/aa"; mkbare "$AA"
+out="$(bash "$REPO/skills/sassy-setup/scripts/detect.sh" --root "$AA" 2>&1)"
+if printf '%s\n' "$out" | grep -q 'strategy: docs/strategy.md'; then
+  pass "(aa) an empty project proposes docs/strategy.md"
+else fail "(aa) an empty project proposes docs/strategy.md" "$out"; fi
+
+AB="$TMP/ab"; mkbare "$AB"
+printf '%s\nartifacts:\n  strategy: docs/strategy.md\n' "$CFG_BARE" > "$AB/.sassywares/config.yaml"
+out="$(bash "$REPO/skills/sassy-setup/scripts/detect.sh" --root "$AB" --check 2>&1)"; rc=$?
+if [[ "$rc" -eq 0 ]] && ! printf '%s' "$out" | grep -q 'drift:' \
+   && printf '%s' "$out" | grep -q 'artifacts.strategy: docs/strategy.md (created on first write)'; then
+  pass "(ab) docs/strategy.md passes, and the missing file is not drift"
+else fail "(ab) docs/strategy.md passes, and the missing file is not drift" "rc=$rc
+$out"; fi
+
+for bad_path in '../strategy.md' '/tmp/strategy.md'; do
+  printf '%s\nartifacts:\n  strategy: %s\n' "$CFG_BARE" "$bad_path" > "$AB/.sassywares/config.yaml"
+  out="$(bash "$REPO/skills/sassy-setup/scripts/detect.sh" --root "$AB" --check 2>&1)"; rc=$?
+  if [[ "$rc" -ne 0 ]] && printf '%s' "$out" | grep -q 'drift:' \
+     && ! printf '%s' "$out" | grep -q 'config matches the tree'; then
+    pass "(ab) artifacts.strategy '$bad_path' is drift"
+  else fail "(ab) artifacts.strategy '$bad_path' is drift" "rc=$rc
+$out"; fi
+done
 
 (( fails == 0 )) && echo "all passed" || { echo "$fails failed"; exit 1; }

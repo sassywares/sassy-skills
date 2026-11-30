@@ -41,7 +41,7 @@ If several problems were solved, run once per learning. Never batch them into on
 1. **Identify the learning.** Extract the problem and the verified solution from the conversation. Ground every behavior claim against the code (read the defining line) or soften/attribute it. Redact secrets.
 2. **Classify.** Bug track (a defect fixed) or knowledge track (a durable insight or pattern). Pick a `category` and a descriptive `slug`. If the exact path exists and covers the same problem, update it (refresh `updated:`); otherwise create it.
 3. **Write the doc.** Read `references/templates.md` now and use the matching template.
-4. **Concepts.** If the learning surfaced a term a new engineer would need defined, read `references/concepts.md` now and follow its rules to add or refine it in the configured concepts file. Create the file if absent. Skip cleanly when nothing qualifies.
+4. **Concepts.** If the learning surfaced a term a new engineer would need defined, read `references/concepts.md` now and follow its rules to add or refine it in the configured concepts file. Default `docs/concepts.md`; if the config is silent and a root `CONCEPTS.md` exists, that root file is the glossary. Create the file if absent. Skip cleanly when nothing qualifies.
 5. **AGENTS.md pointer.** If a project instruction file exists (`AGENTS.md` or `CLAUDE.md`) and does not already mention the configured solutions path or concepts file, add one short line pointing at them. Edit only; never create the file. With `mode:auto`, do it silently; with `mode:manual` (default), ask.
 6. **Report.** Path, create vs update, concepts touched, and whether an AGENTS.md pointer was added.
 

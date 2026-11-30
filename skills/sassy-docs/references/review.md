@@ -6,7 +6,7 @@ Read this before auditing anything. It runs on a scope the caller named — a br
 
 The documents to check are the project's declared ones plus everything the change invalidated:
 
-- `artifacts.plans`, `artifacts.solutions`, `artifacts.handbooks`, `artifacts.concepts`, from the config.
+- `artifacts.plans`, `artifacts.solutions`, `artifacts.handbooks`, `artifacts.concepts`, from the config, plus `artifacts.strategy` — reported on, never edited (see the strategy row below).
 - `README.md` and `AGENTS.md` at the repo root, when they describe behavior rather than intent.
 - The plan, goal, or handbook that drove the work, when the caller named one or a scope points at it.
 
@@ -29,8 +29,11 @@ One question per claim: **is this still true, and does it still describe everyth
 | Examples | A worked example that would now fail if a reader ran it |
 | Skill and capability tables | A skill added, renamed, or removed and a table that still lists the old set |
 | Workflow narrative | Prose describing the old order of steps, or a diagram that contradicts the body |
+| Strategy anchor | A `draft` strategy, one whose `updated` is far behind the work, or a Track with no commits behind it — report-only |
 
 A document silent about a user-visible change fails this audit exactly like a wrong sentence does. Silence is the commoner bug and the harder one to see, because nothing looks broken.
+
+**The strategy row is report-only.** `artifacts.strategy` is authored and revised only by `sassy-strategy`, so this mode never edits it and never raises a finding from its content. Report by name, with `/sassy-strategy` as the fix: a `draft` (unsettled, not enforced), an `updated` far behind the work the scope covers, or a Track with no commits behind it. A missing file is not a finding — a project without a strategy has not broken anything. The rules are the `sassy-setup` skill's `references/anchors.md`.
 
 ## 4. Fix or name
 
@@ -47,7 +50,7 @@ Return a table and one line, and nothing else:
 | Document | Claim | Stale | Outcome |
 |---|---|---|---|
 | README.md:141 | a config key described against its old owner | yes | fixed |
-| CONCEPTS.md | Goal statuses omit `draft` | yes | fixed |
+| docs/concepts.md | Goal statuses omit `draft` | yes | fixed |
 | docs/handbooks/sync-handbook.md:22 | cites a removed helper | yes | reported — owned by another repo |
 ```
 

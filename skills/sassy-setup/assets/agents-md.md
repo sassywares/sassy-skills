@@ -1,0 +1,71 @@
+<!--
+agents-md.md — the routing block sassy-setup writes into a project's AGENTS.md.
+
+One file, two uses:
+  * a project with no AGENTS.md gets this block as the whole file;
+  * a project that already has one gets the block appended, and every later run
+    replaces only the lines between the markers.
+The version lives in the markers, so a later shipped version can find and
+replace an older block. `detect.sh --check` reports a missing or stale block as
+a note (never drift); `detect.sh --sync --write` creates, appends, or replaces
+it and leaves every byte outside the markers alone.
+`{{artifacts.*}}` placeholders are rendered by detect.sh from the resolved
+config, so nothing in the block may hardcode a configured path.
+-->
+<!-- sassywares:skills v1 -->
+# Sassy Skills — how this project works
+
+This project is wired for the Sassy Skills suite. Load a skill when a request
+matches its trigger below; each one is invoked as `/sassy-<name>`. The suite's
+settings live in `.sassywares/config.yaml` — every path named here is resolved
+from it.
+
+## Anchors
+
+The documents that say what this project is. Read them before deciding what to
+build, not while writing the build:
+
+- **Strategy** — `{{artifacts.strategy}}`: what the product is for, who it is
+  for, and what it refuses. Written and revised by `/sassy-strategy`; it may not
+  exist yet, and that absence is not a blocker.
+- **Glossary** — `{{artifacts.concepts}}`: the shared vocabulary, maintained by
+  `/sassy-compound`.
+- **Plans** — `{{artifacts.plans}}`: one file per planned piece of work.
+- **Learnings** — `{{artifacts.solutions}}`: durable notes from solved problems.
+- **Handbooks** — `{{artifacts.handbooks}}`: team-facing references written by
+  `/sassy-docs`.
+
+## Skills
+
+| Skill | What it does | When it runs |
+| --- | --- | --- |
+| `sassy-plan` | Grills the request into a phased plan, writing the plan file as it goes. | Asked to brainstorm, scope, or plan. |
+| `sassy-work`, `sassy-lfg` | Execute one plan phase, or a whole plan phase by phase. | A settled plan or brief is ready to build. |
+| `sassy-goal` | Splits work too large for one plan into slices that plan, ship, and check on their own. | A migration, epic, milestone, or multi-PR effort. |
+| `sassy-cycle`, `sassy-scout` | The quality loop for one unit of work; the grounding brief other agents read. | Called by plan, fix, and review runs; before work needs verified project evidence. |
+| `sassy-debug` | Diagnoses to root cause, gets the fix approved, then fixes and ships it. | A bug, failing test, or unexplained failure. |
+| `sassy-review`, `sassy-simplify`, `sassy-validate` | Review a diff, find behavior-preserving simplifications, check work against a plan's intent. | Asked to review, tidy, or verify; or after a feature lands. |
+| `sassy-ship`, `sassy-commit`, `sassy-commit-push-pr` | Close out approved work: learnings, docs, commit, push, PR. | Work is approved and ready to land. |
+| `sassy-babysit` | Watches an open PR until it looks merge-ready. | A PR needs watching over time, not a one-shot fix. |
+| `sassy-docs` | Keeps README, glossary, plans, and handbooks true; writes team handbooks. | A feature lands, docs may be stale, or a handover is due. |
+| `sassy-compound` | Writes a durable learning and maintains the glossary. | A bug is fixed or a fresh finding is worth keeping. |
+| `sassy-strategy` | Writes and revises `{{artifacts.strategy}}`; gives a read-only fit verdict on work. | Direction is set or changed, or a plan needs a fit check. |
+| `sassy-setup` | Detects topology and wires the project: config, skills, tooling. | A new project, or setup may be out of date. |
+| `sassy-overview` | Reads the project's stack, install, run, test, and env facts, with a source for each. | Facts are needed before acting — never guessed. |
+| `sassy-skill` | Creates, retunes, or restructures an Agent Skill. | Asked to create or fix a skill. |
+| `sassy-worktree` | Runs a second line of work in its own checkout with its own namespace. | More than one agent or branch is active. |
+| `sassy-dogfood` | Uses the product the way a user does and writes a verdict. | A change must be proven at runtime, or QA needs setting up. |
+| `sassy-handoff` | Writes or reads a self-contained handoff between sessions. | Asked to hand off or pick up a handoff. |
+
+## Gates and controls
+
+- Reads are free; writes, commits, pushes, and PRs have their own gates.
+  `sassy-ship` stops for approval before it writes anything unless given
+  `mode:auto`; the commit and PR skills act when you invoke them.
+- Configuration is permission, not automation: a switch such as
+  `worktrees.enabled` lets a run offer a checkout, never take one unasked.
+- `commit.branch`, `git.base_map`, and `hooks` in `.sassywares/config.yaml`
+  decide where work lands and what runs around it. Read them before branching.
+- This block is the only part of this file the suite maintains. Every other
+  line is the project's and is never rewritten.
+<!-- /sassywares:skills v1 -->

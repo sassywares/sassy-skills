@@ -8,14 +8,15 @@ artifacts:
   plans: docs/plans               # sassy-plan writes plans here
   solutions: docs/solutions       # sassy-compound writes learnings here
   handbooks: docs/handbooks       # sassy-docs writes handbooks here
-  concepts: CONCEPTS.md           # the glossary sassy-compound maintains (a file)
+  concepts: docs/concepts.md      # the glossary sassy-compound maintains (a file)
+  strategy: docs/strategy.md      # the direction sassy-strategy writes (a file)
 
 # --- Knowledge ------------------------------------------------------------
 # read: folders and files searched for prior learnings before planning or
 #       debugging. Any paths; one that does not exist is skipped, not fatal.
 # write: true | false — false means this project takes no learnings.
 knowledge:
-  read: [docs/solutions, CONCEPTS.md, README.md]
+  read: [docs/solutions, docs/concepts.md, README.md]
   write: true                     # true | false
 
 # --- Git ------------------------------------------------------------------
