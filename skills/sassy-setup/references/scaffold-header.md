@@ -1,3 +1,9 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-setup
+---
+
 # The scaffold header
 
 One header, one owner. Every project-owned file the suite plants **outside**

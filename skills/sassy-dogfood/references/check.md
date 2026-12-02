@@ -1,3 +1,9 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-dogfood
+---
+
 # Mode: check — lint the setup, print the last verdict, change nothing
 
 Read the shared sections in `SKILL.md` first. This file is the check path only, and it is four lines long for a reason.

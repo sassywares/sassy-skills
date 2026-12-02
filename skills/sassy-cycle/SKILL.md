@@ -1,11 +1,14 @@
 ---
+suite: sassy-skills
+artifact: skill
+generated_by: sassy-cycle
 name: sassy-cycle
 description: >-
   Run one unit of work through a tiered quality loop using subagents: implement,
   then simplify + review + validate for logic changes, review for surface
   changes, or nothing for mechanical ones, fix once, and return. No verify pass.
   Also reworks existing work from a list of findings (failed QA rows, a
-  standalone review's picks, PR threads, goal gaps). Used by sassy-work, sassy-lfg,
+  standalone review's picks, PR threads, goal gaps). Used by sassy-work,
   sassy-review, sassy-simplify, sassy-validate, sassy-babysit, and sassy-goal.
   Never commits. Built for
   context and token efficiency — the orchestrator only writes briefs and reads

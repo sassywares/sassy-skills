@@ -1,3 +1,9 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-skill
+---
+
 # Mode: create — write a new skill
 
 Read the skill's shared sections first (locations, Agent Skills rules, shape rule, checklist). This file is the write side only.

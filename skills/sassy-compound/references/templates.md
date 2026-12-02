@@ -1,3 +1,9 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-compound
+---
+
 # Learning document templates
 
 Read this before writing a learning doc.

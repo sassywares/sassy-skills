@@ -12,7 +12,7 @@ it and leaves every byte outside the markers alone.
 `{{artifacts.*}}` placeholders are rendered by detect.sh from the resolved
 config, so nothing in the block may hardcode a configured path.
 -->
-<!-- sassywares:skills v1 -->
+<!-- sassywares:skills v2 -->
 # Sassy Skills — how this project works
 
 This project is wired for the Sassy Skills suite. Load a skill when a request
@@ -40,7 +40,7 @@ build, not while writing the build:
 | Skill | What it does | When it runs |
 | --- | --- | --- |
 | `sassy-plan` | Grills the request into a phased plan, writing the plan file as it goes. | Asked to brainstorm, scope, or plan. |
-| `sassy-work`, `sassy-lfg` | Execute one plan phase, or a whole plan phase by phase. | A settled plan or brief is ready to build. |
+| `sassy-work` | Runs a plan: every phase, then the close-out — or one phase at a time with `mode:phase`. | A settled plan or brief is ready to build. |
 | `sassy-goal` | Splits work too large for one plan into slices that plan, ship, and check on their own. | A migration, epic, milestone, or multi-PR effort. |
 | `sassy-cycle`, `sassy-scout` | The quality loop for one unit of work; the grounding brief other agents read. | Called by plan, fix, and review runs; before work needs verified project evidence. |
 | `sassy-debug` | Diagnoses to root cause, gets the fix approved, then fixes and ships it. | A bug, failing test, or unexplained failure. |
@@ -68,4 +68,4 @@ build, not while writing the build:
   decide where work lands and what runs around it. Read them before branching.
 - This block is the only part of this file the suite maintains. Every other
   line is the project's and is never rewritten.
-<!-- /sassywares:skills v1 -->
+<!-- /sassywares:skills v2 -->

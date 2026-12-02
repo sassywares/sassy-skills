@@ -1,4 +1,7 @@
 ---
+suite: sassy-skills
+artifact: skill
+generated_by: sassy-review
 name: sassy-review
 description: >-
   Review a diff, branch, PR, or files for bugs, regressions, security,

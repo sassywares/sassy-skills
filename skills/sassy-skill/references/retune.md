@@ -1,3 +1,9 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-skill
+---
+
 # Mode: retune — the smallest fix for one named failure
 
 Read the skill's shared sections first (locations, Agent Skills rules, shape rule, checklist). This file is the failure map.

@@ -1,3 +1,9 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-worktree
+---
+
 # Mode: remove — delete a checkout, keep its work reachable
 
 Read the shared sections in `SKILL.md` first. This file is the remove path only.

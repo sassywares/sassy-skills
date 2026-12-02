@@ -1,3 +1,9 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-worktree
+---
+
 # Mode: create — add a checkout for a branch
 
 Read the shared sections in `SKILL.md` first. This file is the create path only.

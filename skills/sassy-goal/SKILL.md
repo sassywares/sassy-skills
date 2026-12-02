@@ -1,24 +1,27 @@
 ---
+suite: sassy-skills
+artifact: skill
+generated_by: sassy-goal
 name: sassy-goal
 description: >-
   Run a large project or major feature that one plan cannot hold — a migration,
   an epic, a milestone, a whole-app rewrite — as a goal split into slices, each
   of which plans, ships, and is checked on its own. mode:write (default)
-  grills and writes or revises the goal; mode:next plans the next slice via
-  sassy-plan; mode:check validates a shipped slice and records carry-forward;
+  grills and writes the goal; mode:revise records one turn of feedback as a
+  revision; mode:next plans the next slice via sassy-plan; mode:check validates a shipped slice and records carry-forward;
   mode:close verifies the whole goal before the last PR merges. Use when work
   is too big for one plan, spans several PRs, or the user says goal, epic,
   milestone, or migration.
-argument-hint: "<idea | goal path> [mode:write|next|check|close] [slice:<ID>]"
+argument-hint: "<idea | goal path> [mode:write|revise|next|check|close] [slice:<ID>]"
 ---
 
 # Sassy Goal
 
-**Outcome:** a goal folder whose `goal.md` holds the intent, the cross-slice decisions, and a slice table — then, one slice at a time, a slice plan written when that slice starts, shipped through the usual `sassy-work` / `sassy-lfg` → `sassy-ship` path, checked against its plan, and carried forward; finally the whole goal verified and marked `done`.
+**Outcome:** a goal folder whose `goal.md` holds the intent, the cross-slice decisions, and a slice table — then, one slice at a time, a slice plan written when that slice starts, shipped through the usual `sassy-work` → `sassy-ship` path, checked against its plan, and carried forward; finally the whole goal verified and marked `done`.
 
-**One slice ships at a time, and every slice ships something complete.** A slice is its own plan → work or lfg → ship. It never leaves a half-built layer behind for a later slice to finish.
+**One slice ships at a time, and every slice ships something complete.** A slice is its own plan → work → ship. It never leaves a half-built layer behind for a later slice to finish.
 
-**The user drives every step.** Each mode ends by printing the next command; nothing chains on its own. This skill never implements: code changes belong to `sassy-work`, `sassy-lfg`, and `sassy-cycle`.
+**The user drives every step.** Each mode ends by printing the next command; nothing chains on its own. This skill never implements: code changes belong to `sassy-work`, and `sassy-cycle`.
 
 **Config.** Resolve `.sassywares/config.yaml` (nearest, walking up) per the `sassy-setup` skill's `references/config.md`. Precedence: explicit token > session instruction > config > skill default. Goals live under `artifacts.plans`; `git.repo` and `commit.branch` decide how check and close persist. `hooks.goal.<slug>` decides the project steps `mode:next` and `mode:close` fire.
 
@@ -36,17 +39,20 @@ Slice statuses run `Pending` > `Planned` > `Shipped` > `Done`, plus `Blocked`. `
 
 | Mode | Load | Runs | It ends with |
 |---|---|---|---|
-| `write` (default) | `references/write.md` | anytime | a new or revised `goal.md`, and the `mode:next` command |
-| `next` | `references/next.md` | previous slice merged; on the base once `before_slice` has run | the `before_slice` hooks run, the slice's plan written, the slice `Planned`, and the work / lfg commands |
+| `write` (default) | `references/write.md` | an idea, or an existing goal's first grill | a new `goal.md`, and the `mode:next` command |
+| `revise` | `references/revise.md` | one turn of feedback on an `active` or `done` goal, between slices | the revision, `goal.md` amended, and the next command |
+| `next` | `references/next.md` | previous slice merged; on the base once `before_slice` has run | the `before_slice` hooks run, the slice's plan written, the slice `Planned`, and the work commands |
 | `check` | `references/check.md` | on the slice branch after ship, before merge | the slice `Done`, carry-forward appended, pushed with the slice |
 | `close` | `references/close.md` | on the last slice's branch after its check, before merge | `status: done` (or `active` with a slice to add), pushed with the last slice, then the `after_close` hooks run |
 
-Resolve the mode: an explicit `mode:` token wins. With none, it is `write` — an idea creates a goal, a path to an existing goal folder or `goal.md` revises it. Read the one reference for that mode **and only that one**.
+Resolve the mode: an explicit `mode:` token wins. With none, it is `write` — an idea creates a goal, and a path to a settled goal folder means `mode:revise`. Read the one reference for that mode **and only that one**.
+
+**A settled goal is amended, never re-grilled.** `write` creates and `revise` amends: once a goal is `active`, feedback goes through `mode:revise`, which records it as a revision instead of rewriting the document the slices were planned from. `write` on an `active` goal asks once which the user wants and takes the answer.
 
 **Every mode reads the goal's `status` before it does anything else.** `write` owns `draft` and is the only mode that may open one. `next`, `check`, and `close` refuse a `draft` goal and send the user back to `mode:write` — `next` before the `before_slice` hooks and the base check, so a half-written goal can never fire a project's hook, and never gets a slice planned against it.
 
 ```text
-write → next → work/lfg → ship → check → next → … → ship → check → close
+write → next → work → ship → check → next → … → ship → check → close
 ```
 
 ## Persisting
@@ -74,7 +80,7 @@ write → next → work/lfg → ship → check → next → … → ship → che
 
 | Rule | Requirement |
 |------|-------------|
-| Writing never implements | `mode:write` and `mode:next` produce documents only. Fixes in check and close go through `sassy-cycle`. |
+| Writing never implements | `mode:write`, `mode:revise`, and `mode:next` produce documents only. Fixes in check and close go through `sassy-cycle`. |
 | Complete slices | Push back on any slice that does not ship a working outcome on its own; re-cut it before the goal is written. |
 | One slice in flight | Never plan a slice while another is `Planned` or `Shipped`. No parallel slices. |
 | Draft is never sliceable | `next`, `check`, and `close` read `status` first and refuse a `draft` goal, sending the user back to `mode:write`. Only `write` opens a draft, and only a confirmed read-back flips it to `active`. |

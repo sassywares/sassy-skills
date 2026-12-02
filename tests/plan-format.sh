@@ -1,0 +1,241 @@
+#!/usr/bin/env bash
+# Proves the plan/revision contract: a plan is a directory with an append-only
+# revision log, the log is contiguous and sealed once, and a line is only
+# replaced by a revision that names what it replaced. Runs over this repo's real
+# plans and over fixtures that break exactly one rule each, so a rule that stops
+# being checked fails the test instead of passing quietly.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+FAILS=0
+
+expect() { # description, expected, actual
+  if [[ "$2" == "$3" ]]; then printf 'ok   %s\n' "$1"
+  else printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"; FAILS=$((FAILS+1)); fi
+}
+expect_contains() { # description, needle, haystack
+  if [[ "$3" == *"$2"* ]]; then printf 'ok   %s\n' "$1"
+  else printf 'FAIL %s\n  expected to contain: %s\n  actual: %s\n' "$1" "$2" "$3"; FAILS=$((FAILS+1)); fi
+}
+expect_empty() { # description, haystack
+  if [[ -z "$2" ]]; then printf 'ok   %s\n' "$1"
+  else printf 'FAIL %s\n  expected nothing, got:\n%s\n' "$1" "$2"; FAILS=$((FAILS+1)); fi
+}
+
+# --- the checker -----------------------------------------------------------
+# Prints one line per violation. Empty output means the tree satisfies the
+# contract. Deliberately textual: the artifacts are the contract, not code.
+check_tree() {
+  local root="$1" dir name revs nums plan out=""
+  [[ -d "$root/docs/plans" ]] || { echo "no docs/plans"; return; }
+
+  for dir in "$root"/docs/plans/*/; do
+    [[ -d "$dir" ]] || continue
+    name="$(basename "$dir")"
+    plan="$dir/plan.md"
+    [[ -f "$plan" ]] || continue   # a goal folder is not a plan
+
+    # 1. a plan directory carries its log, always — even when empty
+    [[ -d "$dir/revisions" ]] || out+="$name: plan.md has no revisions/ directory"$'\n'
+
+    # 2. no integer format key (provenance is per-skill, never a schema number)
+    awk '/^---$/{n++;next} n==1 && /^format:[[:space:]]*[0-9]+$/{print}' "$plan" \
+      | grep -q . && out+="$name: plan.md declares a format integer"$'\n'
+
+    # 3. revisions are contiguous from R01, no gaps, no reuse
+    if [[ -d "$dir/revisions" ]]; then
+      nums="$(find "$dir/revisions" -maxdepth 1 -type f -name 'R[0-9][0-9]-*.md' \
+              | sed -E 's#.*/R([0-9]{2})-.*#\1#' | sort)"
+      local dupes expect_n=1 n
+      dupes="$(printf '%s\n' "$nums" | sort | uniq -d)"
+      [[ -n "$dupes" ]] && out+="$name: revision numbers reused: $(echo $dupes)"$'\n'
+      for n in $nums; do
+        [[ "$n" == "$(printf '%02d' "$expect_n")" ]] \
+          || out+="$name: revision numbers are not contiguous at R$n"$'\n'
+        expect_n=$((expect_n+1))
+      done
+
+      local f r status commit sup
+      for f in "$dir"/revisions/R[0-9][0-9]-*.md; do
+        [[ -f "$f" ]] || continue
+        r="$(sed -nE 's/^r:[[:space:]]*([0-9]+).*/\1/p' "$f" | head -n1)"
+        status="$(sed -nE 's/^status:[[:space:]]*([a-z]+).*/\1/p' "$f" | head -n1)"
+        commit="$(sed -nE 's/^commit:[[:space:]]*(.*)$/\1/p' "$f" | head -n1)"
+        sup="$(sed -nE 's/^supersedes:[[:space:]]*\[(.*)\].*/\1/p' "$f" | head -n1)"
+
+        [[ -n "$r" ]] || out+="$(basename "$f"): no r: key"$'\n'
+        [[ "$r" == "$(basename "$f" | sed -E 's/^R([0-9]{2})-.*/\1/' | sed 's/^0//')" ]] \
+          || out+="$(basename "$f"): r: $r does not match its file name"$'\n'
+        case "$status" in
+          open)    [[ "$commit" == "null" || -z "$commit" ]] || out+="$(basename "$f"): open but has commit $commit"$'\n' ;;
+          applied|dropped) [[ "$commit" == "null" || -z "$commit" ]] && out+="$(basename "$f"): $status but no commit"$'\n' ;;
+          *) out+="$(basename "$f"): status '$status' is not open/applied/dropped"$'\n' ;;
+        esac
+        # every superseded item must exist, in some revision in this log
+        local item
+        for item in $(echo "$sup" | tr ',' ' '); do
+          [[ -z "$item" ]] && continue
+          grep -qrF -- "**$item" "$dir/revisions" \
+            || out+="$(basename "$f"): supersedes $item, which no revision defines"$'\n'
+        done
+      done
+    fi
+
+    # 4. the index in plan.md matches the folder, one row per revision
+    if grep -q '^## Revisions' "$plan"; then
+      local rows
+      rows="$(awk '/^## Revisions/{f=1;next} f && /^\| R[0-9]/{print $2}' "$plan" | sort)"
+      local have
+      have="$(find "$dir/revisions" -maxdepth 1 -type f -name 'R[0-9][0-9]-*.md' 2>/dev/null \
+              | sed -E 's#.*/R([0-9]{2})-.*#R\1#' | sort)"
+      [[ "$rows" == "$have" ]] || out+="$name: ## Revisions index does not match revisions/ (index: $(echo $rows | tr '\n' ' ')| files: $(echo $have | tr '\n' ' '))"$'\n'
+    elif [[ -d "$dir/revisions" && -n "$(ls -A "$dir/revisions" 2>/dev/null)" ]]; then
+      out+="$name: has revisions but no ## Revisions index"$'\n'
+    fi
+
+    # 5. a withdrawal names a revision that exists
+    local w
+    for w in $(grep -oE 'Withdrawn — R[0-9]{2}' "$plan" | sed -E 's/.*R([0-9]{2})/\1/' | sort -u); do
+      ls "$dir"/revisions/R"$w"-*.md >/dev/null 2>&1 \
+        || out+="$name: Withdrawn names R$w, which has no file"$'\n'
+    done
+  done
+  printf '%s' "$out"
+}
+
+# --- (a) this repo satisfies it -------------------------------------------
+expect_empty "(a) this repo's plans and revisions satisfy the contract" "$(check_tree "$ROOT")"
+
+# --- (b) a v1 flat plan is a legal resident, never a violation -------------
+B="$TMP/legacy"; mkdir -p "$B/docs/plans"
+cat > "$B/docs/plans/feat-legacy.md" <<'EOF'
+---
+type: feat
+status: active
+created: 2025-01-01
+updated: 2025-01-02
+---
+
+## Phase tracking
+
+| Phase | Status |
+|---|---|
+| P1 | Done |
+EOF
+expect_empty "(b) a flat v1 plan is not a violation" "$(check_tree "$B")"
+
+# --- (c) a directory plan with a sealed log passes ------------------------
+C="$TMP/good"; mkdir -p "$C/docs/plans/feat-good/revisions"
+cat > "$C/docs/plans/feat-good/plan.md" <<'EOF'
+---
+type: feat
+status: active
+created: 2025-01-01
+updated: 2025-01-03
+---
+
+### P1 — the thing
+
+**Status:** Done
+**Done when:** it works.
+
+## Revisions
+
+| R | Date | Class | Target | Summary | Status |
+|---|------|-------|--------|---------|--------|
+| R01 | 2025-01-02 | amend | P1 | names the label | applied |
+| R02 | 2025-01-03 | scope | P2 | drops the export | applied |
+EOF
+cat > "$C/docs/plans/feat-good/revisions/R01-label.md" <<'EOF'
+---
+artifact: revision
+r: 1
+date: 2025-01-02
+status: applied
+supersedes: []
+phases: [P1]
+commit: 3a4e9f3
+---
+
+## Items
+
+- **R01.1 — amend · P1.** The label names the workspace.
+EOF
+cat > "$C/docs/plans/feat-good/revisions/R02-drop.md" <<'EOF'
+---
+artifact: revision
+r: 2
+date: 2025-01-03
+status: applied
+supersedes: [R01.1]
+phases: [P2]
+commit: 3a4e9f4
+---
+
+## Items
+
+- **R02.1 — scope · P2.** Withdrawn — R02. The export goes.
+EOF
+expect_empty "(c) a directory plan with a sealed log passes" "$(check_tree "$C")"
+
+# --- (d) a gap in the numbering is caught ---------------------------------
+D="$TMP/gap"; cp -R "$C" "$D"
+mv "$D/docs/plans/feat-good/revisions/R02-drop.md" "$D/docs/plans/feat-good/revisions/R03-drop.md"
+out="$(check_tree "$D")"
+expect_contains "(d) a numbering gap is a violation" "not contiguous at R03" "$out"
+
+# --- (e) an open revision carrying a commit is caught ---------------------
+E="$TMP/opencommit"; cp -R "$C" "$E"
+sed -i '' 's/^status: applied$/status: open/' "$E/docs/plans/feat-good/revisions/R01-label.md"
+out="$(check_tree "$E")"
+expect_contains "(e) an open revision with a commit is a violation" "open but has commit" "$out"
+
+# --- (f) an index that disagrees with the folder is caught ---------------
+F="$TMP/index"; cp -R "$C" "$F"
+sed -i '' '/^| R02 /d' "$F/docs/plans/feat-good/plan.md"
+out="$(check_tree "$F")"
+expect_contains "(f) a stale index is a violation" "index does not match revisions/" "$out"
+
+# --- (g) a supersedes that names nothing is caught -----------------------
+G="$TMP/supersedes"; cp -R "$C" "$G"
+sed -i '' 's/^supersedes: \[R01.1\]$/supersedes: [R01.9]/' "$G/docs/plans/feat-good/revisions/R02-drop.md"
+out="$(check_tree "$G")"
+expect_contains "(g) a dangling supersedes is a violation" "no revision defines" "$out"
+
+# --- (h) a plan directory without revisions/ is caught -------------------
+H="$TMP/norevs"; mkdir -p "$H/docs/plans/feat-bare"
+cp "$C/docs/plans/feat-good/plan.md" "$H/docs/plans/feat-bare/plan.md"
+out="$(check_tree "$H")"
+expect_contains "(h) a plan directory without revisions/ is caught" "no revisions/ directory" "$out"
+
+# --- (i) a Withdrawn naming no revision is caught ------------------------
+I="$TMP/withdrawn"; cp -R "$C" "$I"
+sed -i '' 's/^\*\*Status:\*\* Done/**Status:** Withdrawn — R07/' "$I/docs/plans/feat-good/plan.md"
+out="$(check_tree "$I")"
+expect_contains "(i) a withdrawal with no revision is caught" "Withdrawn names R07" "$out"
+
+# --- (j) the format integer is never a plan key --------------------------
+J="$TMP/format"; cp -R "$C" "$J"
+sed -i '' 's/^type: feat$/type: feat\nformat: 2/' "$J/docs/plans/feat-good/plan.md"
+out="$(check_tree "$J")"
+expect_contains "(j) a format integer is a violation" "declares a format integer" "$out"
+
+# --- (k) the real plans still resolve to both shapes --------------------
+# v2: a directory resolves to <dir>/plan.md, and the file exists.
+for d in "$ROOT"/docs/plans/*/; do
+  [[ -d "$d" ]] || continue
+  [[ -f "$d/plan.md" ]] && { printf 'ok   (k) %s resolves to plan.md\n' "$(basename "$d")"; continue; }
+  printf 'FAIL (k) %s is a directory with no plan.md\n' "$(basename "$d")"; FAILS=$((FAILS+1))
+done
+# v1: a flat plan has no revisions/ and is still read as a plan.
+for f in "$ROOT"/docs/plans/*.md; do
+  [[ -f "$f" ]] || continue
+  [[ -d "${f%.md}" ]] && { printf 'FAIL (k) %s exists as both a file and a directory\n' "$(basename "$f")"; FAILS=$((FAILS+1)); }
+  printf 'ok   (k) %s is a v1 flat plan\n' "$(basename "$f")"
+done
+
+echo
+if [[ "$FAILS" -eq 0 ]]; then echo "all plan-format checks passed"; exit 0; fi
+echo "$FAILS failed"; exit 1

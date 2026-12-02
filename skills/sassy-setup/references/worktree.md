@@ -1,3 +1,9 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-setup
+---
+
 # Worktrees
 
 Parallel work in one repo: each run gets its own checkout and its own branch,

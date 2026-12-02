@@ -1,4 +1,7 @@
 ---
+suite: sassy-skills
+artifact: skill
+generated_by: sassy-docs
 name: sassy-docs
 description: >-
   Keep a project's documents true after the code moves, and write the team's

@@ -1,4 +1,7 @@
 ---
+suite: sassy-skills
+artifact: skill
+generated_by: sassy-overview
 name: sassy-overview
 description: >-
   Answers what a project is and how it runs — its stack, install, up, down,

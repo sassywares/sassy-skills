@@ -1,7 +1,7 @@
 ---
-suite: sassywares/sassy-skills
+suite: sassy-skills
 artifact: plan
-generated_by: sassy-plan@0.15.0
+generated_by: sassy-plan
 type: feat
 status: active
 created: 2026-12-02
@@ -61,13 +61,13 @@ Make the plan a durable artifact with a history. Today a plan is a flat file tha
 
 | Phase | Goal | Status |
 |-------|------|--------|
-| P1 | A plan can be a directory — writer, one resolution contract, every reader | Pending |
-| P2 | The revision log | Pending |
-| P3 | One executor | Pending |
-| P4 | Goals in the same shape | Pending |
-| P5 | Provenance headers on every file the suite authors | Pending |
+| P1 | A plan can be a directory — writer, one resolution contract, every reader | Done |
+| P2 | The revision log | Done |
+| P3 | One executor | Done |
+| P4 | Goals in the same shape | Done |
+| P5 | Provenance headers on every file the suite authors | Done |
 | P6 | Version stamping | Blocked |
-| P7 | Tests for the format and the header | Pending |
+| P7 | Tests for the format and the header | Done |
 
 ## Phases
 
@@ -196,3 +196,4 @@ Every turn of feedback after the read-back opens one file under `revisions/`. Th
 
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
+| R01 | 2026-12-02 | mixed | P1 P3 P5 P7 | four execution-time gaps, recorded not rewritten | open |

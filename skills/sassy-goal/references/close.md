@@ -1,3 +1,9 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-goal
+---
+
 # Mode: close — verify the whole goal
 
 Runs on the last slice's branch after its `mode:check`, before its PR merges, so `status: done` rides in the last PR.

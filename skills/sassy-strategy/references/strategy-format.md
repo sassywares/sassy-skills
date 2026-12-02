@@ -1,3 +1,9 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-strategy
+---
+
 # Strategy format
 
 The format is settled: six sections, one locked order, one frontmatter. A run

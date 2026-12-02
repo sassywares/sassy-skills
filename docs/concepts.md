@@ -22,7 +22,7 @@ A specialized subagent from [sassy-agents](https://github.com/sassywares/sassy-a
 
 ## Orchestrator
 
-A skill that mostly coordinates. It reads compact results, writes briefs, and avoids reading source or diffs in the main context. `sassy-work`, `sassy-lfg`, `sassy-ship`, `sassy-debug`, and `sassy-goal` are orchestrators.
+A skill that mostly coordinates. It reads compact results, writes briefs, and avoids reading source or diffs in the main context. `sassy-work`, `sassy-ship`, `sassy-debug`, and `sassy-goal` are orchestrators.
 
 ## Cycle
 
@@ -47,7 +47,7 @@ Agent QA: the project's own stored procedure for proving a change works in the r
 A gate is a deliberate stop or pass/fail condition.
 
 - **Fix gate** — `sassy-debug` presents the causal chain, fix, and risks before changing code.
-- **Code approval gate** — the user approves the code before committing or shipping. Always on for `sassy-work` and `sassy-lfg`.
+- **Code approval gate** — the user approves the code before committing or shipping. Always on for `sassy-work`.
 - **Gate change** — a change the user asks for while the code approval or QA gate is open is new work: a new `sassy-cycle` with that change as its work brief, at its detected tier, then the gate again. Failing QA rows alone are a one-pass rework.
 - **Ship review gate** — `sassy-ship` summarizes the close-out and waits in `mode:manual` (default); skipped only when the caller passed `mode:auto`.
 - **QA gate** — QA tables, part of phase completion rather than a separate track: a phase turns `Done` only when the code is approved and every QA row passed. A `Manual` row belongs to the user, and no agent ticks its own. An `Auto` row is settled by a passing dogfood report, never by an opinion, and ship will not persist behind one that is unproven. It exists only when the plan document has QA tables; an in-context brief has none.
@@ -55,7 +55,7 @@ A gate is a deliberate stop or pass/fail condition.
 ## Branch and base
 
 - **Base branch** — any branch the config names as a base: every `base_map` value, the `repos` rung in a workspace, and the remote default. In a repo whose `base_map` routes `"*"` to `staging`, `staging` **is** a base even though `origin/HEAD` is `main`. Comparing against `origin/HEAD` alone is the mistake that let phase work land on a shared integration branch.
-- **Run branch** — the branch a run cuts before its first change when `commit.branch` is `new`. Cut once, at the start: every phase, every doc, and ship's commit land on it. A later phase, a resumed run, or `sassy-lfg` after `sassy-work` reuses it rather than cutting another.
+- **Run branch** — the branch a run cuts before its first change when `commit.branch` is `new`. Cut once, at the start: every phase, every doc, and ship's commit land on it. A later phase, a resumed run, or another `sassy-work` reuses it rather than cutting another.
 - **Token authorship** — a token is explicit only when the caller supplied it or the run's own gate recorded it. A skill that passes its own default as a token outranks the project's config, which is the bug class `commit.branch` was lost to.
 
 ## Worktree
@@ -132,15 +132,15 @@ Three shared mode tokens: `mode:manual` (default) asks at the skill's gate; `mod
 - `sassy-ship` and `sassy-compound` accept `manual` and `auto`. Ship reviews the whole close-out in `mode:manual` and forwards `mode:auto` to compound once its own gate is answered.
 - `sassy-review`, `sassy-simplify`, and `sassy-validate` accept all three: `manual` asks which findings to fix, `auto` fixes them without asking, `return` hands the findings back to the caller.
 - `sassy-debug` accepts no mode. It always leaves ship's review gate in place.
-- `sassy-work` and `sassy-lfg` accept no mode.
-- `sassy-goal` takes its own modes, one per step of a goal: `mode:write` (default), `mode:next`, `mode:check`, and `mode:close`.
+- `sassy-work` takes `mode:ship` (default), which runs every phase not `Done` and then closes out, or `mode:phase`, which runs one phase and stops at its gate. Both share one process; the mode only moves the gate. `phase:<n>` is a selector on either.
+- `sassy-goal` takes its own modes, one per step of a goal: `mode:write` (default), `mode:revise`, `mode:next`, `mode:check`, and `mode:close`.
 - `sassy-docs` takes `mode:review` (default), which audits the docs against a change, or `mode:handbook`, which writes one handover.
 - `sassy-strategy` takes `mode:write` (default), which authors or revises the strategy, or `mode:check`, which returns a read-only fit verdict on a plan, goal, proposal, or diff.
 
 Everything else is decided by the artifact, not a mode:
 
 - A plan under `docs/plans/` — a directory `<type>-<slug>/` holding `plan.md` and an append-only `revisions/`, with YAML frontmatter for `type`, `status`, `created`, `updated` (plus `qa: off` when the user asks for no QA gates) — drives phased execution and carries QA tables whose rows are `Auto` or `Manual`.
-- An in-context brief drives one cycle and has no plan file and no QA tables.
+- An in-context brief drives one cycle, has no plan directory, and is never revised.
 
 ## Anchor
 
@@ -162,7 +162,14 @@ The marker-delimited section of a project's `AGENTS.md` — `<!-- sassywares:ski
 
 ## Plan
 
-A durable directory under `docs/plans/<type>-<slug>/` holding `plan.md` and an append-only `revisions/`, with frontmatter, intent, decisions, constraints, phase tracking, and per-phase QA tables. Its `status` is `draft` while `sassy-plan` is still grilling — the file is opened at that final path at the framing step and appended to as branches settle — `active` once the read-back is confirmed against the file, and `done` once `sassy-ship` closes it out, ship being the only writer of `done` and only when every phase row is `Done`. A plan whose phases are all `Done` but which was never shipped stays `active`: finished, not closed out, which is a real and visible state. A plan is never deleted and its directory never moves, so the path handed out at the framing step is still the plan later. A plan written before the directory shape is a flat `<type>-<slug>.md`: every reader accepts it, and the first write to it migrates it in that commit. Every executor — `sassy-work`, `sassy-lfg`, `sassy-validate`, `sassy-ship` — refuses a `draft`, and `sassy-work` and `sassy-lfg` refuse a `done` one too, since running a closed plan means reopening it through `sassy-plan`.
+A durable directory under `docs/plans/<type>-<slug>/` holding `plan.md` and an append-only `revisions/`, with frontmatter, intent, decisions, constraints, phase tracking, and per-phase QA tables. Its `status` is `draft` while `sassy-plan` is still grilling — the file is opened at that final path at the framing step and appended to as branches settle — `active` once the read-back is confirmed against the file, and `done` once `sassy-ship` closes it out, ship being the only writer of `done` and only when every phase row is `Done`. A plan whose phases are all `Done` but which was never shipped stays `active`: finished, not closed out, which is a real and visible state. A plan is never deleted and its directory never moves, so the path handed out at the framing step is still the plan later. A plan written before the directory shape is a flat `<type>-<slug>.md`: every reader accepts it, and the first write to it migrates it in that commit. Every executor — `sassy-work`, `sassy-validate`, `sassy-ship` — refuses a `draft`, and `sassy-work` refuses a `done` one too, since running a closed plan means reopening it through `sassy-plan`.
+
+## Revision
+
+One file per turn of feedback after a plan's read-back, at `revisions/R<nn>-<slug>.md` beside `plan.md`. `plan.md` is what the plan says now; the revision is what it said before and why it changed. Its `status` is `open` while the work it asks for is unbuilt and sealed to `applied` or `dropped` in exactly one edit — the one that fills `commit`, writes `## Recorded`, and replaces the lines it changed. A sealed revision is never reopened or edited: a later change to the same thing is a new file with `supersedes:` naming the item it replaces. That chain is the whole point — the superseded intent stays readable, in the file that recorded it, with the commit that applied it.
+
+- **Item** — one atomic decision inside a revision (`R03.2`), carrying exactly one class: `amend` (the outcome was right, the detail was not), `gap` (the plan and the code disagree, recorded rather than quietly corrected), or `scope` (a phase is added, or marked `Withdrawn — R03`, never deleted).
+- **Seal** — the single edit that turns a revision from `open` to `applied` or `dropped`. Never a second edit.
 
 ## Goal
 
@@ -186,7 +193,7 @@ A project skill run at a goal's boundaries, declared under `hooks.goal` and keye
 
 ## Brief
 
-A settled in-context brief produced by `sassy-plan` when the user picks "start working" (`sassy-work`) or "implement and ship" (`sassy-lfg`). It carries the goal, decisions, constraints, work, and done-when, but no plan file and no QA tables: the plan opened during the grill is deleted when the run ends in a brief — already complete and `active` by then — because the user chose the brief over the document.
+A settled brief a caller passes to `sassy-work` when there is no plan to run — `sassy-debug`'s fix path does exactly that. It carries the goal, decisions, constraints, work, and done-when, but no plan directory and no QA tables. It is run once, committed once, and never revised: the first change request promotes it to a real one-phase plan, and from there the feedback lands as a revision like any other. Plans opened during a grill are not briefs — they stay on disk whether or not the user runs them.
 
 ## Handoff
 

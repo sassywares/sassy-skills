@@ -1,3 +1,9 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-strategy
+---
+
 # Mode: check — a read-only fit verdict
 
 Read the shared sections in `SKILL.md` and `references/strategy-format.md` first.

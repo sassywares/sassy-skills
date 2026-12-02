@@ -1,3 +1,9 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-handoff
+---
+
 # Mode: write — capture the session for a fresh one
 
 1. **Determine the continuation goal.**

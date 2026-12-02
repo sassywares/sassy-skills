@@ -1,8 +1,14 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-setup
+---
+
 # Branching
 
-One branch decision per run, made **before** the first change. `sassy-work`,
-`sassy-lfg`, and `sassy-debug` all resolve it here, through one detector, so the
-three cannot drift apart the way three hand-copied paragraphs would.
+One branch decision per run, made **before** the first change. `sassy-work` and
+`sassy-debug` both resolve it here, through one detector, so the two cannot
+drift apart the way two hand-copied paragraphs would.
 
 ## Resolve
 
@@ -134,7 +140,7 @@ ask at step 6, never a token of its own. There is no `worktree:ask`.
 
 Report `head` and the checkout you are in, and carry on. Do **not** re-cut because
 `commit.branch` is `new`:
-a second phase, a resumed run, or `sassy-lfg` after `sassy-work` is already standing on
+a second phase, a resumed run, or another `sassy-work` is already standing on
 the branch the first one cut. That is the whole reason this is inferred rather
 than forced. It is also what keeps a run inside its own worktree: it finds itself
 on a non-base branch and reuses it rather than nesting another checkout. Both

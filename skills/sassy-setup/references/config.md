@@ -1,3 +1,9 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-setup
+---
+
 # Project config
 
 One file: `.sassywares/config.yaml` at the project root. Every config-reading
@@ -112,7 +118,7 @@ dogfood:
 | `git.remote` | mirror of `git.repo` | Workspace only: mirror remote (URL or `owner/name`) |
 | `git.mirror_branch` | `main` | Workspace only: the branch the mirror pushes to |
 | `repos` | `{}` | Workspace only: repo dir name → the base its PRs target |
-| `commit.branch` | `new` | Resolved once per run, before the first change. `new` never commits on a base branch: `sassy-work`, `sassy-lfg`, and `sassy-debug` cut a branch first. `current` commits where you stand, base branch included, and the close-out pushes it to its upstream with no PR |
+| `commit.branch` | `new` | Resolved once per run, before the first change. `new` never commits on a base branch: `sassy-work` and `sassy-debug` cut a branch first. `current` commits where you stand, base branch included, and the close-out pushes it to its upstream with no PR |
 | `pr.babysit` | `true` | Whether close-out babysits the PR it opened |
 | `pr.merge` | `false` | `true` authorizes merging a single babysat PR |
 | `pr.delete_branch` | `false` | Delete the head branch once merged |
@@ -192,9 +198,8 @@ dropped; the refusal names why and what to run instead.
 
 ## `commit.branch` — decide once, before code
 
-Resolved once per run, by the entry skill (`sassy-work`, `sassy-lfg`,
-`sassy-debug`), **before the first change**, through
-`sassy-setup/references/branching.md`. Not at commit time: committing first and
+Resolved once per run, by the entry skill (`sassy-work`, `sassy-debug`),
+**before the first change**, through `sassy-setup/references/branching.md`. Not at commit time: committing first and
 re-branching later leaves the commits on a base branch, and cutting the new
 branch from `origin/<base>` then leaves them behind entirely.
 
@@ -204,8 +209,8 @@ branch from `origin/<base>` then leaves them behind entirely.
 | `new` (default) | Never commit on a base branch. Cut one first, then stay on it for the rest of the run |
 
 A branch that is already checked out and is **not** a base is reused, whatever
-the config says. That is what makes a second phase, a resumed run, or
-`sassy-lfg` after `sassy-work` converge on the branch the first one cut instead of cutting
+the config says. That is what makes a second phase, a resumed run, or a later
+`sassy-work` converge on the branch the first one cut instead of cutting
 another.
 
 A base is **any `base_map` value**, plus the remote default — not the remote

@@ -1,4 +1,7 @@
 ---
+suite: sassy-skills
+artifact: skill
+generated_by: sassy-handoff
 name: sassy-handoff
 description: >-
   Hand work between sessions in any harness. mode:write (default) writes a

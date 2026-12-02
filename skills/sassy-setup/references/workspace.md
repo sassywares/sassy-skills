@@ -1,3 +1,9 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-setup
+---
+
 # Workspace install
 
 Read this only when the topology is `workspace`. Everything setup installs

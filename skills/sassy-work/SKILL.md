@@ -1,94 +1,92 @@
 ---
+suite: sassy-skills
+artifact: skill
+generated_by: sassy-work
 name: sassy-work
 description: >-
-  Execute exactly one phase of a sassy plan by delegating to sassy-cycle, then
-  commit it (or close out via sassy-ship if it was the last). The next phase is
-  a run of its own when the user starts one. Also runs one settled in-context
-  brief and stops before ship. The orchestrator only coordinates.
-argument-hint: "<plan path | brief> [phase:<n>] [branch:infer|current|new] [worktree:on|off] [review:logic|surface|none]"
+  Run a sassy plan — every phase then ship by default, or one phase at a time
+  with mode:phase — or one settled in-context brief. Delegates each phase to
+  sassy-cycle, commits at every phase boundary, gates on code approval plus QA,
+  turns feedback into a plan revision, and closes out via sassy-ship. The
+  orchestrator only coordinates.
+argument-hint: "<plan path | brief> [mode:ship|phase] [phase:<n>] [branch:infer|current|new] [worktree:on|off] [review:logic|surface|none]"
 ---
 
 # Sassy Work
 
-**Outcome:** one phase run through `sassy-cycle`, findings fixed, then a single gate that carries both the code approval and the phase's QA checklist (`Manual` rows from the user, `Auto` rows from a `sassy-dogfood` report), marked `Done` only when both pass, committed via `sassy-commit`; then the run ends, or a `sassy-ship` close-out when this was the last phase.
+**Outcome:** every phase not `Done` run through `sassy-cycle`, each committed at its boundary, gated on code approval plus its QA rows — and in `mode:ship`, closed out by `sassy-ship`. Feedback at a gate becomes a revision on the plan, never a pile of edits on a dirty tree.
 
-**Brief input** runs one cycle, presents the code approval gate, commits, and **stops before shipping**.
+## Modes
 
-**The orchestrator does not do work.** Read the plan, dispatch `sassy-cycle`, apply its result, update the plan's tracking table, dispatch `sassy-commit` or the snapshot, and report. Never edit application code.
+| Mode | Runs | Gates | Ends with |
+|---|---|---|---|
+| `mode:ship` *(default)* | every phase not `Done`, in order | once, after the last phase | `sassy-ship` |
+| `mode:phase` | one phase — the first not `Done`, or the one `phase:<n>` names | after that phase | a report |
 
-**Config.** Resolve `.sassywares/config.yaml` (nearest, walking up) per the `sassy-setup` skill's `references/config.md`. Precedence: explicit token > session instruction > config > skill default. `git.repo` decides what the phase commit does, `artifacts.plans` decides where the plan lives, `commit.branch` decides whether this run needs its own branch, and a `worktree:on|off` token answers the checkout question `branching.md` asks at step 6. The token outranks config but never widens what `worktrees.enabled` allows.
+Both modes run **one process**; only the gate's position differs. `phase:<n>` is a selector, never a stopping mode: `mode:ship phase:2` starts at 2 and runs to the end, `mode:phase phase:2` runs phase 2 alone.
+
+**The orchestrator does not do work.** Read the plan, dispatch `sassy-cycle`, dispatch the commits, follow `sassy-plan mode:revise` when a gate sends something back, and report. Never read source or edit code.
+
+**Config.** Resolve `.sassywares/config.yaml` (nearest, walking up) per the `sassy-setup` skill's `references/config.md`. Precedence: explicit token > session instruction > config > skill default. `git.repo` decides what a phase commit does, `artifacts.plans` decides where the plan lives, `commit.branch` decides whether this run needs its own branch, and a `worktree:on|off` token answers the checkout question `branching.md` asks at step 6. The token outranks config but never widens what `worktrees.enabled` allows.
 
 **Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
 
 ## Input
 
-Detect the shape from the argument:
+- **Plan input** — a path under `artifacts.plans`, resolved per the `sassy-setup` skill's `references/plan-resolution.md`: a directory whose `plan.md` is the plan, or a legacy flat `.md` file. Both shapes are legal forever, so never refuse one for being flat and never migrate it just to read it. Read the frontmatter `status` first: `draft` → refuse and send the user back to `sassy-plan`; `done` → refuse, because running a closed plan means reopening it through `sassy-plan`; `active` → run; no `status` key → run, since it counts as `active` (`sassy-plan`'s `references/plan-format.md` owns that rule). Take `mode:` and an optional `phase:<n>`.
+- **Writing a plan is a write path.** Marking a phase `In progress` or `Done`, recording a QA result, or sealing a revision migrates a legacy flat plan first — `git mv` into `<type>-<slug>/plan.md`, `mkdir revisions/`, no other line changed — in the same commit as the write, per `plan-resolution.md`.
+- **Brief input** — anything else. One settled brief, run once, never revised (see **Brief input**).
 
-- **Plan input** — a path under `artifacts.plans`, resolved per the `sassy-setup` skill's `references/plan-resolution.md`: a directory whose `plan.md` is the plan, or a legacy flat `.md` file. Both shapes are legal forever, so never refuse one for being flat and never migrate it just to read it. Read the plan's frontmatter `status` first: `draft` → refuse and send the user back to `sassy-plan` to finish it; `done` → refuse, because the plan was closed out and a new phase needs `sassy-plan` to reopen it; `active` → run; no `status` key at all → run, since it counts as `active` (a rule `sassy-plan`'s `references/plan-format.md` owns). Take an optional `phase:<n>`, and default to the first phase whose status is not `Done`.
-- **Writing a plan is a write path.** Marking a phase `In progress` or `Done`, or recording a QA result, migrates a legacy flat plan first — `git mv` into `<type>-<slug>/plan.md`, `mkdir revisions/`, no other line changed — in the same commit as the write, per `plan-resolution.md`.
-- **Brief input** — anything else. Treat the whole argument as the settled brief from `sassy-plan`.
-
-If a plan path is given but it does not resolve to a plan, run `sassy-plan` first and stop.
+If a plan path is given but does not resolve to a plan, run `sassy-plan` first and stop.
 
 ## Review tier
 
-A phase's `**Review:**` line names its change tier — `logic`, `surface`, or `none` — per the `sassy-plan` skill's `references/plan-format.md`. Pass it to `sassy-cycle`. A `review:` token on this run overrides the plan line; without either, the cycle detects the tier from the work. The tier decides the quality agents, so it is never a reason to skip the code approval gate.
+A phase's `**Review:**` line names its change tier — `logic`, `surface`, or `none` — per the `sassy-plan` skill's `references/plan-format.md`. Pass it to `sassy-cycle`. A `review:` token overrides it; without either, the cycle detects the tier from the work. The tier decides the quality agents, so it is never a reason to skip the gate.
 
-## QA gate
+## The process
 
-Read the plan's frontmatter `qa` key and its per-phase QA table: `qa: off` means no QA gate for that plan, and no `qa` key means every phase's QA table is part of the gate. QA is part of the phase gate, not a separate track: a phase turns `Done` only when the code is approved **and** every QA row for that phase has passed. When you mark a phase or write a QA row result, a plan edited in place gets `updated` set to today.
+**A commit lands at every phase boundary, before any gate.** That is what makes a revision's diff exactly the revision: feedback always arrives on a clean tree.
 
-Rows split by `Mode`, and the split decides who can settle them:
+1. **Load.** Read the plan and its Phase tracking table; read only the current phase's section. Resolve `mode`. If the selected phase is already `Done`, skip to the next (or stop, in `mode:phase`). If it is `In progress`, an earlier run was interrupted — ask once whether to resume at the gate or re-run its cycle, and take the answer.
+2. **Resolve the branch, before touching code.** Follow the `sassy-setup` skill's `references/branching.md` with this run's `branch:` and `worktree:` tokens. Cut it now, not at commit time. In `mode:ship` the branch is cut once and every phase commits onto it. `stop-and-ask` stops the run here. When the decision took a checkout, every brief dispatched from here names its absolute `WT_PATH` and every dogfood run uses `WT_PATH` and `WT_NAMESPACE`.
+3. **Run the cycle.** Set the phase `In progress`, then load `sassy-cycle` with: work brief = the phase's goal, work items, and `Done when`; intent reference = the plan path and phase; review tier as above. On `blocked`, set the phase `Blocked` and stop.
+4. **Commit the boundary.** The cycle's `done` is the boundary: commit the phase's code and the plan's status edit via `sassy-commit` (`branch:current`), naming the phase in the subject (`feat(auth): sign-in pages (P2)`), per `git.repo`:
+   - **A remote** — dispatch a `worker`: *load the `sassy-commit` skill and follow it with `branch:current`*, naming the phase's code and the plan update. It returns the hash and subject.
+   - **`workspace`** — a `worker` per affected repo commits on the run's shared branch, then `.sassywares/workspace/snapshot` records the plan, QA results, and docs at the root. A missing snapshot script is a blocker: say to run `sassy-setup`.
+   - **`none`** — nothing is persisted; report that and stop. Nothing follows an uncommitted phase.
 
-- **`Manual` rows are the user's.** The agent never ticks one it did not hear confirmed: it becomes `Done` only on the user's explicit confirmation in this conversation, with their note recorded.
-- **`Auto` rows are proved, not opined.** Step 4 runs `sassy-dogfood` for the phase's sections before the gate, and a row becomes `Done` only from a report whose verdict is `pass`, with the run id in `Notes`. A failed run is a finding into a rework cycle; the row never becomes `Done` because the agent judged it fine.
-- A row failing again after its rework is `Blocked` with the reason. Rows nobody has reported on stay `Pending`, and they keep the phase `In progress`. Never infer, batch-assume, or self-certify a pass.
+   A boundary commit is a **checkpoint, not an acceptance**. It records what was built; whether it is accepted is the gate's decision, and `Done` is the gate's word alone.
+5. **`mode:phase` — prove and gate now.** Prove the phase's `Auto` rows with `sassy-dogfood` in `mode:run` (a `failed` verdict is a finding → back to step 3; a `class: env` verdict stops the run with the toolchain named). Then present the gate below. `mode:ship` skips this step and continues to step 1 for the next phase.
+6. **`mode:ship` — the end gate.** After the last phase, prove every `Auto` row across every phase that changed, then present one gate carrying all of them.
 
-A brief has no QA table, so its gate is code approval alone. Never invent, enable, or disable QA. A plan's `Auto` rows exist because the project enabled them: `dogfood.enabled` and a recipe section with a `Prove it:` step, per the `sassy-setup` skill's `references/dogfood.md`. Never edit the recipe to turn a red run green — propose the diff and ask.
+## The gate
 
-## Phase gate
+Report: the plan and mode, the branch and its start point, each phase's status, what changed per phase, findings raised and what each single fix pass did with them (self-reported — the cycle does not re-review), the simplifications applied or skipped, the validator grade (or that it did not run), the reviewer summary, and the reviewers' suggestions as options the user may pick. Then give the QA checklist verbatim — row ID, check, `Mode`, for `Manual` how to run it and what passing looks like, for `Auto` the verdict and run id — with unreported rows `Pending`. Ask for both decisions: code approval (or the changes wanted, including any suggestions picked) and the result per `Manual` row. Wait.
 
-Always gate before committing. The cycle has already fixed its findings in one work pass; present the combined gate — code approval plus the QA checklist — and wait for the user. A change the user sends back is new work: a new cycle with the change as its brief, reviewed at its detected tier, then the gate again. Failing QA rows alone are a one-pass rework. Neither is a direct edit.
+Read the plan's `qa` key: `qa: off` means no QA gate, and no key means every phase's table is part of it. Never invent, enable, or disable QA. A plan's `Auto` rows exist only because `dogfood.enabled` is `true` and the row names a recipe section with a `Prove it:` step, per the `sassy-setup` skill's `references/dogfood.md`. Never edit the recipe to turn a red run green — propose the diff and ask.
 
-## Steps
+## Resolving the gate
 
-1. **Load the phase.** Read the plan and only the selected phase's section. If it is already `Done`, stop and report.
+- **Code approved and every QA row passes** → write the QA results (`Manual` with the user's notes, `Auto` with the verdict and run id) and the phases' `Done` in one plan edit; commit that plan-only edit with the next boundary commit, or on its own (`chore(plan): P<n> done`) when the run ends here. In `mode:ship`, continue to the close-out; in `mode:phase`, report and stop.
+- **Code approved, `Manual` rows pending** → tick nothing, mark nothing `Done`, commit nothing further. Report which rows are outstanding and the command that resumes (`sassy-work <plan> mode:phase`).
+- **Changes requested** → **go through the plan, not around it.** Load `sassy-plan <plan path> mode:revise` with the user's words verbatim. It opens one revision, applies the plan lines, and returns the path. Then a new `sassy-cycle` with the revision's items as the work brief, commit the code with that revision — sealing it in the same commit — and return to the gate. Nothing is ever edited straight into the working tree, and no change is made without a revision saying what it replaced.
+- **A QA row fails, with no change requested** → a rework cycle with the failing rows as findings, the phase and plan as the intent reference. On `done`, re-prove and present the gate again; a row failing twice is `Blocked` with the reason and stops the run.
 
-   If the phase is `In progress`, an earlier run was interrupted before both gates passed. Ask one question — resume at the gate, or re-run the cycle from scratch — and take the answer. Resuming skips the cycle and goes straight to step 5, but **still resolve the branch at step 2 first**: on `reuse` it is a no-op, and on `create` it is the difference between committing on the base and not.
-2. **Resolve the branch, before touching code.** Follow the `sassy-setup` skill's `references/branching.md` with this run's `branch:` and `worktree:` tokens, if any. On `create`, cut the branch now — not at commit time — so no change ever exists on a base branch. On `reuse`, stay where you are, which is how a later phase or a resumed run lands on the branch the first phase cut. On `stop-and-ask`, present the choice and wait. When the decision took a checkout, every brief dispatched from here on names its absolute `WT_PATH`, as `branching.md` requires. Carry the branch, its start point, and the checkout into every gate summary you present.
-3. **Run the cycle.** Set the phase `In progress` in the Phase tracking table, then load the `sassy-cycle` skill and follow it, with:
-   - work brief = the phase's goal, work items, and "Done when" criteria
-   - intent reference = the plan path and phase
-   - review tier = this run's `review:` token when present, else the phase's `**Review:**` line
-4. **Evaluate the phase.** On `Status: done`, the code is ready for the gate, but leave the phase `In progress` — both gates must pass before it closes. On `Status: blocked`, set it `Blocked` in the Phase tracking table and stop; a blocked phase is a real outcome and needs no approval.
+Change requests have no cap — each one is the user's call. A revision that changes a phase already `Done` is also the user's call: put that one question to them rather than reopening it yourself.
 
-   **Then prove the `Auto` rows.** If the phase has any, run the `sassy-dogfood` skill in `mode:run` with each row's section named, before the gate and never after it. When the decision took a checkout, the report runs against the checkout's own path and namespace — `WT_PATH` and `WT_NAMESPACE` — since proof run against the main checkout's app proves the wrong app. Record what each report said. A `failed` verdict is a finding, so the phase goes back through step 3's cycle with the failing step and the report's log tail as its findings, and this step runs again; a `class: env` verdict is not a finding — report that the toolchain is broken, leave the phase `In progress`, and stop. An `Auto` row with no report is `Pending`, never `Done`.
-5. **Present the phase gate.** Report the phase, what changed, findings raised and what the single fix pass did with each (self-reported; the cycle does not re-review), the simplifications applied or skipped, the validator grade (or that it did not run), the reviewer summary, and the reviewer's suggestions as options the user may pick. Then give the QA checklist verbatim: each row's ID, check, `Mode`, and — for `Manual` — how to run it and what passing looks like, and for `Auto` — the dogfood verdict and run id, with unreported rows `Pending`. Ask for both decisions — code approval (or the changes wanted, including any suggestions picked) and the result per `Manual` row. Wait.
-6. **Resolve the gate.** Four outcomes, nothing in between:
-   - **Code approved and every QA row passes** → go to step 7.
-   - **Code approved, `Manual` rows still pending** → record that code is approved but leave the phase `In progress`, tick nothing, commit nothing, and report that the phase is waiting on manual QA plus the command that resumes it.
-   - **Changes requested** → a new cycle: load `sassy-cycle` with the requested changes as the work brief and the plan path and phase, as amended by those changes, as the intent reference. The cycle detects the change's tier and runs that tier's agents. On `done`, re-prove the `Auto` rows (step 4) and present the gate again from step 5; on `blocked`, mark the phase `Blocked` and stop. If a QA row also failed, name it in the work brief as an additional requirement. Change requests have no cap — each one is the user's call.
-   - **A QA row fails, with no change requested** → a rework cycle: load `sassy-cycle` with the failing rows as findings and the plan path and phase as the intent reference. On `done`, re-prove the `Auto` rows (step 4) and present the gate again from step 5; on `blocked`, mark the phase `Blocked` and stop. A row that fails again after its rework is `Blocked` with the reason and stops the phase.
-7. **Commit the phase.** On both gates passing, first mark the phase's QA rows `Done` — `Manual` rows with the user's notes, `Auto` rows with the verdict and run id from the report — and the phase `Done` in the Phase tracking table, then persist according to `git.repo`:
+## Close-out
 
-   - **A remote** — dispatch a `worker` whose task is: *load the `sassy-commit` skill and follow it with `branch:current`*, naming that the commit must include the phase's code changes, the QA table results, and the now-updated Phase tracking table. It returns the hash and subject. The branch already exists: step 2 cut it, so committing on it is the point of `branch:current` here.
-   - **`workspace`** — dispatch a `worker` per affected repo to commit that repo's code on the run's shared branch, then run `.sassywares/workspace/snapshot` for the plan, QA results, and docs at the root. The gate's approval is the commit approval; the snapshot runs right after it and is never skipped. A missing or outdated `.sassywares/workspace/snapshot` is a blocker — say to run `sassy-setup`.
-   - **`none`** — nothing is persisted. Report that the phase's work is uncommitted and stop; nothing follows an uncommitted phase.
-
-   Do not close out until the commit or snapshot succeeds.
-8. **On commit success:**
-   - **This was the last phase** → run the close-out: load the `sassy-ship` skill and follow it (under `commit.branch: current` ship commits and pushes, with no PR).
-   - **Any phase is left** → report the commit and stop. Name the next phase and the command that picks it up — `sassy-work <plan>` takes the first phase that is not `Done` — and never start it in this session. Continuing, stopping for now, or choosing another executor is the user's call; do not offer or write a handoff.
+In `mode:ship`, on both gates passing, load the `sassy-ship` skill and follow it. Do only the close-out steps the user approves. Babysit options (`merge:on|off`, `delete-branch:on|off`) are forwarded to `sassy-babysit` through `sassy-ship`. The branch from step 2 already carries the work, so ship commits and opens the PR on it and never creates one. Under `commit.branch: current`, ship pushes the checked-out branch to its upstream and skips the PR, `hooks.pr.*`, babysit, and merge.
 
 ## Brief input
 
-When the argument is not a plan path, it is one settled brief:
+When the argument is not a plan path, it is one settled brief — one cycle, not several.
 
-1. Resolve the branch exactly as the plan path does — the `sassy-setup` skill's `references/branching.md`, this run's `branch:` and `worktree:` tokens — before the cycle runs. Every brief dispatched from there names the absolute `WT_PATH` when the decision took a checkout.
-2. Run one `sassy-cycle` with the brief as the work brief, its decisions / done-when as the intent reference, and this run's `review:` token as the tier. Do not split it into multiple cycles.
-3. Present the code approval gate with no QA checklist, and wait. Changes requested → a new cycle with the changes as the work brief and the brief's decisions / done-when, as amended by those changes, as the intent reference, then this gate again; `blocked` stops.
-4. On code approval, persist the brief's changes the same way the plan path does: a `sassy-commit` delegation with `branch:current` in a remote repo, or the workspace snapshot in a workspace.
-5. Stop and report. Shipping is a separate step (`sassy-ship`), or `sassy-lfg` would have built and shipped it. Never create or update a plan file.
+1. Resolve the branch exactly as a plan path does, before the cycle runs.
+2. Run one `sassy-cycle` with the brief as the work brief, its decisions and done-when as the intent reference, and this run's `review:` token as the tier.
+3. Commit at the boundary, with the brief's outcome as the subject.
+4. Present the code approval gate — no QA checklist, because a brief has no plan. Approve → `mode:ship` closes out through `sassy-ship`, `mode:phase` reports and stops.
+5. **A brief is never revised.** Its first change request **promotes it to a plan**: open `artifacts.plans/<type>-<slug>/plan.md` through `sassy-plan` as a one-phase plan holding the brief as P1, `status: active`, and record the request as `R01` with `sassy-plan mode:revise`. From that point it is a plan like any other, and the promotion is reported rather than assumed. This is why a brief leaves no directory behind: nothing throwaway becomes a ledger, and nothing gets revised without one.
 
 ## Hard rules
 
@@ -96,20 +94,19 @@ When the argument is not a plan path, it is one settled brief:
 |------|-------------|
 | Orchestrator only | Delegate all implementation and quality work to `sassy-cycle`. |
 | Branch before code | Resolve the branch per the `sassy-setup` skill's `references/branching.md` before the cycle runs, so no change ever lands on a base branch. |
-| Checkout from the branch decision | When the decision took a checkout, every brief names the absolute `WT_PATH` and the main checkout stays read-only; never restate that contract, it is `branching.md`'s. |
-| One phase per run | Do exactly one phase. Never continue into the next phase in this session. |
-| Gate before commit and close-out | Do not commit or close out until the user approves the code and the phase QA rows pass. |
-| Commit per phase | Commit the phase, its QA results, and the plan update via `sassy-commit` before close-out. |
-| Handing off is the user's | Never write a handoff or suggest one. The run ends at its report; `sassy-handoff` is invoked by the user, in their own session and on their own initiative. |
-| Done needs both gates | Mark a phase `Done` only when the user approves the code and every QA row for that phase is `Done`, never before. |
-| QA rows follow their mode | Tick a `Manual` row `Done` only from the user's explicit confirmation, and an `Auto` row only from a passing dogfood report; keep unreported rows `Pending`; a failed row is a finding for a rework cycle. |
-| Send-backs split | A user's change request at the gate runs a new `sassy-cycle` at its detected tier; failing QA rows alone go through a one-pass rework. Neither is a direct edit. |
-| No shipping on the brief path | The brief path commits and stops. Shipping is `sassy-ship` or `sassy-lfg`. |
+| Checkout from the branch decision | When the decision took a checkout, every brief names the absolute `WT_PATH` and the main checkout stays read-only; `branching.md` owns that contract. |
+| Commit at every boundary | Commit each phase before any gate. A checkpoint is never an acceptance. |
+| Gate before `Done` | Never mark a phase `Done` before the user approves the code and every QA row for it is `Done`. |
+| Revisions, not edits | Feedback after the read-back goes through `sassy-plan mode:revise`; the plan's line, its revision file, and the code land in one commit, and a replaced line is quoted in the revision that replaced it. |
+| QA rows follow their mode | Tick a `Manual` row only from the user's explicit confirmation, an `Auto` row only from a passing dogfood report; keep unreported rows `Pending`; a failed row is a finding. |
+| Modes are not scopes | `mode:ship` and `mode:phase` decide where the run stops. Neither ever widens what the plan asked for. |
+| One process | There is one executor. No second skill, alias, or copied step list runs a plan. |
+| Handing off is the user's | Never write a handoff or suggest one. The run ends at its report. |
 
 ## Failure handling
 
-- `sassy-cycle` returns `blocked` → mark the phase `Blocked`, stop, report the open findings and the diagnostic.
-- QA stays pending, or a row fails again after its rework → keep the phase `In progress` (or `Blocked` with the reason), commit nothing, and report.
-- `sassy-commit` fails or leaves the phase changes uncommitted → stop and report; never close out on top of uncommitted phase work.
-- The validator returns **Blocked — insufficient grounding** → treat it as a real blocker; do not advance.
+- `sassy-cycle` returns `blocked` → mark the phase `Blocked`, stop, report the findings and diagnostic.
+- `sassy-commit` fails or leaves the phase uncommitted → stop and report; never gate, revise, or close out on top of uncommitted work.
+- QA stays pending, or a row fails twice → keep the phase `In progress` (or `Blocked` with the reason) and report. Never commit a pass you did not hear or prove.
+- The validator returns **Blocked — insufficient grounding** → a real blocker; do not advance.
 - Ambiguous or unsafe failure → stop and ask.

@@ -1,4 +1,7 @@
 ---
+suite: sassy-skills
+artifact: skill
+generated_by: sassy-simplify
 name: sassy-simplify
 description: >-
   Find behavior-preserving simplifications in changed code — reuse, quality,

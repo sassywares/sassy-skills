@@ -1161,7 +1161,7 @@ cat <<'EOF'
 # --- Commit ---------------------------------------------------------------
 # current: commit on the checked-out branch, even on a base branch, then push
 #          it to its upstream. No PR: pr.* and hooks.pr are ignored; hooks.push runs.
-# new: never commit on a base branch — sassy-work, sassy-lfg, and sassy-debug
+# new: never commit on a base branch — sassy-work and sassy-debug
 #      cut a branch at the start of the run and stay on it.
 commit:
 EOF
@@ -1922,7 +1922,7 @@ fi
 
 # --- Branch decision -------------------------------------------------------
 # Read-only. Resolves commit.branch into the single decision the entry skills
-# (sassy-work, sassy-lfg, sassy-debug) make before they start: cut a branch,
+# (sassy-work, sassy-debug) make before they start: cut a branch,
 # reuse the one checked out, or commit where you stand.
 #
 # Every base_map VALUE counts as a base branch, not just the remote default.

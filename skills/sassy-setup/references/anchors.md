@@ -1,9 +1,15 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-setup
+---
+
 # Strategy anchor
 
 The project's strategy is the one document that says what the product is for,
 who it is for, and what it refuses. It is read where **direction** is decided —
 `sassy-plan`, `sassy-goal`, `sassy-docs mode:review`, and `sassy-setup
-mode:check` — and never by an executor: `sassy-work`, `sassy-lfg`, `sassy-review`,
+mode:check` — and never by an executor: `sassy-work`, `sassy-review`,
 `sassy-ship`, `sassy-debug`, `sassy-commit`, `sassy-commit-push-pr`,
 `sassy-babysit`, `sassy-worktree`, and `sassy-handoff` do not load it, because by
 the time work is running the direction is settled and re-litigating it mid-run is

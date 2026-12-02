@@ -1,3 +1,9 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-setup
+---
+
 # Dogfood
 
 Agent QA: a stored procedure that proves a change actually works in the running

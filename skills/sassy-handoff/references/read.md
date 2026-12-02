@@ -1,3 +1,9 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-handoff
+---
+
 # Mode: read — understand a handoff, then ask
 
 **Read-only until the user answers.** This mode explains and asks. It does not edit, commit, run a skill, or start the next step on its own — even when **Next steps** looks obvious.

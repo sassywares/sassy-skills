@@ -1,3 +1,9 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-strategy
+---
+
 # Mode: write — author or revise the strategy
 
 Read the shared sections in `SKILL.md` first, and `references/strategy-format.md`

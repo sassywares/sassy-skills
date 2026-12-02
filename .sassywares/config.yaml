@@ -40,7 +40,7 @@ git:
 # --- Commit ---------------------------------------------------------------
 # current: commit on the checked-out branch, even on a base branch, then push
 #          it to its upstream. No PR: pr.* and hooks.pr are ignored; hooks.push runs.
-# new: never commit on a base branch — sassy-work, sassy-lfg, and sassy-debug
+# new: never commit on a base branch — sassy-work and sassy-debug
 #      cut a branch at the start of the run and stay on it.
 commit:
   branch: current                 # current | new — every change lands on main

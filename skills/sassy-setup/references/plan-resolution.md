@@ -1,3 +1,9 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-setup
+---
+
 # Resolving a plan
 
 Every skill that takes a plan as input resolves it here. There is one rule, and it has two shapes.

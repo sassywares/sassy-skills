@@ -32,7 +32,7 @@ It covers the whole path from a rough idea to a shipped PR, and from a bug repor
 
 - **Lean.** Skills are indexes and workflows, not documentation dumps. Detail moves into `references/` only when it is conditionally needed.
 - **Explicit.** Every skill but `sassy-ship` runs only when you invoke it; ship may be started by the agent once you approve the work, and its review gate still waits. No silent background behavior.
-- **Controlled.** Code approval, QA — manual and proved — and ship review are visible gates that all run in sequence. Mode tokens are opt-in per skill: `mode:manual` (default) and `mode:auto` on `sassy-ship` and `sassy-compound`, `mode:return` on `sassy-review`, `sassy-simplify`, and `sassy-validate`, `mode:review`/`mode:handbook` on `sassy-docs`, and `mode:write`/`mode:check` on `sassy-strategy`; work, lfg, and debug take no mode; `sassy-goal` takes one mode per step of a goal (`write`, `next`, `check`, `close`).
+- **Controlled.** Code approval, QA — manual and proved — and ship review are visible gates that all run in sequence. Mode tokens are opt-in per skill: `mode:manual` (default) and `mode:auto` on `sassy-ship` and `sassy-compound`, `mode:return` on `sassy-review`, `sassy-simplify`, and `sassy-validate`, `mode:review`/`mode:handbook` on `sassy-docs`, and `mode:write`/`mode:check` on `sassy-strategy`; work takes `mode:ship`/`mode:phase` and debug takes none; `sassy-goal` takes one mode per step of a goal (`write`, `next`, `check`, `close`).
 - **Anchored, never vetoed.** Direction is written down once, in a strategy at `artifacts.strategy` (default `docs/strategy.md`), and read only where direction is decided — a plan, a goal, docs review, and setup's check. It changes the question a run asks and never blocks one: a missing or `draft` strategy is a note, not a gate, and no executor reads it.
 - **Reliable.** Work runs through `sassy-cycle` with isolated subagents for implementation, review, simplification, validation, and fixes — at the depth the change tier needs.
 - **Context-efficient.** Orchestrators coordinate; subagents do the heavy reading and return compact results.
@@ -52,31 +52,43 @@ That discussion settles the work, then offers a pick:
 
 ```text
 Settled. Pick one:
-1. Keep the plan — docs/plans/<type>-<slug>/plan.md
+1. Done for now — docs/plans/<type>-<slug>/plan.md
 2. Start working via /sassy-work
-3. Implement and ship it via /sassy-lfg
 ```
 
-The plan is written **while** you talk, not after: `/sassy-plan` opens `docs/plans/<type>-<slug>/plan.md` as `status: draft` — with an empty `revisions/` beside it — with every section heading in place, and appends each decision as its branch settles, so a compaction or a dead session costs the conversation, not the ledger. `status` flips to `active` at the confirmed read-back, before the picker ever appears, and it never moves: the path you were handed at the start is the path it stays at. Frontmatter is `type`, `status`, `created`, and `updated` (plus `qa: off` when you ask for a plan with no QA gates); the body carries intent, decisions, and per-phase QA tables. **No pick deletes the plan** — picks 2 and 3 hand its path to an executor, so what happens next is recorded in `revisions/` instead of in a conversation that ends. Keeping it asks again with just the other two — start working on it, or implement and ship it — or you stop there and run it later, one phase at a time:
+The plan is written **while** you talk, not after: `/sassy-plan` opens `docs/plans/<type>-<slug>/plan.md` as `status: draft` — with an empty `revisions/` beside it — with every section heading in place, and appends each decision as its branch settles, so a compaction or a dead session costs the conversation, not the ledger. `status` flips to `active` at the confirmed read-back, before the picker ever appears, and it never moves: the path you were handed at the start is the path it stays at. Frontmatter is `type`, `status`, `created`, and `updated` (plus `qa: off` when you ask for a plan with no QA gates); the body carries intent, decisions, and per-phase QA tables. **No pick deletes the plan** — pick 2 hands its path to the executor, so what happens next is recorded in `revisions/` instead of in a conversation that ends. Stopping there leaves an honest `active` plan you can run whenever you like: the whole plan and then the close-out,
 
 ```text
 /sassy-work docs/plans/feat-add-workspace-invitations/plan.md
 ```
 
-Or the whole plan through one session:
+or one phase at a time,
 
 ```text
-/sassy-lfg docs/plans/feat-add-workspace-invitations/plan.md
+/sassy-work docs/plans/feat-add-workspace-invitations/plan.md mode:phase
+```
+
+or a single phase by number, or a plan cut short and resumed later:
+
+```text
+/sassy-work docs/plans/feat-add-workspace-invitations/plan.md phase:2
 ```
 
 A plan written before this shape existed is still a flat `docs/plans/<type>-<slug>.md`, and every skill reads both — a reader never converts one, and the first write to a flat plan migrates it in that commit.
 
-For small work that does not need a plan document, choose 2 or 3 at the picker, or invoke the executor directly with the brief:
+### Revisions — the plan never loses what it used to say
+
+Every turn of feedback **after** the read-back is one file in `revisions/`, `R<nn>-<slug>.md`, holding what you asked in your own words and the atomic items it splits into. Each item is `amend` (the outcome was right, the detail was not), `gap` (the plan and the code disagree — recorded, never quietly corrected), or `scope` (a phase is added, or marked `Withdrawn — R03`, never deleted).
+
+`plan.md` stays the one thing an executor reads. A line in it changes only through a revision that quotes the text it replaced, and a revision moves from `open` to `applied` (or `dropped`) in exactly one edit — the same edit that fills in the commit that applied it. After that it is never reopened or edited: a later change to the same thing is a new file with `supersedes: [R03.2]`. So the plan reads as one current document, and the reasoning behind any line is one file away, still standing.
+
+For small work that does not need a plan document, invoke the executor directly with the brief:
 
 ```text
 /sassy-work "Add a copy-link button to the invite modal"
-/sassy-lfg "Add a copy-link button to the invite modal"
 ```
+
+A brief is run once and never revised: the first change you ask for promotes it to a real one-phase plan, and the change lands there as a revision, so nothing worth keeping is left in a conversation.
 
 Debugging:
 
@@ -90,12 +102,11 @@ Debugging:
 
 | Skill | What it does |
 |---|---|
-| **`sassy-plan`** | Grills you one question at a time through every branch of the work — pushing back, assuming nothing, sketching UI on request — until nothing is open, then offers three choices: keep the plan, start working via `sassy-work`, or implement and ship via `sassy-lfg`. The file is written as you talk, `status: draft` until the read-back is confirmed. |
-| **`sassy-goal`** | Runs a project too big for one plan — a migration, an epic — as a goal split into slices that each ship something complete. `mode:write` (default) grills and writes the goal, `mode:next` plans the next slice via `sassy-plan`, `mode:check` validates a shipped slice and carries its lessons forward, `mode:close` verifies the whole goal. You run every step. The goal is `draft` while it is grilled and `active` only after a confirmed read-back; `next`, `check`, `close`, and a slice's `sassy-plan` all refuse a draft. |
+| **`sassy-plan`** | Grills you one question at a time through every branch of the work — pushing back, assuming nothing, sketching UI on request — until nothing is open, then offers two choices: stop there, or start working via `sassy-work`. The plan is written as you talk, `status: draft` until the read-back is confirmed — and a later `mode:revise` records each new turn as a revision instead of overwriting what the plan used to say. |
+| **`sassy-goal`** | Runs a project too big for one plan — a migration, an epic — as a goal split into slices that each ship something complete. `mode:write` (default) grills and writes the goal, `mode:revise` records one turn of feedback on a settled goal as a revision, `mode:next` plans the next slice via `sassy-plan`, `mode:check` validates a shipped slice and carries its lessons forward, `mode:close` verifies the whole goal. You run every step. The goal is `draft` while it is grilled and `active` only after a confirmed read-back; `next`, `check`, `close`, and a slice's `sassy-plan` all refuse a draft. |
 | **`sassy-scout`** | Grounds an area on demand and writes the shared grounding brief other agents read instead of re-exploring. |
 | **`sassy-overview`** | Answers what a project is and how it runs — stack, runner, install, up, down, test, compose, env, wired — by inspecting files, read-only and with the source file for every value. `unknown` when the project hasn't said, and exit `3` so a caller branches instead of guessing. |
-| **`sassy-work`** | Executes exactly one plan phase, or one in-context brief, commits after code approval, then stops — the next phase is a run you start. A brief stops before ship. |
-| **`sassy-lfg`** | Executes every phase of a plan, or one in-context brief, then closes out via `sassy-ship` after code approval. |
+| **`sassy-work`** | The only executor. `mode:ship` (default) runs every phase not `Done` and closes out via `sassy-ship`; `mode:phase` runs one phase and stops at its gate. Both commit at every phase boundary and gate on code approval plus the plan's QA rows, and feedback at a gate becomes a plan revision rather than a pile of edits. |
 | **`sassy-worktree`** | One checkout per branch, each with its own derived namespace, so two agents can work in one repo — taken when you ask, never because the config allows it. `create`, `list`, `remove`: cut a checkout, see what exists and what is safe to delete, or delete one. |
 | **`sassy-cycle`** | Runs one unit of work through a tiered loop: implement → simplify + review + validate for `logic`, review for `surface`, nothing for mechanical → one fix pass. No verify. Also reworks finished work from failed QA rows and picked findings. |
 | **`sassy-debug`** | Diagnoses a bug, gates the fix, fixes via `sassy-work` (cycle, code approval, commit), then ships. Debug takes no mode and always leaves ship's review gate in place unless you invoke ship yourself with `mode:auto`. |
@@ -110,7 +121,7 @@ Debugging:
 | **`sassy-validate`** | Checks whether work matches a plan or stated intent, then closes the gaps you pick. |
 | **`sassy-dogfood`** | Uses the product the way a user does to prove a change actually works at runtime — runs the project's stored procedure, writes a report with a verdict, and in `mode:discover` builds or repairs that procedure from what really worked. Tooling-agnostic: it uses whatever your harness has connected and never installs a runner. |
 
-Each does one job and takes `mode:manual` (default: ask which to fix), `mode:auto` (fix without asking), or `mode:return` (report only). Fixes run through `sassy-cycle` as one work pass. Inside work, lfg, and debug, the cycle runs the agents its change tier needs.
+Each does one job and takes `mode:manual` (default: ask which to fix), `mode:auto` (fix without asking), or `mode:return` (report only). Fixes run through `sassy-cycle` as one work pass. Inside work and debug, the cycle runs the agents its change tier needs.
 
 `sassy-dogfood` takes its own modes instead: `run` (default), `discover`, and `check`.
 
@@ -334,31 +345,28 @@ In a `workspace` the block goes at the workspace root always, and into a nested 
 flowchart LR
   A[Idea] --> B[sassy-plan]
   B --> C[Discussion]
-  C --> D{3-option picker}
-  D -->|1. plan document| E["docs/plans/<type>-<slug>/plan.md"]
+  C --> D{2-option picker}
+  D -->|1. done for now| E["docs/plans/<type>-<slug>/plan.md"]
   D -->|2. start working| F[sassy-work]
-  D -->|3. implement and ship| G[sassy-lfg]
   E -->|then: start working| F
-  E -->|then: implement and ship| G
   F --> H[sassy-cycle]
-  G --> H
   H --> I{Code approval}
-  I -->|changes| H
+  I -->|changes: a plan revision| H
   I --> Q{Manual QA}
   Q -->|fails| H
-  Q -->|passes, via sassy-work| J[Commit on the run branch and stop]
-  Q -->|passes, via sassy-lfg| K[sassy-ship]
+  Q -->|passes, mode:phase| J[Commit on the run branch and stop]
+  Q -->|passes, mode:ship| K[sassy-ship]
   K --> L{Ship review}
   L -->|approve or mode:auto| M[Commit, PR, babysit]
 ```
 
-Option 1 keeps the durable plan — phased slices, QA tables, and a change tier per phase. Options 2 and 3 delete the draft plan the interview wrote and keep the whole job as one settled in-context brief.
+Stopping at the picker keeps the durable plan — phased slices, QA tables, a change tier per phase, and a `revisions/` log of every turn after the read-back. Starting hands that path to the executor; nothing is ever deleted, and no change is made to the plan without a revision recording what it replaced.
 
-`sassy-work` handles one phase and stops after its commit. `sassy-lfg` drains the whole plan in one session. Both delegate to `sassy-cycle` and stop at one gate carrying code approval plus the QA checklist; nothing is `Done`, committed, or shipped until both pass. `Manual` rows are yours to run. `Auto` rows are proved before the gate by `sassy-dogfood`, and a failed one goes back through the cycle as a finding. With an in-context brief there are no QA rows, so the gate is code approval alone.
+There is one executor. `sassy-work` in `mode:ship` (default) runs every phase not `Done` and then closes out; in `mode:phase` it runs one phase and stops after that phase's commit. Both share one process — the mode only moves the gate — and both commit at every phase boundary, before any gate, so a revision's diff is exactly the revision. Both delegate to `sassy-cycle` and gate on code approval plus the QA checklist; no phase turns `Done` before both pass. `Manual` rows are yours to run. `Auto` rows are proved before the gate by `sassy-dogfood`, and a failed one goes back through the cycle as a finding. With an in-context brief there are no QA rows, so the gate is code approval alone.
 
 Inside the cycle, the **change tier** decides the depth: a `logic` change runs the simplifier, reviewer, and validator in parallel; a `surface` change — docs, copy, tests, fixtures — runs the reviewer; a mechanical change skips review. Every finding is then fixed in one work pass — criticals, warnings, validator gaps, and simplifications together — and the cycle does not re-review the fix. Findings the worker leaves open are reported at the gate, simplifications never block, and the reviewer's suggestions are listed for you to pick. A change you request at the gate is new work: a fresh cycle at its detected tier, so it gets the review its change deserves, then the gate comes back. QA rows that fail on their own are the one-pass rework.
 
-The branch is cut once, before the first change, by `sassy-work` or `sassy-lfg` — never at commit time — and `sassy-ship` never creates it. `commit.branch` (default `new`) decides whether the run cuts one at all; see [Branching](#branching).
+The branch is cut once, before the first change, by `sassy-work` — never at commit time — and `sassy-ship` never creates it. `commit.branch` (default `new`) decides whether the run cuts one at all; see [Branching](#branching).
 
 `sassy-ship` is the close-out. It summarizes what is about to ship and waits, unless the caller passed `mode:auto`.
 
@@ -372,7 +380,7 @@ flowchart LR
   B --> C[goal.md + slice table]
   C --> D[sassy-goal next]
   D --> E[sassy-plan: slice plan]
-  E --> F[sassy-work / sassy-lfg]
+  E --> F[sassy-work]
   F --> G[sassy-ship]
   G --> H[sassy-goal check]
   H -->|more slices, after merge| D
@@ -380,7 +388,7 @@ flowchart LR
   I --> J[Goal done, rides the last PR]
 ```
 
-A goal is a folder under `artifacts.plans` — `<type>-<slug>/` — holding `goal.md` and one plan per started slice (`01-<slice>.md`, `02-…`). `mode:write` grounds every affected domain once, grills only goal-level branches — slice boundaries and order, coexistence, the goal's done-when, non-goals — and pushes back on any slice that would leave a half-built layer. Each slice's plan is grilled only when `mode:next` starts it, with the goal's decisions and every carry-forward entry already settled; before that grill, and once the previous slice's merge is confirmed, `mode:next` runs the project's `before_slice` steps. The slice then runs the usual work or lfg → ship path on its own branch (`feat/<goal>/<NN-slice>`, with `<goal>` the goal folder minus its `<type>-` prefix — `feat-offline-reads/` → `feat/offline-reads/02-cached-list`); ship marks the slice plan `done` and the slice `Shipped`, and babysits the PR without merging, so the check can still land in it. Ship never closes the goal itself — `goal.md`'s `status: done` is `mode:close`'s to write, after every slice has been checked.
+A goal is a folder under `artifacts.plans` — `<type>-<slug>/` — holding `goal.md` and one plan per started slice (`01-<slice>/plan.md`, `02-<slice>/plan.md`, each with its own `revisions/`). `mode:write` grounds every affected domain once, grills only goal-level branches — slice boundaries and order, coexistence, the goal's done-when, non-goals — and pushes back on any slice that would leave a half-built layer. Each slice's plan is grilled only when `mode:next` starts it, with the goal's decisions and every carry-forward entry already settled; before that grill, and once the previous slice's merge is confirmed, `mode:next` runs the project's `before_slice` steps. The slice then runs the usual work → ship path on its own branch (`feat/<goal>/<NN-slice>`, with `<goal>` the goal folder minus its `<type>-` prefix — `feat-offline-reads/` → `feat/offline-reads/02-cached-list`); ship marks the slice plan `done` and the slice `Shipped`, and babysits the PR without merging, so the check can still land in it. Ship never closes the goal itself — `goal.md`'s `status: done` is `mode:close`'s to write, after every slice has been checked.
 
 `mode:check` runs on the slice branch before the PR merges: it validates the whole slice plan against the branch's commits, and every gap is fixed now, deferred to a named later slice, or accepted with a reason. It appends the slice's carry-forward entry, marks it `Done` with its PR link, and pushes `goal.md` into the same PR. After the last slice, `mode:close` checks the goal's done-when against the whole tree and marks the goal `done` in the last PR, then runs the project's `after_close` steps once the status is persisted. One slice is in flight at a time, and nothing chains on its own. `mode:write` reads the strategy at the start, and `mode:close` asks once whether the goal changed what the product is for — a yes is an offer to revise a section through `sassy-strategy`, never an edit by the goal run.
 
@@ -419,7 +427,7 @@ The fix gate offers four options:
 
 | Control | When it applies |
 |---|---|
-| Code approval | Always on for `sassy-work` and `sassy-lfg`. |
+| Code approval | Always on for `sassy-work`. |
 | Review tier | Per plan phase (`**Review:**`) or a `review:` token, else detected by the cycle. `logic` runs simplify + review + validate; `surface` runs review; `none` skips review. The cycle fixes once and never re-reviews. |
 | Gate changes | A change you request while the gate is open is new work: a fresh cycle at its detected tier, then the gate again. Failing QA rows alone are a one-pass rework. |
 | QA | Part of the same gate, and only when the plan document has QA tables. `Manual` rows are yours; `Auto` rows are settled by a `sassy-dogfood` report. A phase is `Done` only when both pass. |
@@ -430,7 +438,7 @@ The artifact decides QA: a plan document carries QA tables that gate phase compl
 
 ## Branching
 
-`sassy-work`, `sassy-lfg`, and `sassy-debug` decide the branch **before they touch code**, from `commit.branch` (default `new`) compared against `base_map`. On `new`, the run cuts a branch and every commit — phases, docs, ship — lands on it, so no change ever exists on a base branch. A run that is already on a branch that is not a base reuses it, which is how a resumed run, a second `sassy-work` for the next phase, or `sassy-lfg` after `sassy-work` converges instead of cutting a second branch.
+`sassy-work` and `sassy-debug` decide the branch **before they touch code**, from `commit.branch` (default `new`) compared against `base_map`. On `new`, the run cuts a branch and every commit — phases, docs, ship — lands on it, so no change ever exists on a base branch. A run that is already on a branch that is not a base reuses it, which is how a resumed run, a second `sassy-work`, or a `mode:phase` run after a `mode:ship` one converges instead of cutting a second branch.
 
 With `worktrees.enabled`, a run **offers** a worktree when it cuts a branch and
 takes one only if you say yes: the branch and its checkout appear together, the

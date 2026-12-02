@@ -1,3 +1,9 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-docs
+---
+
 # Handbook format, diagrams, and voice
 
 Read this before writing a handbook.

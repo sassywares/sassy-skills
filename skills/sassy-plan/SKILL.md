@@ -1,10 +1,13 @@
 ---
+suite: sassy-skills
+artifact: skill
+generated_by: sassy-plan
 name: sassy-plan
 description: >-
   Grill the user relentlessly about a piece of work, walking every branch of
   the decision tree until nothing is assumed or open, then let the user choose:
   keep the plan it has been writing, start working via sassy-work, or implement
-  and ship via sassy-lfg. The plan file is written while the interview runs.
+  and ship via sassy-work. The plan file is written while the interview runs.
   Sketches UI on request. No QA flags. Use when asked to brainstorm, scope,
   plan, or create a phased plan.
 argument-hint: "[feature description, requirements, or idea to scope] [out:<plan path>]"
@@ -12,9 +15,9 @@ argument-hint: "[feature description, requirements, or idea to scope] [out:<plan
 
 # Sassy Plan
 
-**Outcome:** a decision ledger with zero open items — every branch of the work resolved by the user, explicitly delegated by them, or explicitly deferred by them — then the user's explicit choice from three options: keep the plan document, start working via `sassy-work`, or implement and ship via `sassy-lfg`. The ledger is written into the plan file as the grill runs, so the file — not the conversation — is the record, and a compaction mid-interview costs nothing.
+**Outcome:** a decision ledger with zero open items — every branch of the work resolved by the user, explicitly delegated by them, or explicitly deferred by them — then the user's explicit choice from two options: stop, or start working via `sassy-work`. The ledger is written into the plan file as the grill runs, so the file — not the conversation — is the record, and a compaction mid-interview costs nothing.
 
-**Does not implement.** Planning never implements. Execution belongs to `sassy-work` or `sassy-lfg`, and only after the user picks.
+**Does not implement.** Planning never implements. Execution belongs to `sassy-work`, and only after the user picks.
 
 **Config.** Resolve `.sassywares/config.yaml` (nearest, walking up) per the `sassy-setup` skill's `references/config.md`. Precedence: explicit token > session instruction > config > skill default. Plans land in `artifacts.plans`.
 
@@ -29,7 +32,7 @@ argument-hint: "[feature description, requirements, or idea to scope] [out:<plan
 - **No exit with open branches.** Only a ledger with zero open items, or the user explicitly ending the interview, reaches the picker.
 - **Write as you grill.** The plan file is opened at its final path, as `status: draft`, before the second settled branch, and each branch appends its section as it closes. A plan that exists only in the conversation is a plan a compaction can erase — which is the whole reason the draft exists. `references/plan-format.md` owns the section order and the permitted operations.
 - **Append, never rewrite.** Once the file exists, only appends, single-line replacements of superseded decisions, and the `status` flip are permitted. A full-file rewrite costs the run quadratically and replaces what the user confirmed with a fresh paraphrase. Reopening a branch replaces its line in the same edit.
-- **A draft is not a plan.** It is never handed to an executor. `sassy-work`, `sassy-lfg`, `sassy-validate`, and `sassy-ship` all refuse `status: draft`, and only the confirmed read-back flips it to `active`.
+- **A draft is not a plan.** It is never handed to an executor. `sassy-work`, `sassy-validate`, and `sassy-ship` all refuse `status: draft`, and only the confirmed read-back flips it to `active`.
 
 ## Phase A — Grill
 
@@ -45,44 +48,48 @@ argument-hint: "[feature description, requirements, or idea to scope] [out:<plan
 
 ## Caller-set output
 
-A caller that owns where the plan goes — `sassy-goal` planning a slice, for one — passes `out:<path>`. Grill exactly as usual and skip the picker entirely: the plan is written to exactly that path as the grill runs, and the path is returned to the caller. The caller owns the name and the frontmatter's `type`, `goal`, and `slice` keys; the path it passes wins over every naming rule in the format. Do not offer `sassy-work` or `sassy-lfg`; the caller hands those over. Anything the caller passes as settled enters the ledger as settled, with its provenance, and is never re-asked.
+A caller that owns where the plan goes — `sassy-goal` planning a slice, for one — passes `out:<path>`. Grill exactly as usual and skip the picker entirely: the plan is written to exactly that path as the grill runs, and the path is returned to the caller. The caller owns the name and the frontmatter's `type`, `goal`, and `slice` keys; the path it passes wins over every naming rule in the format. Do not offer `sassy-work`; the caller hands those over. Anything the caller passes as settled enters the ledger as settled, with its provenance, and is never re-asked.
 
 The draft discipline is unchanged under `out:`: the file is opened at that exact path as `draft`, appended to as branches settle, and flipped to `active` only on the confirmed read-back. **If the caller is a goal slice, read the parent `goal.md`'s `status` first and refuse a `draft` goal** — a goal still being written has no settled slice boundary to plan against. Report it and send the caller back to `/sassy-goal <goal path> mode:write`.
 
+## Revise — `mode:revise`
+
+An executor's gate hands feedback back here: `sassy-plan <plan path> mode:revise`, with the user's words verbatim. Revising is not grilling — do not reopen settled branches, do not re-ask, and do not run a read-back.
+
+1. **Resolve the plan** per the `sassy-setup` skill's `references/plan-resolution.md`, migrating a flat one first if this write path found it that way. A `draft` plan is not revisable, because it is still being written; a `done` plan reopens by setting `status: active` in the first edit.
+2. **Open one file.** `revisions/R<nn>-<slug>.md`, with `nn` the next free number and `status: open`, and the feedback quoted verbatim under `## Asked`. Read `references/revision-format.md` before writing a line of it.
+3. **Split it into atomic items**, each with one class — `amend`, `gap`, or `scope` — and the phase it belongs to. An item that names no phase belongs to the phase whose work it contradicts.
+4. **Apply them to `plan.md`.** Append to a `Done when`, add a decision or a line that quotes what it supersedes, or mark a phase `Withdrawn — R<nn>`. Never delete a line or a phase, and never replace one without quoting it in the revision.
+5. **Record it.** Add its row to `plan.md`'s `## Revisions` index and set `updated`. Sealing — `status: applied`, `commit`, `## Recorded` — happens once the change is implemented and committed, in exactly one edit; a `dropped` item carries its reason and nothing else.
+6. **Return** the revision path and the phases it touches. The executor keeps running. A revision that changes a phase already `Done` is the user's call, so put that one question to them rather than deciding it.
+
 ## The picker
 
-Only when the read-back is confirmed with zero open items — and no `out:` was given — present exactly these three options and stop until the user picks. Do not recommend one.
+Only when the read-back is confirmed with zero open items — and no `out:` was given — present exactly these two options and stop until the user picks. Do not recommend one.
 
 ```text
 Settled. Pick one:
-1. Keep the plan — <artifacts.plans>/<type>-<slug>/plan.md
+1. Done for now — <artifacts.plans>/<type>-<slug>/plan.md
 2. Start working via sassy-work
-3. Implement and ship it via sassy-lfg
 ```
 
-The plan already exists and is already `active` — the confirmed read-back flipped it — so no option writes it, and no option deletes it. All three keep it: options 2 and 3 hand its path to an executor, so what happens next is recorded in the plan's `revisions/` instead of in a conversation that ends. Say that in one line when presenting the picker.
+The plan already exists and is already `active` — the confirmed read-back flipped it — so no option writes it, and no option deletes it. Option 2 hands its path to the executor, so what happens next is recorded in the plan's `revisions/` instead of in a conversation that ends. Say that in one line when presenting the picker.
 
 The user must pick explicitly. There is no default and no auto-selection. If no human is present to answer (rare, e.g. a scripted invocation), take option 2 and say so; every branch you resolved without the user is recorded as an assumption, never as a decision.
 
-### Option 1 — Keep the plan
+### Option 1 — Done for now
 
-The plan is already written and already `active`. Verify it against the confirmed read-back — every decision with its provenance, no Open item, a row for every coverage-sweep area that applies — fix any line that does not match in place, bump `updated` if you changed one, and report the absolute path. Then offer the remaining two options, now run on the plan file:
+The plan is already written and already `active`. Verify it against the confirmed read-back — every decision with its provenance, no Open item, a row for every coverage-sweep area that applies — fix any line that does not match in place, bump `updated` if you changed one, and report the absolute path. Then offer the run option, now on the plan:
 
 ```text
-Plan written to <absolute path>. Pick one, or stop here:
-1. Start working via sassy-work
-2. Implement and ship it via sassy-lfg
+Plan written to <absolute path>. Start working via sassy-work, or stop here.
 ```
 
-Wait for the user. A pick loads that skill with the plan path as its argument — `sassy-work` runs the next phase, `sassy-lfg` runs every phase and ships. Anything else, or no human present, ends here with the plan written. Do not recommend one, and do not implement or commit before a pick.
+Wait for the user. Starting loads `sassy-work` with the plan path as its argument — every phase, then the close-out; add `mode:phase` to run one phase and stop. Anything else, or no human present, ends here with the plan written. Do not implement or commit before a pick.
 
 ### Option 2 — Start working via `sassy-work`
 
-Load the `sassy-work` skill with the plan path as its argument. The plan stays on disk and stays `active`: a run writes its phase status and its revisions into the plan, so nothing has to be kept in the conversation. Delete nothing. It stops before ship.
-
-### Option 3 — Implement and ship it via `sassy-lfg`
-
-Load the `sassy-lfg` skill with the plan path as its argument. The plan stays on disk exactly as in option 2.
+Load the `sassy-work` skill with the plan path as its argument. The plan stays on disk and stays `active`: a run writes its phase status and its revisions into the plan, so nothing has to be kept in the conversation. Delete nothing.
 
 ## QA
 
