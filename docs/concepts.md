@@ -199,6 +199,10 @@ A settled brief a caller passes to `sassy-work` when there is no plan to run —
 
 `sassy-handoff` in `mode:write` writes a self-contained handoff file under `/tmp/sassywares/handoffs/` and gives the user a `sassy-handoff mode:read <path>` command; `mode:read` in the fresh session summarizes what was done, why, and the current state against the tree, then asks what to do next. A skill cannot start a session, so the user opens the fresh one; the file is the only bridge, in any harness. Reaching for it is the user's call alone: no skill in the plan → work → ship pipeline writes, offers, or suggests one, and a run ends at its own report.
 
+## Provenance header
+
+The first lines of every file the suite authors and ships: `suite: sassy-skills`, `artifact: skill` or `reference`, `generated_by: <skill>@<version>`. Markdown carries it as YAML frontmatter, a script as a `#` comment (a `//` for JS), the marker-led files under `assets/` not at all — a template becomes a consumer's file, and their header is theirs. `generated_by` is the point: it names the release that last shipped that file, so an installed copy can say where it came from. It is written only by the release script, never by an editor, and it is never a gate: an absent or `@unknown` version means legacy, not a refusal.
+
 ## Release
 
 There is no background watcher. Releases go through `sassy-ship` under `commit.branch: current`: after the approved push, the `hooks.push` `after_push` hook runs the `sassy-skills-release` project skill, which runs the vendored `bin/release` script. It bumps the patch version and tags when consumer-facing files changed, and the tag publishes to npm. It installs nothing: `npx skills add` reads this repo directly. AGENTS.md has the details.

@@ -22,7 +22,7 @@ Make the plan a durable artifact with a history. Today a plan is a flat file tha
 - D3: One revision file per turn with atomic items inside; `open` → sealed (`applied` | `dropped`) in exactly one edit; further feedback is a new revision that supersedes the prior item. (user-directed)
 - D4: `plan.md` stays the current truth and may replace a line only when the revision that caused it quotes the superseded text. (user-directed)
 - D5: Every file the suite authors carries a provenance header — YAML frontmatter for Markdown, `#` comments for shell and YAML, JSON exempt — and never a file it merely edits (`README.md`, `AGENTS.md`). (user-directed)
-- D6: Per-skill version stamped at release (`sassy-plan@0.16.0`); `suite: sassywares/sassy-skills` is branding with no version, because a constant cannot rot. (user-directed)
+- D6: Per-skill version stamped at release (`sassy-plan@0.16.0`); `suite: sassy-skills` is branding with no version, because a constant cannot rot. (user-directed; the value is `sassy-skills`, see R02.1)
 - D7: Migration runs on write paths only. Readers detect an old shape, report it, and never mutate the file. (user-directed)
 - D8: The skill that owns an artifact's format is its only writer — `sassy-plan` for plans and revisions, `sassy-goal` for goals. (derived: makes `generated_by`'s version the format authority, which is what D6 is for)
 - D9: Goals follow the same treaty — `goal.md` plus `revisions/`, and each slice becomes `NN-<slug>/plan.md` with its own `revisions/`. A revision belongs to the artifact it revises, never to its parent. (user-directed)
@@ -66,7 +66,7 @@ Make the plan a durable artifact with a history. Today a plan is a flat file tha
 | P3 | One executor | Done |
 | P4 | Goals in the same shape | Done |
 | P5 | Provenance headers on every file the suite authors | Done |
-| P6 | Version stamping | Blocked |
+| P6 | Version stamping | Done |
 | P7 | Tests for the format and the header | Done |
 
 ## Phases
@@ -150,8 +150,8 @@ Make the plan a durable artifact with a history. Today a plan is a flat file tha
 **Review:** surface
 
 **Work (vertical):**
-- Frontmatter: every `skills/**/SKILL.md` and `skills/**/references/*.md` gains `suite`, `artifact`, `generated_by`, `updated_by`, and `version`.
-- Comments: suite-authored shell (`skills/sassy-setup/scripts/*`, `skills/sassy-worktree/…`) and YAML assets take `#` comments in the same shape.
+- Frontmatter: every `skills/**/SKILL.md` and `skills/**/references/*.md` gains `suite`, `artifact`, `generated_by` — the three keys a reader needs, and the version arrives in `generated_by` at release (R02.4).
+- Comments: suite-authored shell under `skills/**/scripts/` takes a `#` comment in the same shape; the `.mjs` tools take `//`. Both land with the version, in P6 (R01.3).
 - Exempt: JSON (`skills-lock.json` is machine-owned), `README.md`, `AGENTS.md`, and `docs/**` — files the suite merely edits keep no header.
 - Validation: `publish.yml` still validates `name` and `description`; the header sits around them, not inside.
 
@@ -159,21 +159,21 @@ Make the plan a durable artifact with a history. Today a plan is a flat file tha
 
 ### P6 — Version stamping
 
-**Status:** Blocked — D17 puts the stamp upstream in `sassywares/sassy-release` first.
+**Status:** Done.
 
-**Goal:** A release writes `version:` only into the skills it changed, so `generated_by` names a real release.
+**Goal:** A release writes the version into the skills it changed, so `generated_by` names a real release.
 
 **Why this slice:** It is the one piece that cannot land with the rest, and it is deliberately last so nothing here depends on it.
 
 **Review:** logic
 
 **Work (vertical):**
-- Upstream: `sassywares/sassy-release` — for each `skills/<name>/` changed since the highest tag, set `version: <the version being released>` in its `SKILL.md` before the release commit, so the stamp is inside the tag.
-- Vendored: refresh `bin/release` here and bump its `# sassy-release vN` header.
-- Check: `detect.sh --check` reports a missing or stale stamp as named drift.
-- Docs: README's maintenance section says what a stamp means.
+- Upstream: `sassywares/sassy-release` v2 — before the push, stamp every file of each skill the release ships with `generated_by: <skill>@<version>`: frontmatter in Markdown, `#` (or `//` for JS) after any shebang, `assets/` excluded. A patch bump restamps the skills that changed since the highest tag; a hand-written version restamps all of them. The stamps are their own commit, so the tag carries them (R02.1, R02.2).
+- Vendored: `bin/release` refreshed to `# sassy-release v2`, and this release stamped all 22 skills at `@0.17.0` — the first release after the header existed.
+- Check: none. Provenance is never a gate (C5, R02.3).
+- Docs: `README.md`'s maintenance section, `AGENTS.md`'s releasing bullets, and `docs/concepts.md`'s provenance entry say what a stamp means and who writes it.
 
-**Done when:** A release stamps only the changed skills, an unchanged skill keeps its previous stamp, a missing stamp is a named drift in `detect.sh --check`, and a skill that changed without being stamped fails rather than passing silently.
+**Done when:** A release stamps the skills it ships, an unchanged skill keeps its previous stamp, a changed skill carries the new version in the tag — and a missing stamp changes nothing about whether a run proceeds.
 
 ### P7 — Tests for the format and the header
 
@@ -197,3 +197,4 @@ Every turn of feedback after the read-back opens one file under `revisions/`. Th
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
 | R01 | 2026-12-02 | mixed | P1 P3 P5 P7 | four execution-time gaps, recorded not rewritten | open |
+| R02 | 2026-12-02 | mixed | P5 P6 | the version lives in `generated_by`; provenance is not a gate | open |

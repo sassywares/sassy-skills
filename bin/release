@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sassy-release v1
+# sassy-release v2
 # Source: https://github.com/sassywares/sassy-release
 # Vendored into each repo as `bin/release`; run it from anywhere inside the
 # repo. Refresh the copy when the source's `# sassy-release vN` is newer.
@@ -35,8 +35,18 @@
 #
 # package.json is re-serialized with its detected indent (like `npm version`).
 #
-# Never commits anything but the version file, never force-pushes, never
-# bypasses signing or hooks; any failure exits non-zero.
+# Skill provenance: when the repo has a `skills/` directory (a skill suite), a
+# release stamps the skills it ships with `generated_by: <skill>@<version>` —
+# YAML frontmatter in Markdown, `#`/`//` comment elsewhere — in its own commit
+# `chore: stamp skill provenance v<version>`. A patch bump restamps only the
+# skills that changed since the highest tag; a hand-written version (minor,
+# major, first release) restamps every skill, because that is a deliberate
+# suite-wide release. `skills/<skill>/assets/` is never stamped: those files are
+# rendered into a consumer's project, not ours. A skill keeps its old version
+# until the release that changes it, so the stamp reads "shipped in".
+#
+# Never commits anything but the version file and provenance stamps, never
+# force-pushes, never bypasses signing or hooks; any failure exits non-zero.
 set -euo pipefail
 
 export GIT_TERMINAL_PROMPT=0
@@ -169,6 +179,104 @@ consumer_changes() {
   return 1
 }
 
+# ---- skill provenance -------------------------------------------------------
+# The stamper is Node (package.json releases already require it). It reads a
+# skill-per-line list on stdin and prints how many files it rewrote.
+STAMPER=$(cat <<'NODE'
+const fs = require("fs"), path = require("path");
+const version = process.env.STAMP_VERSION;
+const skills = fs.readFileSync(0, "utf8").split("\n").map(s => s.trim()).filter(Boolean);
+const SKIP_DIRS = new Set(["assets", ".git", "node_modules", "dist", "build"]);
+const SLASH = new Set([".js", ".mjs", ".cjs", ".ts", ".mts", ".cts"]);
+const HASH = new Set([".sh", ".bash", ".zsh", ".py", ".rb", ".pl", ".php", ".yml", ".yaml", ".toml"]);
+
+function walk(dir, out) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name)) walk(p, out); }
+    else if (e.isFile()) out.push(p);
+  }
+  return out;
+}
+
+// Markdown: rewrite (or add) generated_by inside an existing frontmatter block.
+function stampMarkdown(file, id) {
+  const raw = fs.readFileSync(file, "utf8");
+  if (raw.indexOf("\u0000") !== -1) return false;
+  const nl = raw.startsWith("---\r\n") ? "\r\n" : "\n";
+  if (raw.slice(0, 3) !== "---" || raw.slice(3, 3 + nl.length) !== nl) return false; // no frontmatter: leave it alone
+  const lines = raw.split(nl);
+  let end = -1;
+  for (let i = 1; i < lines.length; i++) if (lines[i].trim() === "---") { end = i; break; }
+  if (end === -1) return false;
+  const want = "generated_by: " + id;
+  let at = -1;
+  for (let i = 1; i < end; i++) if (/^generated_by:/.test(lines[i])) { at = i; break; }
+  if (at === -1) lines.splice(1, 0, want);
+  else if (lines[at] === want) return false;
+  else lines[at] = want;
+  fs.writeFileSync(file, lines.join(nl));
+  return true;
+}
+
+// Scripts: one comment line after the shebang, or at the top.
+function stampScript(file, id) {
+  const raw = fs.readFileSync(file, "utf8");
+  if (raw.indexOf("\u0000") !== -1) return false;
+  const ext = path.extname(file).toLowerCase();
+  const prefix = SLASH.has(ext) ? "//" : HASH.has(ext) || ext === "" ? "#" : null;
+  if (prefix === null) return false;
+  const nl = raw.indexOf("\r\n") !== -1 ? "\r\n" : "\n";
+  const lines = raw.split(nl);
+  const shebang = lines[0].startsWith("#!");
+  if (ext === "" && !shebang) return false; // extensionless and not a script
+  const want = prefix + " generated_by: " + id;
+  let at = -1;
+  const scan = Math.min(lines.length, 15);
+  for (let i = 0; i < scan; i++) if (/^(\/\/|#)\s*generated_by:/.test(lines[i])) { at = i; break; }
+  if (at !== -1) {
+    if (lines[at] === want) return false;
+    lines[at] = want;
+  } else {
+    lines.splice(shebang ? 1 : 0, 0, want);
+  }
+  fs.writeFileSync(file, lines.join(nl));
+  return true;
+}
+
+let touched = 0;
+for (const name of skills) {
+  if (name.indexOf("/") !== -1 || name.indexOf("..") !== -1) continue;
+  const dir = path.join("skills", name);
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) continue;
+  for (const file of walk(dir, [])) {
+    const ext = path.extname(file).toLowerCase();
+    if (ext === ".md") { if (stampMarkdown(file, name + "@" + version)) touched++; }
+    else if (stampScript(file, name + "@" + version)) touched++;
+  }
+}
+process.stdout.write(String(touched));
+NODE
+)
+
+stamp_skills() { # $1 = version, $2 = all | <base tag>; prints the number of files rewritten
+  local version="$1" base="$2" list out
+  [ -d skills ] || { printf '0'; return 0; }
+  if [ "$base" = all ]; then
+    list="$(find skills -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | sort)"
+  else
+    list="$(git -c core.quotePath=false diff --name-only --no-renames "$base" HEAD -- skills \
+      | awk -F/ '$1 == "skills" && NF > 1 { print $2 }' | sort -u)" \
+      || die "could not list the skills changed since $base"
+  fi
+  [ -n "$list" ] || { printf '0'; return 0; }
+  command -v node >/dev/null 2>&1 || die "stamping skill provenance needs node, which is not installed"
+  out="$(printf '%s\n' "$list" | STAMP_VERSION="$version" node -e "$STAMPER")" \
+    || die "could not stamp skill provenance (node failed)"
+  case "$out" in ''|*[!0-9]*) die "the provenance stamper returned '$out'" ;; esac
+  printf '%s' "$out"
+}
+
 # ---- git helpers ------------------------------------------------------------
 local_tag_id() { git rev-parse -q --verify "refs/tags/v$1" 2>/dev/null || true; }
 
@@ -233,6 +341,7 @@ if [ -n "$highest" ]; then
 fi
 
 release=""
+stamp_scope=all                            # a hand-set version ships the whole suite
 if [ -z "$highest" ]; then
   release="$version"                       # first release: tag as-is
 else
@@ -263,6 +372,7 @@ else
       fi
       release="$(read_version)"
       [ "$release" = "$next" ] || die "version bump did not produce $next"
+      stamp_scope=changed                  # a patch bump ships exactly what changed
     fi
   fi
 fi
@@ -274,6 +384,17 @@ if [ -z "$release" ]; then
     say "nothing to release (only ignored paths changed since $highest)"
   fi
   exit 0
+fi
+
+# Provenance goes in before the push, so the tag carries the stamps and a
+# consumer that syncs this release sees them. A rerun after a failed push stamps
+# nothing (the files already say this version), so this stays idempotent.
+stamped="$(stamp_skills "$release" "$([ "$stamp_scope" = changed ] && printf '%s' "$highest" || printf 'all')")"
+if [ "$stamped" != 0 ]; then
+  git add -- skills || die "could not stage the provenance stamps"
+  git commit -q -m "chore: stamp skill provenance v$release" \
+    || die "could not commit the provenance stamps (tree left as it was)"
+  say "stamped $stamped file(s) with generated_by <skill>@$release"
 fi
 
 push_branch "; nothing was tagged"
