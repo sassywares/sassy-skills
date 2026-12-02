@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-compound
+generated_by: sassy-compound@0.17.0
 ---
 
 # Concepts file rules

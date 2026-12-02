@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-babysit
+generated_by: sassy-babysit@0.17.0
 name: sassy-babysit
 description: >-
   Babysits an open GitHub PR until it looks merge-ready. Use when asked to watch

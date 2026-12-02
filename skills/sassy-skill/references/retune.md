@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-skill
+generated_by: sassy-skill@0.17.0
 ---
 
 # Mode: retune — the smallest fix for one named failure

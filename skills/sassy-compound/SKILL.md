@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-compound
+generated_by: sassy-compound@0.17.0
 name: sassy-compound
 description: >-
   Document a solved problem as a durable repo learning. Use after a bug is fixed,

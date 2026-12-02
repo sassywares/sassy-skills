@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-commit
+generated_by: sassy-commit@0.17.0
 name: sassy-commit
 description: >-
   Create a git commit with a Conventional Commits message that states the outcome. Use when asked

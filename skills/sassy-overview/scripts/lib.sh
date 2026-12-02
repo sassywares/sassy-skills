@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# generated_by: sassy-overview@0.17.0
 # Helpers for sassy-overview's identify.sh.
 #
 # Read-only file inspection and nothing else: no network, no executing the

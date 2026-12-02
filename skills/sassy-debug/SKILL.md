@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-debug
+generated_by: sassy-debug@0.17.0
 name: sassy-debug
 description: >-
   Diagnose a bug to root cause, get approval for the proposed fix, then fix it

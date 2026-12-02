@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-overview
+generated_by: sassy-overview@0.17.0
 ---
 
 # Identify

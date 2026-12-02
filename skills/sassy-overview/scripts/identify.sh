@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# generated_by: sassy-overview@0.17.0
 # identify.sh — what is this project, and how does it run?
 #
 # One tab-separated line per key: `key<TAB>value<TAB>source`, where source is

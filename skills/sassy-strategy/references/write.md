@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-strategy
+generated_by: sassy-strategy@0.17.0
 ---
 
 # Mode: write — author or revise the strategy

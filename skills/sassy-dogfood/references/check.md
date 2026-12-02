@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-dogfood
+generated_by: sassy-dogfood@0.17.0
 ---
 
 # Mode: check — lint the setup, print the last verdict, change nothing

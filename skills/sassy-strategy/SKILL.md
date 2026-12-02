@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-strategy
+generated_by: sassy-strategy@0.17.0
 name: sassy-strategy
 description: >-
   Write and revise a project's strategy — what the product is for, who it is for,

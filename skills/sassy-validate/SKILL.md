@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-validate
+generated_by: sassy-validate@0.17.0
 name: sassy-validate
 description: >-
   Check whether implemented work matches what a plan or stated intent expected,
