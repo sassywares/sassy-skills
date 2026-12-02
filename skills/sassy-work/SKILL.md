@@ -24,10 +24,11 @@ argument-hint: "<plan path | brief> [phase:<n>] [branch:infer|current|new] [work
 
 Detect the shape from the argument:
 
-- **Plan input** — a path to an existing `.md` file under `artifacts.plans`. Read its frontmatter `status` first: `draft` → refuse and send the user back to `sassy-plan` to finish it; `done` → refuse, because the plan was closed out and a new phase needs `sassy-plan` to reopen it; `active` → run; no `status` key at all → run, since it counts as `active` (a rule `sassy-plan`'s `references/plan-format.md` owns). Take an optional `phase:<n>`, and default to the first phase whose status is not `Done`.
+- **Plan input** — a path under `artifacts.plans`, resolved per the `sassy-setup` skill's `references/plan-resolution.md`: a directory whose `plan.md` is the plan, or a legacy flat `.md` file. Both shapes are legal forever, so never refuse one for being flat and never migrate it just to read it. Read the plan's frontmatter `status` first: `draft` → refuse and send the user back to `sassy-plan` to finish it; `done` → refuse, because the plan was closed out and a new phase needs `sassy-plan` to reopen it; `active` → run; no `status` key at all → run, since it counts as `active` (a rule `sassy-plan`'s `references/plan-format.md` owns). Take an optional `phase:<n>`, and default to the first phase whose status is not `Done`.
+- **Writing a plan is a write path.** Marking a phase `In progress` or `Done`, or recording a QA result, migrates a legacy flat plan first — `git mv` into `<type>-<slug>/plan.md`, `mkdir revisions/`, no other line changed — in the same commit as the write, per `plan-resolution.md`.
 - **Brief input** — anything else. Treat the whole argument as the settled brief from `sassy-plan`.
 
-If a plan path is given but the file does not exist, run `sassy-plan` first and stop.
+If a plan path is given but it does not resolve to a plan, run `sassy-plan` first and stop.
 
 ## Review tier
 

@@ -1,16 +1,24 @@
 # Plan file format
 
-Read this before writing the plan file.
+Read this before writing the plan file. Reading one never writes it — the `sassy-setup` skill's `references/plan-resolution.md` owns how a plan path is resolved, including the legacy flat shape.
 
-## The file name
+## Where a plan lives
 
-The filename is the plan's identity: `<artifacts.plans>/<type>-<slug>.md` for a standalone plan, whose `<type>-` prefix matches the frontmatter `type`; a goal slice is `<NN>-<slice-slug>.md`, and its slug carries no type.
+A plan is a directory from the moment it is created, never a file that becomes one later:
 
-- **`type`** is one of `feat fix chore refactor docs test perf ci build` — the Conventional Commit type the work will ship as — and a standalone plan's filename prefix must equal the frontmatter `type`.
+```text
+<artifacts.plans>/<type>-<slug>/
+├── plan.md          # this format
+└── revisions/       # the append-only revision log; empty until the first revision
+```
+
+The directory name is the plan's identity and it never changes. `status` flips `draft` to `active` in place, so the path the user was handed at the framing step still points at the plan after the read-back, and a revision never moves it: a rename breaks every reference to the plan (`sassy-work <plan>`, hook briefs, `goal.md`'s slice links).
+
+- **`type`** is one of `feat fix chore refactor docs test perf ci build` — the Conventional Commit type the work will ship as — and a standalone plan's directory prefix must equal the frontmatter `type`.
 - **`slug`** is lowercase ASCII kebab, 2–3 words (ceiling 5), naming the thing that changes, never the activity: `worktree-cut`, not `cutting-the-worktree-half`.
-- **No date, no `-plan` suffix, no phase numbers.** The date is frontmatter, because a filename must survive a revision, and a rename breaks every reference to it (`sassy-work <plan>`, hook briefs, `goal.md`'s Plan links).
+- **No date, no `-plan` suffix, no phase numbers.** The date is frontmatter, because the name must survive a revision, and a rename breaks every reference to it.
 - **Never overwrite another plan.** Two concurrent plans on the same object take a qualifier (`-phase-two`), never a timestamp.
-- **A caller passing `out:<path>` owns the name.** Slice plans stay `NN-<slice-slug>.md`, and the caller's path wins over every rule here.
+- **A caller passing `out:<path>` owns the name.** A slice plan is `<goal-folder>/NN-<slice-slug>/plan.md`, and the caller's path wins over every rule here.
 
 ## The frontmatter
 
@@ -43,7 +51,7 @@ The plan is written at its final path while the grill is still running, as `stat
 
 Once it exists, the only permitted operations are: append a section, a row, or a decision; replace a single superseded decision in the same turn the user reopens it; set `updated`; and flip `status` on the confirmed read-back. A full-file rewrite is forbidden — it costs the run quadratically, and it swaps the text the user confirmed for a fresh paraphrase, which is the one thing the draft exists to prevent. When the user reopens a branch, the old bullet goes in the same edit as the new one.
 
-The draft is deleted, not shipped, when the run ends without a plan: the picker's `sassy-work` and `sassy-lfg` options take the in-context brief and delete the file — already `active` by then, since the confirmed read-back is what flipped it. Only the plan option keeps it.
+The draft is never deleted. Every option the picker offers keeps the plan it was handed, because a plan is the record of decisions the user made and deleting it takes the reasoning with it. A run that ends without executing leaves an `active` plan on disk, which is the honest state of work that was settled and not started.
 
 ## No open questions
 

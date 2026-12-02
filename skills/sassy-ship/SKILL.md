@@ -32,11 +32,11 @@ What is being closed out is decided once, at the start, and every later step tak
 
 | Target | Detected by | Read | Writes back |
 |---|---|---|---|
-| Brief or topic | the argument is not a `.md` file under `artifacts.plans` | `references/brief.md` | nothing |
-| Plan | a plan file with no `slice`/`goal` frontmatter keys | `references/plan.md` | the plan's `status: done` |
+| Brief or topic | the argument resolves to no plan under `artifacts.plans`, per the `sassy-setup` skill's `references/plan-resolution.md` | `references/brief.md` | nothing |
+| Plan | a resolved plan with no `slice`/`goal` frontmatter keys | `references/plan.md` | the plan's `status: done` |
 | Slice | a plan whose frontmatter carries `slice` and `goal` | `references/slice.md` | `status: done`, and that slice → `Shipped` in the parent `goal.md` |
 
-The frontmatter keys are the answer; the directory convention — a plan sitting next to a `goal.md` — is only the fallback for a plan written before those keys existed. The caller never has to declare the target, and a `kind:` token is not a thing this skill accepts. Read exactly one of those three references, and only that one.
+The frontmatter keys are the answer; the directory convention — a plan inside a goal folder — is only the fallback for a plan written before those keys existed. The caller never has to declare the target, and a `kind:` token is not a thing this skill accepts. Read exactly one of those three references, and only that one.
 
 **What a document target writes back.** The close-out sets the plan's `status: done` in the same edit that step 4 commits, so the status is part of that commit and lands in history beside the work it closes. It is written before the commit runs, so that commit carries it. A commit or snapshot that fails leaves the edit uncommitted on disk: report the failure, stop, and never report the plan as closed on a commit that did not land — the on-disk `done` is a leftover to be re-committed by the next run, not a state to trust. Ship is the sole writer of `done`, not of the key. It writes it only when every phase row in the plan's tracking table is `Done`: a mid-plan close-out — two phases shipped of five — leaves the plan `active`, which is the honest reading. The precondition comes from the table, never from the caller's say-so. A plan whose phases are all `Done` but which was never closed out therefore stays `active` until someone ships it, and the next `sassy-ship` closes it out.
 

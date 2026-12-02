@@ -8,9 +8,13 @@ A goal is a folder under `artifacts.plans`:
 
 ```text
 <artifacts.plans>/<type>-<slug>/
-├── goal.md               # this format
-├── 01-<slice-slug>.md    # S1's plan, written by sassy-plan when S1 starts
-└── 02-<slice-slug>.md    # S2's plan, written when S2 starts
+├── goal.md                 # this format
+├── 01-<slice-slug>/        # S1's plan, written by sassy-plan when S1 starts
+│   ├── plan.md
+│   └── revisions/
+└── 02-<slice-slug>/        # S2's plan, written when S2 starts
+    ├── plan.md
+    └── revisions/
 ```
 
 The folder name is `<type>-<slug>`, and that whole name is the key `hooks.goal` uses in the project config — prefix included: `hooks.goal.feat-powersync`. The `slug` alone is the part after the `<type>-`.
@@ -20,7 +24,7 @@ The folder name is `<type>-<slug>`, and that whole name is the key `hooks.goal` 
 - **Unique.** Two goals on the same object take a qualifier (`-phase-two`), never a timestamp, because the folder name is the `hooks.goal` key.
 - **Undated.** A date in the folder name would land in every `hooks.goal` entry and break when the goal is renamed.
 
-Slice plans keep `NN-<slice-slug>.md` (written via `out:`). `NN` is the slice's order and matches its ID: `S1` → `01-`, `S2` → `02-`. A slice plan is an ordinary sassy plan, so `sassy-work`, `sassy-lfg`, `sassy-ship`, and `sassy-validate` run on it unchanged.
+Slice plans keep `NN-<slice-slug>` as their folder name (written via `out:`). `NN` is the slice's order and matches its ID: `S1` → `01-`, `S2` → `02-`. A slice plan is an ordinary sassy plan — a directory holding `plan.md` and its own `revisions/`, the same format as any other — so `sassy-work`, `sassy-lfg`, `sassy-ship`, and `sassy-validate` run on it unchanged.
 
 ## Frontmatter
 

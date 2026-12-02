@@ -52,22 +52,24 @@ That discussion settles the work, then offers a pick:
 
 ```text
 Settled. Pick one:
-1. Keep the plan — docs/plans/<type>-<slug>.md
+1. Keep the plan — docs/plans/<type>-<slug>/plan.md
 2. Start working via /sassy-work
 3. Implement and ship it via /sassy-lfg
 ```
 
-The plan file is written **while** you talk, not after: `/sassy-plan` opens `docs/plans/<type>-<slug>.md` as `status: draft` with every section heading in place, and appends each decision as its branch settles — so a compaction or a dead session costs the conversation, not the ledger. `status` flips to `active` at the confirmed read-back, before the picker ever appears, and Pick 1 keeps it. Frontmatter is `type`, `status`, `created`, and `updated` (plus `qa: off` when you ask for a plan with no QA gates); the body carries intent, decisions, and per-phase QA tables. Picks 2 and 3 delete the plan and carry the brief in context instead. Keeping it asks again with just the other two — start working on it, or implement and ship it — or you stop there and run it later, one phase at a time:
+The plan is written **while** you talk, not after: `/sassy-plan` opens `docs/plans/<type>-<slug>/plan.md` as `status: draft` — with an empty `revisions/` beside it — with every section heading in place, and appends each decision as its branch settles, so a compaction or a dead session costs the conversation, not the ledger. `status` flips to `active` at the confirmed read-back, before the picker ever appears, and it never moves: the path you were handed at the start is the path it stays at. Frontmatter is `type`, `status`, `created`, and `updated` (plus `qa: off` when you ask for a plan with no QA gates); the body carries intent, decisions, and per-phase QA tables. **No pick deletes the plan** — picks 2 and 3 hand its path to an executor, so what happens next is recorded in `revisions/` instead of in a conversation that ends. Keeping it asks again with just the other two — start working on it, or implement and ship it — or you stop there and run it later, one phase at a time:
 
 ```text
-/sassy-work docs/plans/feat-add-workspace-invitations.md
+/sassy-work docs/plans/feat-add-workspace-invitations/plan.md
 ```
 
 Or the whole plan through one session:
 
 ```text
-/sassy-lfg docs/plans/feat-add-workspace-invitations.md
+/sassy-lfg docs/plans/feat-add-workspace-invitations/plan.md
 ```
+
+A plan written before this shape existed is still a flat `docs/plans/<type>-<slug>.md`, and every skill reads both — a reader never converts one, and the first write to a flat plan migrates it in that commit.
 
 For small work that does not need a plan document, choose 2 or 3 at the picker, or invoke the executor directly with the brief:
 
@@ -333,7 +335,7 @@ flowchart LR
   A[Idea] --> B[sassy-plan]
   B --> C[Discussion]
   C --> D{3-option picker}
-  D -->|1. plan document| E["docs/plans/<type>-<slug>.md"]
+  D -->|1. plan document| E["docs/plans/<type>-<slug>/plan.md"]
   D -->|2. start working| F[sassy-work]
   D -->|3. implement and ship| G[sassy-lfg]
   E -->|then: start working| F

@@ -35,7 +35,7 @@ argument-hint: "[feature description, requirements, or idea to scope] [out:<plan
 
 **Read `references/interview.md` first.** It owns the ledger, how to ask, the pushback lenses, the coverage sweep, and the read-back; this is only the order.
 
-1. **Frame, then open the draft.** Restate the goal in one or two sentences; ask the user to confirm or correct it, and what they are already thinking. On the confirmed frame, pick `<type>` and `<slug>` per `references/plan-format.md` and create the plan file at its final path — under a caller's `out:<path>`, exactly that path — with the frontmatter (`status: draft`, `created` and `updated` today) and every section heading from the template, empty. Opening it before the grill is the point: the ledger lives in the file from here on.
+1. **Frame, then open the draft.** Restate the goal in one or two sentences; ask the user to confirm or correct it, and what they are already thinking. On the confirmed frame, pick `<type>` and `<slug>` per `references/plan-format.md` and create the plan directory at its final path — `plan.md` plus an empty `revisions/`, under a caller's `out:<path>`, exactly that path — with the frontmatter (`status: draft`, `created` and `updated` today) and every section heading from the template, empty. Opening it before the grill is the point: the ledger lives in the file from here on.
 2. **Ground.** Use `sassy-scout` on the area; it returns a gist and a brief path. A relevant prior learning becomes a decision the plan cites, or a pushback if it contradicts the user's direction. Then read the `sassy-setup` skill's `references/anchors.md` and the project's strategy at the resolved `artifacts.strategy`. A missing file is a presence note and a `draft` is reported as unsettled, never enforced. The strategy changes the questions this grill asks and never blocks the plan: it is not a veto, it decides no branch, and the run continues either way.
 3. **Map.** Show the decision tree as the open ledger, in dependency order. The user can add, cut, or reorder.
 4. **Walk.** Resolve branches parents first, adding new ones as answers open them. Where a branch has several plausible directions, present 2–3 approaches — one non-obvious — before recommending.
@@ -55,12 +55,12 @@ Only when the read-back is confirmed with zero open items — and no `out:` was 
 
 ```text
 Settled. Pick one:
-1. Keep the plan — <artifacts.plans>/<type>-<slug>.md
+1. Keep the plan — <artifacts.plans>/<type>-<slug>/plan.md
 2. Start working via sassy-work
 3. Implement and ship it via sassy-lfg
 ```
 
-The plan file already exists and is already `active` — the confirmed read-back flipped it — so option 1 keeps it rather than writing it, and options 2 and 3 delete it: they take the in-context brief, and a plan left behind would be a document nobody chose to keep. Say that in one line when presenting the picker.
+The plan already exists and is already `active` — the confirmed read-back flipped it — so no option writes it, and no option deletes it. All three keep it: options 2 and 3 hand its path to an executor, so what happens next is recorded in the plan's `revisions/` instead of in a conversation that ends. Say that in one line when presenting the picker.
 
 The user must pick explicitly. There is no default and no auto-selection. If no human is present to answer (rare, e.g. a scripted invocation), take option 2 and say so; every branch you resolved without the user is recorded as an assumption, never as a decision.
 
@@ -78,11 +78,11 @@ Wait for the user. A pick loads that skill with the plan path as its argument �
 
 ### Option 2 — Start working via `sassy-work`
 
-Delete the draft plan file. Load the `sassy-work` skill with the settled brief as the work brief and its decisions / done-when as the intent reference. No plan file is kept for the run. It stops before ship.
+Load the `sassy-work` skill with the plan path as its argument. The plan stays on disk and stays `active`: a run writes its phase status and its revisions into the plan, so nothing has to be kept in the conversation. Delete nothing. It stops before ship.
 
 ### Option 3 — Implement and ship it via `sassy-lfg`
 
-Delete the draft plan file. Load the `sassy-lfg` skill the same way: the settled brief as the work brief, its decisions / done-when as the intent reference. No plan file is kept for the run.
+Load the `sassy-lfg` skill with the plan path as its argument. The plan stays on disk exactly as in option 2.
 
 ## QA
 
@@ -98,6 +98,6 @@ Every phase also carries a `**Review:**` line — `logic`, `surface`, or `none` 
 
 ## Resume
 
-If the user points at an existing sassy plan, update phases, tables, and `updated` in place (`created` never changes), and let its `status` decide how: `draft` → an earlier run stopped mid-grill, so resume at its first empty section and re-ask nothing it already settled; `active` → an ordinary revision; `done` → the plan was closed out and shipped, so a revision reopens it by setting `status: active` in the first edit. If they point at a raw plan from elsewhere, reshape it into this format without discarding its settled decisions — but grill whatever it leaves open or merely asserts. An existing plan is already the document.
+If the user points at an existing sassy plan, resolve it first per the `sassy-setup` skill's `references/plan-resolution.md` — a flat v1 plan is migrated on this write path, in the same commit, changing no other line — then update phases, tables, and `updated` in place (`created` never changes), and let its `status` decide how: `draft` → an earlier run stopped mid-grill, so resume at its first empty section and re-ask nothing it already settled; `active` → an ordinary revision; `done` → the plan was closed out and shipped, so a revision reopens it by setting `status: active` in the first edit. If they point at a raw plan from elsewhere, reshape it into this format without discarding its settled decisions — but grill whatever it leaves open or merely asserts. An existing plan is already the document.
 
 Decisions already settled earlier in the conversation, or passed in by a caller as settled, carry forward per `references/interview.md`; never re-ask them.

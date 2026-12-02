@@ -1,6 +1,6 @@
 # Target: plan
 
-A standalone plan — a file under `artifacts.plans` with no `slice` or `goal` key. The shared write-back rule is in the body: `status: done` goes in the step 4 edit, and only when every phase row in the tracking table is `Done`.
+A standalone plan — a plan under `artifacts.plans` with no `slice` or `goal` key, resolved per the `sassy-setup` skill's `references/plan-resolution.md`. The shared write-back rule is in the body: `status: done` goes in the step 4 edit, and only when every phase row in the tracking table is `Done`.
 
 ## Gate summary lines
 

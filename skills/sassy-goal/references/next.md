@@ -12,12 +12,12 @@
    - **frame** = the slice's Ships, Scope, and Done when from `goal.md`
    - **settled** = the goal's Decisions and Constraints, and every Carry-forward entry — enter them in the ledger as settled with their provenance; never re-ask them
    - **context** = the goal path, the goal's Landscape and Coexistence rows for this slice's domains, and the Deferred items addressed to this slice
-   - **`out:<goal folder>/NN-<slice-slug>.md`**, with `NN` from the slice ID
+   - **`out:<goal folder>/NN-<slice-slug>`** — the slice's own directory, whose plan lands at `NN-<slice-slug>/plan.md` — with `NN` from the slice ID
    - **frontmatter** — `type:<the goal's type>`, `goal:<path to goal.md, relative to the slice plan>`, `slice:S<n>`; the slice plan's `type` is what names its branch prefix
 
-   `sassy-plan` grills the slice in full — this is where its detail gets decided — with the plan opened at that path as `draft`, appending each section as its branch settles and flipping it to `active` at the confirmed read-back; it skips its picker and returns the path.
+   `sassy-plan` grills the slice in full — this is where its detail gets decided — with the plan opened at `<out>/plan.md` as `draft`, appending each section as its branch settles and flipping it to `active` at the confirmed read-back; it skips its picker and returns the path.
 
-   **Interrupted run.** If an `NN-*.md` for this slice already exists while the slice is still `Pending`, an earlier run stopped after writing it. Pass that file to `sassy-plan` as the `out:` path and the existing plan, so it updates it in place per its existing-plan rule instead of re-grilling from scratch. A resumed run re-fires the `before_slice` hooks, which is why they must be idempotent.
+   **Interrupted run.** If the slice's directory `NN-<slice-slug>/` already holds a plan while the slice is still `Pending`, an earlier run stopped after writing it. Pass that plan's path to `sassy-plan` as the `out:` path and the existing plan, so it updates it in place per its existing-plan rule instead of re-grilling from scratch. A resumed run re-fires the `before_slice` hooks, which is why they must be idempotent.
 8. **Mark it `Planned`.** In the slice table set the slice `Planned` and the Plan cell to the plan link. Commit nothing. The plan and `goal.md` ride onto the slice's branch when `sassy-work` or `sassy-lfg` cuts it. Their commits name the plan, not `goal.md`, so the `Planned` mark stays uncommitted on the slice branch until `sassy-ship`'s step 4 commit, which sets it `Shipped`.
 9. **Hand over.** Report the plan path, name the hook outcome — `ran: <names>` or `none declared` — and print both commands in the harness's syntax, then stop:
 
