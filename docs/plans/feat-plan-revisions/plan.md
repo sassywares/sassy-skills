@@ -196,5 +196,5 @@ Every turn of feedback after the read-back opens one file under `revisions/`. Th
 
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
-| R01 | 2026-12-02 | mixed | P1 P3 P5 P7 | four execution-time gaps, recorded not rewritten | open |
-| R02 | 2026-12-02 | mixed | P5 P6 | the version lives in `generated_by`; provenance is not a gate | open |
+| R01 | 2026-12-02 | mixed | P1 P3 P5 P7 | four execution-time gaps, recorded not rewritten | applied |
+| R02 | 2026-12-02 | mixed | P5 P6 | the version lives in `generated_by`; provenance is not a gate | applied |

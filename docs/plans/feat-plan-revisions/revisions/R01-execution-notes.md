@@ -3,10 +3,10 @@ artifact: revision
 r: 1
 date: 2026-12-02
 generated_by: sassy-plan
-status: open
+status: applied
 supersedes: []
 phases: [P1, P3, P5, P7]
-commit: null
+commit: 280095b
 ---
 
 # R01 — what executing the plan taught it
@@ -50,8 +50,10 @@ plan said one thing and the execution did another on purpose.
 
 ## Recorded
 
-- P1 through P5 and P7 are `Done` in the Phase tracking table.
-- P6 stays `Blocked`: it needs the version stamp upstream in
-  `sassywares/sassy-release` first, and no local checkout of it exists.
-- This revision stays `open` until P6 lands, because the one item that is still
-  unbuilt is P6's.
+- P1 through P7 are `Done` in the Phase tracking table.
+- The four items above are how the tree reads today; each one's plan line was
+  replaced in the commit that applied it, with the superseded wording quoted
+  here.
+- P6 was the last open item — it waited on a `sassywares/sassy-release`
+  checkout, which exists now, and it landed in `280095b` (R02 records what that
+  release settled). Nothing in this revision is unbuilt.

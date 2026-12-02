@@ -3,10 +3,10 @@ artifact: revision
 r: 2
 date: 2026-12-02
 generated_by: sassy-plan
-status: open
+status: applied
 supersedes: []
 phases: [P5, P6]
-commit: null
+commit: 280095b
 ---
 
 # R02 — the version lives in `generated_by`, and provenance is not a gate
@@ -73,4 +73,6 @@ rather than edited out, so the divergence is visible to the next reader.
 - P5's frontmatter bullet and P6's work and `Done when` now describe what
   shipped; the superseded wording is quoted above.
 - P6 is `Done` and the Phase tracking table says so.
+- `docs/concepts.md` gained a provenance entry, and `README.md` and
+  `AGENTS.md` say who writes a stamp and that nothing gates on it.
 - R01 seals with this revision: its last open item was P6's, and P6 is built.
