@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-plan@0.17.0
+generated_by: sassy-plan@0.17.1
 ---
 
 # Plan file format

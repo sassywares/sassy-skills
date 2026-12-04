@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-work@0.17.0
+generated_by: sassy-work@0.17.1
 name: sassy-work
 description: >-
   Run a sassy plan — every phase then ship by default, or one phase at a time
