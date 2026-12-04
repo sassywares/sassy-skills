@@ -12,6 +12,10 @@ A project that installs the suite per project, so it vendors its own copy in `.a
 
 A directory containing `SKILL.md`, discovered by a harness from a project skills directory, a user skills directory, or an installed package. Skills are explicit workflows, not always-on instructions. The model may invoke any of them, and the user can invoke one directly through their harness (the `sassy-setup` skill's `references/harness.md` lists each harness's command).
 
+## Module
+
+One file under `skills/sassy-setup/scripts/lib/`, one per `detect.sh` mode (`check`, `branch`, `sync`, `worktree`) or per shared surface (`common`, `yaml`, `agents-md`, `proposal`). The entry point owns the help header, the argument parse, the guards, the bootstrap paths, the `load` list, and the dispatch, and it is the only file that sets a shell option; a module defines functions at source time and reads the bootstrap paths rather than recomputing them. Each module is loaded by name with the one function its caller is about to use (`load check.sh mode_check`), so a half-copied skill exits 2 naming the file instead of running on with undefined functions.
+
 ## Write boundary
 
 The exact set of paths a skill's run may create or edit, and so the exact set its commit step may stage — stated as a hard rule in the skill's `SKILL.md` and repeated as its commit file list. It names every surface the skill owns by name, which is why deleting a config key has to reach it: a body still naming a removed file is a boundary that commits or reports something no longer real.
