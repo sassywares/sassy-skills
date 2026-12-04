@@ -1,3 +1,4 @@
+# generated_by: sassy-setup@0.17.2
 # lib/sync.sh — the --sync mode: merge the config and the AGENTS.md block.
 # Sourced by detect.sh. Never sets shell options; reads the paths it set.
 
