@@ -1,0 +1,672 @@
+# lib/check.sh — the --check mode: validate the config against the tree.
+# Sourced by detect.sh. Never sets shell options; reads the paths it set.
+
+mode_check() {
+  drift=0
+  note() { printf '%s\n' "$*"; }
+  bad()  { printf '  drift: %s\n' "$*"; drift=1; }
+
+  # A node checker prints `<drift|note>\t<message>` lines and exits 0; the caller
+  # owns the verdict, so its exit status is a finding too. Silencing a crash into
+  # zero output would read as "nothing to report", which is the one thing a
+  # verifier must never mean. On failure the first output line names the crash.
+  check_with_node() { # <script> <missing-node note> [args...]
+    local script="$1" missing="$2" out first kind msg
+    shift 2
+    if ! command -v node >/dev/null 2>&1; then
+      note "  $missing"
+      return 0
+    fi
+    if out="$(node "$script" "$@" 2>&1)"; then
+      while IFS=$'\t' read -r kind msg; do
+        case "$kind" in
+          drift) bad "$msg" ;;
+          note)  note "  $msg" ;;
+        esac
+      done <<< "$out"
+    else
+      first="$(printf '%s\n' "$out" | head -n 1)"
+      bad "$(basename "$script") failed — ${first:-it exited non-zero with no output}"
+    fi
+    return 0
+  }
+
+  note "root: ${ROOT}"
+  note "config: ${CONFIG:-none found (walking up from $START)}"
+
+  if [[ -z "$CONFIG" ]]; then
+    bad "no .sassywares/config.yaml found — run sassy-setup"
+    exit 1
+  fi
+
+  configured_repo="$(config_value repo 2>/dev/null || true)"
+  if [[ -z "$configured_repo" ]]; then
+    bad "git.repo is unset"
+  elif [[ "$TOPOLOGY" == "repo" ]]; then
+    # The tree is a repo: the configured value must name one of its remotes.
+    case "$configured_repo" in
+      workspace|none) bad "git.repo is '$configured_repo' but this folder is a git repo" ;;
+      *) git -C "$ROOT" remote 2>/dev/null | grep -qx "$configured_repo" \
+           || bad "git.repo '$configured_repo' is not a remote of this repo" ;;
+    esac
+  else
+    # Not a repo: `workspace` and `none` are both legal, and which one is a
+    # human policy call the tree cannot verify.
+    case "$configured_repo" in
+      workspace|none) note "  not a repo; '$configured_repo' accepted" ;;
+      *) bad "git.repo is '$configured_repo' but this folder is not a git repo" ;;
+    esac
+  fi
+
+  # A typo'd key is the quietest failure in the file: it parses, it is ignored,
+  # and the run silently falls back to a default the project never chose. The
+  # whitelist is the schema in references/config.md; every key there has a
+  # validator of its own below, so anything landing here is unknown.
+  lost_hooks_reported=0
+  while IFS=$'\t' read -r kpath kvalue; do
+    [[ -n "$kpath" ]] || continue
+    key="${kpath//$US/.}"
+    case "$key" in
+      artifacts.plans|artifacts.solutions|artifacts.handbooks|artifacts.concepts|artifacts.strategy) ;;
+      knowledge.read|knowledge.write) ;;
+      git.repo|git.remote|git.mirror_branch) ;;
+      git.default_branch) ;;                    # has its own message below
+      git.base_map.*) ;;
+      repos.*) ;;
+      commit.branch) ;;
+      pr.babysit|pr.merge|pr.delete_branch) ;;
+      dogfood.enabled|dogfood.recipe|dogfood.reports|dogfood.timeout) ;;
+      worktrees.enabled|worktrees.dir) ;;
+      worktrees.create|worktrees.remove)
+        # A single path, no arguments: the script is the lifecycle, so a command
+        # line here would define a second place it lives.
+        case "$kvalue" in
+          \[*|\{*) bad "$key is a list or block — write one path: $key: scripts/worktrees/${key##*.}" ;;
+        esac ;;
+      up|down)
+        # Removed with the project-script lifecycle (D3/D11): a run stops and
+        # starts through the project's own create/remove, not a key. A soft
+        # warning would let a project believe its stack still stops.
+        bad "$key is gone — the lifecycle moved into worktrees.create and worktrees.remove. Delete the '$key:' line from .sassywares/config.yaml" ;;
+      hooks.worktree|hooks.worktree.*)
+        # Same migration: what a worktree needed to prepare or tear down is now
+        # inside the project's scripts, which the suite runs instead. One block
+        # is one fix, so report it once however many points it lists.
+        if (( ! lost_hooks_reported )); then
+          bad "hooks.worktree is gone — the lifecycle moved into worktrees.create and worktrees.remove, and those scripts replace it. Delete the 'worktree:' block under hooks in .sassywares/config.yaml"
+          lost_hooks_reported=1
+        fi ;;
+      worktrees.ports)
+        # Deleted from the schema. The one line that fixes it is the line itself.
+        bad "worktrees.ports is gone — delete the 'ports:' line under worktrees in .sassywares/config.yaml" ;;
+      hooks.*) ;;                               # shape checked with the hooks
+      *) bad "unknown key '$key' — it is ignored, so the run uses the default" ;;
+    esac
+  done < <(yaml_flat "$CONFIG")
+
+  if [[ -n "$(yflat "git${US}default_branch")" ]]; then
+    if [[ "$TOPOLOGY" == "workspace" ]]; then
+      bad "git.default_branch is gone — the mirror's branch is git.mirror_branch"
+    else
+      bad "git.default_branch is gone — use git.base_map with a \"*\" entry"
+    fi
+  fi
+
+  if [[ "$TOPOLOGY" == "repo" ]]; then
+    if [[ -n "$(yflat "git${US}remote")" ]]; then
+      bad "git.remote is workspace-only — a repo config names its remote in git.repo"
+    fi
+    if [[ -n "$(yflat "git${US}mirror_branch")" ]]; then
+      bad "git.mirror_branch is workspace-only — a repo routes branches in git.base_map"
+    fi
+    if [[ -z "$(yflat "git${US}base_map${US}*")" ]]; then
+      bad "git.base_map has no \"*\" entry — it is the base for ordinary work"
+    else
+      while IFS= read -r pat; do
+        [[ -n "$pat" ]] || continue
+        case "$pat" in
+          "*") ;;
+          *"*") [[ "${pat%\*}" != *"*" ]] || bad "base_map key '$pat': only one trailing * is allowed" ;;
+        esac
+      done < <(yaml_flat "$CONFIG" | awk -F'\t' -v us="$US" '{n=split($1,a,us); if (n==3 && a[1]=="git" && a[2]=="base_map") print a[3]}' | sort -u)
+      head_ref="${HEAD_ARG:-$(git -C "$ROOT" branch --show-current 2>/dev/null || true)}"
+      if [[ -n "$head_ref" ]]; then
+        # the --head readout below prints this line; avoid printing it twice
+        [[ -n "$HEAD_ARG" ]] || note "  base for '${head_ref}': $(base_for_head "$head_ref")"
+        cur="$head_ref"; hops=0
+        while [[ -n "$cur" ]] && (( hops < 8 )); do
+          next="$(yflat "git${US}base_map${US}${cur}")"
+          [[ -z "$next" ]] && break
+          cur="$next"; hops=$((hops + 1))
+          if [[ "$cur" == "$head_ref" ]]; then
+            bad "git.base_map cycles through '$head_ref'"; break
+          fi
+        done
+      else
+        note "  detached HEAD — pass --head <branch> to see the resolved base"
+      fi
+    fi
+  fi
+
+  # `repos` is the workspace inventory. In a repo config it is a dead map, and
+  # a reader would trust it over the base_map that actually applies.
+  if [[ "$configured_repo" != "workspace" ]]; then
+    while IFS= read -r rname; do
+      [[ -n "$rname" ]] || continue
+      bad "repos.$rname is workspace-only — git.repo is '${configured_repo:-unset}'"
+    done < <(yaml_flat "$CONFIG" \
+               | awk -F'\t' -v us="$US" '{n=split($1,a,us); if (n>=2 && a[1]=="repos") print a[2]}' \
+               | sort -u)
+  fi
+
+  if [[ "$TOPOLOGY" == "workspace" ]]; then
+    [[ -n "$MIRROR_REMOTE" ]] || bad "git.remote is required when git.repo is workspace"
+    installed="$ROOT/.sassywares/workspace/snapshot"
+    if [[ -x "$installed" ]]; then
+      installed_v="$(sed -n 's/^# snapshot-version: //p' "$installed" | head -n 1)"
+      asset_v="$(sed -n 's/^# snapshot-version: //p' "$ASSET_SNAPSHOT" | head -n 1)"
+      if [[ -z "$installed_v" ]]; then
+        bad "installed .sassywares/workspace/snapshot has no version line"
+      elif [[ "$installed_v" != "$asset_v" ]]; then
+        bad "installed snapshot is v${installed_v}, this skill ships v${asset_v} — re-run setup"
+      else
+        note "  snapshot v${installed_v}"
+      fi
+    else
+      bad "missing .sassywares/workspace/snapshot"
+    fi
+
+    # The git helpers are optional as a set, but a half-installed or stale set is
+    # drift: they read `repos:` from this config, so a version skew means the
+    # project is running a reader written for a different map.
+    installed_lib="$ROOT/.sassywares/workspace/_lib.sh"
+    if [[ -f "$installed_lib" ]]; then
+      lib_v="$(sed -n 's/^# workspace-git-version: //p' "$installed_lib" | head -n 1)"
+      asset_lib_v="$(sed -n 's/^# workspace-git-version: //p' "$ASSET_WORKSPACE/_lib.sh" | head -n 1)"
+      lib_var="$(sed -n 's/^WORKSPACE_GIT_VERSION="\(.*\)"/\1/p' "$installed_lib" | head -n 1)"
+      if [[ -n "$lib_var" && -n "$lib_v" && "$lib_var" != "$lib_v" ]]; then
+        bad ".sassywares/workspace/_lib.sh header says v${lib_v} but the script reports v${lib_var} — the file was half-bumped"
+      fi
+      if [[ -z "$lib_v" ]]; then
+        bad "installed .sassywares/workspace/_lib.sh has no workspace-git-version line"
+      elif [[ -n "$asset_lib_v" && "$lib_v" != "$asset_lib_v" ]]; then
+        bad "installed workspace git helpers are v${lib_v}, this skill ships v${asset_lib_v} — re-run setup"
+      else
+        note "  workspace-git v${lib_v}"
+      fi
+      for helper in branches pull checkout-bases; do
+        if [[ ! -x "$ROOT/.sassywares/workspace/$helper" ]]; then
+          bad "missing or not executable: .sassywares/workspace/$helper"
+        fi
+      done
+    else
+      note "  no workspace git helpers installed (optional)"
+    fi
+
+    # Aliases are optional: the scripts are run by path, and a project that wired
+    # only the ones its runner needs is not drifting. Reported, never failed.
+    # The manifest is never enumerated here — sassy-overview's identify.sh names
+    # the stack and the file that declares it (D20).
+    manifest=""
+    identify="$SKILL_DIR/../sassy-overview/scripts/identify.sh"
+    if [[ -f "$identify" ]]; then
+      stack_line="$(bash "$identify" --root "$ROOT" --key stack 2>/dev/null || true)"
+      while IFS=$'\t' read -r _key stack_val stack_src; do
+        # Only a named-scripts manifest has an alias slot; anything else is
+        # simply not wired, and that is complete.
+        case "$stack_val" in
+          node|php|deno) if [[ "$stack_src" != "-" ]]; then manifest="$stack_src"; fi ;;
+        esac
+      done <<< "$stack_line"
+    else
+      note "  sassy-overview is not installed — workspace aliases unchecked"
+    fi
+    if [[ -n "$manifest" ]]; then
+      missing_aliases=()
+      missing_list=""
+      for script in branches pull checkout-bases snapshot; do
+        if ! grep -q "\"workspace:${script}\"" "$ROOT/$manifest"; then
+          missing_aliases+=("$script")
+          missing_list+="${missing_list:+, }workspace:${script}"
+        fi
+      done
+      if [[ ${#missing_aliases[@]} -eq 0 ]]; then
+        note "  workspace:* aliases in ${manifest}"
+      elif [[ ${#missing_aliases[@]} -lt 4 ]]; then
+        note "  aliases: ${missing_list} not wired in ${manifest} (optional — the scripts run by path)"
+      else
+        note "  no workspace:* aliases in ${manifest} (optional)"
+      fi
+    fi
+    while IFS= read -r name; do
+      [[ -n "$name" ]] || continue
+      base="$(detect_base "$ROOT/$name")"
+      listed="$(block_value repos "$name" || true)"
+      # A nested repo's own config is authoritative; `repos` is the inventory and
+      # the fallback for repos that have none.
+      nested="$ROOT/$name/.sassywares/config.yaml"
+      nested_base=""
+      [[ -f "$nested" ]] && nested_base="$(yflat_in "$nested" "git${US}base_map${US}*")"
+
+      if [[ -n "$nested_base" ]]; then
+        if [[ -n "$listed" && "$listed" != "$nested_base" ]]; then
+          bad "repos.$name is '$listed' but $name/.sassywares/config.yaml maps \"*\" to '$nested_base' — the nested config wins; fix or drop the repos entry"
+        elif [[ -z "$listed" ]]; then
+          note "  $name: base '$nested_base' from its own config (no repos entry needed)"
+        else
+          note "  $name: base '$nested_base' (agrees with its own config)"
+        fi
+      elif [[ -z "$listed" ]]; then
+        bad "repos has no entry for '$name' and $name carries no config (remote default: ${base:-unknown})"
+      elif [[ -n "$base" && "$listed" != "$base" ]]; then
+        note "  repos.$name '$listed' overrides the remote default '$base' — expected for an integration branch"
+      fi
+    done < <(nested_repos)
+  fi
+
+  # Hooks: head-scoped, so `staging` means "the PR is from staging".
+  if [[ -n "$(yflat "hooks${US}pr${US}before_create")" ]]; then
+    bad "hooks.pr.<point> is now nested by head branch — write hooks.pr.\"*\".<point>"
+  fi
+  for kind in pr push goal; do
+    while IFS= read -r pat; do
+      [[ -n "$pat" ]] || continue
+      case "$pat" in
+        "*") ;;
+        *"*") [[ "${pat%\*}" != *"*" ]] || bad "hook pattern '$pat': only one trailing * is allowed" ;;
+      esac
+      for point in $(hook_points "$kind"); do
+        val="$(yflat "hooks${US}${kind}${US}${pat}${US}${point}")"
+        [[ -n "$val" ]] || continue
+        while IFS= read -r entry; do
+          [[ -n "$entry" ]] || continue
+          name="${entry%% *}"
+          if is_suite_skill "$name"; then
+            bad "hooks.$kind.$pat.$point: '$name' is one of our skills — hooks are project skills only"
+          else
+            hook_skill_path "$name" >/dev/null 2>&1 \
+              || bad "hooks.$kind.$pat.$point: '$name' not found at .agents/skills/$name/SKILL.md"
+          fi
+        done < <(list_items "$val")
+      done
+    done < <(hook_patterns "$kind")
+  done
+
+  # `hooks.<kind>.<head-or-slug>.<point>` is the only shape. hooks.pr has four
+  # points, hooks.push one, hooks.goal two; any other point name is a step that
+  # never fires. hooks.worktree is reported where the accepted keys are, once.
+  while IFS=$'\t' read -r depth hpath; do
+    [[ -n "$depth" ]] || continue
+    kind="${hpath#hooks$US}"; kind="${kind%%$US*}"
+    case "$kind" in
+      pr|push|goal) ;;
+      worktree) continue ;;
+      *) bad "hooks kind '$kind' is not one of pr|push|goal"; continue ;;
+    esac
+    if [[ "$depth" != "4" ]]; then
+      bad "hooks entry '${hpath//$US/.}' is not key -> point -> list"
+      continue
+    fi
+    point="${hpath##*$US}"
+    points="$(hook_points "$kind")"
+    case " $points " in
+      *" $point "*) ;;
+      *) bad "hooks.$kind point '$point' is not one of ${points// /|}" ;;
+    esac
+  done < <(yaml_flat "$CONFIG" \
+             | awk -F'\t' -v us="$US" '{n=split($1,a,us); if (n>=2 && a[1]=="hooks") print n "\t" $1}')
+
+  # Resolve for one head, so nobody has to merge maps in their head.
+  if [[ -n "$HEAD_ARG" ]]; then
+    if [[ "$TOPOLOGY" == "repo" ]]; then
+      note "  base for '$HEAD_ARG': $(base_for_head "$HEAD_ARG")"
+    fi
+    for kind in pr push; do
+      for point in $(hook_points "$kind"); do
+        resolved="$(hooks_for_head_point "$HEAD_ARG" "$point" "$kind")"
+        note "  head '$HEAD_ARG' → $point: $( [[ -n "$resolved" ]] && printf '%s' "$resolved" || printf 'none' )"
+      done
+    done
+  fi
+
+  # Goal hooks are keyed by goal slug, not a branch, so they resolve on their own.
+  if [[ -n "$GOAL_ARG" ]]; then
+    for point in $(hook_points goal); do
+      resolved="$(hooks_for_head_point "$GOAL_ARG" "$point" goal)"
+      note "  goal '$GOAL_ARG' → $point: $( [[ -n "$resolved" ]] && printf '%s' "$resolved" || printf 'none' )"
+    done
+  fi
+
+  # artifacts is the one block that fails closed everywhere it is read, so a
+  # bad value here is drift, not a note: a typo must not write docs outside the
+  # project. Existence is not drift — the directory is created on first write.
+  for key in plans solutions handbooks concepts strategy; do
+    val="$(block_value artifacts "$key" || true)"
+    [[ -n "$val" ]] || continue
+    case "$val" in
+      /*|~*) bad "artifacts.$key '$val' is not relative to the config" ;;
+      .|./) bad "artifacts.$key is the project root itself" ;;
+      *)
+        if escapes_root "$val"; then
+          bad "artifacts.$key '$val' walks outside the project"
+        elif [[ "$val" == */ ]] && [[ "$key" == concepts || "$key" == strategy ]]; then
+          bad "artifacts.$key '$val' is a directory — $key is one file (default docs/$key.md)"
+        elif path_exists "$val"; then
+          note "  artifacts.$key: $val (exists)"
+        else
+          note "  artifacts.$key: $val (created on first write)"
+        fi
+        ;;
+    esac
+  done
+
+  # knowledge.read fails soft at read time by design, which is exactly why a
+  # broken value has to be visible here: nothing else will ever complain.
+  while IFS= read -r kline; do
+    [[ -n "$kline" ]] || continue
+    bad "knowledge.read must be an inline list — write read: [docs/solutions, docs/concepts.md]"
+  done < <(sed -n '/^knowledge:/,/^[a-z]/p' "$CONFIG" | grep -E '^[[:space:]]*-[[:space:]]' || true)
+  readv="$(yflat "knowledge${US}read" || true)"
+  while IFS= read -r kpath; do
+    [[ -n "$kpath" ]] || continue
+    case "$kpath" in
+      /*|~*) bad "knowledge.read '$kpath' is not a path relative to the config" ;;
+      *) if escapes_root "$kpath"; then
+           bad "knowledge.read '$kpath' walks outside the project"
+         elif ! path_exists "$kpath"; then
+           note "  knowledge.read '$kpath' does not exist — skipped, not fatal"
+         fi ;;
+    esac
+  done < <(list_items "$readv")
+  val="$(yflat "knowledge${US}write" || true)"
+  if [[ -n "$val" ]]; then
+    case "$val" in
+      true|false) note "  knowledge.write: $val" ;;
+      *) bad "knowledge.write '$val' must be true|false" ;;
+    esac
+  fi
+
+  # pr.* answers a policy question, so a value that is neither boolean is a
+  # policy nobody decided. Bare on/off are YAML 1.1 booleans and parse
+  # inconsistently across readers.
+  for key in babysit merge delete_branch; do
+    val="$(block_value pr "$key" || true)"
+    [[ -n "$val" ]] || continue
+    case "$val" in
+      true|false) note "  pr.$key: $val" ;;
+      *) bad "pr.$key '$val' must be true|false, never on/off" ;;
+    esac
+  done
+
+  # commit.branch steers whether a run may touch a base branch, so an invalid
+  # value is reported rather than silently ignored.
+  val="$(yflat "commit${US}branch" 2>/dev/null || true)"
+  if [[ -n "$val" ]]; then
+    case "$val" in
+      current|new) note "  commit.branch: $val" ;;
+      *) bad "commit.branch '$val' is not current|new" ;;
+    esac
+  fi
+
+  # Worktrees: a switch, one mechanical setting, and the project's own lifecycle
+  # scripts. Creating, addressing, and refusing all belong to the scripts, so this
+  # validates only what a run reads.
+  wt_on="$(block_value worktrees enabled || true)"
+  case "$wt_on" in
+    "") ;;
+    true|false) note "  worktrees.enabled: $wt_on" ;;
+    *) bad "worktrees.enabled '$wt_on' must be true|false" ;;
+  esac
+
+  # worktrees.create/remove name the project's own lifecycle scripts. A declared
+  # path that is missing or not executable degrades to the built-in with a
+  # warning at run time (D3), so it is a note here, never drift.
+  for mode in create remove; do
+    declared="$(yflat "worktrees${US}${mode}" 2>/dev/null || true)"
+    [[ -n "$declared" ]] || continue
+    if reason="$(wt_script_reason "$declared")"; then
+      bad "worktrees.$mode: '$declared' $reason"
+    elif [[ -f "$ROOT/${declared#./}" && -x "$ROOT/${declared#./}" ]]; then
+      note "  worktrees.$mode: ${declared#./}"
+      # A declared script is the project's file, so its contents are never drift.
+      # Without the header the run cannot tell whether it honors the WT_* contract.
+      if ! grep -q '^# sassywares:scaffold' "$ROOT/${declared#./}" 2>/dev/null; then
+        note "  worktrees.$mode: ${declared#./} carries no sassywares:scaffold header — the run cannot tell whether it prints the WT_* block"
+      fi
+    else
+      note "  worktrees.$mode '${declared#./}' is missing or not executable — the built-in .sassywares/worktree/$mode is used instead"
+    fi
+  done
+
+  # The mechanics are suite-owned and read-only (D4/D5), so `--check` proves the
+  # installed set byte for byte against the folder this skill ships, using the
+  # skills-lock folder hash. A version header cannot: it is hand-maintained, so
+  # an edited byte and an unbumped asset both still read as current. Run whenever
+  # the set is installed — a project that flipped the switch off still carries
+  # files it may not edit — and keep the missing set a switch-on finding.
+  wt_lib="$ROOT/.sassywares/worktree/_lib.sh"
+  verify_worktree_set() {
+    check_with_node "$SKILL_DIR/scripts/worktree-check.mjs" \
+      "node not found — .sassywares/worktree is unverified (the skills CLI needs node)" \
+      --installed "$ROOT/.sassywares/worktree" \
+      --shipped "$ASSET_WORKTREE"
+    for helper in create list remove; do
+      [[ -x "$ROOT/.sassywares/worktree/$helper" ]] \
+        || bad "missing or not executable: .sassywares/worktree/$helper"
+    done
+  }
+
+  if [[ "$wt_on" == "true" ]]; then
+    if [[ "$TOPOLOGY" != "repo" ]]; then
+      bad "worktrees.enabled needs a repo — this folder is '$TOPOLOGY', and a checkout needs git"
+    else
+      note "  worktrees: a checkout is addressed by the project's own stack, and two checkouts running the same app collide"
+      if [[ "$(yflat "commit${US}branch" 2>/dev/null || true)" == "current" ]]; then
+        note "  worktrees.enabled with commit.branch: current — a run never cuts a branch, so no run offers a checkout"
+      fi
+
+      if [[ -f "$wt_lib" ]]; then
+        verify_worktree_set
+      else
+        bad "worktrees.enabled but .sassywares/worktree/_lib.sh is missing — re-run setup"
+      fi
+
+      # A checkout must live outside the working tree — inside it, `git clean
+      # -xdf` deletes uncommitted work and every scanner that ignores .gitignore
+      # crawls a second copy of the source. And a worktree parked on a configured
+      # base is a run that will commit onto a shared branch unobserved.
+      root_real="$(cd "$ROOT" && pwd -P)"
+      BASE_VALUES="$(yaml_flat "$CONFIG" \
+        | awk -F'\t' -v us="$US" '{n=split($1,a,us); if (n==3 && a[1]=="git" && a[2]=="base_map") print $2}' \
+        | tr '\n' ' ')"
+      wt_paths=()
+      while IFS=$'\t' read -r wpath wbranch; do
+        [[ -n "$wpath" ]] || continue
+        wt_paths+=("$wpath")
+        [[ "$wpath" == "$root_real" ]] && continue          # the main checkout
+        case "$wpath" in
+          "$root_real"/*) bad "worktree '$wpath' is inside the working tree — move worktrees.dir outside it" ;;
+        esac
+        case " $BASE_VALUES " in
+          *" $wbranch "*) bad "a worktree holds '$wbranch', which base_map names as a base" ;;
+        esac
+      done < <(git -C "$ROOT" worktree list --porcelain 2>/dev/null \
+                 | awk '/^worktree /{p=$2} /^branch /{b=$2; sub(/^refs\/heads\//,"",b); print p "\t" b; p=""} /^detached/{print p "\t(detached)"; p=""}')
+
+      # A registration whose folder is gone is a ghost `list` still believes in.
+      while IFS= read -r ghost; do
+        [[ -n "$ghost" ]] || continue
+        bad "worktree '$ghost' is prunable — the folder is gone; run: git worktree prune"
+      done < <(git -C "$ROOT" worktree list --porcelain 2>/dev/null \
+                 | awk '/^worktree /{p=$2} /^prunable /{print p; p=""}')
+    fi
+  fi
+
+  # The switch is off, but the tooling is installed: still suite-owned, still
+  # read-only, so still compared. Nothing here needs a repo or an enabled switch.
+  if [[ "$wt_on" != "true" && -f "$wt_lib" ]]; then
+    verify_worktree_set
+  fi
+
+  # Dogfood is a pointer and a switch, never commands: the recipe holds the
+  # procedure and its `Prove it:` step is the verdict. Everything below is
+  # structural. A check run never runs the product — a validator that boots an
+  # app is a validator nobody runs.
+  dg_enabled="$(block_value dogfood enabled || true)"
+  dg_recipe="$(block_value dogfood recipe || true)"
+  # The default path applies even when the key is absent: the scripts use it, so
+  # --check must lint what they will actually read. Only for a project that has
+  # dogfood on, or a recipe already sitting at the default, to avoid noise.
+  if [[ -z "$dg_recipe" ]] && { [[ "$dg_enabled" == "true" ]] || [[ -f "$ROOT/.sassywares/dogfood/recipe.md" ]]; }; then
+    dg_recipe=".sassywares/dogfood/recipe.md"
+  fi
+  dg_reports="$(block_value dogfood reports || true)"
+  dg_timeout="$(block_value dogfood timeout || true)"
+  case "$dg_enabled" in
+    "") ;;
+    true|false) note "  dogfood.enabled: $dg_enabled" ;;
+    *) bad "dogfood.enabled '$dg_enabled' must be true|false" ;;
+  esac
+  for dkey in recipe reports; do
+    case "$dkey" in
+      recipe) dpath="$dg_recipe" ;;
+      *) dpath="$dg_reports" ;;
+    esac
+    [[ -n "$dpath" ]] || continue
+    case "$dpath" in
+      /*|~*) bad "dogfood.$dkey '$dpath' is not relative to the config" ;;
+      .|./) bad "dogfood.$dkey is the project root itself" ;;
+      *) escapes_root "$dpath" && bad "dogfood.$dkey '$dpath' walks outside the project" ;;
+    esac
+  done
+  if [[ -n "$dg_timeout" ]]; then
+    case "$dg_timeout" in
+      *[!0-9]*) bad "dogfood.timeout '$dg_timeout' is not a positive integer" ;;
+      0) bad "dogfood.timeout is 0 — a procedure that can never finish" ;;
+      *) note "  dogfood.timeout: ${dg_timeout}s" ;;
+    esac
+  fi
+
+  # Reports are logs and screenshots. A project that drops the ignore line
+  # commits them, and nobody notices until the history is heavy. Probed with a
+  # child path: `/reports/` names a directory, so git only matches it when the
+  # probe goes through the directory — and the directory may not exist yet.
+  if [[ "$TOPOLOGY" == "repo" && -n "$dg_reports" ]]; then
+    if git -C "$ROOT" check-ignore -q -- "$dg_reports/run.log" 2>/dev/null; then
+      note "  dogfood.reports is gitignored"
+    else
+      bad "dogfood.reports '$dg_reports' is not gitignored — a run's logs and screenshots would be committed"
+    fi
+  fi
+
+  # A committed session is a credential leak, not merely a heavy history. Only
+  # checked once the folder exists, so a project that never uses one is silent.
+  if [[ "$TOPOLOGY" == "repo" && -d "$ROOT/.sassywares/session" ]]; then
+    if git -C "$ROOT" check-ignore -q -- ".sassywares/session/probe" 2>/dev/null; then
+      note "  .sassywares/session is gitignored"
+    else
+      bad ".sassywares/session is not gitignored — a session artifact must never be committed"
+    fi
+  fi
+
+  if [[ -n "$dg_recipe" ]]; then
+    if [[ ! -f "$ROOT/$dg_recipe" ]]; then
+      if [[ "$dg_enabled" == "true" ]]; then
+        # Enabled with no procedure is the one state that lies: a planner would
+        # write Auto rows against a check that does not exist.
+        bad "dogfood.recipe '$dg_recipe' does not exist — run sassy-dogfood mode:discover"
+      else
+        note "  dogfood.recipe: $dg_recipe (written by the first sassy-dogfood run)"
+      fi
+    else
+      while IFS= read -r msg; do
+        [[ -n "$msg" ]] || continue
+        bad "dogfood.recipe $msg"
+      done < <(recipe_lint "$ROOT/$dg_recipe")
+      while IFS= read -r line0; do
+        [[ -n "$line0" ]] || continue
+        bad "dogfood.recipe has a secret-shaped string at line $line0 — env var names only, never a value"
+      done < <(grep -nE 'sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}' "$ROOT/$dg_recipe" 2>/dev/null | cut -d: -f1)
+      note "  dogfood.recipe: $dg_recipe"
+    fi
+  fi
+
+  # Hooks that cannot fire are a note, not drift: the config is legal, the step
+  # just never runs. hooks.push needs `current` in a single remote repo.
+  if [[ "$val" == "current" ]]; then
+    if hooks_declared pr; then
+      note "  hooks.pr entries are declared but commit.branch is current — no PR, so they never run"
+    fi
+    if hooks_declared push && [[ "$configured_repo" == "workspace" || "$configured_repo" == "none" ]]; then
+      note "  hooks.push entries are declared but git.repo is '$configured_repo' — they never run"
+    fi
+  elif hooks_declared push; then
+    note "  hooks.push entries are declared but commit.branch is not current — they never run"
+  fi
+
+  # The pin. A config can match the tree perfectly while the vendored suite is
+  # stale, edited, or half-installed, and every skill downstream then runs
+  # something other than what the lock says. Offline, no network.
+  [[ -n "$SUITE_ROSTER" ]] || note "  suite roster not found — falling back to the sassy-* name prefix"
+  check_with_node "$SKILL_DIR/scripts/lockcheck.mjs" \
+    "node not found — the vendored pin is unverified (the skills CLI needs node)" \
+    --root "$ROOT" --roster "$SUITE_ROSTER"
+
+  if [[ "$TOPOLOGY" == "repo" ]]; then
+    # Tracked, not merely present: a clone has to get the pin without a network
+    # call, so an untracked lock is a setup that does not travel.
+    # Only a project-scope install has a lock; a user-scope one has nothing here.
+    if [[ -n "$(git -C "$ROOT" ls-files -- skills-lock.json 2>/dev/null)" ]]; then
+      note "  skills-lock.json is tracked"
+    elif [[ -f "$ROOT/skills-lock.json" ]]; then
+      note "  skills-lock.json is not tracked yet — the setup commit carries it"
+    fi
+    if [[ -e "$ROOT/.claude/skills" ]] && ! git -C "$ROOT" check-ignore -q -- .claude/skills 2>/dev/null; then
+      note "  .claude/skills is not gitignored — install-time links may get committed"
+    fi
+  fi
+
+  # A config can match the tree and still be behind the template: whole blocks,
+  # comment layers, and examples a later version added are missing, so the next
+  # reader gets a thinner file than the one sassy-setup documents. It is a note,
+  # never drift — every value the file declares is valid — and the sync only adds
+  # what is missing, so this is the one passing check worth reading.
+  template=""
+  if template="$(merged_config)"; then
+    if [[ "$template" != "$(cat "$CONFIG")" ]]; then
+      note "  template: --sync --write would $(sync_phrase "$template") (values the check accepts stay) — run: bash $SELF --root $ROOT --sync --write"
+    fi
+  fi
+
+  # The routing block: AGENTS.md is what an agent reads before any skill is
+  # invoked. A missing or stale block is a note, never drift — the config is
+  # complete without it, and --sync --write is the updater.
+  shipped_agents="$(agents_md_shipped_version)"
+  case "$(agents_md_plan)" in
+    create)
+      note "  agents-md: AGENTS.md is missing — --sync --write would create it with routing block v${shipped_agents}" ;;
+    append)
+      note "  agents-md: AGENTS.md has no routing block — --sync --write would append v${shipped_agents}" ;;
+    replace)
+      agents_v="$(agents_md_version "$ROOT/AGENTS.md")"
+      if [[ "$agents_v" == "$shipped_agents" ]]; then
+        note "  agents-md: routing block v${agents_v} differs from this skill's copy — --sync --write replaces it in place"
+      else
+        note "  agents-md: routing block is v${agents_v}, this skill ships v${shipped_agents} — --sync --write replaces it in place"
+      fi ;;
+    current)
+      note "  agents-md: routing block v${shipped_agents}" ;;
+    newer)
+      note "  agents-md: routing block is v$(agents_md_version "$ROOT/AGENTS.md"), newer than this skill ships (v${shipped_agents}) — left alone" ;;
+    unterminated)
+      note "  agents-md: AGENTS.md has an opening sassywares:skills marker with no matching closing marker — fix it by hand" ;;
+    mismatch)
+      note "  agents-md: AGENTS.md routing block markers disagree on the version — fix it by hand" ;;
+    *)
+      note "  agents-md: routing-block asset not found — AGENTS.md unchecked" ;;
+  esac
+
+  if (( drift )); then exit 1; fi
+  note "  config matches the tree"
+  exit 0
+}

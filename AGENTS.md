@@ -22,11 +22,12 @@ sassy-skills/
 │   │   ├── SKILL.md
 │   │   └── references/        # only when conditionally needed
 │   └── sassy-setup/
-│       └── assets/          # partial: also workspace/, snapshot, dogfood-recipe.md, sassywares-readme.md
-│           ├── agents-md.md   # AGENTS.md template and its versioned routing block
-│           ├── roster         # suite skill names, one per line
-│           ├── worktree/      # _lib.sh, create, list, remove (suite-owned git)
-│           └── templates/     # worktrees-create, worktrees-remove (project scaffolds)
+│       ├── assets/          # partial: also workspace/, snapshot, dogfood-recipe.md, sassywares-readme.md
+│       │   ├── agents-md.md   # AGENTS.md template and its versioned routing block
+│       │   ├── roster         # suite skill names, one per line
+│       │   ├── worktree/      # _lib.sh, create, list, remove (suite-owned git)
+│       │   └── templates/     # worktrees-create, worktrees-remove (project scaffolds)
+│       └── scripts/         # detect.sh: entry point; lib/<mode>.sh: one module per mode
 ├── .pi/
 │   └── settings.json          # dev only: loads ./skills while working here
 ├── .sassywares/
@@ -164,6 +165,7 @@ Any change to user-visible behavior, install steps, commands or keys, configurat
 - **Source of truth.** Do not store skill content outside this repo.
 - **Frontmatter ownership.** Every plan or goal key needs a named writer and a named reader (never restating in a key what a table column already owns), and because a filename is identity — `<type>-<slug>` for a plan or goal, `NN-<slug>` for a slice — dates live in `created`/`updated`, not in the name.
 - **No secrets.** Never put credentials, tokens, or private keys in a skill.
+- **`detect.sh` is an entry point, one module per mode.** `skills/sassy-setup/scripts/detect.sh` holds only the help header, the argument parse, the guards, the bootstrap, the `load` list, and the dispatch; each mode lives in `skills/sassy-setup/scripts/lib/<mode>.sh` (`common`, `yaml`, `worktree`, `agents-md`, `proposal`, `check`, `branch`, `sync`). Never set or unset a shell option in a lib — `detect.sh` is the only file that sets `set -euo pipefail` — and guard every `source`, so a half-copied skill exits 2 naming the missing module instead of failing with `command not found`.
 - **Distribution.** The repo is the distribution: `npx skills add` reads it, so a push to `main` is installable immediately, per project or globally. The npm package is a secondary channel that mirrors it for package-installing harnesses and still needs a version bump.
 - **Reference skills by name, never by path.** A consumer's copy may live in a project `.agents/skills/`, the global `~/.agents/skills/`, `node_modules/`, or wherever a harness installs packages.
 - **The suite stays project-agnostic.** Nothing Sassywares-specific (release tooling, the `sassy-skills-release` skill) goes into `skills/`; it lives in `bin/`, `.sassywares/` and `.agents/` here, and none ships.
