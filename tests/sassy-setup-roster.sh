@@ -467,4 +467,32 @@ for bad_path in '../strategy.md' '/tmp/strategy.md'; do
 $out"; fi
 done
 
+# (ac) a missing module exits 2 naming it: the load guard must not let a
+# half-copied skill run. (ad) a module truncated to valid syntax but defining no
+# functions exits 2 the same way, on the `declare -F` guard, instead of running
+# on into `mode_check`, which would die there on `merged_config` and exit 127.
+# The discriminator for both is the exit code; only (ad) also checks stdout.
+# Two copies, so each damage stands on its own.
+AC="$TMP/ac"; mkproject "$AC" "$CFG_OK"
+rm "$AC/.agents/skills/sassy-setup/scripts/lib/check.sh"
+out="$(bash "$AC/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AC" --check 2>"$TMP/ac.err")"; rc=$?
+err="$(cat "$TMP/ac.err")"
+if [[ "$rc" -eq 2 ]] && printf '%s' "$err" | grep -q 'lib/check.sh' \
+   && ! printf '%s' "$out" | grep -q 'config matches the tree'; then
+  pass "(ac) a missing module exits 2 naming it"
+else fail "(ac) a missing module exits 2 naming it" "rc=$rc
+$err
+$out"; fi
+
+AD="$TMP/ad"; mkproject "$AD" "$CFG_OK"
+printf '# truncated for the load guard\n' > "$AD/.agents/skills/sassy-setup/scripts/lib/agents-md.sh"
+out="$(bash "$AD/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AD" --check 2>"$TMP/ad.err")"; rc=$?
+err="$(cat "$TMP/ad.err")"
+if [[ "$rc" -eq 2 ]] && printf '%s' "$err" | grep -q 'lib/agents-md.sh' \
+   && ! printf '%s' "$out" | grep -q 'config matches the tree'; then
+  pass "(ad) a truncated module exits 2 naming it, with no false pass"
+else fail "(ad) a truncated module exits 2 naming it, with no false pass" "rc=$rc
+$err
+$out"; fi
+
 (( fails == 0 )) && echo "all passed" || { echo "$fails failed"; exit 1; }

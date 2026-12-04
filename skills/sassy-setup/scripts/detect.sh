@@ -180,6 +180,9 @@ fi
 # One file per mode, under lib/. detect.sh owns the shell options, the argument
 # parsing, and the bootstrap paths; a lib defines functions and reads those
 # paths, never recomputes them, and never sets a shell option.
+
+# The script file is resolved first, so lib/ is found through either a
+# skill-directory link or a direct file symlink.
 SCRIPT_DIR="$(
   _self="$SELF"
   while [[ -L "$_self" ]]; do
