@@ -64,6 +64,15 @@ Every item names exactly one, and the class decides what it may touch:
 
 A phase marked withdrawn keeps its heading and gains `**Status:** Withdrawn — R<nn>` with the reason. Its work is not run, its history is not erased, and a later revision may reinstate it as a new phase with a note pointing back.
 
+## What a revision costs
+
+A revision is not a phase, and it does not repeat one. What it costs is decided by its items, not by the turn that asked for it:
+
+- **Plan-only** — every item appends to a `Done when`, records a decision, or withdraws a phase, so applying it changes `plan.md` and this file and nothing else. No implementation runs and no quality agent reviews it: the revision is applied by the commit that lands those edits and sealed once that commit exists.
+- **Anything else** — the items reach code, so the executor runs them at the tier its own files earn. An amendment touching only prose is a `surface` change and gets the reviewer alone; the moment an item touches a core-code path the tier is `logic`. A phase's declared tier does not descend to an amendment to it, so a sentence reworded inside a `logic` phase is still prose.
+
+The class does not decide this. A `gap` can be either: recording that the code ships 14 days while the plan says 7 is plan-only bookkeeping, and changing the code to match the plan is work.
+
 ## Sealing
 
 A revision is `open` while the work it asks for is not done, and sealed (`applied` or `dropped`) in **exactly one edit** that does all of:

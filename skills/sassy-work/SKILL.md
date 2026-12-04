@@ -43,6 +43,8 @@ If a plan path is given but does not resolve to a plan, run `sassy-plan` first a
 
 A phase's `**Review:**` line names its change tier — `logic`, `surface`, or `none` — per the `sassy-plan` skill's `references/plan-format.md`. Pass it to `sassy-cycle`. A `review:` token overrides it; without either, the cycle detects the tier from the work. The tier decides the quality agents, so it is never a reason to skip the gate.
 
+A **revision's** cycle is the one exception: it inherits no tier from the phase it amends. Its own files decide, so a reworded `Done when` in a `logic` phase is `surface` — the reviewer alone — while an item that reaches a core-code path is `logic`. The phase's tier describes building the phase, not amending it.
+
 ## The process
 
 **A commit lands at every phase boundary, before any gate.** That is what makes a revision's diff exactly the revision: feedback always arrives on a clean tree.
@@ -69,7 +71,11 @@ Read the plan's `qa` key: `qa: off` means no QA gate, and no key means every pha
 
 - **Code approved and every QA row passes** → write the QA results (`Manual` with the user's notes, `Auto` with the verdict and run id) and the phases' `Done` in one plan edit; commit that plan-only edit with the next boundary commit, or on its own (`chore(plan): P<n> done`) when the run ends here. In `mode:ship`, continue to the close-out; in `mode:phase`, report and stop.
 - **Code approved, `Manual` rows pending** → tick nothing, mark nothing `Done`, commit nothing further. Report which rows are outstanding and the command that resumes (`sassy-work <plan> mode:phase`).
-- **Changes requested** → **go through the plan, not around it.** Load `sassy-plan <plan path> mode:revise` with the user's words verbatim. It opens one revision, applies the plan lines, and returns the path. Then a new `sassy-cycle` with the revision's items as the work brief, commit the code with that revision — sealing it in the same commit — and return to the gate. Nothing is ever edited straight into the working tree, and no change is made without a revision saying what it replaced.
+- **Changes requested** → **go through the plan, not around it.** Load `sassy-plan <plan path> mode:revise` with the user's words verbatim. It opens one revision, applies the plan lines, and returns the path. Then split on what the revision's items touch — never on how small the turn felt:
+  - **Plan files only** — the items append to a `Done when`, record a decision, or withdraw a phase, so `mode:revise` already made every edit there is. Commit `plan.md` with the revision and return to the gate. No cycle runs: there is nothing to implement, and reviewing the revision against itself proves nothing. The seal follows in the next commit that touches the plan — the gate's `Done` edit or the close-out — naming the commit that applied it, because a file cannot carry the hash of the commit that writes it.
+  - **Anything else** — the items reach code, so run a new `sassy-cycle` with them as the work brief and **no inherited tier** (see Review tier above): a prose change lands `surface`, an item touching a core-code path lands `logic`. Commit the code with that revision — sealing it in the same commit — and return to the gate.
+
+  Nothing is ever edited straight into the working tree, and no change is made without a revision saying what it replaced.
 - **A QA row fails, with no change requested** → a rework cycle with the failing rows as findings, the phase and plan as the intent reference. On `done`, re-prove and present the gate again; a row failing twice is `Blocked` with the reason and stops the run.
 
 Change requests have no cap — each one is the user's call. A revision that changes a phase already `Done` is also the user's call: put that one question to them rather than reopening it yourself.
