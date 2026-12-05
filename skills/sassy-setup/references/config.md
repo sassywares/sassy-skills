@@ -380,9 +380,13 @@ in review, and commented when it is deliberate.
 - **Writes**: `before_create` may also commit, because it runs after the
   pipeline's commit. `after_push` may commit and push the checked-out head and
   push tags, never forcing, opening or merging a PR, or touching another branch.
-  Every other point leaves the tree clean.
-- **Never**: push (bar `after_push`, above), open a PR, change `mode`, `branch`,
-  or `merge`.
+  `after_merge` may act **in a checkout of the base** — fast-forward it to
+  `<remote>/<base>` and run steps there — because a release or a consumer sync
+  belongs on the base and cannot be done from the run's checkout, which is on the
+  PR head (a linked worktree, under `worktrees.enabled`). The run's own checkout
+  is never switched, moved, or dirtied. Every other point leaves the tree clean.
+- **Never**: push (bar `after_push` and the base checkout an `after_merge` step
+  fast-forwards, above), open a PR, change `mode`, `branch`, or `merge`.
 - **Idempotent**: `after_merge` can be reached by a later run observing an
   already merged PR, `before_create` can run again on a re-ship, and `after_push`
   runs after an up-to-date push (nothing new) too.
@@ -426,7 +430,10 @@ A goal folder renamed to the `<type>-<slug>/` shape takes its `hooks.goal` keys 
 
 `before_merge` and `after_merge` need a merge in this run. `pr.merge` defaults to
 `false`, so a project that declares them without enabling merging has inert
-hooks — the run says so in one line rather than skipping silently. `hooks.goal`
+hooks — the run says so in one line rather than skipping silently. That is the
+usual shape of an `after_merge` step: `commit.branch: new` never reaches a bare
+push, so a project whose close-out must release from the base hangs it here
+rather than on `hooks.push`, and the step resolves its own checkout of the base. `hooks.goal`
 never needs this run to merge anything — it fires on an observation, not on an
 action — but `before_slice` still waits until every earlier slice's PR is
 confirmed merged, because `mode:next` stops before it otherwise.

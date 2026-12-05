@@ -65,7 +65,7 @@ hooks:
       before_create: []       # after the commit, before the PR opens
       after_create: []        # the PR was just created
       before_merge: []        # this run is about to merge
-      after_merge: [sassy-skills-release, sassy-skills-selfcheck, sassy-skills-sync]   # the merge landed on main: tag and publish, sync this repo's own config, then refresh the projects that vendor the suite (never their setup)
+      after_merge: [sassy-skills-closeout]   # the merge landed on main: find a checkout of the base, release, sync this repo's config, refresh the vendored consumers — all there, never in the run's checkout
     # staging:            # per-point override for one head branch
     #   before_create: []
     # release/*:          # a family of heads

@@ -6,7 +6,7 @@ The repo's `skills/` directory is the only copy of the skills. Consumers install
 
 ## Consumer project
 
-A project that installs the suite per project, so it vendors its own copy in `.agents/skills/` and pins it in `skills-lock.json`. It does not get the maintainer's `~/.agents/skills` link, so a push to this repo reaches it only through the `sassy-skills-sync` hook, which mirrors exactly the suite's roster, repins those skills, commits, and pushes to the branch recorded in `.sassywares/consumers`. Its setup is never auto-updated: the sync reports that it is out of date, and which project.
+A project that installs the suite per project, so it vendors its own copy in `.agents/skills/` and pins it in `skills-lock.json`. It does not get the maintainer's `~/.agents/skills` link, so a push to this repo reaches it only through the close-out's sync step (`sassy-skills-closeout`), which mirrors exactly the suite's roster, repins those skills, commits, and pushes to the branch recorded in `.sassywares/consumers`. Its setup is never auto-updated: the sync reports that it is out of date, and which project.
 
 ## Skill
 
@@ -207,6 +207,10 @@ A settled brief a caller passes to `sassy-work` when there is no plan to run —
 
 The first lines of every file the suite authors and ships: `suite: sassy-skills`, `artifact: skill` or `reference`, `generated_by: <skill>@<version>`. Markdown carries it as YAML frontmatter, a script as a `#` comment (a `//` for JS), the marker-led files under `assets/` not at all — a template becomes a consumer's file, and their header is theirs. `generated_by` is the point: it names the release that last shipped that file, so an installed copy can say where it came from. It is written only by the release script, never by an editor, and it is never a gate: an absent or `@unknown` version means legacy, not a refusal.
 
+## Close-out
+
+The steps a merge sets off, run on the base rather than on the run's checkout. A run observes its merge from the PR head — `sassy-babysit` checks it out, and under `worktrees.enabled` it is a linked worktree where nothing holds the base — so an `after_merge` step that must release or sync cannot act where it stands. It resolves a checkout of the base (a registered worktree that has it, else a temporary one under `$TMPDIR`), treats a dirty or diverged base as a stop rather than something to force, fast-forwards, and acts there; the run's own checkout is never switched, moved, or dirtied. Here that is `sassy-skills-closeout`, which runs the release, then this repo's config sync, then the vendored-consumer sync, in that order and failing closed.
+
 ## Release
 
-There is no background watcher. Releases go through `sassy-ship` under `commit.branch: current`: after the approved push, the `hooks.push` `after_push` hook runs the `sassy-skills-release` project skill, which runs the vendored `bin/release` script. It bumps the patch version and tags when consumer-facing files changed, and the tag publishes to npm. It installs nothing: `npx skills add` reads this repo directly. AGENTS.md has the details.
+There is no background watcher. Releases go through `sassy-ship` under `commit.branch: new`: the change lands on its own branch, the PR is opened, and `pr.merge: true` merges it once it is green. The merge fires one `hooks.pr` `after_merge` entry, `sassy-skills-closeout`, which finds or creates a checkout of `main`, fast-forwards it, and runs the vendored `bin/release` script there — never on the PR head, where the release would be a branch push and no tag. It bumps the patch version and tags when consumer-facing files changed, and the tag publishes to npm. It installs nothing: `npx skills add` reads this repo directly. AGENTS.md has the details.

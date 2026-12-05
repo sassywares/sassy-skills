@@ -1,0 +1,261 @@
+#!/usr/bin/env bash
+# sassy-skills-closeout — run the post-merge steps where they have to run.
+#
+# A merge is observed from the run's own checkout, and that is never the base:
+# babysit checks out the PR head, so under `commit.branch: new` the checkout is
+# on `feat/…`, and with worktrees enabled it is a linked worktree where no
+# checkout holds the base at all. Every step after a merge is about the base,
+# though — `bin/release` tags only on `main` and refuses a detached HEAD, the
+# config sync commits on the base, the consumer sync reads and writes the base's
+# `.sassywares/`. So this script resolves a checkout of the base, fast-forwards
+# it to `origin/<base>`, runs the three steps there, and disposes the checkout it
+# made. The run's own checkout is never touched.
+#
+# Usage: scripts/closeout [--base BRANCH] [--head BRANCH] [--root DIR] [--dry-run]
+#
+#   --base BRANCH  the base the merge landed on (default: resolved from the
+#                  config's base_map for --head, then origin/HEAD, then `main`)
+#   --head BRANCH  the merged PR's head, which base_map may route to a rung
+#                  (default: the branch checked out where the script was run)
+#   --root DIR     the repo to close out (default: the cwd's repo)
+#   --dry-run      say what would run and where; write nothing
+#
+# Exit: 0 every step ran, 1 a step stopped the run, 2 bad usage or no repo.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+
+BASE_ARG=""
+HEAD_ARG=""
+ROOT_ARG=""
+DRY=0
+
+say()  { printf '%s\n' "$*"; }
+step() { printf '\n== %s\n' "$*"; }
+ok()   { printf '  ok      %s\n' "$*"; }
+warn() { printf '  !       %s\n' "$*" >&2; }
+die()  { printf '  ✗ %s\n' "$*" >&2; exit 1; }
+
+# has_line TEXT PREFIX — a pipe-free prefix test. `… | grep -q` is wrong here:
+# grep exits on the first match, SIGPIPEs the producer, and pipefail then reports
+# the pipeline as failed, so a real `drift:` line would read as absent.
+has_line() {
+  local line
+  while IFS= read -r line; do
+    case "$line" in "$2"*) return 0 ;; esac
+  done <<< "$1"
+  return 1
+}
+usage_err() { printf '  ✗ %s\n' "$*" >&2; exit 2; }
+
+usage() {
+  cat <<'EOF'
+Usage: scripts/closeout [--base BRANCH] [--head BRANCH] [--root DIR] [--dry-run]
+
+Close out a merged PR: find (or make) a checkout of the base, fast-forward it to
+origin/<base>, then run the repo's post-merge steps there, in order:
+
+  release    bin/release       bump, commit, tag, push — tags only on the base
+  selfcheck  detect.sh         keep .sassywares/config.yaml at the template
+  sync       scripts/sync      refresh the projects that vendor the suite
+
+The run's own checkout is never touched. A checkout this script created is
+removed on the way out; one it found is left where it was.
+EOF
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --dry-run) DRY=1 ;;
+    --base)   shift; BASE_ARG="${1:-}"; [ -n "$BASE_ARG" ] || usage_err "--base needs a branch" ;;
+    --base=*) BASE_ARG="${1#*=}";       [ -n "$BASE_ARG" ] || usage_err "--base needs a branch" ;;
+    --head)   shift; HEAD_ARG="${1:-}"; [ -n "$HEAD_ARG" ] || usage_err "--head needs a branch" ;;
+    --head=*) HEAD_ARG="${1#*=}";       [ -n "$HEAD_ARG" ] || usage_err "--head needs a branch" ;;
+    --root)   shift; ROOT_ARG="${1:-}"; [ -n "$ROOT_ARG" ] || usage_err "--root needs a path" ;;
+    --root=*) ROOT_ARG="${1#*=}";       [ -n "$ROOT_ARG" ] || usage_err "--root needs a path" ;;
+    -*) usage_err "unknown argument: $1 (try --help)" ;;
+    *)  usage_err "unexpected argument: $1 (try --help)" ;;
+  esac
+  shift
+done
+
+# --- the repo and its main checkout ----------------------------------------
+# The common dir is shared by every worktree and its parent is the main
+# checkout — the same rule the worktree toolbox uses, so both always agree on
+# which checkout is "here" and which one owns the repo.
+START="${ROOT_ARG:-$PWD}"
+[ -d "$START" ] || usage_err "no such directory: $START"
+common="$(git -C "$START" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+[ -n "$common" ] || usage_err "not inside a git repository: $START"
+MAIN="$(cd "$common/.." && pwd -P)"
+CONFIG="$MAIN/.sassywares/config.yaml"
+DETECT="$MAIN/skills/sassy-setup/scripts/detect.sh"
+[ -f "$CONFIG" ] || usage_err "no .sassywares/config.yaml in $MAIN — this repo is not wired for the suite"
+
+# --- the base -------------------------------------------------------------
+# One resolver for "what does this head target": the suite's own, when this repo
+# carries it, so a `base_map` rung is read exactly as the PR pipeline reads it.
+resolve_base() {
+  local head="$1" v=""
+  if [ -f "$DETECT" ] && [ -n "$head" ]; then
+    v="$(bash "$DETECT" --root "$MAIN" --check --head "$head" 2>/dev/null \
+      | sed -n "s/^  base for '[^']*': //p" | head -1 || true)"
+  fi
+  if [ -z "$v" ]; then
+    v="$(git -C "$MAIN" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||' || true)"
+  fi
+  printf '%s' "${v:-main}"
+}
+
+head="${HEAD_ARG:-}"
+if [ -z "$head" ]; then
+  head="$(git -C "$START" symbolic-ref --short HEAD 2>/dev/null || true)"
+fi
+base="${BASE_ARG:-$(resolve_base "$head")}"
+[ -n "$base" ] || usage_err "could not resolve a base branch"
+
+# --- a checkout holding the base ------------------------------------------
+# path<TAB>branch for every checkout of this repo, the main one first.
+worktree_records() {
+  git -C "$MAIN" worktree list --porcelain | awk '
+    /^worktree /   { p = substr($0, 10); b = "" }
+    /^branch /     { b = substr($0, 8); sub(/^refs\/heads\//, "", b) }
+    /^detached/    { b = "" }
+    /^$/           { if (p != "") print p "\t" b; p = ""; b = "" }
+    END            { if (p != "") print p "\t" b }
+  '
+}
+
+CREATED=0
+FOUND=""
+cleanup() {
+  [ "$CREATED" = 1 ] || return 0
+  [ -n "$FOUND" ] || return 0
+  git -C "$MAIN" worktree remove --force "$FOUND" >/dev/null 2>&1 || true
+  rm -rf "$(dirname "$FOUND")"
+}
+trap cleanup EXIT
+
+while IFS=$'\t' read -r path br; do
+  [ "$br" = "$base" ] || continue
+  [ -n "$(git -C "$path" status --porcelain 2>/dev/null)" ] \
+    && die "$path holds '$base' but its tree is dirty — commit or stash it there, then re-run"
+  FOUND="$path"
+  break
+done < <(worktree_records)
+
+if [ "$DRY" = 1 ]; then
+  say "closeout: dry run — nothing written"
+  say "  base      $base"
+  if [ -n "$FOUND" ]; then
+    say "  checkout  $FOUND (existing)"
+  else
+    say "  checkout  would be created for '$base' under ${TMPDIR:-/tmp}"
+  fi
+  say "  steps     release → selfcheck → sync"
+  exit 0
+fi
+
+step "base $base"
+git -C "$MAIN" fetch --quiet origin "+refs/heads/$base:refs/remotes/origin/$base" \
+  || die "could not fetch origin/$base"
+
+if [ -z "$FOUND" ]; then
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/sassy-closeout.XXXXXX")"
+  slug="$(printf '%s' "$base" | tr '/' '-')"
+  FOUND="$tmp/$slug"
+  if git -C "$MAIN" show-ref --verify --quiet "refs/heads/$base"; then
+    git -C "$MAIN" worktree add --quiet "$FOUND" "$base"
+  else
+    # No local base at all (a fresh clone whose default is another name):
+    # materialize it as a real branch, because bin/release refuses a detached
+    # HEAD and pushes by branch name.
+    git -C "$MAIN" worktree add --quiet -b "$base" "$FOUND" "origin/$base"
+  fi
+  CREATED=1
+  ok "checkout  $FOUND (created)"
+else
+  ok "checkout  $FOUND"
+fi
+
+[ "$(git -C "$FOUND" symbolic-ref --short HEAD 2>/dev/null || true)" = "$base" ] \
+  || die "$FOUND is not on '$base' — refusing to run the close-out somewhere else"
+git -C "$FOUND" merge --ff-only --quiet "origin/$base" \
+  || die "$FOUND did not fast-forward to origin/$base — the base diverged; settle it by hand"
+ok "at        $(git -C "$FOUND" rev-parse --short HEAD) ($base)"
+
+# --- the steps ------------------------------------------------------------
+# Order is the pipeline: the release's version stamp is what the consumer sync
+# writes into its commit subject, and the config sync must see the release's
+# tree. One at a time, fail closed.
+
+step "release"
+[ -x "$FOUND/bin/release" ] \
+  || die "bin/release is missing or not executable in $FOUND — that is a failure, not a skip"
+( cd "$FOUND" && ./bin/release ) || die "release failed — nothing after it ran"
+ok "release   done"
+
+step "selfcheck"
+run_check() { # $1 root -> check output; status in CHECK_RC
+  CHECK_RC=0
+  CHECK_OUT="$( cd "$1" && bash skills/sassy-setup/scripts/detect.sh --root "$1" --check 2>&1 )" || CHECK_RC=$?
+}
+run_check "$FOUND"
+if has_line "$CHECK_OUT" '  drift:'; then
+  printf '%s\n' "$CHECK_OUT" | grep '^  drift:' >&2
+  die "selfcheck: config drift — a template merge must not paper over it"
+fi
+if has_line "$CHECK_OUT" '  template:'; then
+  ( cd "$FOUND" && bash skills/sassy-setup/scripts/detect.sh --root "$FOUND" --sync --write --no-agents ) >/dev/null 2>&1 \
+    || die "selfcheck: the template merge failed"
+  # --no-agents is load-bearing: this repo's AGENTS.md carries no routing block
+  # on purpose, and an unscoped sync would append one.
+  run_check "$FOUND"
+  has_line "$CHECK_OUT" '  template:' \
+    && die "selfcheck: the template note survived the merge"
+  if has_line "$CHECK_OUT" '  drift:'; then
+    printf '%s\n' "$CHECK_OUT" | grep '^  drift:' >&2
+    die "selfcheck: the merge introduced drift"
+  fi
+
+  changed="$(git -C "$FOUND" diff --name-only)"
+  dirt="$(git -C "$FOUND" status --porcelain)"
+  stray="$(printf '%s\n' "$dirt" | grep -v -E '^( M|M |MM) ' || true)"
+  [ -z "$stray" ] || { printf '%s\n' "$stray" >&2; die "selfcheck: unexpected changes in $FOUND"; }
+
+  if [ -z "$changed" ]; then
+    ok "config    template merged, nothing to commit"
+  else
+    files=()
+    while IFS= read -r p; do [ -n "$p" ] && files+=("$p"); done <<< "$changed"
+    git -C "$FOUND" commit -q -m 'chore: sync config template' -- "${files[@]}" \
+      || die "selfcheck: could not commit the merged config"
+    git -C "$FOUND" push --quiet origin "$base" \
+      || die "selfcheck: could not push $base (a non-fast-forward is a stop, never a force)"
+    ok "config    committed and pushed ($changed)"
+  fi
+else
+  ok "config    already current"
+fi
+
+step "sync"
+# The engine that ships in the base checkout is the one that runs: it is the
+# post-merge truth, and it resolves its own source repo by walking up.
+engine="$FOUND/.agents/skills/sassy-skills-closeout/scripts/sync"
+if [ ! -x "$engine" ]; then
+  engine="$SCRIPT_DIR/sync"
+  warn "base checkout has no closeout engine — running the one that invoked this"
+fi
+[ -x "$engine" ] || die "no consumer sync engine found"
+SYNC_RC=0
+( cd "$FOUND" && "$engine" --write ) || SYNC_RC=$?
+case "$SYNC_RC" in
+  0) ok "sync      done" ;;
+  1) die "sync: a consumer is blocked — a push was rejected twice and its checkout is kept" ;;
+  2) die "sync: the consumer registry or this repo is malformed" ;;
+  *) die "sync: exited $SYNC_RC" ;;
+esac
+
+step "done"
+ok "closed out $base at $(git -C "$FOUND" rev-parse --short HEAD)"

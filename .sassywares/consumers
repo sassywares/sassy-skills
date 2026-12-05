@@ -1,5 +1,5 @@
 # Projects that vendor this suite themselves, refreshed by the
-# sassy-skills-sync hook after a push here. A project that uses the global
+# close-out's sync step after a merge here. A project that uses the global
 # `~/.agents/skills` link needs no line: it picks changes up by itself.
 #
 # One consumer per line: <path> <branch>. `~` and relative paths (from this

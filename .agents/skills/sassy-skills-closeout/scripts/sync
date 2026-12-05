@@ -20,7 +20,7 @@
 # stale config is a named alert, not a silent rewrite.
 #
 # Usage: scripts/sync [--write]   (default: print the plan, change nothing)
-# Run from the skill directory: .agents/skills/sassy-skills-sync
+# Run from the skill directory: .agents/skills/sassy-skills-closeout
 #
 # Exit: 0 = ran (or nothing to sync, or a consumer was skipped and reported),
 #       1 = a consumer is blocked (a rejected push kept its checkout),
@@ -37,7 +37,7 @@ usage_err() { printf '  ✗ %s\n' "$*" >&2; exit 2; }
 usage() {
   cat <<'EOF'
 Usage: scripts/sync [--write]
-       (from .agents/skills/sassy-skills-sync)
+       (from .agents/skills/sassy-skills-closeout)
 
 Refresh every project in .sassywares/consumers: mirror the roster's skills into
 its .agents/skills/, repin them in skills-lock.json, commit, and push to the

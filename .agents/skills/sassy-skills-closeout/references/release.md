@@ -1,0 +1,47 @@
+# release
+
+The first close-out step. `bin/release` decides everything — bump, commit, push,
+tag — and this reference says only what to do when it stops. Never improvise a
+release by hand.
+
+## What it decides
+
+- A patch bump when consumer-facing files changed since the highest `v*` tag on
+  origin: it bumps `package.json`, commits `chore: release v<version>`, pushes
+  the base, creates the annotated tag, and pushes only that tag.
+- A version already above the highest tag is tagged as-is (a hand-written minor
+  or major, an interrupted run, the first release).
+- Nothing to do when no consumer-facing file changed since that tag.
+- Provenance: it stamps `generated_by: <skill>@<version>` into the files it
+  ships — YAML frontmatter in Markdown, a `#`/`//` comment elsewhere — in its own
+  commit, before the tag. `skills/<skill>/assets/` is never stamped: those are
+  rendered into a consumer's project.
+- Only `skills/`, `README.md`, `LICENSE`, and `package.json` count as
+  consumer-facing. `bin/release-ignore` lists everything else; it *replaces* the
+  script's defaults, so it repeats them.
+
+## When it stops
+
+| How it stops | Why | What to do |
+|---|---|---|
+| `working tree is dirty` | something was left uncommitted in the base checkout | report the paths; commit or stash them in that checkout, then re-run the close-out. Never `git checkout -- .` on the user's work |
+| `detached HEAD` | the base checkout is not on a branch | the close-out guarantees a branch; if you see this, run it again rather than working around it |
+| version is below the highest tag | `package.json` was set lower than a tag on origin | report both versions; hand-setting the version is the user's call, then re-run |
+| prerelease already tagged and consumer files changed | a prerelease is never auto-bumped | report it; the next version is hand-set in `package.json` |
+| `could not push` | a non-fast-forward, or no access | report verbatim. Never force; never rebase a rewritten remote |
+| `bin/release` missing or not executable | not vendored | FAILURE, not a skip: copy `release.sh` from https://github.com/sassywares/sassy-release to `bin/release` and `chmod +x` it |
+
+The script is idempotent: a re-run finishes what a failed run started, and it
+takes tag state from origin, so a stale local tag never counts.
+
+## Refreshing the vendored copy
+
+The first lines of `bin/release` read `# sassy-release vN`. Compare that N with
+the source's `main`. If it is higher, tell the user and — only when asked —
+replace `bin/release` (keep it executable). Never refresh during a close-out: it
+is a network action and a review, not a hook step.
+
+## Applies to
+
+This is Sassywares' own release, not a suite skill. Nothing here ships to a
+consumer.

@@ -19,7 +19,7 @@ set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 SYNC=""   # set to the fixture copy below — never run the real one in a test
-REAL_SYNC="$REPO/.agents/skills/sassy-skills-sync/scripts/sync"
+REAL_SYNC="$REPO/.agents/skills/sassy-skills-closeout/scripts/sync"
 HASH="$REPO/skills/sassy-setup/scripts/hash-skill.mjs"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-consumer-sync.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
@@ -80,13 +80,13 @@ lock_field() { # lock_field <lock> <field> <name> — "<missing>" when absent
 
 # --- fixture source --------------------------------------------------------
 SRC="$TMP/src"
-mkdir -p "$SRC/.sassywares" "$SRC/.agents/skills/sassy-skills-sync"
+mkdir -p "$SRC/.sassywares" "$SRC/.agents/skills/sassy-skills-closeout"
 cp -R "$REPO/skills" "$SRC/skills"
-cp -R "$REPO/.agents/skills/sassy-skills-sync/scripts" "$SRC/.agents/skills/sassy-skills-sync/scripts"
-chmod +x "$SRC/.agents/skills/sassy-skills-sync/scripts/sync"
+cp -R "$REPO/.agents/skills/sassy-skills-closeout/scripts" "$SRC/.agents/skills/sassy-skills-closeout/scripts"
+chmod +x "$SRC/.agents/skills/sassy-skills-closeout/scripts/sync"
 # Run the fixture's copy: the engine resolves its source repo from its own
 # location, so the real one would read the real registry.
-SYNC="$SRC/.agents/skills/sassy-skills-sync/scripts/sync"
+SYNC="$SRC/.agents/skills/sassy-skills-closeout/scripts/sync"
 printf '{ "name": "fixture-source", "version": "9.9.9" }\n' > "$SRC/package.json"
 printf 'commit:\n  branch: current\n' > "$SRC/.sassywares/config.yaml"
 printf 'fixture source\n' > "$SRC/README.md"
