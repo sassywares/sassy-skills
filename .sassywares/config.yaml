@@ -43,12 +43,12 @@ git:
 # new: never commit on a base branch — sassy-work and sassy-debug
 #      cut a branch at the start of the run and stay on it.
 commit:
-  branch: current                 # current | new — every change lands on main
+  branch: new                     # current | new — a branch, a PR, then a merge into main
 
 # --- Pull requests --------------------------------------------------------
 pr:
   babysit: true         # true | false — babysit the PR this run opened
-  merge: false          # true = merge every babysat PR here
+  merge: true           # true = merge every babysat PR here, once it is green
   delete_branch: false  # true | false — delete the head branch once merged
 
 # --- Hooks ----------------------------------------------------------------
@@ -65,7 +65,7 @@ hooks:
       before_create: []       # after the commit, before the PR opens
       after_create: []        # the PR was just created
       before_merge: []        # this run is about to merge
-      after_merge: []         # this run observed the merge
+      after_merge: [sassy-skills-release, sassy-skills-selfcheck, sassy-skills-sync]   # the merge landed on main: tag and publish, sync this repo's own config, then refresh the projects that vendor the suite (never their setup)
     # staging:            # per-point override for one head branch
     #   before_create: []
     # release/*:          # a family of heads
@@ -76,9 +76,9 @@ hooks:
       after_close: []         # sassy-goal mode:close: after the status is persisted
     # migration-v2:       # one goal, by slug
     #   before_slice: [db-migrate mode:auto]
-  push:                 # commit.branch: current only; keyed by the pushed branch
+  push:                 # commit.branch: current only; inert here, kept so the block stays discoverable
     "*":
-      after_push: [sassy-skills-release, sassy-skills-selfcheck, sassy-skills-sync]   # the push landed: tag and publish, sync this repo's own config, then refresh the projects that vendor the suite (never their setup)
+      after_push: []      # nothing: commit.branch: new never reaches a bare push
 
 # --- Worktrees ------------------------------------------------------------
 # Parallel work in one repo: a checkout per branch, each with its own derived
@@ -95,7 +95,7 @@ hooks:
 # stack, not by the suite: a port is the project's business, and this block
 # carries no range.
 worktrees:
-  enabled: false                  # true = a run may offer its own checkout
+  enabled: true                   # true = a run may offer its own checkout (commit.branch: new)
   dir: ~/.sassywares/worktrees    # parent of the per-repo folder; ~ is allowed
   # create: scripts/worktrees/create   # this project's own; runs before and after git
   # remove: scripts/worktrees/remove   # this project's own; stop, then dispose

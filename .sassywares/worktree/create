@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Add a worktree for one branch.
+#
+# Idempotent: a branch already in a worktree of ours is shown, not recreated,
+# and nobody else's checkout holding it is a stop rather than a clobber.
+#
+# Streams: stdout carries only the four WT_* identity lines, once, at the end of
+# a successful run; every human line goes to stderr. A caller can eval stdout
+# while a person still reads the narration.
+#
+# Usage: .sassywares/worktree/create <branch> [--from <start-point>]
+#        .sassywares/worktree/create --version
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=./_lib.sh
+source "$SCRIPT_DIR/_lib.sh"
+
+# stdout belongs to the identity, so every human line here goes to stderr. The
+# shared `ok` is stdout-oriented; shadow it rather than fork the format.
+ok() { printf '  %-9s %s\n' "$1" "$2" >&2; }
+
+usage() {
+  cat <<'EOF'
+Usage: .sassywares/worktree/create <branch> [--from <start-point>]
+
+Create (or find) the worktree for <branch>. stdout carries the identity a run
+inherits — WT_PATH, WT_BRANCH, WT_SLUG, WT_NAMESPACE, one per line — and nothing
+else; the narration goes to stderr.
+
+  --from <ref>  where a new branch is cut from (default HEAD). A caller that has
+                already resolved the base passes it; this script never guesses.
+EOF
+}
+
+branch=""
+from="HEAD"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --version) printf '%s\n' "$WT_VERSION"; exit 0 ;;
+    --from) shift; from="${1:-}"; [ -n "$from" ] || { usage >&2; exit 2; } ;;
+    --from=*) from="${1#*=}"; [ -n "$from" ] || { usage >&2; exit 2; } ;;
+    -*) printf '  ✗ unknown flag: %s (try --help)\n' "$1" >&2; usage >&2; exit 2 ;;
+    *)  [ -z "$branch" ] || { usage >&2; exit 2; }; branch="$1" ;;
+  esac
+  shift
+done
+[ -n "$branch" ] || { usage >&2; exit 2; }
+
+need_git
+wt_enabled || die "worktrees are off here — set worktrees.enabled: true in .sassywares/config.yaml"
+
+slug="$(wt_slug "$branch")"
+path="$(wt_path "$slug")"
+
+show() { # $1 path
+  local ns
+  ns="$(wt_namespace "$slug")"
+  ok worktree "$1"
+  ok branch "$branch"
+  # Say the tracking out loud. A branch cut from a remote-tracking ref used to
+  # inherit it as its upstream, so a plain push aimed at the base; and a branch
+  # that tracks something other than its own name is the state that made that
+  # invisible. `create` never sets a base — it shows what it found.
+  local up
+  up="$(wt_upstream "$1")"
+  ok upstream "${up:-none}"
+  [ -z "$up" ] || [ "${up#*/}" = "$branch" ] \
+    || warn upstream "this branch tracks '$up', not '$branch' — a plain 'git push' lands there"
+  ok namespace "$ns"
+  # A branch cut from a ref that predates setup has no config and no tooling, so
+  # this checkout is not managed here: `list` skips it and never offers it.
+  [ -f "$1/.sassywares/config.yaml" ] \
+    || ok unmanaged "this branch has no .sassywares/config.yaml — cut from a ref that predates setup; list will skip it"
+  wt_print_env "$1" "$branch" "$slug"
+}
+
+# Already in a worktree of ours: show it and stop. This is the second call in a
+# resumed run, and it must not fail.
+existing="$(wt_find "$branch" || true)"
+if [ -n "$existing" ]; then
+  epath="${existing%%$'\t'*}"
+  if wt_is_main "$epath"; then
+    die "'$branch' is checked out in the main checkout — leave it, or switch the main checkout first"
+  fi
+  show "$epath"
+  exit 0
+fi
+
+if [ -e "$path" ]; then
+  die "'$path' exists but no worktree is registered for '$branch' — inspect it, then delete it"
+fi
+
+home="$(wt_home)"
+(umask 077; mkdir -p "$home")
+printf '%s\n' "$MAIN" > "$home/.repo"
+
+if git show-ref --verify --quiet "refs/heads/$branch"; then
+  git worktree add --quiet "$path" "$branch"
+else
+  # --no-track is the whole point: without it git's DWIM gives a branch cut from
+  # a remote-tracking ref that ref as its upstream, so the branch's own push
+  # targets the base. A checkout is a branch of its own, not a follower.
+  git worktree add --quiet --no-track -b "$branch" "$path" "$from"
+fi
+
+show "$path"
