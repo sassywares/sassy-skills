@@ -17,8 +17,11 @@ release by hand.
   commit, before the tag. `skills/<skill>/assets/` is never stamped: those are
   rendered into a consumer's project.
 - Only `skills/`, `README.md`, `LICENSE`, and `package.json` count as
-  consumer-facing. `bin/release-ignore` lists everything else; it *replaces* the
-  script's defaults, so it repeats them.
+  consumer-facing. `bin/release-ignore` lists everything else: root-anchored
+  path prefixes and bash globs (`*` may cross `/`), `#` comments; `!` and `**`
+  lines are errors. A custom file *replaces* the defaults
+  (`AGENTS.md docs/ tests/ .sassywares/ .github/ .agents/ .claude/ scripts/
+  bin/release bin/release-ignore`), so re-list the ones you still want ignored.
 
 ## When it stops
 
@@ -37,9 +40,10 @@ takes tag state from origin, so a stale local tag never counts.
 ## Refreshing the vendored copy
 
 The first lines of `bin/release` read `# sassy-release vN`. Compare that N with
-the source's `main`. If it is higher, tell the user and — only when asked —
-replace `bin/release` (keep it executable). Never refresh during a close-out: it
-is a network action and a review, not a hook step.
+the latest tag (or `main`) of https://github.com/sassywares/sassy-release. If it
+is higher, tell the user and — only when asked — replace `bin/release` with the
+source's `release.sh` (keep it executable), keeping this project's name. Never
+refresh during a close-out: it is a network action and a review, not a hook step.
 
 ## Applies to
 

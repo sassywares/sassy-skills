@@ -53,6 +53,17 @@ ORIGIN="$TMP/origin.git"
 rsync -a --exclude '.git' --exclude 'node_modules' --exclude 'last-synced-head' \
   "$REPO/" "$W/"
 : > "$W/.sassywares/consumers"
+# A known version, so these assertions never track this repo's. The fixture has no
+# tags, so the first release is tagged as it stands and a consumer-facing change
+# after it bumps the patch — whatever `package.json` says today.
+python3 - "$W/package.json" <<'PYV'
+import re, sys
+p = sys.argv[1]
+s = open(p).read()
+out = re.sub(r'("version"[ \t]*:[ \t]*")[^"]*(")', r'\g<1>9.9.2\g<2>', s, count=1)
+assert out != s, "no version field in package.json"
+open(p, "w").write(out)
+PYV
 git_q init -q --bare "$ORIGIN"
 git_q init -q -b main "$W"
 git_q -C "$W" config user.email test@example.invalid
@@ -103,14 +114,18 @@ expect_rc "a base checked out nowhere is not a failure" 0 "$rc"
 expect_contains "the run says it created a checkout" "(created)" "$out"
 expect "origin/main carries the merge" "yes" \
   "$(git -C "$ORIGIN" merge-base --is-ancestor "$MERGE" main && echo yes || echo no)"
-expect "the first release is tagged as it stands" "v0.17.2" \
+expect "the first release is tagged as it stands" "v9.9.2" \
   "$(git -C "$ORIGIN" tag -l 'v*' | tr '\n' ' ' | sed 's/ $//')"
 expect_contains "the release stamped provenance" "chore: stamp skill provenance" \
   "$(git -C "$ORIGIN" log --format=%s main)"
 expect "the run's checkout stays on the PR head" "feat/one" "$(git -C "$W" symbolic-ref --short HEAD)"
 expect "the run's checkout stays at the pre-merge head" "$ONE_HEAD" "$(git -C "$W" rev-parse HEAD)"
 expect "the run's checkout is clean" "" "$(git -C "$W" status --porcelain)"
-expect "the created checkout is disposed" "1" "$(git -C "$W" worktree list --porcelain | grep -c '^worktree ')"
+CREATED_PATH="$(printf '%s' "$out" | sed -n 's/^  ok      checkout  \(.*\) (created)$/\1/p')"
+expect "the run names where it created the checkout" "yes" "$([ -n "$CREATED_PATH" ] && echo yes || echo no)"
+expect "the created checkout is disposed" "gone" \
+  "$([ -e "$CREATED_PATH" ] && echo "still there: $CREATED_PATH" || echo gone)"
+expect "no checkout is left registered" "1" "$(git -C "$W" worktree list --porcelain | grep -c '^worktree ')"
 
 # --- the base held by a linked worktree: reused, never moved by the run -----
 MAIN_WT="$TMP/main-wt"
@@ -134,13 +149,19 @@ expect_contains "the stop names the checkout and the fix" \
 expect "the user's file is left alone" "uncommitted" "$(cat "$MAIN_WT/scratch.txt" 2>/dev/null)"
 rm -f "$MAIN_WT/scratch.txt"
 
-# --- a dry run writes nothing ---------------------------------------------
-BEFORE="$(git -C "$W" rev-parse origin/main)"
+# --- usage errors exit 2, and run nothing --------------------------------
 out=""; rc=0
-closeout --head feat/one --dry-run
-expect_rc "a dry run succeeds without the steps" 0 "$rc"
-expect_contains "the dry run names the checkout and the order" "release → selfcheck → sync" "$out"
-expect "the dry run moves nothing" "$BEFORE" "$(git -C "$W" rev-parse origin/main)"
+closeout --nope
+expect_rc "an unknown argument exits 2" 2 "$rc"
+expect_contains "the usage error names the argument" "unknown argument: --nope" "$out"
+out=""; rc=0
+closeout --base
+expect_rc "a flag with no value exits 2" 2 "$rc"
+expect "the value is what the flag complains about" "yes" \
+  "$(printf '%s' "$out" | grep -q -- '--base needs a branch' && echo yes || echo no)"
+mkdir -p "$TMP/notrepo"
+out="$( cd "$TMP/notrepo" && "$W/.agents/skills/sassy-skills-closeout/scripts/closeout" 2>&1 )"; rc=$?
+expect_rc "a directory that is not a repo exits 2" 2 "$rc"
 
 # --- no arguments: the base comes from the config, not from the caller -----
 out=""; rc=0
@@ -175,16 +196,28 @@ git_q -C "$W" add -A
 git_q -C "$W" commit -qm "docs: probe a skill change and a consumer"
 git_q -C "$W" push -q -u origin feat/two
 merge_on_remote feat/two
+
+# A dry run with a release waiting: the bump, its commits, and its tag are
+# exactly what it must not produce.
+DRY_MAIN="$(git -C "$ORIGIN" rev-parse main)"
+DRY_TAGS="$(git -C "$ORIGIN" tag -l | wc -l | tr -d ' ')"
+out=""; rc=0
+closeout --head feat/two --dry-run
+expect_rc "a dry run succeeds without running a step" 0 "$rc"
+expect_contains "the dry run names the checkout and the order" "release → selfcheck → sync" "$out"
+expect "the dry run moves no branch" "$DRY_MAIN" "$(git -C "$ORIGIN" rev-parse main)"
+expect "the dry run makes no tag" "$DRY_TAGS" "$(git -C "$ORIGIN" tag -l | wc -l | tr -d ' ')"
+
 out=""; rc=0
 closeout --head feat/two
 expect_rc "release, selfcheck, and sync run in one pass" 0 "$rc"
-expect_contains "the release bumps the patch version" "released v0.17.3" "$out"
+expect_contains "the release bumps the patch version" "released v9.9.3" "$out"
 expect "the bump is committed to the base" "yes" \
-  "$(git -C "$ORIGIN" log --format=%s main | grep -q '^chore: release v0.17.3' && echo yes || echo no)"
+  "$(git -C "$ORIGIN" log --format=%s main | grep -q '^chore: release v9.9.3' && echo yes || echo no)"
 expect "the tag follows the bump" "yes" \
-  "$(git -C "$ORIGIN" tag -l | grep -qx v0.17.3 && echo yes || echo no)"
+  "$(git -C "$ORIGIN" tag -l | grep -qx v9.9.3 && echo yes || echo no)"
 expect "the consumer's origin gets the sync commit" "yes" \
-  "$(git -C "$CBARE" log --format=%s main | grep -q '^chore: sync sassy skills to v0.17.3' && echo yes || echo no)"
+  "$(git -C "$CBARE" log --format=%s main | grep -q '^chore: sync sassy skills to v9.9.3' && echo yes || echo no)"
 expect "the consumer's origin gets the mirrored skill" "yes" \
   "$(git -C "$CBARE" cat-file -e main:.agents/skills/sassy-setup/SKILL.md && echo yes || echo no)"
 expect "the consumer's own checkout is never touched" "no" \
@@ -205,8 +238,7 @@ out=""; rc=0
 closeout --head feat/two
 expect_rc "config drift stops the close-out" 1 "$rc"
 expect_contains "the drift is named, not merged over" "config drift" "$out"
-expect "the drifted config is not rewritten" "" \
-  "$(git -C "$W" diff --name-only origin/main -- .sassywares/config.yaml)"
+expect "the drift is not papered over by a merge" "" "$(git -C "$MAIN_WT" status --porcelain)"
 level
 git_q -C "$M" checkout -q HEAD~1 -- .sassywares/worktree
 git_q -C "$M" commit -qm "restore the worktree toolbox"
@@ -242,8 +274,8 @@ out=""; rc=0
 closeout --head feat/two
 expect_rc "a diverged base stops the run" 1 "$rc"
 expect_contains "the stop says the base diverged" "the base diverged" "$out"
-expect "a failed run disposes the checkout it created" "1" \
-  "$(git -C "$W" worktree list --porcelain | grep -c '^worktree ')"
+expect "a failed run disposes the checkout it created" "gone" \
+  "$([ -e "$(printf '%s' "$out" | sed -n 's/^  ok      checkout  \(.*\) (created)$/\1/p')" ] && echo kept || echo gone)"
 
 printf '\n%s\n' "fails: $fails"
 [ "$fails" -eq 0 ]
