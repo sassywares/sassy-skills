@@ -204,6 +204,7 @@ dogfood:                         # agent QA: a stored procedure that proves a ch
   recipe: docs/dogfood.md        # the procedure; never commands here
   reports: .sassywares/dogfood/reports       # run output; gitignored
   timeout: 900                   # whole procedure, seconds
+  keep: 10                       # run directories kept per repo; a green run prunes the oldest
 ```
 
 ### Working in parallel
@@ -301,7 +302,7 @@ This is deliberately not a fork mechanism. A project skill that *adds* a step is
 
 ### Dogfooding a project
 
-Agent QA is opt-in and stores a **procedure**, not a command. One command can never say "seed first, boot the simulator, wait for the health endpoint, then re-auth if the token is stale" — and that ordering is the only genuinely project-specific part. So the config holds four keys and the work lives in a file:
+Agent QA is opt-in and stores a **procedure**, not a command. One command can never say "seed first, boot the simulator, wait for the health endpoint, then re-auth if the token is stale" — and that ordering is the only genuinely project-specific part. So the config holds five keys and the work lives in a file:
 
 ```text
 docs/

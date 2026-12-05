@@ -35,6 +35,7 @@ dogfood:
   recipe: docs/dogfood.md                          # the procedure — the project's document
   reports: .sassywares/dogfood/reports             # run logs and artifacts; never committed
   timeout: 900                                     # whole procedure, seconds
+  keep: 10                                         # run directories kept per repo
 ```
 
 | Key | Default | Meaning |
@@ -43,6 +44,7 @@ dogfood:
 | `dogfood.recipe` | `docs/dogfood.md` | The procedure. Relative to the config. Point it at an existing runbook only if that runbook is already in this format |
 | `dogfood.reports` | `.sassywares/dogfood/reports` | Where a run writes its summary, step logs, and artifacts. Must be gitignored |
 | `dogfood.timeout` | `900` | Wall-clock for one whole run. A timeout is a failure, never a hang |
+| `dogfood.keep` | `10` | How many run directories one repo keeps — invocations, not sections. The next completed green run prunes oldest-first; over quota is a `--check` note, never drift |
 
 `enabled` is written explicitly by `sassy-setup`, never left to inference, so a
 teammate reads the decision instead of guessing at it. `enabled: true` is not a
@@ -281,56 +283,68 @@ transplant when it is only the wrong mechanism.
 ```text
 .sassywares/dogfood/reports/
 └── 20260514-093107/                 run id: YYYYMMDD-HHMMSS, sorts chronologically
-    ├── summary.md                   the only file read whole
-    ├── steps/
+    ├── summary.md                   one row per section; the only file read whole
+    ├── steps/                       every section's logs, one directory per invocation
     │   ├── catalog-01.log           <section>-<NN> — a file name is a citation
-    │   └── catalog-05.log
-    └── artifacts/
+    │   ├── catalog-05.log
+    │   └── checkout-02.log
+    └── artifacts/                   every section's captures, same naming
         ├── catalog-01.png           <section>-<NN>.png — the step's capture
         ├── catalog-03-header.png
-        └── catalog-05-trace.zip
+        └── checkout-02.png
 ```
+
+**One directory per invocation, one row per section.** A run that executes three
+sections writes one run directory holding all three sections' logs and captures,
+and one verdict row per section. A run is never one directory per section: `keep`
+counts invocations, and sections inside a run are its rows.
 
 ```markdown
 # Dogfood run 20260514-093107
 
 **status:** failed
 **class:** code
-**section:** catalog
 **recipe:** docs/dogfood.md @ a91f3c2
 **started:** 09:31:07  **finished:** 09:33:41
 
-| Step | Expect | Result | Capture |
-|---|---|---|---|
-| catalog-1 | `seeded 12 products` | pass | `artifacts/catalog-01.png` |
-| catalog-5 | exit 0 | **fail, exit 1** | `artifacts/catalog-05.png` |
+| Section | Verdict | Class | Failing step | Capture |
+|---|---|---|---|---|
+| catalog | pass | — | — | `artifacts/catalog-01.png` |
+| checkout | **fail** | code | `checkout-4` exit 1 | `artifacts/checkout-02.png` |
+| auth | pass | — | — | `none — the section refuses capture` |
 
-**Prove it:** catalog-5 → exit 1. 3 of 41 e2e specs failed.
-**Artifacts:** `artifacts/catalog-01.png`, `artifacts/catalog-05.png`, `artifacts/catalog-05-report.json`, `artifacts/catalog-05-trace.zip`
-**Next:** re-run from catalog-4, not catalog-1.
+**Prove it:** catalog-5 → exit 0; checkout-4 → exit 1; auth-3 → exit 0.
+**Artifacts:** `artifacts/catalog-01.png`, `artifacts/checkout-02.png`, `artifacts/checkout-04-trace.zip`
+**Next:** re-run `section:checkout` from checkout-4, not checkout-1.
 ```
 
-**The `Capture` column is the index.** It holds the image a step produced,
-`none — <reason>` when its section refused capture, or `capture: unavailable —
-<reason>` when the harness could not see or save the surface. A capture is taken
-on the happy path too, and it never changes a `Result`: the step's `Expect` and
+**The `Capture` cell is the index.** It lists the images the section produced,
+`none — <reason>` when the section refused capture, or `capture: unavailable —
+<reason>` when the harness could not see or save a surface. A capture is taken
+on the happy path too, and it never changes a `Verdict`: the step's `Expect` and
 the section's `Prove it:` decide. The reports directory — images included — stays
 gitignored, so a capture is evidence for this run, never a file a commit links.
 
-`summary.md` is created at the start with `status: running` and finalized on exit.
-A killed session therefore leaves an accurate breadcrumb, and the next one reads
-one file to know where it stopped.
+`summary.md` is created at the start with `status: running` and every target
+section's row `pending`, and finalized on exit. A killed session therefore leaves
+an accurate breadcrumb, and the next one reads one file to know where it stopped.
 
-- **`status`** — `running` | `pass` | `failed`.
+- **`status`** — `running` | `pass` | `failed`. `pass` only when every row is
+  `pass`; any red row makes the run `failed`.
+- **A section verdict** — `pending` | `pass` | `failed`, taken from that section's
+  `Prove it:` step alone. A red section ends **itself**, never the run: the
+  invocation continues through the remaining sections, so three sections give
+  three verdicts in one directory.
 - **`class`** — `code` (a finding for the rework cycle) | `env` (the environment
   cannot produce a verdict: a missing dependency, exit 75 or 127, or a third-party
   service nobody in this run owns being down — report and park, never loop) |
   `recipe` (the procedure itself is stale: a renamed script, a dead URL, a step
   that cannot be followed). `recipe` is the rot signal: the run proposes a
-  one-line diff and never quietly improvises around it.
+  one-line diff and never quietly improvises around it. A failed section carries
+  its own class; the run's `class` is the first failed section's, in recipe order.
 - **A preflight or bring-up failure** has no step id: its log is `steps/00-setup.log`
-  and its table row is `setup`. It is a verdict about the environment, so it still
-  gets a `class`.
+  and the run gets one `setup` row instead of the sections. It is a verdict about
+  the environment, so it still gets a `class`, and no section runs.
 - **One log per executed step**, capped head-and-tail (~64 KB) with a
   `[truncated N lines]` marker, so a runaway loop cannot fill the disk.
 - **One capture per step where the harness can see the surface**, at
@@ -343,15 +357,25 @@ one file to know where it stopped.
 - **The agent never reads a log whole.** It reads `summary.md`, then the last
   ~600 characters of the failing step. An agent that reads a 40k-line log dies of
   a missing semicolon.
-- **Reports are pruned to the ten most recent** at the start of each run. Nothing
-  is committed here, so nothing must survive. The durable record is the QA row's
-  note — `catalog-5 exit 1, run 20260514-093107` — which never depends on a path
-  that will be deleted.
+- **Reports are pruned to `dogfood.keep`, after a complete green run.** One
+  directory is one invocation, so `keep` counts invocations, never sections. The
+  ordering key is the run id: `YYYYMMDD-HHMMSS` is fixed-width, so a lexical sort
+  is chronological and "oldest" is the first name. Pruning runs as the **last**
+  step, only once `summary.md` says `status: pass`, once per bucket — today
+  `reports/`, in a workspace `reports/<repo>/`, so each repo is capped by itself
+  — and it removes the oldest names first until `keep` remain, never the
+  directory it is writing into. A killed run never reaches that step and prunes
+  nothing; a `failed` run leaves the whole set alone, because a cap is not a
+  license to delete a red run's evidence. The exact command is in
+  [`run.md`](../../sassy-dogfood/references/run.md).
+- **Nothing is committed here, so nothing must survive.** The durable record is
+  the QA row's note — `catalog-5 exit 1, run 20260514-093107` — which never
+  depends on a path that will be deleted.
 - **Never committed.** Not the logs, the artifacts, or the traces.
 - **Never deleted by a recipe.** `**Reset:**` puts the *product* back to a known
-  state; it never touches `reports/`. Pruning to ten is the tooling's job, and a
-  recipe that deletes reports destroys the record of the failure you were about to
-  investigate — including the one that is still open.
+  state; it never touches `reports/`. Pruning is the tooling's job and only after
+  a green run, and a recipe that deletes reports destroys the record of the
+  failure you were about to investigate — including the one that is still open.
 
 ## Two gates: `enabled` and the recipe
 
@@ -369,7 +393,7 @@ lying switch.
 | `docs/dogfood.md` | `sassy-dogfood` (`mode:discover` authors and repairs it; a `mode:run` never edits it to pass) — scaffolded once by `sassy-setup`, then the project's |
 | `.sassywares/.gitignore` | `sassy-setup`; never removes a line |
 | `.sassywares/session/` contents | the project — obtained and written by its own step or hook, never by this skill |
-| `reports/` | `sassy-dogfood`, always gitignored, pruned to ten |
+| `reports/` | `sassy-dogfood`, always gitignored, pruned to `dogfood.keep` by a completed green run |
 | `Mode: Auto` QA rows | `sassy-plan`, a section name per row |
 | Row results | `sassy-work`, from a passing report — never from an opinion |
 
@@ -377,8 +401,8 @@ lying switch.
 
 Structural, never executed:
 
-- `enabled` is `true|false`; `timeout` is a positive integer; both paths are
-  relative and stay inside the project.
+- `enabled` is `true|false`; `timeout` is a positive integer; `keep` is an
+  integer `>= 1`; both paths are relative and stay inside the project.
 - `recipe` exists when `enabled` is `true` — absent, it is "created by the first
   `sassy-dogfood` run", a note rather than drift.
 - `recipe` is accepted wherever it points; the one path flagged is the legacy
@@ -404,3 +428,8 @@ Structural, never executed:
   capture-when-possible. The lint is structural, and prose carries the rest: it
   never checks whether the harness can actually see the surface.
 - `dogfood.*` is a known key block; anything else in it is an unknown key.
+- The reports directory is counted per bucket — `reports/` today,
+  `reports/<repo>/` once a workspace run files per repo — and a bucket holding
+  more than `keep` run directories is a **note** naming the count, with the check
+  still exiting 0. Nothing is deleted here; the prune is the one *Reports*
+  describes, by the next completed green run.

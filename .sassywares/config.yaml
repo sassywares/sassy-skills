@@ -112,3 +112,4 @@ dogfood:
   recipe: docs/dogfood.md                 # the procedure; sassy-dogfood writes it
   reports: .sassywares/dogfood/reports    # run output; must stay gitignored
   timeout: 900                            # seconds for the whole procedure
+  keep: 10                                # runs kept per repo; a green run prunes the oldest

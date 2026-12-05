@@ -7,6 +7,37 @@ mode_check() {
   note() { printf '%s\n' "$*"; }
   bad()  { printf '  drift: %s\n' "$*"; drift=1; }
 
+  # A run directory is named YYYYMMDD-HHMMSS: fixed-width, so a lexical sort is
+  # chronological. The reports root holds runs directly (reports/<run-id>); once a
+  # workspace run files per repo (reports/<repo>/<run-id>) the level below the root
+  # is a bucket, told apart from a run by its name alone. Counting per bucket is
+  # the rule either way, so the nesting is a new writer, not a new count.
+  is_run_id() {
+    local n="$1"
+    [[ ${#n} -eq 15 && "${n:8:1}" == "-" ]] || return 1
+    [[ "${n//[0-9]/}" == "-" ]]
+  }
+  dogfood_run_counts() { # <reports-root> -> "<bucket>\t<count>", one per bucket
+    local root="$1" d c n cn
+    [[ -d "$root" ]] || return 0
+    # A `*/` glob only matches directories, and an unmatched one stays literal
+    # and fails is_run_id, so neither loop needs a guard of its own.
+    for d in "$root"/*/; do
+      n="$(basename "$d")"
+      if is_run_id "$n"; then
+        # `.` is the flat root bucket: a leading empty field would be swallowed
+        # by `read`'s IFS whitespace handling, and a sentinel keeps the two
+        # layouts on one code path.
+        printf '.\t%s\n' "$n"
+      else
+        for c in "$d"*/; do
+          cn="$(basename "$c")"
+          is_run_id "$cn" && printf '%s\t%s\n' "$n" "$cn"
+        done
+      fi
+    done | awk -F'\t' '{seen[$1]++} END {for (b in seen) printf "%s\t%d\n", b, seen[b]}' | sort
+  }
+
   # A node checker prints `<drift|note>\t<message>` lines and exits 0; the caller
   # owns the verdict, so its exit status is a finding too. Silencing a crash into
   # zero output would read as "nothing to report", which is the one thing a
@@ -76,7 +107,7 @@ mode_check() {
       repos.*) ;;
       commit.branch) ;;
       pr.babysit|pr.merge|pr.delete_branch) ;;
-      dogfood.enabled|dogfood.recipe|dogfood.reports|dogfood.timeout) ;;
+      dogfood.enabled|dogfood.recipe|dogfood.reports|dogfood.timeout|dogfood.keep) ;;
       worktrees.enabled|worktrees.dir) ;;
       worktrees.create|worktrees.remove)
         # A single path, no arguments: the script is the lifecycle, so a command
@@ -545,6 +576,7 @@ mode_check() {
   fi
   dg_reports="$(block_value dogfood reports || true)"
   dg_timeout="$(block_value dogfood timeout || true)"
+  dg_keep_raw="$(block_value dogfood keep || true)"
   case "$dg_enabled" in
     "") ;;
     true|false) note "  dogfood.enabled: $dg_enabled" ;;
@@ -568,6 +600,33 @@ mode_check() {
       0) bad "dogfood.timeout is 0 — a procedure that can never finish" ;;
       *) note "  dogfood.timeout: ${dg_timeout}s" ;;
     esac
+  fi
+  # Retention is a cap on run history, so zero is not a value: a run would prune
+  # every report it just wrote, including the one on disk. One predicate, shared
+  # with the sync's leaf_ok, because `*[!0-9]*` would accept `010` and `(( ))`
+  # would then read it as octal.
+  dg_keep="${dg_keep_raw:-10}"
+  dg_keep_ok=1
+  if [[ "$dg_keep" =~ ^[1-9][0-9]*$ ]]; then
+    [[ -z "$dg_keep_raw" ]] || note "  dogfood.keep: $dg_keep runs"
+  else
+    bad "dogfood.keep '$dg_keep' is not an integer >= 1"
+    dg_keep_ok=0
+  fi
+
+  # Run history is not config drift: an over-quota reports directory is a note and
+  # the check still exits 0. Failing it would let a week of runs block a close-out,
+  # and the next green run is what prunes — this check only listens and reports.
+  if (( dg_keep_ok )); then
+    while IFS=$'\t' read -r dg_bucket dg_count; do
+      [[ -n "$dg_count" ]] || continue
+      (( dg_count > dg_keep )) || continue
+      # `.` is the flat-root sentinel, so it and an empty bucket name the root
+      # reports path, not a repo below it.
+      dg_suffix=""
+      [[ -z "$dg_bucket" || "$dg_bucket" == "." ]] || dg_suffix="/$dg_bucket"
+      note "  dogfood.reports${dg_suffix} holds $dg_count runs — more than dogfood.keep ($dg_keep); a completed green run prunes the oldest, or prune by hand"
+    done < <(dogfood_run_counts "$ROOT/${dg_reports:-.sassywares/dogfood/reports}")
   fi
 
   # Reports are logs and screenshots. A project that drops the ignore line

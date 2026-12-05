@@ -565,4 +565,79 @@ dgcheck "(ap) the shipped scaffold lints clean" "$AP" clean
 AQ="$TMP/aq"; mkdog "$AQ"; writedog "$AQ" '  **Capture:** the browser'
 dgcheck "(aq) a capture line with leading whitespace is still linted" "$AQ" drift 'names a tool ("browser")'
 
+# (ar–au) Retention. `dogfood.keep` caps run history **per repo**, and an
+# over-quota reports directory is a note naming the count with exit 0 — run
+# history is not config drift and must never block a close-out, and a check that
+# deleted would be a run without evidence. A keep of 0, a negative, or a
+# non-integer is drift naming the key. The nested case is the shape P5 writes:
+# `reports/<repo>/<run-id>/`, counted per bucket, told apart from a flat
+# `reports/<run-id>/` by the run-id name alone.
+mkkeep() { # mkkeep <dir> [keep-value]
+  local p="$1"
+  mkdog "$p"
+  writedog "$p" ""
+  [[ -n "${2:-}" ]] && printf '  keep: %s\n' "$2" >> "$p/.sassywares/config.yaml"
+  return 0
+}
+mkruns() { # mkruns <dir> <bucket-prefix> <count>
+  local p="$1" prefix="$2" n="$3" i d
+  mkdir -p "$p/.sassywares/dogfood/reports/$prefix"
+  for ((i = 1; i <= n; i++)); do
+    d="$(printf '%s/.sassywares/dogfood/reports/%s202601%02d-1200%02d' "$p" "$prefix" "$i" "$i")"
+    mkdir -p "$d/steps" "$d/artifacts"
+  done
+}
+AR="$TMP/ar"; mkkeep "$AR" 10
+mkruns "$AR" "" 11
+# A mix of complete and empty run directories is counted honestly, not skipped:
+# (ar) writes the one non-empty run; an empty directory is what a killed run
+# leaves behind.
+printf '# Dogfood run\n\n**status:** failed\n' > "$AR/.sassywares/dogfood/reports/20260101-120001/summary.md"
+arout="$(bash "$AR/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AR" --check 2>&1)"; arrc=$?
+ardirs="$(ls -1 "$AR/.sassywares/dogfood/reports" | wc -l | tr -d ' ')"
+if [[ "$arrc" -eq 0 ]] && printf '%s' "$arout" | grep -q 'dogfood.reports holds 11 runs' \
+   && ! printf '%s' "$arout" | grep -q 'drift:' && [[ "$ardirs" -eq 11 ]]; then
+  pass "(ar) an over-quota reports dir is one note naming the count, exit 0, nothing deleted"
+else fail "(ar) an over-quota reports dir is one note naming the count, exit 0, nothing deleted" "rc=$arrc dirs=$ardirs
+$arout"; fi
+AS="$TMP/as"; mkkeep "$AS" 10; mkruns "$AS" "" 2
+asout="$(bash "$AS/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AS" --check 2>&1)"; asrc=$?
+if [[ "$asrc" -eq 0 ]] && ! printf '%s' "$asout" | grep -q 'dogfood.reports holds' \
+   && ! printf '%s' "$asout" | grep -q 'drift:'; then
+  pass "(as) a reports dir within keep prints no retention note"
+else fail "(as) a reports dir within keep prints no retention note" "rc=$asrc
+$asout"; fi
+AT="$TMP/at"; mkkeep "$AT" 10; mkruns "$AT" "fe/" 11; mkruns "$AT" "urs/" 2
+atout="$(bash "$AT/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AT" --check 2>&1)"; atrc=$?
+if [[ "$atrc" -eq 0 ]] && printf '%s' "$atout" | grep -q "dogfood.reports/fe holds 11 runs" \
+   && ! printf '%s' "$atout" | grep -q 'dogfood.reports/urs holds' \
+   && ! printf '%s' "$atout" | grep -q 'drift:'; then
+  pass "(at) a nested reports dir is counted per repo, so an under-quota repo is silent"
+else fail "(at) a nested reports dir is counted per repo, so an under-quota repo is silent" "rc=$atrc
+$atout"; fi
+for badkeep in 0 -1 1.5 abc 010 0109; do
+  AU="$TMP/au-${badkeep//[^a-z0-9]/x}"; mkkeep "$AU" "$badkeep"
+  dgcheck "(au) keep '$badkeep' is drift naming the key" "$AU" drift 'dogfood.keep'
+done
+for goodkeep in 1 10; do
+  AU="$TMP/au-${goodkeep}"; mkkeep "$AU" "$goodkeep"
+  dgcheck "(au) keep '$goodkeep' is accepted" "$AU" clean
+done
+# Exactly at quota is not over quota: changing the `>` to `>=` must fail this.
+AV="$TMP/av"; mkkeep "$AV" 10; mkruns "$AV" "" 10
+avout="$(bash "$AV/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AV" --check 2>&1)"; avrc=$?
+if [[ "$avrc" -eq 0 ]] && ! printf '%s' "$avout" | grep -q 'dogfood.reports holds' \
+   && ! printf '%s' "$avout" | grep -q 'drift:'; then
+  pass "(av) exactly at quota prints no retention note"
+else fail "(av) exactly at quota prints no retention note" "rc=$avrc
+$avout"; fi
+# No `keep:` key means 10, not 0: deleting the default must fail this.
+AW="$TMP/aw"; mkkeep "$AW"; mkruns "$AW" "" 11
+awout="$(bash "$AW/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AW" --check 2>&1)"; awrc=$?
+if [[ "$awrc" -eq 0 ]] && printf '%s' "$awout" | grep -q 'dogfood.reports holds 11 runs — more than dogfood.keep (10)' \
+   && ! printf '%s' "$awout" | grep -q 'drift:'; then
+  pass "(aw) an absent keep uses the default 10"
+else fail "(aw) an absent keep uses the default 10" "rc=$awrc
+$awout"; fi
+
 (( fails == 0 )) && echo "all passed" || { echo "$fails failed"; exit 1; }

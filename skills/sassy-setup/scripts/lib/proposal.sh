@@ -218,4 +218,5 @@ kv enabled false 42 '# true = plan writes Auto QA rows; false = all Manual'
 kv recipe docs/dogfood.md 42 '# the procedure; sassy-dogfood writes it'
 kv reports .sassywares/dogfood/reports 42 '# run output; must stay gitignored'
 kv timeout 900 42 '# seconds for the whole procedure'
+kv keep 10 42 '# runs kept per repo; a green run prunes the oldest'
 }

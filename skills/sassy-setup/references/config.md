@@ -102,6 +102,7 @@ dogfood:
   recipe: docs/dogfood.md     # the procedure — a project document, reviewed like code
   reports: .sassywares/dogfood/reports       # run output, never committed
   timeout: 900                # whole procedure, seconds
+  keep: 10                    # runs kept per repo; a green run prunes the oldest
 ```
 
 | Key | Default | Meaning |
@@ -130,6 +131,7 @@ dogfood:
 | `dogfood.recipe` | `docs/dogfood.md` | The stored procedure `sassy-dogfood` executes — the project's own document, next to its plans and concepts. Its `Prove it:` step is the verdict. Point it at an existing runbook only if that runbook is already in this format |
 | `dogfood.reports` | `.sassywares/dogfood/reports` | Where a run writes its summary, step logs, and artifacts. Must be gitignored |
 | `dogfood.timeout` | `900` | Wall-clock for one run. A timeout is a failure, never a hang |
+| `dogfood.keep` | `10` | How many run directories one repo keeps. An integer `>= 1`, counted in invocations, not sections. The next completed green run prunes oldest-first; an over-quota set is a `--check` note, never drift |
 | `worktrees.enabled` | `false` | `true` lets a run *offer* its own checkout; it asks, or takes one on a `worktree:on` token, and works in this checkout on `worktree:off`. Needs `commit.branch: new` |
 | `worktrees.dir` | `~/.sassywares/worktrees` | Parent of the per-repo worktree folder. The one path here that may be absolute or `~/` |
 | `worktrees.create` | absent | The project's own prepare step: one executable path, no arguments. Absent uses the built-in `.sassywares/worktree/create` silently; a declared file that is missing or not executable falls back to it with a warning naming the key and the file |
@@ -547,7 +549,7 @@ The namespace, the four toolbox scripts, and every refusal are in
 
 Agent QA: a stored procedure that proves a change works in the running product,
 not just in the diff. The block is a **pointer and a switch**, deliberately —
-four keys, no commands.
+five keys, no commands.
 
 ```yaml
 dogfood:
@@ -555,6 +557,7 @@ dogfood:
   recipe: docs/dogfood.md
   reports: .sassywares/dogfood/reports
   timeout: 900
+  keep: 10
 ```
 
 Commands live in the recipe, not here. A copied command duplicates
@@ -585,6 +588,9 @@ proves nothing.
 `false`, which is today's behavior — every QA row is manual. The format, the
 report layout, the verdict classes, and the lint are in
 [`dogfood.md`](dogfood.md).
+
+**Retention is a number, not a sentence.** The cap, the green-only prune, and the
+over-quota note are [`dogfood.md`](dogfood.md)'s *Reports* section.
 
 ## Fail closed vs soft
 
@@ -625,8 +631,9 @@ report layout, the verdict classes, and the lint are in
   booleans and parse inconsistently.
 - `knowledge.read` is an inline list (`read: [a, b]`). A block list is not read
   by the config reader, so it would silently scout nothing.
-- `dogfood.*` is exactly four keys; `enabled` is `true` or `false`, `timeout`
-  is a positive integer, and both paths are repo-relative and inside the
+- `dogfood.*` is exactly five keys; `enabled` is `true` or `false`, `timeout`
+  is a positive integer, `keep` is an integer `>= 1` (`0` would delete the report
+  a run just wrote), and both paths are repo-relative and inside the
   project. `recipe` defaults to `docs/dogfood.md`, and the old
   `.sassywares/dogfood/recipe.md` is drift while `enabled` is `true`, a note
   while it is `false`. `reports` must be gitignored in a `repo` topology, and the

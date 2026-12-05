@@ -243,7 +243,7 @@ leaf_ok() { # PATH VALUE — PATH joined with US, value comment- and quote-strip
       [[ "$TOPOLOGY" != "repo" ]] ;;
     commit.branch)
       [[ "$v" == "current" || "$v" == "new" ]] ;;
-    dogfood.timeout)
+    dogfood.timeout|dogfood.keep)
       [[ "$v" =~ ^[1-9][0-9]*$ ]] ;;
     dogfood.recipe|dogfood.reports)
       case "$v" in ""|/*|~*|.|./) return 1 ;; esac
