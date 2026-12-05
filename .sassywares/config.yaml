@@ -97,8 +97,8 @@ hooks:
 worktrees:
   enabled: true                   # true = a run may offer its own checkout (commit.branch: new)
   dir: ~/.sassywares/worktrees    # parent of the per-repo folder; ~ is allowed
-  # create: scripts/worktrees/create   # this project's own; runs before and after git
-  # remove: scripts/worktrees/remove   # this project's own; stop, then dispose
+  create: scripts/worktrees/create   # this project's own; runs before and after git
+  remove: scripts/worktrees/remove   # this project's own; stop, then dispose
 
 # --- Dogfood --------------------------------------------------------------
 # Agent QA: a stored procedure that proves a change works in the running
