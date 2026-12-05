@@ -9,7 +9,7 @@ generated_by: sassy-dogfood@0.17.0
 Read the shared sections in `SKILL.md` first. This file is the check path only, and it is four lines long for a reason.
 
 1. **Lint.** Run the `sassy-setup` skill's `scripts/detect.sh --root <path> --check` and report the `dogfood`, recipe, and over-quota lines verbatim.
-2. **Report the last run.** Print the newest report's `status`, each section's verdict and class, and the timestamp, or that there is none. Read the summary only — never a step log.
+2. **Report the last run.** Print the newest report's `status`, each section's verdict and class, and the timestamp, or that there is none. In a `workspace`, that is per repo: one line per repo in `repos:`, the newest run in its `reports/<repo>/` bucket with its run id and verdict, `no runs` for a bucket that is empty, and `not dogfooded` for a repo declared `false` or absent from `recipes:` — the report path names the repo, so a run is never mistaken for another repo's. Read the summary only — never a step log.
 3. **Name the fix, don't make it.** Drift and a missing recipe are reported with the mode that fixes them: a skeleton or a stale procedure is `mode:discover`, and a config that forbids runs is `sassy-setup mode:init`.
 4. **Write nothing.** No report directory, no recipe edit, no config edit. A check that "just fixes a line while it is there" has become a discover run without the evidence to earn it.
 

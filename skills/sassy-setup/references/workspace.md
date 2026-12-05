@@ -108,6 +108,14 @@ dogfood:
   `.sassywares/config.yaml`; the root's map is the only place the dogfood keys
   live, and the run passes the repo it is proving.
 
+**What a run writes.** One directory per repo it ran, at
+`reports/<repo>/<run-id>/` under `dogfood.reports` — never a workspace-level
+report and never a merged summary, so which repo a run belonged to is readable
+from the path. `dogfood.keep` caps each `reports/<repo>/` bucket by itself;
+`--check` reports an over-quota bucket per repo and never a repo that is not
+dogfooded. What a run covers, and the rollup it prints, are `sassy-dogfood`'s
+`references/run.md` §1 and §7.
+
 `--sync --write` keeps the map as written: every entry the check accepts is
 carried through byte for byte, including `false`, so a valid map is never
 replaced by the commented example the template carries.

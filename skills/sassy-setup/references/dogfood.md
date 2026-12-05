@@ -304,10 +304,18 @@ transplant when it is only the wrong mechanism.
 **One directory per invocation, one row per section.** A run that executes three
 sections writes one run directory holding all three sections' logs and captures,
 and one verdict row per section. A run is never one directory per section: `keep`
-counts invocations, and sections inside a run are its rows.
+counts directories per bucket, and sections inside a run are its rows.
+
+**In a workspace the run is filed under its repo:** `reports/<repo>/<run-id>/`,
+never `reports/<run-id>/` and never a workspace-level summary — the path says which
+repo the run belonged to, and the summary's first line carries it too
+(`# Dogfood run <run-id> — <repo>`), so a pasted run is self-identifying. The tree
+above is one run directory — `summary.md`, `steps/`, `artifacts/` — in whichever
+bucket the run was filed. What a run covers, and the rollup it prints, are
+`run.md` §1 and §7.
 
 ```markdown
-# Dogfood run 20260514-093107
+# Dogfood run 20260514-093107 — <repo>
 
 **status:** failed
 **class:** code
@@ -365,15 +373,19 @@ an accurate breadcrumb, and the next one reads one file to know where it stopped
   ~600 characters of the failing step. An agent that reads a 40k-line log dies of
   a missing semicolon.
 - **Reports are pruned to `dogfood.keep`, after a complete green run.** One
-  directory is one invocation, so `keep` counts invocations, never sections. The
+  directory is one invocation, so `keep` counts directories per bucket — in a
+  workspace an invocation writes one per repo — never sections. The
   ordering key is the run id: `YYYYMMDD-HHMMSS` is fixed-width, so a lexical sort
   is chronological and "oldest" is the first name. Pruning runs as the **last**
-  step, only once `summary.md` says `status: pass`, once per bucket — today
-  `reports/`, in a workspace `reports/<repo>/`, so each repo is capped by itself
+  step, only once `summary.md` says `status: pass`, once per bucket — `reports/` in a repo
+  topology, `reports/<repo>/` in a workspace, so each repo is capped by itself
   — and it removes the oldest names first until `keep` remain, never the
   directory it is writing into. A killed run never reaches that step and prunes
   nothing; a `failed` run leaves the whole set alone, because a cap is not a
-  license to delete a red run's evidence. The exact command is in
+  license to delete a red run's evidence. A workspace's flat `reports/` bucket is
+  not a bucket any run maintains: it is a half-migrated layout that has to be
+  moved into `reports/<repo>/`, so `--check` keeps reporting it rather than
+  skipping it like a repo that is not dogfooded. The exact command is in
   [`run.md`](../../sassy-dogfood/references/run.md).
 - **Nothing is committed here, so nothing must survive.** The durable record is
   the QA row's note — `catalog-5 exit 1, run 20260514-093107` — which never
@@ -435,8 +447,11 @@ Structural, never executed:
   capture-when-possible. The lint is structural, and prose carries the rest: it
   never checks whether the harness can actually see the surface.
 - `dogfood.*` is a known key block; anything else in it is an unknown key.
-- The reports directory is counted per bucket — `reports/` today,
-  `reports/<repo>/` once a workspace run files per repo — and a bucket holding
-  more than `keep` run directories is a **note** naming the count, with the check
-  still exiting 0. Nothing is deleted here; the prune is the one *Reports*
-  describes, by the next completed green run.
+- The reports directory is counted per bucket — `reports/` in a `repo` topology,
+  `reports/<repo>/` in a workspace, where a run files one directory per repo — and
+  a bucket holding more than `keep` run directories is a **note** naming the count
+  and the bucket, with the check still exiting 0. A bucket under a repo that is
+  not dogfooded (`false` or no entry in `recipes:`) is not counted: no run will
+  ever prune it, so a note there would be permanent noise with nothing to act on.
+  Nothing is deleted here; the prune is the one *Reports* describes, by the next
+  completed green run, or by hand.

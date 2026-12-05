@@ -314,9 +314,10 @@ docs/
 └── dogfood/
     ├── .gitignore     one line: /reports/
     └── reports/       run logs and artifacts — never committed
+                       <repo>/<run-id>/ per repo in a workspace
 ```
 
-`docs/dogfood.md` is the project's (in a workspace, one `docs/dogfood/<repo>.md` per repo), written by `sassy-dogfood mode:discover` from what actually worked, and reviewed like code: numbered steps you append to, each with a `Do` and an `Expect`, ending in a `Prove it:` step whose exit code is the verdict. It names no tool, so it outlives whichever browser driver or emulator your harness happens to have this quarter. An optional `**Capture:**` line names the surface a run should photograph — a page, screen, or output, never the tool — and a run captures one image per step into the gitignored reports directory and lists it in the summary's `Capture` column.
+`docs/dogfood.md` is the project's (in a workspace, one `docs/dogfood/<repo>.md` per repo), written by `sassy-dogfood mode:discover` from what actually worked, and reviewed like code: numbered steps you append to, each with a `Do` and an `Expect`, ending in a `Prove it:` step whose exit code is the verdict. It names no tool, so it outlives whichever browser driver or emulator your harness happens to have this quarter. An optional `**Capture:**` line names the surface a run should photograph — a page, screen, or output, never the tool — and a run captures one image per step into the gitignored reports directory and lists it in the summary's `Capture` column. In a `workspace`, a run covers every repo whose `recipes:` entry is a path, files each under `reports/<repo>/<run-id>/`, and `repo:<name>` narrows it to one.
 
 A QA row is `Auto` only when `dogfood.enabled` is `true` **and** the row names a recipe section with a `Prove it:` step. One without the other keeps the row `Manual`, which is how an unfinished recipe degrades safely instead of turning into a gate that proves nothing. Anything subjective, physical, irreversible, or unobservable stays a human's check — a false `Auto` pass is unrecoverable. The directory also makes a good fence: a run that trips on a step may not edit the recipe to pass, only propose the diff.
 

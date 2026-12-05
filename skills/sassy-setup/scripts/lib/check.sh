@@ -662,6 +662,8 @@ mode_check() {
   dg_recipes_root="$(yflat "dogfood${US}recipes" 2>/dev/null || true)"
   dg_recipes_declared=0
   dg_mapped=" "
+  # The repos a green run can prune: those whose entry is a procedure.
+  dg_live=" "
   if [[ "$configured_repo" != "workspace" ]]; then
     # The map is workspace-only. In a repo config it is a dead block, and a
     # reader would trust it over the single `recipe:` that actually applies.
@@ -679,6 +681,13 @@ mode_check() {
       # value still names the repo, so the one mistake is one finding and the
       # missing-entry note does not tell the reader to add what they just wrote.
       dg_mapped="$dg_mapped${rkey%%$US*} "
+      # Recorded before the value is fully judged, like `mapped`: a malformed path
+      # is drift on its own line, and silence here would hide an over-quota bucket
+      # behind a finding about the same entry.
+      case "$rval" in
+        false|true|yes|no|on|off|"") ;;
+        *) dg_live="$dg_live${rkey%%$US*} " ;;
+      esac
       if [[ "$rkey" == *"$US"* ]]; then
         bad "dogfood.recipes.${rkey//$US/.} is a nested block — each repo maps to one file: '${rkey%%$US*}: docs/dogfood/${rkey%%$US*}.md', or false"
         continue
@@ -759,10 +768,20 @@ mode_check() {
     while IFS=$'\t' read -r dg_bucket dg_count; do
       [[ -n "$dg_count" ]] || continue
       (( dg_count > dg_keep )) || continue
+      # A bucket under a repo this workspace does not dogfood is frozen history:
+      # no run will ever prune it, so counting it would be one permanent note on
+      # every check. The prune there is the user's, by hand.
+      #
       # `.` is the flat-root sentinel, so it and an empty bucket name the root
-      # reports path, not a repo below it.
+      # reports path, not a repo below it — and in a workspace that legacy flat
+      # bucket is a half-migrated layout to move into `reports/<repo>/`, not a
+      # bucket any run maintains, so it stays loud instead of being skipped with
+      # a repo that is not dogfooded.
       dg_suffix=""
       [[ -z "$dg_bucket" || "$dg_bucket" == "." ]] || dg_suffix="/$dg_bucket"
+      if [[ "$configured_repo" == "workspace" && -n "$dg_suffix" ]]; then
+        case "$dg_live" in *" $dg_bucket "*) ;; *) continue ;; esac
+      fi
       note "  dogfood.reports${dg_suffix} holds $dg_count runs — more than dogfood.keep ($dg_keep); a completed green run prunes the oldest, or prune by hand"
     done < <(dogfood_run_counts "$ROOT/${dg_reports:-.sassywares/dogfood/reports}")
   fi

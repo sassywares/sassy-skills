@@ -529,15 +529,20 @@ writedog() { # writedog <dir> <capture-line-or-empty>
     printf '%s\n' "$DOGFOOD_STEPS"
   } > "$p/docs/dogfood.md"
 }
-dgcheck() { # dgcheck <name> <dir> <clean|drift> [needle]
-  local name="$1" p="$2" mode="$3" needle="${4:-}" out rc
-  out="$(bash "$p/.agents/skills/sassy-setup/scripts/detect.sh" --root "$p" --check 2>&1)"; rc=$?
+DG_OUT=""; DG_RC=0
+dgcheck() { # dgcheck <name> <dir> <clean|drift> [needle] [absent] — sets DG_OUT/DG_RC
+  local name="$1" p="$2" mode="$3" needle="${4:-}" absent="${5:-}"
+  DG_OUT="$(bash "$p/.agents/skills/sassy-setup/scripts/detect.sh" --root "$p" --check 2>&1)"; DG_RC=$?
   if [[ "$mode" == clean ]]; then
-    if [[ "$rc" -eq 0 ]] && ! printf '%s' "$out" | grep -q 'drift:'; then pass "$name"; else fail "$name" "rc=$rc
-$out"; fi
+    if [[ "$DG_RC" -eq 0 ]] && ! printf '%s' "$DG_OUT" | grep -q 'drift:' \
+       && { [[ -z "$needle" ]] || printf '%s' "$DG_OUT" | grep -q "$needle"; } \
+       && { [[ -z "$absent" ]] || ! printf '%s' "$DG_OUT" | grep -q "$absent"; }; then
+      pass "$name"
+    else fail "$name" "rc=$DG_RC
+$DG_OUT"; fi
   else
-    if [[ "$rc" -ne 0 ]] && printf '%s' "$out" | grep -q "$needle"; then pass "$name"; else fail "$name" "rc=$rc
-$out"; fi
+    if [[ "$DG_RC" -ne 0 ]] && printf '%s' "$DG_OUT" | grep -q "$needle"; then pass "$name"; else fail "$name" "rc=$DG_RC
+$DG_OUT"; fi
   fi
 }
 AE="$TMP/ae"; mkdog "$AE"; writedog "$AE" ""
@@ -888,5 +893,47 @@ bnout="$(bash "$BN/.agents/skills/sassy-setup/scripts/detect.sh" --root "$BN" 2>
 if printf '%s' "$bnout" | grep -q '#   fe: docs/dogfood/fe.md'; then
   pass "(bn) without repos:, the proposal falls back to the disk folders"
 else fail "(bn) without repos:, the proposal falls back to the disk folders" "$bnout"; fi
+
+# (bo-bs) A workspace run files per repo, so retention is counted in the shape a
+# run writes — `reports/<repo>/<run-id>/` — and per bucket: one repo's count never
+# decides another's. A bucket at the cap is silent, and a repo that is not
+# dogfooded (`false` or unmapped) is not counted at all, because no run will ever
+# prune it and a note there would be permanent noise with nothing to act on.
+BO="$TMP/bo"; wscfg "$BO" '    fe: docs/dogfood/fe.md\n    urs: docs/dogfood/urs.md'
+writerecipe "$BO" docs/dogfood/fe.md; writerecipe "$BO" docs/dogfood/urs.md
+mkruns "$BO" "fe/" 11; mkruns "$BO" "urs/" 3
+dgcheck "(bo) nested buckets are counted per repo: over quota names the repo, under quota is silent" \
+  "$BO" clean 'dogfood.reports/fe holds 11 runs' 'dogfood.reports/urs holds'
+# (bp) Exactly at the cap is not over the cap; (bq) a `false` repo is never run,
+# so its bucket is frozen history. Both are the same predicate — clean, with no
+# retention note — so one loop builds them and each keeps its own message.
+for dgfix in bp bq; do
+  case "$dgfix" in
+    bp) dgdir="$TMP/bp"; wscfg "$dgdir" '    fe: docs/dogfood/fe.md\n    urs: docs/dogfood/urs.md'
+        writerecipe "$dgdir" docs/dogfood/fe.md; writerecipe "$dgdir" docs/dogfood/urs.md
+        mkruns "$dgdir" "fe/" 10; mkruns "$dgdir" "urs/" 10
+        dgname="(bp) two nested buckets exactly at quota print no retention note" ;;
+    bq) dgdir="$TMP/bq"; wscfg "$dgdir" '    fe: docs/dogfood/fe.md\n    urs: false'
+        writerecipe "$dgdir" docs/dogfood/fe.md
+        mkruns "$dgdir" "fe/" 2; mkruns "$dgdir" "urs/" 11
+        dgname="(bq) a false repo's over-quota bucket is not counted" ;;
+  esac
+  dgcheck "$dgname" "$dgdir" clean '' 'dogfood.reports/.* holds'
+done
+# (br) An unmapped repo's bucket is frozen history too, and a mapped over-quota
+# bucket is still named beside it — the skip is per bucket, not a blanket off.
+BR="$TMP/br"; wscfg "$BR" '    fe: docs/dogfood/fe.md'
+writerecipe "$BR" docs/dogfood/fe.md
+mkruns "$BR" "fe/" 11; mkruns "$BR" "urs/" 11
+dgcheck "(br) an unmapped repo's bucket is skipped while a mapped one is still named" \
+  "$BR" clean 'dogfood.reports/fe holds 11 runs' 'dogfood.reports/urs holds'
+# (bs) A workspace cover is N runs, so ship names each with its repo: the review
+# gate's own sentence must say so. Slice that section first — the rules row says
+# the same words, so a grep over the whole file would pass on the row alone and
+# never notice the summary sentence losing its repo.
+shipgate="$(sed -n '/^1\. \*\*Review gate\./,/^2\. \*\*Compound/p' "$REPO/skills/sassy-ship/SKILL.md")"
+if printf '%s' "$shipgate" | grep -q 'named with its repo'; then
+  pass "(bs) the shipping summary names each run with its repo"
+else fail "(bs) the shipping summary names each run with its repo" "the review gate no longer names each run with its repo"; fi
 
 (( fails == 0 )) && echo "all passed" || { echo "$fails failed"; exit 1; }
