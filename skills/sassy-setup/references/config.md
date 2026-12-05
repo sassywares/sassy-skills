@@ -99,7 +99,7 @@ worktrees:
   remove: scripts/worktrees/remove  # this project's teardown; absent = built-in
 dogfood:
   enabled: false              # true = sassy-plan writes Mode: Auto QA rows
-  recipe: .sassywares/dogfood/recipe.md      # the procedure
+  recipe: docs/dogfood.md     # the procedure — a project document, reviewed like code
   reports: .sassywares/dogfood/reports       # run output, never committed
   timeout: 900                # whole procedure, seconds
 ```
@@ -127,7 +127,7 @@ dogfood:
 | `hooks.goal.<slug>.after_close` | `[]` | Project steps as `sassy-goal mode:close` persists the status, keyed by goal slug |
 | `hooks.push.<pattern>.after_push` | `[]` | Project steps after a push, keyed by the pushed branch (see Hooks) |
 | `dogfood.enabled` | `false` | `true` lets a plan write automated QA rows. Absent means `false` — manual QA, today's behavior |
-| `dogfood.recipe` | `.sassywares/dogfood/recipe.md` | The stored procedure `sassy-dogfood` executes. Its `Prove it:` step is the verdict |
+| `dogfood.recipe` | `docs/dogfood.md` | The stored procedure `sassy-dogfood` executes — the project's own document, next to its plans and concepts. Its `Prove it:` step is the verdict. Point it at an existing runbook only if that runbook is already in this format |
 | `dogfood.reports` | `.sassywares/dogfood/reports` | Where a run writes its summary, step logs, and artifacts. Must be gitignored |
 | `dogfood.timeout` | `900` | Wall-clock for one run. A timeout is a failure, never a hang |
 | `worktrees.enabled` | `false` | `true` lets a run *offer* its own checkout; it asks, or takes one on a `worktree:on` token, and works in this checkout on `worktree:off`. Needs `commit.branch: new` |
@@ -552,7 +552,7 @@ four keys, no commands.
 ```yaml
 dogfood:
   enabled: true
-  recipe: .sassywares/dogfood/recipe.md
+  recipe: docs/dogfood.md
   reports: .sassywares/dogfood/reports
   timeout: 900
 ```
@@ -563,6 +563,18 @@ cannot express what makes dogfooding project-specific anyway: which order, which
 prerequisites, and what counts as success between the steps. The recipe holds
 the order, an `Expect` per step, and one `Prove it:` step whose exit code is the
 verdict.
+
+**The recipe is a project document.** It sits in `docs/` with the plans and the
+glossary because the project edits it, and `.sassywares/` is suite-owned: only
+our skills write there, and only run state (`reports/`, `session/`) lives there.
+A recipe still at the old path `.sassywares/dogfood/recipe.md` is reported with
+the exact command that moves it —
+`mkdir -p docs && git mv .sassywares/dogfood/recipe.md docs/dogfood.md`, then the
+key above. With `enabled: true` that is **drift**, a hard stop: a run would keep
+appending to a file the rule no longer calls the recipe. With `enabled: false` it
+is a **note** and the check still exits 0 — nothing reads the file, and a project
+that never dogfoods must not fail a close-out over it. The suite never moves the
+file itself; it names the command.
 
 **Two gates.** An `Auto` QA row needs `enabled: true` **and** a recipe section
 with a `Prove it:` step. One without the other keeps the row `Manual`, which is
@@ -615,9 +627,11 @@ report layout, the verdict classes, and the lint are in
   by the config reader, so it would silently scout nothing.
 - `dogfood.*` is exactly four keys; `enabled` is `true` or `false`, `timeout`
   is a positive integer, and both paths are repo-relative and inside the
-  project. `reports` must be gitignored in a `repo` topology, and the recipe is
-  structurally linted — a section without a `Prove it:` line, a step without an
-  `Expect`, or a secret-shaped string is drift. See
+  project. `recipe` defaults to `docs/dogfood.md`, and the old
+  `.sassywares/dogfood/recipe.md` is drift while `enabled` is `true`, a note
+  while it is `false`. `reports` must be gitignored in a `repo` topology, and the
+  recipe is structurally linted — a section without a `Prove it:` line, a step
+  without an `Expect`, or a secret-shaped string is drift. See
   [`dogfood.md`](dogfood.md).
 - An unknown key is an error, not a fallback: a typo parses, is ignored, and the
   run uses a default this project never chose.

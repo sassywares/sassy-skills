@@ -201,7 +201,7 @@ worktrees:                       # parallel checkouts of this repo
   remove: scripts/worktrees/remove  # this project's teardown; absent = built-in
 dogfood:                         # agent QA: a stored procedure that proves a change runs
   enabled: false                 # true lets a plan write Mode: Auto QA rows
-  recipe: .sassywares/dogfood/recipe.md      # the procedure; never commands here
+  recipe: docs/dogfood.md        # the procedure; never commands here
   reports: .sassywares/dogfood/reports       # run output; gitignored
   timeout: 900                   # whole procedure, seconds
 ```
@@ -304,10 +304,11 @@ This is deliberately not a fork mechanism. A project skill that *adds* a step is
 Agent QA is opt-in and stores a **procedure**, not a command. One command can never say "seed first, boot the simulator, wait for the health endpoint, then re-auth if the token is stale" — and that ordering is the only genuinely project-specific part. So the config holds four keys and the work lives in a file:
 
 ```text
+docs/
+└── dogfood.md         committed — ordered steps, one `Prove it:` step per section
 .sassywares/
 ├── config.yaml
 └── dogfood/
-    ├── recipe.md      committed — ordered steps, one `Prove it:` step per section
     ├── .gitignore     one line: /reports/
     └── reports/       run logs and artifacts — never committed
 ```

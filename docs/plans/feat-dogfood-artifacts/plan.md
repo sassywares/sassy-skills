@@ -174,7 +174,7 @@ being a sentence an executor skims and becomes a number the config holds and
 
 | Phase | Goal | Status |
 |-------|------|--------|
-| P1 | The recipe becomes `docs/dogfood.md`, scaffolded with the scaffold header, with the old path reported as a migration note | Pending |
+| P1 | The recipe becomes `docs/dogfood.md`, scaffolded with the scaffold header, with the old path reported as a migration note | In progress |
 | P2 | Capture capability is discovered, recorded per surface in the recipe, and a run captures every step it can | Pending |
 | P3 | Retention is a config value enforced by the run and reported by `--check`, and one run produces one report directory | Pending |
 | P4 | In `workspace` topology each repo gets its own recipe at the root, keyed by `repos:` | Pending |

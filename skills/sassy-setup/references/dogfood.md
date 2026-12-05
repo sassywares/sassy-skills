@@ -32,7 +32,7 @@ duplicate `package.json` or a `Makefile` and drift from it silently.
 ```yaml
 dogfood:
   enabled: false                                   # false = every QA row is Manual
-  recipe: .sassywares/dogfood/recipe.md            # the procedure
+  recipe: docs/dogfood.md                          # the procedure — the project's document
   reports: .sassywares/dogfood/reports             # run logs and artifacts; never committed
   timeout: 900                                     # whole procedure, seconds
 ```
@@ -40,7 +40,7 @@ dogfood:
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `dogfood.enabled` | `false` | `true` lets `sassy-plan` write `Mode: Auto` QA rows. `false` forbids them. Absent means `false`: no block is today's behavior — manual QA |
-| `dogfood.recipe` | `.sassywares/dogfood/recipe.md` | The procedure. Relative to the config. Point it at an existing runbook only if that runbook is already in this format |
+| `dogfood.recipe` | `docs/dogfood.md` | The procedure. Relative to the config. Point it at an existing runbook only if that runbook is already in this format |
 | `dogfood.reports` | `.sassywares/dogfood/reports` | Where a run writes its summary, step logs, and artifacts. Must be gitignored |
 | `dogfood.timeout` | `900` | Wall-clock for one whole run. A timeout is a failure, never a hang |
 
@@ -52,14 +52,39 @@ promise that a check exists: an unfinished recipe degrades to Manual rows
 ## Files
 
 ```text
+docs/
+└── dogfood.md         the procedure — the project's, committed and reviewed like code
 .sassywares/
 ├── config.yaml
 ├── .gitignore         /session/ and /dogfood/reports/ — setup-owned
 ├── session/           cookie jar, storage state, token — shared, never committed
 └── dogfood/
-    ├── recipe.md      the procedure — committed, reviewed like code
     └── reports/       run output — never committed
 ```
+
+**The recipe is a project document, not suite state.** It sits in `docs/` beside
+the plans, the glossary, and the strategy because the project writes and reviews
+it; `.sassywares/` is suite-owned, and the only project-shaped thing that ever
+lives there is run output (`reports/`, `session/`), which is gitignored. So
+`docs/dogfood.md` is committed and reviewed like code, and a recipe is never
+planted inside `.sassywares/`.
+
+**Migrating an older project.** The recipe used to live at
+`.sassywares/dogfood/recipe.md`. A project still there is told exactly what to
+do, and the suite never moves the file itself — it is the project's:
+
+```bash
+mkdir -p docs && git mv .sassywares/dogfood/recipe.md docs/dogfood.md
+# then, under dogfood: in .sassywares/config.yaml
+#   recipe: docs/dogfood.md
+```
+
+With `dogfood.enabled: true` the old path is **drift** and `--check` fails: a run
+would keep appending to a file the rule no longer calls the recipe, and a planner
+would write Auto rows against it. Dogfooding is stopped until the recipe moves.
+With `dogfood.enabled: false` it is a **note** and the check still exits 0 —
+nothing reads the file, and refusing a project that never dogfoods would fail a
+close-out over a path that is inert there.
 
 The two ignore lines are setup-owned. `--check` reports it missing as drift,
 because a project that "helpfully" removes it commits screenshots by accident.
@@ -248,7 +273,7 @@ transplant when it is only the wrong mechanism.
 **status:** failed
 **class:** code
 **section:** catalog
-**recipe:** .sassywares/dogfood/recipe.md @ a91f3c2
+**recipe:** docs/dogfood.md @ a91f3c2
 **started:** 09:31:07  **finished:** 09:33:41
 
 | Step | Expect | Result |
@@ -306,7 +331,7 @@ lying switch.
 | Artifact | Owner |
 |----------|-------|
 | `dogfood:` block in the config | `sassy-setup` — the only skill that writes the config |
-| `.sassywares/dogfood/recipe.md` | `sassy-dogfood` (`mode:discover` authors and repairs it; a `mode:run` never edits it to pass) |
+| `docs/dogfood.md` | `sassy-dogfood` (`mode:discover` authors and repairs it; a `mode:run` never edits it to pass) — scaffolded once by `sassy-setup`, then the project's |
 | `.sassywares/.gitignore` | `sassy-setup`; never removes a line |
 | `.sassywares/session/` contents | the project — obtained and written by its own step or hook, never by this skill |
 | `reports/` | `sassy-dogfood`, always gitignored, pruned to ten |
@@ -321,6 +346,8 @@ Structural, never executed:
   relative and stay inside the project.
 - `recipe` exists when `enabled` is `true` — absent, it is "created by the first
   `sassy-dogfood` run", a note rather than drift.
+- `recipe` is accepted wherever it points; the one path flagged is the legacy
+  `.sassywares/dogfood/recipe.md`, named with the command that moves it.
 - `reports` is gitignored in a `repo` topology (`git check-ignore`), since a run
   once committed would be drift nobody catches later. The same check covers
   `.sassywares/session` whenever that directory exists — a committed session is a

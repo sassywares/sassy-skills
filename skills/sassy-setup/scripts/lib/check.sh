@@ -513,13 +513,35 @@ mode_check() {
   # procedure and its `Prove it:` step is the verdict. Everything below is
   # structural. A check run never runs the product — a validator that boots an
   # app is a validator nobody runs.
+  # The recipe is the project's own document, so it lives in docs/ with the other
+  # documents the project edits; .sassywares/ is suite-owned state and never holds
+  # project-editable content.
+  dg_recipe_default="docs/dogfood.md"
+  dg_recipe_legacy=".sassywares/dogfood/recipe.md"
   dg_enabled="$(block_value dogfood enabled || true)"
   dg_recipe="$(block_value dogfood recipe || true)"
-  # The default path applies even when the key is absent: the scripts use it, so
-  # --check must lint what they will actually read. Only for a project that has
-  # dogfood on, or a recipe already sitting at the default, to avoid noise.
-  if [[ -z "$dg_recipe" ]] && { [[ "$dg_enabled" == "true" ]] || [[ -f "$ROOT/.sassywares/dogfood/recipe.md" ]]; }; then
-    dg_recipe=".sassywares/dogfood/recipe.md"
+
+  # A recipe still at the old path is a migration, and the project owns the file:
+  # the suite never moves it, so the finding is the exact command instead. With
+  # dogfood on it is a hard stop — a run would keep appending to a file the rule no
+  # longer calls the recipe, and a planner would write Auto rows against it — while
+  # a disabled block is only told, because nothing reads the file and refusing a
+  # project that never dogfoods would fail its own close-out selfcheck.
+  if [[ "$dg_recipe" == "$dg_recipe_legacy" ]] || { [[ -z "$dg_recipe" ]] && [[ -f "$ROOT/$dg_recipe_legacy" ]]; }; then
+    dg_move="mkdir -p docs && git mv $dg_recipe_legacy $dg_recipe_default"
+    if [[ "$dg_enabled" == "true" ]]; then
+      bad "dogfood.recipe is still '$dg_recipe_legacy' — the recipe is a project document now, at '$dg_recipe_default'. Dogfooding is stopped until it moves: $dg_move, then set 'recipe: $dg_recipe_default' under dogfood: in .sassywares/config.yaml"
+    else
+      note "  dogfood.recipe is at the old path '$dg_recipe_legacy' — the recipe lives at '$dg_recipe_default' now. dogfood.enabled is false, so nothing reads it; it moves before dogfood is turned on: $dg_move, then set 'recipe: $dg_recipe_default' under dogfood: in .sassywares/config.yaml"
+    fi
+    # The old file is not the recipe any more, so nothing below lints it or claims
+    # the configured path is a missing recipe: there is exactly one thing to do.
+    dg_recipe=""
+  elif [[ -z "$dg_recipe" ]] && { [[ "$dg_enabled" == "true" ]] || [[ -f "$ROOT/$dg_recipe_default" ]]; }; then
+    # The default path applies even when the key is absent: the scripts use it, so
+    # --check must lint what they will actually read. Only for a project that has
+    # dogfood on, or a recipe already sitting at the default, to avoid noise.
+    dg_recipe="$dg_recipe_default"
   fi
   dg_reports="$(block_value dogfood reports || true)"
   dg_timeout="$(block_value dogfood timeout || true)"

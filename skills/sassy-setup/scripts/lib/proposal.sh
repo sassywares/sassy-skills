@@ -215,7 +215,7 @@ cat <<'EOF'
 dogfood:
 EOF
 kv enabled false 42 '# true = plan writes Auto QA rows; false = all Manual'
-kv recipe .sassywares/dogfood/recipe.md 42 '# the procedure; sassy-dogfood writes it'
+kv recipe docs/dogfood.md 42 '# the procedure; sassy-dogfood writes it'
 kv reports .sassywares/dogfood/reports 42 '# run output; must stay gitignored'
 kv timeout 900 42 '# seconds for the whole procedure'
 }

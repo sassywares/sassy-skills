@@ -109,6 +109,6 @@ worktrees:
 # section that actually has one.
 dogfood:
   enabled: false                          # true = plan writes Auto QA rows; false = all Manual
-  recipe: .sassywares/dogfood/recipe.md   # the procedure; sassy-dogfood writes it
+  recipe: docs/dogfood.md                 # the procedure; sassy-dogfood writes it
   reports: .sassywares/dogfood/reports    # run output; must stay gitignored
   timeout: 900                            # seconds for the whole procedure
