@@ -46,6 +46,30 @@ list_items() {
 # check run validates the shape of a procedure, it never runs the product.
 recipe_lint() {
   awk '
+    # A capture value names the surface, never the thing that takes the picture.
+    # Two tiers, because a word can be both a product and an ordinary noun:
+    # a capture-product name is rejected anywhere it appears (naming it is naming
+    # a tool), while a generic word (`browser`, `driver`, `simulator`) is rejected
+    # only when it is the whole value — `the browser` is a tool, but
+    # `the browser tab strip settings page` is a surface.
+    function norm(low,   v) {
+      v = low
+      sub(/^(a|an|the)[[:space:]]+/, "", v)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
+      while (v ~ /[[:punct:]]$/) {
+        sub(/[[:punct:]]$/, "", v)
+        gsub(/[[:space:]]+$/, "", v)
+      }
+      return v
+    }
+    function capture_tool(low,   n, words, i, v) {
+      n = split(low, words, /[^a-z0-9]+/)
+      for (i = 1; i <= n; i++)
+        if (words[i] in product) return words[i]
+      v = norm(low)
+      if (v in generic) return v
+      return ""
+    }
     function inventory(rest, kind,   n, parts, i, name) {
       n = split(rest, parts, ",")
       for (i = 1; i <= n; i++) {
@@ -57,7 +81,16 @@ recipe_lint() {
         else oos[++noos] = name
       }
     }
-    BEGIN { pending = 0; sec = ""; sname = ""; prove = 0; step = ""; incomment = 0; nunc = 0; noos = 0 }
+    BEGIN {
+      pending = 0; sec = ""; sname = ""; prove = 0; step = ""; incomment = 0
+      nunc = 0; noos = 0; subsec = 0
+      _n = split("playwright puppeteer selenium cypress appium webdriverio webdriver chromedriver geckodriver browserstack xcuitest maestro detox", _a, " ")
+      for (_i = 1; _i <= _n; _i++) product[_a[_i]] = 1
+      _n = split("browser driver emulator simulator headless devtools safari chrome chromium chrome-headless firefox webkit mcp", _a, " ")
+      for (_i = 1; _i <= _n; _i++) generic[_a[_i]] = 1
+      _n = split("tbd todo tba tbc na n/a", _a, " ")
+      for (_i = 1; _i <= _n; _i++) placeholder[_a[_i]] = 1
+    }
     index($0, "<!--") { incomment = 1 }
     incomment {
       if (index($0, "-->")) incomment = 0
@@ -89,12 +122,15 @@ recipe_lint() {
         printf "section \"%s\" has no **Prove it:** line — it has no verdict\n", sname
       if (pending)
         printf "step %s-%s has no **Expect** line — an unstated check is a suggestion\n", sname, step
-      pending = 0; prove = 0
+      pending = 0; prove = 0; subsec = 0
       sec = $0; sub(/^## +/, "", sec)
       split(sec, parts, /[ \t]+/); sname = parts[1]
       insection[sname] = 1
       next
     }
+    # A capture line is resolved per `## ` section, so one under a `### ` subsection
+    # is never read. Flag it instead of linting a line no run can act on.
+    /^### / { subsec = 1; next }
     /^[0-9]+\. / && index($0, "**Do**") {
       if (pending)
         printf "step %s-%s has no **Expect** line — an unstated check is a suggestion\n", sname, step
@@ -102,6 +138,38 @@ recipe_lint() {
       pending = 1; next
     }
     index($0, "**Expect**") { pending = 0; next }
+    # Capture is optional and inherited: file level by default, a section value wins.
+    # An absent line is legal (capture when the harness can see the surface), `none`
+    # is the only refusal, and a refusal without a reason is a guess in the clothes
+    # of a verdict. Which tool takes the picture is never the recipe business.
+    # Anchored and last among the structural rules: a heading that merely carries
+    # the token stays ordinary structural text, and no other check is skipped.
+    /^[[:space:]]*\*\*Capture:\*\*/ {
+      if (subsec) {
+        printf "a **Capture:** line under a \"### \" subsection is never read \342\200\224 put it at file level or inside its \"## \" section\n"
+        next
+      }
+      val = $0; sub(/^[[:space:]]*\*\*Capture:\*\*[[:space:]]*/, "", val)
+      low = tolower(val)
+      if (val == "")
+        printf "a **Capture:** line names the surface to capture (e.g. `the catalog page`) or `none \342\200\224 <reason>`\n"
+      else if (low ~ /^none/) {
+        rest = substr(low, 5)
+        # A reason is words after the refusal: `none`, or a bare dash, is not one.
+        if (rest !~ /[[:alnum:]]/)
+          printf "**Capture:** none needs a reason \342\200\224 `none \342\200\224 <why this surface cannot be captured>`\n"
+      } else {
+        v = norm(low)
+        if (v !~ /[[:alnum:]]/ || v in placeholder)
+          printf "**Capture:** names nothing \342\200\224 say what to capture (e.g. `the catalog page`) or `none \342\200\224 <reason>`\n"
+        else {
+          t = capture_tool(low)
+          if (t != "")
+            printf "**Capture:** names a tool (\"%s\"), not a surface \342\200\224 name what to capture instead (e.g. `the catalog page`); the run picks the tool\n", t
+        }
+      }
+      next
+    }
     END {
       if (pending)
         printf "step %s-%s has no **Expect** line — an unstated check is a suggestion\n", sname, step

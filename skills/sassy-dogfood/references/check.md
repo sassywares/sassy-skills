@@ -16,3 +16,4 @@ Read the shared sections in `SKILL.md` first. This file is the check path only, 
 | Rule | Requirement |
 |------|-------------|
 | Check writes nothing | Verdicts come from a `run`, procedures from a `discover`, config from `sassy-setup mode:init`. Check only reports. |
+| Capture is linted, not run | `**Capture:**` must not name a capture product (Playwright, Puppeteer, Selenium, Cypress, Appium, WebDriverIO, BrowserStack, XCUITest, Maestro, Detox, a `*driver`); a generic word — browser, driver, emulator, simulator, headless, devtools, safari, chrome, firefox, webkit, MCP — is rejected only when it is the whole value (`the browser`), not when it names a surface (`the browser tab strip settings page`). `none` must carry a reason (`none — <reason>`); an absent line means capture-when-possible and is never drift. The lint is structural, and prose carries the rest — it never checks whether the harness can see the surface. |

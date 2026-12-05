@@ -26,6 +26,8 @@ Never `reports/`: evidence must outlive the run that made it>
 
 **Preview:** <what you look at once it is up — a URL, a simulator name, a window. Not the command; that is a step below.>
 
+**Capture:** <the surface a run photographs — a page, a screen, a view. Name it, never the tool that takes the picture. Leave this out while unknown: absent means capture when the harness can; write `none — <reason>` only to refuse.>
+
 <!--
 Incomplete on purpose. sassy-setup writes this skeleton so the shape is visible;
 `sassy-dogfood mode:discover` fills it by trying the product once and writing down

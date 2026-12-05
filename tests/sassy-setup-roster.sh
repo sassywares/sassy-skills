@@ -495,4 +495,74 @@ else fail "(ad) a truncated module exits 2 naming it, with no false pass" "rc=$r
 $err
 $out"; fi
 
+# (ae–aq) the recipe's **Capture:** lint: absent is legal, a surface passes, a
+# product name anywhere is drift, a generic tool word is drift only when it is
+# the whole value, placeholders and a reasonless `none` are drift, and a line
+# under a `### ` subsection or inside a heading never hides another finding.
+CFG_DG='git:
+  repo: origin
+  base_map:
+    "*": main
+commit:
+  branch: current
+dogfood:
+  enabled: true
+  recipe: docs/dogfood.md'
+mkdog() { # mkdog <dir>
+  mkproject "$1" "$CFG_DG"
+  mkdir -p "$1/docs"
+}
+writedog() { # writedog <dir> <capture-line-or-empty>
+  local p="$1" cap="$2"
+  mkdir -p "$p/docs"
+  {
+    printf '# Dogfood — fixture\n\n'
+    [[ -n "$cap" ]] && printf '%s\n\n' "$cap"
+    printf '## catalog — a search returns products\n\n1. **Do** `true`\n   **Expect** exit 0\n\n**Prove it:** step 1\n'
+  } > "$p/docs/dogfood.md"
+}
+dgcheck() { # dgcheck <name> <dir> <clean|drift> [needle]
+  local name="$1" p="$2" mode="$3" needle="${4:-}" out rc
+  out="$(bash "$p/.agents/skills/sassy-setup/scripts/detect.sh" --root "$p" --check 2>&1)"; rc=$?
+  if [[ "$mode" == clean ]]; then
+    if [[ "$rc" -eq 0 ]] && ! printf '%s' "$out" | grep -q 'drift:'; then pass "$name"; else fail "$name" "rc=$rc
+$out"; fi
+  else
+    if [[ "$rc" -ne 0 ]] && printf '%s' "$out" | grep -q "$needle"; then pass "$name"; else fail "$name" "rc=$rc
+$out"; fi
+  fi
+}
+AE="$TMP/ae"; mkdog "$AE"; writedog "$AE" ""
+dgcheck "(ae) an absent **Capture:** line is legal" "$AE" clean
+AF="$TMP/af"; mkdog "$AF"; writedog "$AF" '**Capture:** the catalog page'
+dgcheck "(af) a surface value passes" "$AF" clean
+AG="$TMP/ag"; mkdog "$AG"; writedog "$AG" '**Capture:** a Playwright screenshot'
+dgcheck "(ag) a product name is drift naming it" "$AG" drift 'names a tool ("playwright")'
+AH="$TMP/ah"; mkdog "$AH"; writedog "$AH" '**Capture:** the browser'
+dgcheck "(ah) a bare generic tool word is drift" "$AH" drift 'names a tool ("browser")'
+AI="$TMP/ai"; mkdog "$AI"; writedog "$AI" '**Capture:** none'
+dgcheck "(ai) none without a reason is drift" "$AI" drift 'none needs a reason'
+AJ="$TMP/aj"; mkdog "$AJ"; writedog "$AJ" '**Capture:** none — no display in this environment'
+dgcheck "(aj) none with a reason passes" "$AJ" clean
+AK="$TMP/ak"; mkdog "$AK"
+printf '# Dogfood — fixture\n\n## catalog **Capture:** the page\n\n1. **Do** `true`\n' > "$AK/docs/dogfood.md"
+dgcheck "(ak) a heading carrying the token does not swallow the step's missing Expect" "$AK" drift 'has no \*\*Expect\*\*'
+AL="$TMP/al"; mkdog "$AL"; writedog "$AL" '**Capture:** the browser tab strip settings page'
+dgcheck "(al) a generic word inside a surface is not mistaken for a tool" "$AL" clean
+AM="$TMP/am"; mkdog "$AM"; writedog "$AM" '**Capture:** the simulator screen'
+dgcheck "(am) the simulator screen is a surface" "$AM" clean
+AN="$TMP/an"; mkdog "$AN"
+for ph in '—' '?' 'TBD'; do
+  writedog "$AN" "**Capture:** $ph"
+  dgcheck "(an) '$ph' names nothing and is drift" "$AN" drift 'names nothing'
+done
+AO="$TMP/ao"; mkdog "$AO"
+printf '# Dogfood — fixture\n\n## catalog — a search returns products\n\n### details\n\n**Capture:** the catalog page\n\n1. **Do** `true`\n   **Expect** exit 0\n\n**Prove it:** step 1\n' > "$AO/docs/dogfood.md"
+dgcheck "(ao) a capture line under a subsection is drift" "$AO" drift 'subsection is never read'
+AP="$TMP/ap"; mkdog "$AP"
+cp "$REPO/skills/sassy-setup/assets/dogfood-recipe.md" "$AP/docs/dogfood.md"
+dgcheck "(ap) the shipped scaffold lints clean" "$AP" clean
+AQ="$TMP/aq"; mkdog "$AQ"; writedog "$AQ" '  **Capture:** the browser'
+dgcheck "(aq) a capture line with leading whitespace is still linted" "$AQ" drift 'names a tool ("browser")'
+
 (( fails == 0 )) && echo "all passed" || { echo "$fails failed"; exit 1; }

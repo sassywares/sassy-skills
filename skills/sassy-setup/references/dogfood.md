@@ -108,6 +108,8 @@ because a project that "helpfully" removes it commits screenshots by accident.
 
 **Preview:** the catalog page, in a browser
 
+**Capture:** the catalog page
+
 **Upstream:** `api.example.com` — a service this run does not control. Down is
 `env`, never a retry.
 
@@ -125,6 +127,9 @@ because a project that "helpfully" removes it commits screenshots by accident.
 **Prove it:** step 5 — its exit code is the verdict.
 
 ## mobile — no runtime path yet
+
+**Capture:** none — the app never starts in this repo; its capture surface arrives
+with its runtime check.
 
 **Uncovered:** 100+ unit tests that never start the app; a later discovery builds its
 runtime check.
@@ -154,8 +159,8 @@ answer. A section without one has no verdict.
 
 ### File level and section level
 
-`**Preview:**`, `**Upstream:**`, `**Set up once:**`, and `**Reset:**` can be written at
-file level **or inside a `## ` section**. A section's own value wins for that section;
+`**Preview:**`, `**Upstream:**`, `**Set up once:**`, `**Reset:**`, and `**Capture:**` can be
+written at file level **or inside a `## ` section**. A section's own value wins for that section;
 the file-level value is the default every section inherits.
 
 - **One surface: keep it flat.** File-level lines, one section — the shape most
@@ -186,6 +191,24 @@ value it needs has to resolve in both places.
 | Mobile | `simulator "$WT_NAMESPACE"` — booted by the project's `create` script |
 | Desktop | `the app window is already open` |
 | CLI | *(none — there is nothing to look at)* |
+
+**One `**Capture:**` line**, optional, is **what a run should photograph**, never
+the thing that photographs it. It names a surface — `the catalog page`, `the
+checkout screen`, `the CLI output` — and never a browser, driver, emulator, or
+MCP server: which harness tool takes the picture changes with the machine, and
+the recipe must outlive it. There is no default tool and nothing is installed for
+it; a run uses what the harness already has.
+
+- **Absent means capture when the harness can see the surface.** An existing
+  recipe needs no edit to start capturing; a run that cannot see or save the
+  surface records `capture: unavailable — <reason>` and the verdict stands.
+- **`none` is the only refusal**, and it carries a reason:
+  `**Capture:** none — the billing screen shows card data and is never recorded`.
+  A section's own `none` wins for that section.
+- **Capture never changes a verdict.** The step's `Expect` and the section's
+  `Prove it:` decide; a capture that fails or is impossible is written down, never
+  retried into a pass, and the happy path is captured too — pass evidence is what
+  a PR shows.
 
 **`**Upstream:**` and `**Uncovered:**`** are optional header lines that make the
 two dangerous facts visible without reading every step: which third-party services
@@ -263,6 +286,7 @@ transplant when it is only the wrong mechanism.
     │   ├── catalog-01.log           <section>-<NN> — a file name is a citation
     │   └── catalog-05.log
     └── artifacts/
+        ├── catalog-01.png           <section>-<NN>.png — the step's capture
         ├── catalog-03-header.png
         └── catalog-05-trace.zip
 ```
@@ -276,15 +300,22 @@ transplant when it is only the wrong mechanism.
 **recipe:** docs/dogfood.md @ a91f3c2
 **started:** 09:31:07  **finished:** 09:33:41
 
-| Step | Expect | Result |
-|---|---|---|
-| catalog-1 | `seeded 12 products` | pass |
-| catalog-5 | exit 0 | **fail, exit 1** |
+| Step | Expect | Result | Capture |
+|---|---|---|---|
+| catalog-1 | `seeded 12 products` | pass | `artifacts/catalog-01.png` |
+| catalog-5 | exit 0 | **fail, exit 1** | `artifacts/catalog-05.png` |
 
 **Prove it:** catalog-5 → exit 1. 3 of 41 e2e specs failed.
-**Artifacts:** `artifacts/catalog-05-report.json`, `artifacts/catalog-05-trace.zip`
+**Artifacts:** `artifacts/catalog-01.png`, `artifacts/catalog-05.png`, `artifacts/catalog-05-report.json`, `artifacts/catalog-05-trace.zip`
 **Next:** re-run from catalog-4, not catalog-1.
 ```
+
+**The `Capture` column is the index.** It holds the image a step produced,
+`none — <reason>` when its section refused capture, or `capture: unavailable —
+<reason>` when the harness could not see or save the surface. A capture is taken
+on the happy path too, and it never changes a `Result`: the step's `Expect` and
+the section's `Prove it:` decide. The reports directory — images included — stays
+gitignored, so a capture is evidence for this run, never a file a commit links.
 
 `summary.md` is created at the start with `status: running` and finalized on exit.
 A killed session therefore leaves an accurate breadcrumb, and the next one reads
@@ -302,6 +333,10 @@ one file to know where it stopped.
   gets a `class`.
 - **One log per executed step**, capped head-and-tail (~64 KB) with a
   `[truncated N lines]` marker, so a runaway loop cannot fill the disk.
+- **One capture per step where the harness can see the surface**, at
+  `artifacts/<section>-<NN>.png`, labeled with a suffix when a step needs more
+  than one. A section marked `**Capture:** none` writes none and its reason goes in
+  the index; an impossible or failed capture is `capture: unavailable — <reason>`.
 - **Redaction happens before the write.** Every value of an env var the recipe
   names is masked, plus a token-shape pass. A recipe that "stores creds" must not
   leave them in a log an agent will later paste into a report.
@@ -358,4 +393,14 @@ Structural, never executed:
   line whose value names a step (`step 3`) or is `none`, every numbered step has an
   `**Expect**`, and the file carries no secret-shaped strings. A `Prove it:` that
   is neither is a typo, and a typo reads as a verdict.
+- Every `**Capture:**` line names a surface — a page, screen, view, window, or
+  output — and never names a capture tool. The lint catches every capture-product
+  name (Playwright, Puppeteer, Selenium, Cypress, Appium, WebDriverIO, BrowserStack,
+  XCUITest, Maestro, Detox, a `*driver`) anywhere in the value, and rejects a
+  generic word (browser, driver, emulator, simulator, headless, devtools, safari,
+  chrome, firefox, webkit, MCP) only when it is the whole value — `the browser`
+  is drift, `the browser tab strip settings page` is a surface. `none` carries a
+  reason (`none — <reason>`), and an absent line is legal, meaning
+  capture-when-possible. The lint is structural, and prose carries the rest: it
+  never checks whether the harness can actually see the surface.
 - `dogfood.*` is a known key block; anything else in it is an unknown key.

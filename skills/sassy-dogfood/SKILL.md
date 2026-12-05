@@ -16,7 +16,7 @@ argument-hint: "[section:<name>] [mode:run|discover|check]"
 
 # Sassy Dogfood
 
-**Outcome:** a report with a verdict — `pass`, `failed` with the failing step and its output tail, or `env`/`recipe` explaining why the run could not judge the work — in `.sassywares/dogfood/reports/<run-id>/`; or, in `mode:discover`, a `docs/dogfood.md` a fresh agent can follow with no other context; or, in `mode:check`, a lint and the last verdict, printed.
+**Outcome:** a report with a verdict — `pass`, `failed` with the failing step and its output tail, or `env`/`recipe` explaining why the run could not judge the work — in `.sassywares/dogfood/reports/<run-id>/`, with a capture index: one image per step the harness could see, or the reason it could not; or, in `mode:discover`, a `docs/dogfood.md` a fresh agent can follow with no other context; or, in `mode:check`, a lint and the last verdict, printed.
 
 **A procedure is the artifact.** The project stores how to dogfood itself in `docs/dogfood.md` — a project document, committed and reviewed like code: ordered steps, each with an observable expectation, ending in one `Prove it:` step whose exit code is the verdict. The config's `dogfood.recipe` points at it; it never restates it. Read the `sassy-setup` skill's `references/dogfood.md` first — it owns the recipe format, the report layout, and the verdict classes, and this skill only executes them.
 
@@ -30,8 +30,8 @@ argument-hint: "[section:<name>] [mode:run|discover|check]"
 
 | Mode | Load | It ends with |
 |---|---|---|
-| `run` (default) | `references/run.md` | a verdict from a report, returned compactly |
-| `discover` | `references/discover.md` | a `docs/dogfood.md` proven by a clean run, with every gap visible |
+| `run` (default) | `references/run.md` | a verdict and its capture index, returned compactly |
+| `discover` | `references/discover.md` | a `docs/dogfood.md` proven by a clean run, every gap and capture surface visible |
 | `check` | `references/check.md` | a printed lint and the last verdict; nothing written |
 
 Resolve the mode: an explicit `mode:` token wins. With none, it is `run`; a request to check or lint the setup is `check`, and a request to build, repair, or set up the procedure is `discover`. Read the one reference for that mode **and only that one**.
