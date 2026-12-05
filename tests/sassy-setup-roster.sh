@@ -628,6 +628,20 @@ if [[ "$atrc" -eq 0 ]] && printf '%s' "$atout" | grep -q "dogfood.reports/fe hol
   pass "(at) a nested reports dir is counted per repo, so an under-quota repo is silent"
 else fail "(at) a nested reports dir is counted per repo, so an under-quota repo is silent" "rc=$atrc
 $atout"; fi
+# (at2) A labelled run directory is one run, not invisible. Older releases wrote
+# `<run-id>-<label>` (`20261204-215042-messages`); the count includes it, so a
+# bucket of ten plain runs plus two labelled ones is over quota. Removing the
+# optional label from is_run_id must make this case see only ten and go silent.
+AT2="$TMP/at2"; mkkeep "$AT2" 10; mkruns "$AT2" "" 10
+for at2label in 20260111-120011-messages 20260112-120012-od; do
+  mkdir -p "$AT2/.sassywares/dogfood/reports/$at2label/steps" "$AT2/.sassywares/dogfood/reports/$at2label/artifacts"
+done
+at2out="$(bash "$AT2/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AT2" --check 2>&1)"; at2rc=$?
+if [[ "$at2rc" -eq 0 ]] && printf '%s' "$at2out" | grep -q 'dogfood.reports holds 12 runs' \
+   && ! printf '%s' "$at2out" | grep -q 'drift:'; then
+  pass "(at2) a labelled run directory is counted as one run"
+else fail "(at2) a labelled run directory is counted as one run" "rc=$at2rc
+$at2out"; fi
 for badkeep in 0 -1 1.5 abc 010 0109; do
   AU="$TMP/au-${badkeep//[^a-z0-9]/x}"; mkkeep "$AU" "$badkeep"
   dgcheck "(au) keep '$badkeep' is drift naming the key" "$AU" drift 'dogfood.keep'
@@ -743,6 +757,69 @@ if [[ "$ax3rc" -ne 0 ]] \
   pass "(ax3) an empty repos: prints the placeholder, no command"
 else fail "(ax3) an empty repos: prints the placeholder, no command" "rc=$ax3rc
 $ax3out"; fi
+# (ax4) A workspace still holding the pre-P1 recipe at
+# `.sassywares/dogfood/recipe.md`, with no `recipe:` key, is a split — not the
+# single-file move a repo topology is told. The finding names the old file, the
+# per-repo paths, and the `recipes:` map; the reader decides the sections; and
+# no command copies, moves, or deletes a project-owned document. Enabled is
+# drift, disabled is a note with exit 0, matching the existing gate.
+AX4="$TMP/ax4"; mkwsdg "$AX4" "$CFG_WS_DG"
+writerecipe "$AX4" .sassywares/dogfood/recipe.md
+ax4out="$(bash "$AX4/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AX4" --check 2>&1)"; ax4rc=$?
+if [[ "$ax4rc" -ne 0 ]] \
+   && printf '%s' "$ax4out" | grep -q "drift: dogfood.recipe is still '.sassywares/dogfood/recipe.md'" \
+   && printf '%s' "$ax4out" | grep -q 'a workspace keeps one recipe per repo at docs/dogfood/<repo>.md' \
+   && printf '%s' "$ax4out" | grep -q 'you decide which sections belong to which repo' \
+   && printf '%s' "$ax4out" | grep -q 'fe: docs/dogfood/fe.md, urs: docs/dogfood/urs.md' \
+   && ! printf '%s' "$ax4out" | grep -q 'git mv' \
+   && ! printf '%s' "$ax4out" | grep -qE '(^|[^-])cp ' \
+   && ! printf '%s' "$ax4out" | grep -q 'rm ' \
+   && [[ -f "$AX4/.sassywares/dogfood/recipe.md" ]]; then
+  pass "(ax4) a workspace's legacy recipe with dogfood enabled is drift naming the per-repo split, no command"
+else fail "(ax4) a workspace's legacy recipe with dogfood enabled is drift naming the per-repo split, no command" "rc=$ax4rc file=$([[ -f "$AX4/.sassywares/dogfood/recipe.md" ]] && echo kept || echo deleted)
+$ax4out"; fi
+# (ax5) the same legacy file with dogfood disabled is a note and exits 0: it
+# still names the split and says why nothing reads it yet.
+AX5="$TMP/ax5"; mkwsdg "$AX5" "${CFG_WS_DG/enabled: true/enabled: false}"
+writerecipe "$AX5" .sassywares/dogfood/recipe.md
+ax5out="$(bash "$AX5/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AX5" --check 2>&1)"; ax5rc=$?
+if [[ "$ax5rc" -eq 0 ]] \
+   && ! printf '%s' "$ax5out" | grep -q 'drift:' \
+   && printf '%s' "$ax5out" | grep -q "dogfood.recipe is at the old path '.sassywares/dogfood/recipe.md'" \
+   && printf '%s' "$ax5out" | grep -q 'a workspace keeps one recipe per repo at docs/dogfood/<repo>.md' \
+   && printf '%s' "$ax5out" | grep -q 'dogfood.enabled is false, so nothing reads it; it is split before dogfood is turned on.' \
+   && printf '%s' "$ax5out" | grep -q 'you decide which sections belong to which repo' \
+   && ! printf '%s' "$ax5out" | grep -q 'git mv' \
+   && ! printf '%s' "$ax5out" | grep -qE '(^|[^-])cp ' \
+   && ! printf '%s' "$ax5out" | grep -q 'rm ' \
+   && [[ -f "$AX5/.sassywares/dogfood/recipe.md" ]]; then
+  pass "(ax5) a workspace's legacy recipe with dogfood disabled is a note, exit 0, naming the split"
+else fail "(ax5) a workspace's legacy recipe with dogfood disabled is a note, exit 0, naming the split" "rc=$ax5rc file=$([[ -f "$AX5/.sassywares/dogfood/recipe.md" ]] && echo kept || echo deleted)
+$ax5out"; fi
+# (ax6) the third legacy state: the `recipes:` map is already declared, dogfood is
+# on, and the old file is still on disk — a workspace mid-migration. That is a note
+# with exit 0, not the ax4 stop: a stop could only be cleared by deleting a
+# project-owned file the message says to keep, so a close-out would be impossible
+# until the migration finished. The leftover is asserted to be the one thing not
+# linted — its section has no **Prove it:**, so it would drift if it were — while
+# the map's two entries are linted and clean.
+AX6="$TMP/ax6"; wscfg "$AX6" '    fe: docs/dogfood/fe.md\n    urs: docs/dogfood/urs.md'
+writerecipe "$AX6" docs/dogfood/fe.md; writerecipe "$AX6" docs/dogfood/urs.md
+mkdir -p "$AX6/.sassywares/dogfood"
+printf '# Dogfood — legacy\n\n## checkout — an order is placed\n\n1. **Do** `true`\n   **Expect** exit 0\n' > "$AX6/.sassywares/dogfood/recipe.md"
+ax6out="$(bash "$AX6/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AX6" --check 2>&1)"; ax6rc=$?
+if [[ "$ax6rc" -eq 0 ]] \
+   && ! printf '%s' "$ax6out" | grep -q 'drift:' \
+   && printf '%s' "$ax6out" | grep -q "dogfood.recipe is still '.sassywares/dogfood/recipe.md' beside the 'recipes:' map — the split may not be finished" \
+   && printf '%s' "$ax6out" | grep -q 'Keep it until every section is distributed, then delete it yourself' \
+   && printf '%s' "$ax6out" | grep -q 'it is no longer the recipe, and nothing here reads or deletes it' \
+   && printf '%s' "$ax6out" | grep -q 'dogfood.recipes.fe: docs/dogfood/fe.md' \
+   && printf '%s' "$ax6out" | grep -q 'dogfood.recipes.urs: docs/dogfood/urs.md' \
+   && ! printf '%s' "$ax6out" | grep -q 'has no \*\*Prove it:\*\* line' \
+   && [[ -f "$AX6/.sassywares/dogfood/recipe.md" ]]; then
+  pass "(ax6) a leftover legacy recipe beside a declared map is a note, exit 0, and is the one file not linted"
+else fail "(ax6) a leftover legacy recipe beside a declared map is a note, exit 0, and is the one file not linted" "rc=$ax6rc file=$([[ -f "$AX6/.sassywares/dogfood/recipe.md" ]] && echo kept || echo deleted)
+$ax6out"; fi
 # (ay) a complete map whose files exist is clean: no drift, no missing-entry note.
 AY="$TMP/ay"; wscfg "$AY" '    fe: docs/dogfood/fe.md\n    urs: docs/dogfood/urs.md'
 writerecipe "$AY" docs/dogfood/fe.md; writerecipe "$AY" docs/dogfood/urs.md

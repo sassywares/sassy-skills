@@ -104,6 +104,15 @@ dogfood:
   line to replace. It prints no command: the suite never moves, copies, or
   deletes the project's file, and the combined file stays until the reader says
   every section is distributed.
+- **A pre-P1 file gets the split too.** A workspace still holding
+  `.sassywares/dogfood/recipe.md` with no `recipe:` key is stopped the same way —
+  drift while `enabled` is `true`, a note while it is `false` — naming that file,
+  each repo's `docs/dogfood/<repo>.md`, and the `recipes:` map. The single-file
+  move a repo topology is told is wrong here: it would restore one combined
+  recipe. Once the `recipes:` map is written the leftover file is a **note, not a
+  stop**, whatever `enabled` says: the split is under way, so keep it until every
+  section is distributed and delete it yourself. The reader decides which
+  sections belong to which repo, and no command copies or deletes the old file.
 - **Never a per-repo config.** A nested repo does not get its own
   `.sassywares/config.yaml`; the root's map is the only place the dogfood keys
   live, and the run passes the repo it is proving.

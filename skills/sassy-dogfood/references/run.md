@@ -36,7 +36,7 @@ Read the capture lines once, too: the file-level `**Capture:**` is the default, 
 
 The invocation owns exactly one directory per repo it runs, however many sections each one runs: `<reports>/<repo>/<run-id>/` in a workspace, `<reports>/<run-id>/` in a repo topology, where the reports root is the only bucket. The path is the run's identity, so which repo a run belonged to is readable before `summary.md` is opened, and two repos may carry the same clock id without meaning the same run.
 
-1. Take the local clock **once** for the invocation as `YYYYMMDD-HHMMSS`. Per bucket, if `<bucket>/<id>/` already exists, move the clock forward one second and test again, until the name is **free** — the next free second is taken inside that bucket only, so a taken id never writes into a finished run and one repo's busy history never renames another's.
+1. Take the local clock **once** for the invocation as `YYYYMMDD-HHMMSS`. Per bucket, if `<bucket>/<id>/` already exists — or an older legacy directory already carries that clock id as `<id>-<label>` — move the clock forward one second and test again, until the name is **free** — the next free second is taken inside that bucket only, so a taken id never writes into a finished run, a legacy label is never reused, and one repo's busy history never renames another's. A new run never writes a label.
 2. Create `<bucket>/<id>/` with `steps/` and `artifacts/`. Both are shared by every section; a file name carries its section (`<section>-<NN>`), so nothing needs a directory per section.
 3. Write `summary.md` whose first line is `# Dogfood run <run-id> — <repo>` (in a repo topology the repo is this project), so a pasted report is self-identifying; then `status: running`, `class` blank, the recipe path and that repo's `HEAD` (or `no git checkout`), the start time, and one row per target section whose verdict is `pending`. When §1 found a target section with no `Prove it:`, write the finished report for that repo here instead — `status: failed`, one `recipe` row naming the section and the missing step — and skip the repo's §3–§6; §7 still gives it its rollup line, and a failed run prunes nothing.
 
@@ -85,7 +85,7 @@ Write the final `summary.md`: `status`, `class`, one row per section with its ve
 ```bash
 bucket='<reports in a repo topology; reports/<repo> in a workspace>'; keep='<dogfood.keep>'; current='<run-id just written>'
 case "$bucket$keep$current" in *'<'*) echo 'dogfood prune: substitute the placeholders before running this snippet' >&2; exit 1 ;; esac
-ids=$(ls -1 "$bucket" | grep -E '^[0-9]{8}-[0-9]{6}$' | sort || true)
+ids=$(ls -1 "$bucket" | grep -E '^[0-9]{8}-[0-9]{6}(-[A-Za-z0-9][A-Za-z0-9._-]*)?$' | sort || true)
 count=$(printf '%s\n' "$ids" | grep -c . || true)
 excess=$(( count - keep ))
 for id in $ids; do
@@ -96,7 +96,7 @@ for id in $ids; do
 done
 ```
 
-Then, **in a workspace, print the rollup** — once for the invocation, after the last repo, on stdout. It is text only: it writes no file, and the invocation creates nothing at the workspace root. One line per repo the invocation ran — including one that stopped at preflight, timed out, or got a `recipe` verdict with no section run — in `repos:` order, then one closing line:
+Then, **in a workspace, print the rollup** — once for the invocation, after the last repo, on stdout. It is text only: it writes no file, and the invocation creates nothing at the workspace root. One line per repo the invocation ran — including one that stopped at preflight, timed out, or got a `recipe` verdict with no section run — in `repos:` order, then one closing line. Each line quotes the run directory's name exactly as it sits on disk; a legacy labelled id is shown whole, and its 15-character prefix is what orders it:
 
 ```text
 dogfood rollup — 3 of 5 repos ran: 2 passed, 1 failed
@@ -122,7 +122,7 @@ Show the diff that would make the procedure followable and ask before writing it
 
 | Rule | Requirement |
 |------|-------------|
-| One directory per run | A repo topology writes one `<reports>/<run-id>/` per invocation; a workspace writes `<reports>/<repo>/<run-id>/` per repo it runs — never a workspace-level report, a merged summary, or a shared run-id directory at the top. Sections are rows and file prefixes, never directories. A taken id takes the next free second in its own bucket; a finished run is never written into. |
+| One directory per run | A repo topology writes one `<reports>/<run-id>/` per invocation; a workspace writes `<reports>/<repo>/<run-id>/` per repo it runs — never a workspace-level report, a merged summary, or a shared run-id directory at the top. Sections are rows and file prefixes, never directories. A taken id takes the next free second in its own bucket; a finished run is never written into, and a legacy `<id>-<label>` directory still carries that id. |
 | Fan out, fail per repo | In a workspace every repo with a recipe runs, in `repos:` order, whatever the repo before it did: a red section, an `env` preflight, or a timeout is that repo's verdict and the next repo still starts. The rollup and the exit code carry the result. |
 | The rollup is text | One line per repo run and one closing count, printed to stdout. It writes no file and leaves nothing at the workspace root; the per-repo summaries are the durable record, and `sassy-ship` quotes the lines. |
 | A red section ends itself | The failing section stops; the invocation continues through the rest, one verdict each. Never fail-fast the whole run, and never infer a later verdict from an earlier one. |

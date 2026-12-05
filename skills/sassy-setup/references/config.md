@@ -134,7 +134,7 @@ dogfood:
 | `dogfood.recipes` | `{}` | `workspace` only: repo folder → that repo's procedure, `docs/dogfood/<repo>.md`, or `false` for a repo that is deliberately not dogfooded. Keyed by `repos:`, so a key naming no repo is drift; a repo left out is one note and exits 0 |
 | `dogfood.reports` | `.sassywares/dogfood/reports` | Where a run writes its summary, step logs, and artifacts. Must be gitignored |
 | `dogfood.timeout` | `900` | Wall-clock for one run. A timeout is a failure, never a hang |
-| `dogfood.keep` | `10` | How many run directories one repo keeps. An integer `>= 1`, counted in invocations, not sections. The next completed green run prunes oldest-first; an over-quota set is a `--check` note, never drift |
+| `dogfood.keep` | `10` | How many run directories one repo keeps. An integer `>= 1`, counted in invocations, not sections. A legacy `<id>-<label>` directory counts as one run. The next completed green run prunes oldest-first; an over-quota set is a `--check` note, never drift |
 | `worktrees.enabled` | `false` | `true` lets a run *offer* its own checkout; it asks, or takes one on a `worktree:on` token, and works in this checkout on `worktree:off`. Needs `commit.branch: new` |
 | `worktrees.dir` | `~/.sassywares/worktrees` | Parent of the per-repo worktree folder. The one path here that may be absolute or `~/` |
 | `worktrees.create` | absent | The project's own prepare step: one executable path, no arguments. Absent uses the built-in `.sassywares/worktree/create` silently; a declared file that is missing or not executable falls back to it with a warning naming the key and the file |
@@ -583,7 +583,10 @@ key above. With `enabled: true` that is **drift**, a hard stop: a run would keep
 appending to a file the rule no longer calls the recipe. With `enabled: false` it
 is a **note** and the check still exits 0 — nothing reads the file, and a project
 that never dogfoods must not fail a close-out over it. The suite never moves the
-file itself; it names the command.
+file itself; it names the command. In a `workspace` that command is never
+printed: the finding names the per-repo split, and a leftover file beside a
+written `recipes:` map is a note, not a stop — see
+[`workspace.md`](workspace.md).
 
 **A workspace holds one map, at its root:** `recipes:` keyed by `repos:`, each
 value `docs/dogfood/<repo>.md` or `false`, never a single `recipe:`. See
@@ -647,7 +650,10 @@ over-quota note are [`dogfood.md`](dogfood.md)'s *Reports* section.
   a run just wrote), and every path is repo-relative and inside the
   project. `recipe` defaults to `docs/dogfood.md`, and the old
   `.sassywares/dogfood/recipe.md` is drift while `enabled` is `true`, a note
-  while it is `false`. `reports` must be gitignored in a `repo` topology, and the
+  while it is `false` or once a workspace's `recipes:` map is written. A `repo`
+  topology gets the exact `git mv`; a `workspace` gets the per-repo split — see
+  [`dogfood.md`](dogfood.md) and [`workspace.md`](workspace.md). `reports` must
+  be gitignored in a `repo` topology, and the
   recipe is structurally linted — a section without a `Prove it:` line, a step
   without an `Expect`, or a secret-shaped string is drift. See
   [`dogfood.md`](dogfood.md).

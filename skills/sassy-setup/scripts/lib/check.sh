@@ -8,14 +8,16 @@ mode_check() {
   bad()  { printf '  drift: %s\n' "$*"; drift=1; }
 
   # A run directory is named YYYYMMDD-HHMMSS: fixed-width, so a lexical sort is
-  # chronological. The reports root holds runs directly (reports/<run-id>); once a
-  # workspace run files per repo (reports/<repo>/<run-id>) the level below the root
-  # is a bucket, told apart from a run by its name alone. Counting per bucket is
-  # the rule either way, so the nesting is a new writer, not a new count.
+  # chronological. Older runs may carry a legacy `-<label>` suffix; its first 15
+  # characters are still the clock id, so the same sort holds and it counts as one
+  # run. A new run never writes a label. The reports root holds runs directly
+  # (reports/<run-id>); once a workspace run files per repo (reports/<repo>/<run-id>)
+  # the level below the root is a bucket, told apart from a run by its name alone.
+  # Counting per bucket is the rule either way, so the nesting is a new writer, not
+  # a new count.
   is_run_id() {
     local n="$1"
-    [[ ${#n} -eq 15 && "${n:8:1}" == "-" ]] || return 1
-    [[ "${n//[0-9]/}" == "-" ]]
+    [[ "$n" =~ ^[0-9]{8}-[0-9]{6}(-[A-Za-z0-9][A-Za-z0-9._-]*)?$ ]]
   }
   dogfood_run_counts() { # <reports-root> -> "<bucket>\t<count>", one per bucket
     local root="$1" d c n cn
@@ -552,6 +554,14 @@ mode_check() {
   dg_recipe="$(block_value dogfood recipe || true)"
   # The repos a workspace inventories — the key set `dogfood.recipes` is keyed by.
   dg_repo_set=" $(repo_names | tr '\n' ' ')"
+  # Whether the workspace has already declared the per-repo map. Read here, before
+  # any path check, because a leftover legacy file is judged by it: once the map is
+  # written the split is user-directed and under way, which is D18's own
+  # intermediate state, not a migration that has not started.
+  dg_map_declared=0
+  if yaml_flat "$CONFIG" 2>/dev/null | grep -q "^dogfood${US}recipes${US}"; then
+    dg_map_declared=1
+  fi
 
   # The shape tail both path checks share: relative to the config, never the
   # root itself, never outside the project. One line on stdout, or nothing.
@@ -579,6 +589,20 @@ mode_check() {
     note "  $label: $path"
   }
 
+  # The map a workspace must write, built once from repos: so both the combined
+  # `recipe:` stop and the pre-P1 legacy-file stop name the same files.
+  dg_split_map=""
+  dg_split_repos=""
+  if [[ "$configured_repo" == "workspace" ]]; then
+    for r in $dg_repo_set; do
+      dg_split_map="$dg_split_map${dg_split_map:+, }$r: docs/dogfood/$r.md"
+      dg_split_repos="$dg_split_repos${dg_split_repos:+, }$r"
+    done
+    if [[ -z "$dg_split_map" ]]; then
+      dg_split_map="<repo>: docs/dogfood/<repo>.md"
+      dg_split_repos="<repo>"
+    fi
+  fi
   dg_split=0
   if [[ "$configured_repo" == "workspace" && -n "$dg_recipe" ]]; then
     # D14/D18: a workspace declares one recipe per repo, keyed by `repos:`, so an
@@ -590,16 +614,6 @@ mode_check() {
     # source (`recipe: docs/dogfood/fe.md`) or overwrite a file the user already
     # finished, and an `rm` would delete a project-owned document. The suite
     # never moves or deletes it.
-    dg_split_map=""
-    dg_split_repos=""
-    for r in $dg_repo_set; do
-      dg_split_map="$dg_split_map${dg_split_map:+, }$r: docs/dogfood/$r.md"
-      dg_split_repos="$dg_split_repos${dg_split_repos:+, }$r"
-    done
-    if [[ -z "$dg_split_map" ]]; then
-      dg_split_map="<repo>: docs/dogfood/<repo>.md"
-      dg_split_repos="<repo>"
-    fi
     dg_split="dogfood.recipe is '$dg_recipe', one combined procedure — a workspace declares one recipe per repo, at docs/dogfood/<repo>.md, as a 'recipes:' map under dogfood: keyed by repos:. Dogfooding is stopped until it is split: create one file per repo ($dg_split_repos) under docs/dogfood/ and carry over only that repo's sections; '$dg_recipe' stays where it is until you decide every section is distributed, and no command here copies or deletes it. Then replace 'recipe: $dg_recipe' with 'recipes:' in .sassywares/config.yaml — $dg_split_map"
     if [[ "$dg_enabled" == "true" ]]; then
       bad "$dg_split"
@@ -614,16 +628,39 @@ mode_check() {
     dg_split=1
   elif [[ "$dg_recipe" == "$dg_recipe_legacy" ]] || { [[ -z "$dg_recipe" ]] && [[ -f "$ROOT/$dg_recipe_legacy" ]]; }; then
     # A recipe still at the old path is a migration, and the project owns the file:
-    # the suite never moves it, so the finding is the exact command instead. With
-    # dogfood on it is a hard stop — a run would keep appending to a file the rule no
-    # longer calls the recipe, and a planner would write Auto rows against it — while
-    # a disabled block is only told, because nothing reads the file and refusing a
-    # project that never dogfoods would fail its own close-out selfcheck.
-    dg_move="mkdir -p docs && git mv $dg_recipe_legacy $dg_recipe_default"
-    if [[ "$dg_enabled" == "true" ]]; then
-      bad "dogfood.recipe is still '$dg_recipe_legacy' — the recipe is a project document now, at '$dg_recipe_default'. Dogfooding is stopped until it moves: $dg_move, then set 'recipe: $dg_recipe_default' under dogfood: in .sassywares/config.yaml"
+    # the suite never moves it. In a repo topology the finding is the exact move; in
+    # a workspace that move would put the combined procedure at the single-repo path,
+    # which is the shape P4 replaces — so the workspace form names the per-repo split
+    # and prints no command at all, because nothing here copies or deletes a
+    # project-owned document. With dogfood on it is a hard stop — a run would keep
+    # reading a file the rule no longer calls the recipe, and a planner would write
+    # Auto rows against it — while a disabled block is only told, because nothing
+    # reads the file and refusing a project that never dogfoods would fail its own
+    # close-out selfcheck.
+    if [[ "$configured_repo" == "workspace" ]]; then
+      dg_legacy_split="the recipe is a project document now, and a workspace keeps one recipe per repo at docs/dogfood/<repo>.md, declared as a 'recipes:' map under dogfood: keyed by repos:. Dogfooding is stopped until it is split: create one file per repo ($dg_split_repos) under docs/dogfood/ and carry over only that repo's sections — you decide which sections belong to which repo; '$dg_recipe_legacy' stays where it is until you decide every section is distributed, and no command here copies or deletes it. Then write 'recipes:' in .sassywares/config.yaml — $dg_split_map"
+      # Two states, never one: with no map yet this is the migration stop, but with
+      # `recipes:` already written the split is under way and a leftover file is the
+      # same note the default path gets — a stop here could only be cleared by
+      # deleting a project-owned file the message tells the reader to keep, so a
+      # close-out would be impossible mid-migration.
+      if (( dg_map_declared )); then
+        note "  dogfood.recipe is still '$dg_recipe_legacy' beside the 'recipes:' map — the split may not be finished. Keep it until every section is distributed, then delete it yourself: it is no longer the recipe, and nothing here reads or deletes it."
+      elif [[ "$dg_enabled" == "true" ]]; then
+        bad "dogfood.recipe is still '$dg_recipe_legacy' — $dg_legacy_split"
+      else
+        note "  dogfood.recipe is at the old path '$dg_recipe_legacy' — $dg_legacy_split. dogfood.enabled is false, so nothing reads it; it is split before dogfood is turned on."
+      fi
+      # Like the combined-recipe stop above: the split already says what to write,
+      # so the per-repo missing-entry notes stay out of its way.
+      dg_split=1
     else
-      note "  dogfood.recipe is at the old path '$dg_recipe_legacy' — the recipe lives at '$dg_recipe_default' now. dogfood.enabled is false, so nothing reads it; it moves before dogfood is turned on: $dg_move, then set 'recipe: $dg_recipe_default' under dogfood: in .sassywares/config.yaml"
+      dg_move="mkdir -p docs && git mv $dg_recipe_legacy $dg_recipe_default"
+      if [[ "$dg_enabled" == "true" ]]; then
+        bad "dogfood.recipe is still '$dg_recipe_legacy' — the recipe is a project document now, at '$dg_recipe_default'. Dogfooding is stopped until it moves: $dg_move, then set 'recipe: $dg_recipe_default' under dogfood: in .sassywares/config.yaml"
+      else
+        note "  dogfood.recipe is at the old path '$dg_recipe_legacy' — the recipe lives at '$dg_recipe_default' now. dogfood.enabled is false, so nothing reads it; it moves before dogfood is turned on: $dg_move, then set 'recipe: $dg_recipe_default' under dogfood: in .sassywares/config.yaml"
+      fi
     fi
     # The old file is not the recipe any more, so nothing below lints it or claims
     # the configured path is a missing recipe: there is exactly one thing to do.

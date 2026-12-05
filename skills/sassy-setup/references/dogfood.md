@@ -47,7 +47,7 @@ dogfood:
 | `dogfood.recipes` | `{}` | `workspace` only: repo folder → that repo's procedure at `docs/dogfood/<repo>.md`, or `false` for a repo that is deliberately not dogfooded. Keyed by `repos:` |
 | `dogfood.reports` | `.sassywares/dogfood/reports` | Where a run writes its summary, step logs, and artifacts. Must be gitignored |
 | `dogfood.timeout` | `900` | Wall-clock for one whole run. A timeout is a failure, never a hang |
-| `dogfood.keep` | `10` | How many run directories one repo keeps — invocations, not sections. The next completed green run prunes oldest-first; over quota is a `--check` note, never drift |
+| `dogfood.keep` | `10` | How many run directories one repo keeps — invocations, not sections. A legacy `<id>-<label>` directory counts as one run. The next completed green run prunes oldest-first; over quota is a `--check` note, never drift |
 
 `enabled` is written explicitly by `sassy-setup`, never left to inference, so a
 teammate reads the decision instead of guessing at it. `enabled: true` is not a
@@ -88,12 +88,20 @@ mkdir -p docs && git mv .sassywares/dogfood/recipe.md docs/dogfood.md
 #   recipe: docs/dogfood.md
 ```
 
+In a `workspace` the same file gets the workspace form instead: one
+`docs/dogfood/<repo>.md` per repo, declared as the `recipes:` map, with the
+reader deciding which sections belong to which repo. It prints no command — the
+single-file move above would restore one combined recipe, the shape a workspace
+no longer has — and the old file stays until every section is distributed.
+
 With `dogfood.enabled: true` the old path is **drift** and `--check` fails: a run
 would keep appending to a file the rule no longer calls the recipe, and a planner
 would write Auto rows against it. Dogfooding is stopped until the recipe moves.
 With `dogfood.enabled: false` it is a **note** and the check still exits 0 —
 nothing reads the file, and refusing a project that never dogfoods would fail a
-close-out over a path that is inert there.
+close-out over a path that is inert there. In a `workspace` once the `recipes:`
+map is written, the leftover file is a **note** either way: the split is under
+way, so keep it until every section is distributed and delete it yourself.
 
 The two ignore lines are setup-owned. `--check` reports it missing as drift,
 because a project that "helpfully" removes it commits screenshots by accident.
@@ -306,6 +314,11 @@ sections writes one run directory holding all three sections' logs and captures,
 and one verdict row per section. A run is never one directory per section: `keep`
 counts directories per bucket, and sections inside a run are its rows.
 
+The run id is `YYYYMMDD-HHMMSS`. A directory written by an older release may
+carry a legacy `-<label>` suffix (`20261204-215042-messages`, `20261130-101637-od`):
+its first 15 characters are still the clock, so it sorts in place and counts as
+one run. A new run never writes a label.
+
 **In a workspace the run is filed under its repo:** `reports/<repo>/<run-id>/`,
 never `reports/<run-id>/` and never a workspace-level summary — the path says which
 repo the run belonged to, and the summary's first line carries it too
@@ -376,7 +389,9 @@ an accurate breadcrumb, and the next one reads one file to know where it stopped
   directory is one invocation, so `keep` counts directories per bucket — in a
   workspace an invocation writes one per repo — never sections. The
   ordering key is the run id: `YYYYMMDD-HHMMSS` is fixed-width, so a lexical sort
-  is chronological and "oldest" is the first name. Pruning runs as the **last**
+  is chronological and "oldest" is the first name — even for an older directory
+  with a legacy `-<label>` suffix, which counts as one run, as *Reports* defines.
+  Pruning runs as the **last**
   step, only once `summary.md` says `status: pass`, once per bucket — `reports/` in a repo
   topology, `reports/<repo>/` in a workspace, so each repo is capped by itself
   — and it removes the oldest names first until `keep` remain, never the
@@ -425,7 +440,8 @@ Structural, never executed:
 - `recipe` exists when `enabled` is `true` — absent, it is "created by the first
   `sassy-dogfood` run", a note rather than drift.
 - `recipe` is accepted wherever it points; the one path flagged is the legacy
-  `.sassywares/dogfood/recipe.md`, named with the command that moves it.
+  `.sassywares/dogfood/recipe.md`, named with the command that moves it in a
+  `repo` topology, or with the per-repo split in a `workspace`.
 - `reports` is gitignored in a `repo` topology (`git check-ignore`), since a run
   once committed would be drift nobody catches later. The same check covers
   `.sassywares/session` whenever that directory exists — a committed session is a
@@ -450,7 +466,9 @@ Structural, never executed:
 - The reports directory is counted per bucket — `reports/` in a `repo` topology,
   `reports/<repo>/` in a workspace, where a run files one directory per repo — and
   a bucket holding more than `keep` run directories is a **note** naming the count
-  and the bucket, with the check still exiting 0. A bucket under a repo that is
+  and the bucket, with the check still exiting 0. A run directory is
+  `YYYYMMDD-HHMMSS`, or an older one with a legacy `-<label>` suffix, which
+  counts as one run, as *Reports* defines. A bucket under a repo that is
   not dogfooded (`false` or no entry in `recipes:`) is not counted: no run will
   ever prune it, so a note there would be permanent noise with nothing to act on.
   Nothing is deleted here; the prune is the one *Reports* describes, by the next
