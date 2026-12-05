@@ -249,6 +249,17 @@ leaf_ok() { # PATH VALUE — PATH joined with US, value comment- and quote-strip
       case "$v" in ""|/*|~*|.|./) return 1 ;; esac
       escapes_root "$v" && return 1
       return 0 ;;
+    dogfood.recipes.*)
+      # Workspace only, like repos: a repo config keeps the single `recipe:`.
+      # A value is a path inside the project or `false`; the repo-key membership
+      # rule is context, not value, so the sync keeps a key only --check judges.
+      [[ "$TOPOLOGY" != "repo" ]] || return 1
+      case "$v" in
+        false) return 0 ;;
+        ""|true|yes|no|on|off|/*|~*|.|./) return 1 ;;
+      esac
+      escapes_root "$v" && return 1
+      return 0 ;;
     worktrees.dir)
       [[ -n "$v" ]] ;;
     worktrees.create|worktrees.remove)

@@ -225,6 +225,12 @@ hook_patterns() {
   yaml_flat | awk -F'\t' -v us="$US" -v k="${1:-pr}" '{n=split($1,a,us); if (n==4 && a[1]=="hooks" && a[2]==k) print a[3]}' | sort -u
 }
 
+# repo_names — the keys declared under `repos:`, in config order. The one reader
+# of the workspace inventory: its callers add the order they need.
+repo_names() {
+  yaml_flat | awk -F'\t' -v us="$US" '{n=split($1,a,us); if (n==2 && a[1]=="repos") print a[2]}'
+}
+
 # hook_points KIND — the single source of point names; empty for an unknown kind.
 hook_points() {
   case "$1" in

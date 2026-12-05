@@ -202,6 +202,8 @@ worktrees:                       # parallel checkouts of this repo
 dogfood:                         # agent QA: a stored procedure that proves a change runs
   enabled: false                 # true lets a plan write Mode: Auto QA rows
   recipe: docs/dogfood.md        # the procedure; never commands here
+  # recipes:                     # workspace only: one recipe per repo, keyed by repos:
+  #   <repo>: docs/dogfood/<repo>.md
   reports: .sassywares/dogfood/reports       # run output; gitignored
   timeout: 900                   # whole procedure, seconds
   keep: 10                       # run directories kept per repo; a green run prunes the oldest
@@ -302,7 +304,7 @@ This is deliberately not a fork mechanism. A project skill that *adds* a step is
 
 ### Dogfooding a project
 
-Agent QA is opt-in and stores a **procedure**, not a command. One command can never say "seed first, boot the simulator, wait for the health endpoint, then re-auth if the token is stale" — and that ordering is the only genuinely project-specific part. So the config holds five keys and the work lives in a file:
+Agent QA is opt-in and stores a **procedure**, not a command. One command can never say "seed first, boot the simulator, wait for the health endpoint, then re-auth if the token is stale" — and that ordering is the only genuinely project-specific part. So the config holds six keys and the work lives in a file:
 
 ```text
 docs/
@@ -314,7 +316,7 @@ docs/
     └── reports/       run logs and artifacts — never committed
 ```
 
-`recipe.md` is the project's, written by `sassy-dogfood mode:discover` from what actually worked, and reviewed like code: numbered steps you append to, each with a `Do` and an `Expect`, ending in a `Prove it:` step whose exit code is the verdict. It names no tool, so it outlives whichever browser driver or emulator your harness happens to have this quarter. An optional `**Capture:**` line names the surface a run should photograph — a page, screen, or output, never the tool — and a run captures one image per step into the gitignored reports directory and lists it in the summary's `Capture` column.
+`docs/dogfood.md` is the project's (in a workspace, one `docs/dogfood/<repo>.md` per repo), written by `sassy-dogfood mode:discover` from what actually worked, and reviewed like code: numbered steps you append to, each with a `Do` and an `Expect`, ending in a `Prove it:` step whose exit code is the verdict. It names no tool, so it outlives whichever browser driver or emulator your harness happens to have this quarter. An optional `**Capture:**` line names the surface a run should photograph — a page, screen, or output, never the tool — and a run captures one image per step into the gitignored reports directory and lists it in the summary's `Capture` column.
 
 A QA row is `Auto` only when `dogfood.enabled` is `true` **and** the row names a recipe section with a `Prove it:` step. One without the other keeps the row `Manual`, which is how an unfinished recipe degrades safely instead of turning into a gate that proves nothing. Anything subjective, physical, irreversible, or unobservable stays a human's check — a false `Auto` pass is unrecoverable. The directory also makes a good fence: a run that trips on a step may not edit the recipe to pass, only propose the diff.
 

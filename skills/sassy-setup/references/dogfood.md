@@ -33,6 +33,8 @@ duplicate `package.json` or a `Makefile` and drift from it silently.
 dogfood:
   enabled: false                                   # false = every QA row is Manual
   recipe: docs/dogfood.md                          # the procedure — the project's document
+  # recipes:                                       # workspace only: one per repo, keyed by repos:
+  #   web: docs/dogfood/web.md                     # a path, or false — deliberately not dogfooded
   reports: .sassywares/dogfood/reports             # run logs and artifacts; never committed
   timeout: 900                                     # whole procedure, seconds
   keep: 10                                         # run directories kept per repo
@@ -41,7 +43,8 @@ dogfood:
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `dogfood.enabled` | `false` | `true` lets `sassy-plan` write `Mode: Auto` QA rows. `false` forbids them. Absent means `false`: no block is today's behavior — manual QA |
-| `dogfood.recipe` | `docs/dogfood.md` | The procedure. Relative to the config. Point it at an existing runbook only if that runbook is already in this format |
+| `dogfood.recipe` | `docs/dogfood.md` | A `repo` topology's procedure. Relative to the config. Point it at an existing runbook only if that runbook is already in this format. In a workspace it is drift — `recipes:` replaces it |
+| `dogfood.recipes` | `{}` | `workspace` only: repo folder → that repo's procedure at `docs/dogfood/<repo>.md`, or `false` for a repo that is deliberately not dogfooded. Keyed by `repos:` |
 | `dogfood.reports` | `.sassywares/dogfood/reports` | Where a run writes its summary, step logs, and artifacts. Must be gitignored |
 | `dogfood.timeout` | `900` | Wall-clock for one whole run. A timeout is a failure, never a hang |
 | `dogfood.keep` | `10` | How many run directories one repo keeps — invocations, not sections. The next completed green run prunes oldest-first; over quota is a `--check` note, never drift |
@@ -70,6 +73,10 @@ it; `.sassywares/` is suite-owned, and the only project-shaped thing that ever
 lives there is run output (`reports/`, `session/`), which is gitignored. So
 `docs/dogfood.md` is committed and reviewed like code, and a recipe is never
 planted inside `.sassywares/`.
+
+**A workspace holds one map, at its root:** `recipes:` keyed by `repos:`, each
+value `docs/dogfood/<repo>.md` or `false`, never a single `recipe:`. See
+[`workspace.md`](workspace.md).
 
 **Migrating an older project.** The recipe used to live at
 `.sassywares/dogfood/recipe.md`. A project still there is told exactly what to
