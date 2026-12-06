@@ -2,10 +2,10 @@
 artifact: revision
 r: 1
 date: 2026-12-06
-status: open
+status: applied
 supersedes: []
 phases: [P1, P2, P3, P4, P5, P6]
-commit: null
+commit: ac22ce9
 ---
 
 # R01 — no QA tables; one real run on a cloned repo is the gate
@@ -58,5 +58,8 @@ commit: null
 
 ## Sealed by
 
-Not yet — the plan is not implemented. Seals `applied` with the commit that
-lands P1–P6; it is plan-only until then.
+Applied in `ac22ce9`, the P1 boundary commit that first carried this plan: there
+was no separate plan-only commit, and R01's edits — `qa: off`, P6, the reworded
+`Done` line, and the gate-free constraint — are already the plan as that commit
+introduced it. P1–P6 are `Done` in the Phase tracking table. Sealed in the gate
+edit that recorded that.

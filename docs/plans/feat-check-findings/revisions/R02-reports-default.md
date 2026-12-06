@@ -2,10 +2,10 @@
 artifact: revision
 r: 2
 date: 2026-12-07
-status: open
+status: applied
 supersedes: []
 phases: [P2, P4, P5, P6]
-commit: null
+commit: 8d9bdea
 ---
 
 # R02 — judge the reports path a run would actually use
@@ -78,10 +78,15 @@ source of the finding.
 - Prose: `skills/sassy-setup/SKILL.md`, `references/init.md`,
   `references/check.md`, `references/config.md`, `references/dogfood.md`,
   `README.md`, `AGENTS.md`.
-- R01 and R02 stay `open`; both seal `applied` with the commit that lands
-  P1–P6. Nothing here carries a commit hash before that commit exists.
+- R01 and R02 are `applied`: R01 in `ac22ce9` (the boundary commit that first
+  carried the plan with its edits), R02 in `8d9bdea` (the commit that landed the
+  narrowed check, its tests, and the reconciled prose). P1–P6 are `Done` in the
+  Phase tracking table.
 
 ## Sealed by
 
-Not yet — P6's fix is uncommitted and the plan is not implemented. Seals
-`applied` with the commit that lands P1–P6.
+Applied in `8d9bdea` — the fix that narrowed the reports-ignore check to an
+explicit key a run could actually write to, added the three-state fixture and
+its omitted-key control, and reconciled `SKILL.md`, `check.md`, `config.md`,
+`dogfood.md`, `init.md`, `README.md` and `AGENTS.md` with it. Sealed in the gate
+edit that marked P1–P6 `Done`.

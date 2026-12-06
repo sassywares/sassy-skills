@@ -59,12 +59,12 @@ None — every branch was answered explicitly; "Go ahead" and the numbered answe
 
 | Phase | Goal | Status |
 |-------|------|--------|
-| P1 | The class, the verdict line, and `check.accept` | In progress |
-| P2 | The findings themselves, promoted and named | In progress |
-| P3 | Consumers: the alert line and this repo's own accept | Pending |
-| P4 | The prose: check.md, SKILL.md step 7, config.md, README, AGENTS.md | Pending |
-| P5 | The words a person reads: step 9, check.md's report, init.md's questions, harness.md | Pending |
-| P6 | The run a person judges: clone a repo, run setup, present it (R01) | Pending |
+| P1 | The class, the verdict line, and `check.accept` | Done |
+| P2 | The findings themselves, promoted and named | Done |
+| P3 | Consumers: the alert line and this repo's own accept | Done |
+| P4 | The prose: check.md, SKILL.md step 7, config.md, README, AGENTS.md | Done |
+| P5 | The words a person reads: step 9, check.md's report, init.md's questions, harness.md | Done |
+| P6 | The run a person judges: clone a repo, run setup, present it (R01) | Done |
 
 Status values: `Pending` | `In progress` | `Blocked` | `Done`
 
@@ -172,5 +172,5 @@ Status values: `Pending` | `In progress` | `Blocked` | `Done`
 
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
-| R01 | 2026-12-06 | scope | P1–P5, P6 | Drop every QA table (`qa: off`) and judge the whole plan once, on a cloned repo, by the user | open |
-| R02 | 2026-12-07 | gap | P2, P4, P5, P6 | P6 found the reports ignore fired before a run could write; judge an explicit key only once `enabled` or its path exists, keep an omitted key unjudged, and reconcile the prose | open |
+| R01 | 2026-12-06 | scope | P1–P5, P6 | Drop every QA table (`qa: off`) and judge the whole plan once, on a cloned repo, by the user | applied |
+| R02 | 2026-12-07 | gap | P2, P4, P5, P6 | P6 found the reports ignore fired before a run could write; judge an explicit key only once `enabled` or its path exists, keep an omitted key unjudged, and reconcile the prose | applied |
