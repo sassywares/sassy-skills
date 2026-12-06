@@ -574,6 +574,33 @@ expect_contains "(s) an over-quota reports folder is a note" \
 expect "(s) no note became an action" "0" "$(printf '%s\n' "$out" | grep -c '^  action:')"
 expect_line "(s) the note fixture still ends clean" "verdict: clean — config matches the tree" "$out"
 
+# (v) A real finding accepted by label: the routing block the real check raises
+# is gone from the report and named as accepted in the verdict, so a project
+# that deliberately carries no routing block can be genuinely clean. The
+# control — the same fixture without the accept — is the action this one hides,
+# so the case cannot pass on a project that never had the finding.
+CFG_ACCEPT_MD="$CFG_OK
+check:
+  accept: [agents-md]"
+V="$TMP/accept-agents-md"; mksynced "$V" "$CFG_ACCEPT_MD"
+out="$(bash "$DETECT" --root "$V" --check 2>&1)"; rc=$?
+expect_rc "(v) an accepted agents-md finding exits 0" 0 "$rc"
+expect_not_contains "(v) the fixture really has no routing block" "sassywares:skills" "$(cat "$V/AGENTS.md" 2>/dev/null)"
+expect_not_contains "(v) an accepted agents-md finding prints no action" \
+  "action: agents-md" "$out"
+expect_line "(v) the clean verdict counts it accepted" \
+  "verdict: clean — config matches the tree, 1 accepted: agents-md" "$out"
+expect "(v) the verdict line is the last line" \
+  "verdict: clean — config matches the tree, 1 accepted: agents-md" "$(printf '%s\n' "$out" | tail -n 1)"
+# The control: without the accept the same fixture reports the action.
+W="$TMP/accept-agents-md-control"; mksynced "$W" "$CFG_OK"
+out="$(bash "$DETECT" --root "$W" --check 2>&1)"; rc=$?
+expect_rc "(v) the control still exits 0" 0 "$rc"
+expect_contains "(v) the control reports the routing block as an action" \
+  "action: agents-md" "$out"
+expect_line "(v) the control's verdict names the label" \
+  "verdict: 1 action, not drift — config matches the tree: agents-md" "$out"
+
 printf '\n'
 if (( fails )); then printf '%d failed\n' "$fails"; exit 1; fi
 printf 'all check-findings assertions passed\n'
