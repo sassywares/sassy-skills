@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-setup@0.17.2
+generated_by: sassy-setup@0.17.3
 ---
 
 # Project config
