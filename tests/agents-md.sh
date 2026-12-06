@@ -101,7 +101,7 @@ outside_after()  { awk 'f { print } /^<!-- \/sassywares:skills v[0-9][0-9]* -->$
 A="$TMP/create"; mkproj "$A"
 out="$(check "$A")"; rc=$?
 expect_rc "(a) --check passes with no AGENTS.md" 0 "$rc"
-expect_contains "(a) --check notes the missing block" "agents-md: AGENTS.md is missing" "$out"
+expect_contains "(a) --check reports the missing block as an action" "action: agents-md — AGENTS.md is missing" "$out"
 expect_not_contains "(a) a missing block is never drift" "drift:" "$out"
 
 sync "$A"; rc=$?

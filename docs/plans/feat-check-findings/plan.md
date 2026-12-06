@@ -60,7 +60,7 @@ None — every branch was answered explicitly; "Go ahead" and the numbered answe
 | Phase | Goal | Status |
 |-------|------|--------|
 | P1 | The class, the verdict line, and `check.accept` | In progress |
-| P2 | The findings themselves, promoted and named | Pending |
+| P2 | The findings themselves, promoted and named | In progress |
 | P3 | Consumers: the alert line and this repo's own accept | Pending |
 | P4 | The prose: check.md, SKILL.md step 7, config.md, README, AGENTS.md | Pending |
 | P5 | The words a person reads: step 9, check.md's report, init.md's questions, harness.md | Pending |

@@ -34,6 +34,7 @@ mode_check() {
     # this point and can never match check.accept.
     [[ -n "$_lbl" ]] || _lbl="node"
     note "  action: $_lbl — $2"
+    note "    accept: add '$_lbl' to check.accept in .sassywares/config.yaml"
     _label_add action_labels "$_lbl"
     action_count=$((action_count + 1))
   }
@@ -56,6 +57,52 @@ mode_check() {
     printf '%s' "$((_n + 1))"
   }
   _labels_display() { printf '%s' "${1//|/, }"; }
+  # The one command every finding that closes through a sync names, so the text
+  # a user is told to run cannot drift between findings.
+  sync_cmd="bash $SELF --root $ROOT --sync --write"
+
+  # The one fact the check needs from a document's frontmatter (D9): the first
+  # `---` block's `status:` value, nothing else. The suite has no frontmatter
+  # reader because a strategy's status is the only key worth reading here.
+  # A closed fence is required: without one, a `status:` in the body or in a
+  # fenced example is not this document's status. CRLF, a BOM, leading blank
+  # lines, quotes, a trailing comment, and a final line with no newline are all
+  # the same document as the plain form.
+  _frontmatter_status() { # <file>
+    local file="$1" line status="" in_block=0 closed=0 first=1 value
+    [[ -f "$file" ]] || return 0
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      line="${line%$'\r'}"
+      if (( first )); then
+        line="${line#$'\xef\xbb\xbf'}"
+        first=0
+      fi
+      if (( ! in_block )); then
+        [[ -z "${line//[[:space:]]/}" ]] && continue
+        [[ "$line" == "---" ]] || return 0
+        in_block=1
+        continue
+      fi
+      if [[ "$line" == "---" ]]; then
+        closed=1
+        break
+      fi
+      case "$line" in
+        status:*)
+          value="${line#status:}"
+          value="$(printf '%s' "$value" | sed -e 's/[[:space:]]#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          case "$value" in
+            \"*\") value="${value#\"}"; value="${value%\"}" ;;
+            \'*\') value="${value#\'}"; value="${value%\'}" ;;
+          esac
+          value="$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]')"
+          [[ -n "$status" ]] || status="$value"
+          ;;
+      esac
+    done < "$file"
+    (( closed )) || return 0
+    printf '%s' "$status"
+  }
 
   # A run directory is named YYYYMMDD-HHMMSS: fixed-width, so a lexical sort is
   # chronological. Older runs may carry a legacy `-<label>` suffix; its first 15
@@ -497,6 +544,56 @@ mode_check() {
     esac
   fi
 
+  # The one legacy row (D8): the suite wrote CONCEPTS.md at the root before it
+  # moved the default under docs/. Moving the file alone would leave
+  # knowledge.read pointing at a path that no longer exists, so the action
+  # carries the move and both config lines. A root STRATEGY.md is not legacy:
+  # only its status is reported below.
+  concepts_val="$(block_value artifacts concepts || true)"
+  [[ -n "$concepts_val" ]] || concepts_val="$CONCEPTS"
+  concepts_val="${concepts_val#./}"
+  if [[ "$concepts_val" == "CONCEPTS.md" && -f "$ROOT/CONCEPTS.md" ]]; then
+    concepts_readv="$(yflat "knowledge${US}read" || true)"
+    concepts_read_names_old=0
+    while IFS= read -r concepts_kpath; do
+      [[ -n "$concepts_kpath" ]] || continue
+      concepts_kpath="${concepts_kpath#./}"
+      [[ "$concepts_kpath" == "CONCEPTS.md" ]] && concepts_read_names_old=1
+    done < <(list_items "$concepts_readv")
+    if (( concepts_read_names_old )); then
+      concepts_knowledge="point the knowledge.read entry that names CONCEPTS.md at docs/concepts.md — moving the glossary alone leaves knowledge.read pointing at a file that no longer exists"
+    else
+      concepts_knowledge="if knowledge.read names CONCEPTS.md anywhere, add docs/concepts.md there — moving the glossary alone leaves knowledge.read pointing at a file that no longer exists"
+    fi
+    if [[ -e "$ROOT/docs/concepts.md" ]]; then
+      act "concepts path" "CONCEPTS.md is the old glossary path — the glossary lives at docs/concepts.md now. docs/concepts.md already exists, so the destination is taken — merge the two by hand, then set 'artifacts.concepts: docs/concepts.md' and $concepts_knowledge"
+    else
+      if [[ "$TOPOLOGY" == "repo" ]] && git -C "$ROOT" ls-files --error-unmatch -- CONCEPTS.md >/dev/null 2>&1; then
+        concepts_move="mkdir -p docs && git mv CONCEPTS.md docs/concepts.md"
+      else
+        concepts_move="mkdir -p docs && mv CONCEPTS.md docs/concepts.md"
+      fi
+      act "concepts path" "CONCEPTS.md is the old glossary path — the glossary lives at docs/concepts.md now. Move it: $concepts_move, then set 'artifacts.concepts: docs/concepts.md' and $concepts_knowledge"
+    fi
+  fi
+
+  # A present strategy with no status, or a draft, is an unfinished document:
+  # sassy-strategy closes it. A missing file stays the note the artifacts pass
+  # already prints, because nothing has been started. The status is read from
+  # the file itself (D9), never inferred, and only from the configured path.
+  strategy_val="$(block_value artifacts strategy || true)"
+  [[ -n "$strategy_val" ]] || strategy_val="$STRATEGY"
+  strategy_norm="${strategy_val#./}"
+  if [[ -f "$ROOT/STRATEGY.md" && "$strategy_norm" != "STRATEGY.md" ]]; then
+    note "  strategy location: STRATEGY.md is at the root, but artifacts.strategy names '$strategy_val' — both paths are named here, and only '$strategy_val' is read"
+  fi
+  if [[ -f "$ROOT/$strategy_val" ]]; then
+    case "$(_frontmatter_status "$ROOT/$strategy_val")" in
+      draft) act "strategy" "the strategy at '$strategy_val' is a draft — sassy-strategy closes it" ;;
+      "")    act "strategy" "the strategy at '$strategy_val' has no status — sassy-strategy closes it" ;;
+    esac
+  fi
+
   # pr.* answers a policy question, so a value that is neither boolean is a
   # policy nobody decided. Bare on/off are YAML 1.1 booleans and parse
   # inconsistently across readers.
@@ -531,7 +628,7 @@ mode_check() {
 
   # worktrees.create/remove name the project's own lifecycle scripts. A declared
   # path that is missing or not executable degrades to the built-in with a
-  # warning at run time (D3), so it is a note here, never drift.
+  # warning at run time (D3), so it is an action here, never drift.
   for mode in create remove; do
     declared="$(yflat "worktrees${US}${mode}" 2>/dev/null || true)"
     [[ -n "$declared" ]] || continue
@@ -545,7 +642,7 @@ mode_check() {
         note "  worktrees.$mode: ${declared#./} carries no sassywares:scaffold header — the run cannot tell whether it prints the WT_* block"
       fi
     else
-      note "  worktrees.$mode '${declared#./}' is missing or not executable — the built-in .sassywares/worktree/$mode is used instead"
+      act "worktree-script" "worktrees.$mode '${declared#./}' is missing or not executable — the built-in .sassywares/worktree/$mode is used instead. Fix: recreate '${declared#./}', or remove the 'worktrees.$mode' key"
     fi
   done
 
@@ -572,6 +669,9 @@ mode_check() {
       bad "worktrees.enabled needs a repo — this folder is '$TOPOLOGY', and a checkout needs git"
     else
       note "  worktrees: a checkout is addressed by the project's own stack, and two checkouts running the same app collide"
+      if [[ -z "$(yflat "worktrees${US}create" 2>/dev/null || true)" && -z "$(yflat "worktrees${US}remove" 2>/dev/null || true)" ]]; then
+        note "  worktrees: no create/remove declared — the built-in .sassywares/worktree/create and .sassywares/worktree/remove scripts are the fallback"
+      fi
       if [[ "$(yflat "commit${US}branch" 2>/dev/null || true)" == "current" ]]; then
         note "  worktrees.enabled with commit.branch: current — a run never cuts a branch, so no run offers a checkout"
       fi
@@ -727,7 +827,7 @@ mode_check() {
       elif [[ "$dg_enabled" == "true" ]]; then
         bad "dogfood.recipe is still '$dg_recipe_legacy' — $dg_legacy_split"
       else
-        note "  dogfood.recipe is at the old path '$dg_recipe_legacy' — $dg_legacy_split. dogfood.enabled is false, so nothing reads it; it is split before dogfood is turned on."
+        act "dogfood.recipe path" "dogfood.recipe is at the old path '$dg_recipe_legacy' — $dg_legacy_split. dogfood.enabled is false, so nothing reads it; it is split before dogfood is turned on."
       fi
       # Like the combined-recipe stop above: the split already says what to write,
       # so the per-repo missing-entry notes stay out of its way.
@@ -737,7 +837,7 @@ mode_check() {
       if [[ "$dg_enabled" == "true" ]]; then
         bad "dogfood.recipe is still '$dg_recipe_legacy' — the recipe is a project document now, at '$dg_recipe_default'. Dogfooding is stopped until it moves: $dg_move, then set 'recipe: $dg_recipe_default' under dogfood: in .sassywares/config.yaml"
       else
-        note "  dogfood.recipe is at the old path '$dg_recipe_legacy' — the recipe lives at '$dg_recipe_default' now. dogfood.enabled is false, so nothing reads it; it moves before dogfood is turned on: $dg_move, then set 'recipe: $dg_recipe_default' under dogfood: in .sassywares/config.yaml"
+        act "dogfood.recipe path" "dogfood.recipe is at the old path '$dg_recipe_legacy' — the recipe lives at '$dg_recipe_default' now. dogfood.enabled is false, so nothing reads it; it moves before dogfood is turned on: $dg_move, then set 'recipe: $dg_recipe_default' under dogfood: in .sassywares/config.yaml"
       fi
     fi
     # The old file is not the recipe any more, so nothing below lints it or claims
@@ -937,17 +1037,17 @@ mode_check() {
     fi
   fi
 
-  # Hooks that cannot fire are a note, not drift: the config is legal, the step
-  # just never runs. hooks.push needs `current` in a single remote repo.
+  # Hooks that cannot fire are an action, not drift: the config is legal, the
+  # step just never runs. hooks.push needs `current` in a single remote repo.
   if [[ "$val" == "current" ]]; then
     if hooks_declared pr; then
-      note "  hooks.pr entries are declared but commit.branch is current — no PR, so they never run"
+      act "hooks" "hooks.pr entries are declared but commit.branch is current — no PR, so they never run. Fix: install the skill each dead hooks.pr.<pattern>.<point> entry names, or remove the entry"
     fi
     if hooks_declared push && [[ "$configured_repo" == "workspace" || "$configured_repo" == "none" ]]; then
-      note "  hooks.push entries are declared but git.repo is '$configured_repo' — they never run"
+      act "hooks" "hooks.push entries are declared but git.repo is '$configured_repo' — they never run. Fix: install the skill each dead hooks.push.<pattern>.<point> entry names, or remove the entry"
     fi
   elif hooks_declared push; then
-    note "  hooks.push entries are declared but commit.branch is not current — they never run"
+    act "hooks" "hooks.push entries are declared but commit.branch is not current — they never run. Fix: install the skill each dead hooks.push.<pattern>.<point> entry names, or remove the entry"
   fi
 
   # The pin. A config can match the tree perfectly while the vendored suite is
@@ -965,7 +1065,7 @@ mode_check() {
     if [[ -n "$(git -C "$ROOT" ls-files -- skills-lock.json 2>/dev/null)" ]]; then
       note "  skills-lock.json is tracked"
     elif [[ -f "$ROOT/skills-lock.json" ]]; then
-      note "  skills-lock.json is not tracked yet — the setup commit carries it"
+      act "lock" "skills-lock.json is not tracked yet — the setup commit carries it. Fix: git add skills-lock.json"
     fi
     if [[ -e "$ROOT/.claude/skills" ]] && ! git -C "$ROOT" check-ignore -q -- .claude/skills 2>/dev/null; then
       note "  .claude/skills is not gitignored — install-time links may get committed"
@@ -974,40 +1074,40 @@ mode_check() {
 
   # A config can match the tree and still be behind the template: whole blocks,
   # comment layers, and examples a later version added are missing, so the next
-  # reader gets a thinner file than the one sassy-setup documents. It is a note,
-  # never drift — every value the file declares is valid — and the sync only adds
-  # what is missing, so this is the one passing check worth reading.
+  # reader gets a thinner file than the one sassy-setup documents. It is an
+  # action, never drift — every value the file declares is valid — and the sync
+  # only adds what is missing, so this is the one passing check worth reading.
   template=""
   if template="$(merged_config)"; then
     if [[ "$template" != "$(cat "$CONFIG")" ]]; then
-      note "  template: --sync --write would $(sync_phrase "$template") (values the check accepts stay) — run: bash $SELF --root $ROOT --sync --write"
+      act "template" "--sync --write would $(sync_phrase "$template") (values the check accepts stay) — run: $sync_cmd"
     fi
   fi
 
   # The routing block: AGENTS.md is what an agent reads before any skill is
-  # invoked. A missing or stale block is a note, never drift — the config is
+  # invoked. A missing or stale block is an action, never drift — the config is
   # complete without it, and --sync --write is the updater.
   shipped_agents="$(agents_md_shipped_version)"
   case "$(agents_md_plan)" in
     create)
-      note "  agents-md: AGENTS.md is missing — --sync --write would create it with routing block v${shipped_agents}" ;;
+      act "agents-md" "AGENTS.md is missing — --sync --write would create it with routing block v${shipped_agents}" ;;
     append)
-      note "  agents-md: AGENTS.md has no routing block — --sync --write would append v${shipped_agents}" ;;
+      act "agents-md" "AGENTS.md has no routing block — --sync --write would append v${shipped_agents}" ;;
     replace)
       agents_v="$(agents_md_version "$ROOT/AGENTS.md")"
       if [[ "$agents_v" == "$shipped_agents" ]]; then
-        note "  agents-md: routing block v${agents_v} differs from this skill's copy — --sync --write replaces it in place"
+        act "agents-md" "routing block v${agents_v} differs from this skill's copy — --sync --write replaces it in place"
       else
-        note "  agents-md: routing block is v${agents_v}, this skill ships v${shipped_agents} — --sync --write replaces it in place"
+        act "agents-md" "routing block is v${agents_v}, this skill ships v${shipped_agents} — --sync --write replaces it in place"
       fi ;;
     current)
       note "  agents-md: routing block v${shipped_agents}" ;;
     newer)
       note "  agents-md: routing block is v$(agents_md_version "$ROOT/AGENTS.md"), newer than this skill ships (v${shipped_agents}) — left alone" ;;
     unterminated)
-      note "  agents-md: AGENTS.md has an opening sassywares:skills marker with no matching closing marker — fix it by hand" ;;
+      act "agents-md" "AGENTS.md has an opening sassywares:skills marker with no matching closing marker — delete both markers, then run: $sync_cmd" ;;
     mismatch)
-      note "  agents-md: AGENTS.md routing block markers disagree on the version — fix it by hand" ;;
+      act "agents-md" "AGENTS.md routing block markers disagree on the version — delete both markers, then run: $sync_cmd" ;;
     *)
       note "  agents-md: routing-block asset not found — AGENTS.md unchecked" ;;
   esac

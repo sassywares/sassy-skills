@@ -166,11 +166,15 @@ row() { # name branch added updated deleted commit push setup
 names_of() { # status lines on stdin -> "a, b" or "—"
   awk -F'\t' -v want="$1" '$1 == want { out = out (out == "" ? "" : ", ") $2 } END { print (out == "" ? "—" : out) }'
 }
-setup_alert() { # consumer root -> one line: clean, or the named drift / note
+# The old `template:` prefix stays matchable for a suite whose check.sh predates
+# the P2 rename; the shipped one emits `action: template —`, and every action
+# (not only the template one) must stop a consumer reading as clean.
+setup_alert() { # consumer root -> one line: clean, or the named drift / action / note
   local root="$1" out="" rc=0 found=""
   out="$(bash "$DETECT" --root "$root" --check 2>&1)" || rc=$?
   found="$(printf '%s\n' "$out" | awk '
     /^  drift: /    { sub(/^  drift: /, "");    msg = msg (msg == "" ? "" : "; ") "drift: " $0;    next }
+    /^  action: /   { sub(/^  action: /, "");   msg = msg (msg == "" ? "" : "; ") "action: " $0;   next }
     /^  template: / { sub(/^  template: /, ""); msg = msg (msg == "" ? "" : "; ") "template: " $0; next }
     END { print msg }')"
   if [ -n "$found" ]; then

@@ -2,10 +2,10 @@
 # The third finding class and the verdict line in sassy-setup's
 # `detect.sh --check`, and `check.accept` in a project's config.
 #
-# P1 of docs/plans/feat-check-findings. No existing finding is reclassified
-# here, so the stale-accept action is the vehicle: `check.accept: [hooks]` with
-# no declared hook raises the one action that exists. Self-contained, offline,
-# bash 3.2.
+# P1 opened with the stale-accept vehicle (`check.accept: [hooks]` with no
+# declared hook); P2 promotes the real findings and proves each label, its
+# closing command, the three-finding fixture, and the note fence that stays a
+# note. Self-contained, offline, bash 3.2.
 set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -54,7 +54,30 @@ mkproject() { # <dir> <config-yaml>
   node "$LOCK" "$p/.agents/skills" $(ls "$REPO/skills") > "$p/skills-lock.json"
   git -C "$p" init -q 2>/dev/null
   git -C "$p" remote add origin "$ORIGIN"
+  git -C "$p" add skills-lock.json
   printf '%s\n' "$2" > "$p/.sassywares/config.yaml"
+}
+
+# The .gitignore a dogfood report write needs, then one sync with the flags the
+# case wants. Shared so an environment the check depends on is never spelled
+# twice and cannot drift between fixtures.
+readify() { # <dir> [sync flags...]
+  local p="$1"; shift
+  printf '.sassywares/dogfood/reports/\n' > "$p/.gitignore"
+  bash "$DETECT" --root "$p" --sync --write "$@" >/dev/null 2>&1
+}
+
+# A fixture whose config is already at the shipped template, with its routing
+# block rendered: the only findings left are the ones the case is about.
+mkready() { # <dir> <config-yaml>
+  mkproject "$1" "$2"
+  readify "$1"
+}
+
+# The same, but with no AGENTS.md, so a routing block is still a finding.
+mksynced() { # <dir> <config-yaml>
+  mkproject "$1" "$2"
+  readify "$1" --no-agents
 }
 
 CFG_OK='git:
@@ -77,7 +100,7 @@ check:
   accept: [hooks]"
 
 # (a) clean, nothing accepted: exactly one verdict line, last, exit 0.
-A="$TMP/clean"; mkproject "$A" "$CFG_OK"
+A="$TMP/clean"; mkready "$A" "$CFG_OK"
 out="$(bash "$DETECT" --root "$A" --check 2>&1)"; rc=$?
 expect_rc "(a) a clean check exits 0" 0 "$rc"
 expect_line "(a) the clean verdict line is verbatim" \
@@ -90,7 +113,7 @@ expect_not_contains "(a) nothing is accepted" "accepted" "$out"
 # (b) a stale accept is an action, never silence: the label is accepted and no
 # finding raised it, so the run names it, still exits 0, and the verdict counts
 # one action without listing that same label as accepted.
-B="$TMP/stale"; mkproject "$B" "$CFG_ACCEPT"
+B="$TMP/stale"; mkready "$B" "$CFG_ACCEPT"
 out="$(bash "$DETECT" --root "$B" --check 2>&1)"; rc=$?
 expect_rc "(b) a stale accept still exits 0" 0 "$rc"
 expect_contains "(b) the stale accept is one action naming its label" \
@@ -145,7 +168,7 @@ else fail "(d) a second --sync --write changes nothing" "the accepted list was r
 # (e) a node checker's action is admitted, not dropped as an unknown kind. The
 # protocol is `<action>\t<label>\t<message>`; a fake node on PATH proves the
 # shell reads it rather than exiting on an unknown kind.
-E="$TMP/node"; mkproject "$E" "$CFG_OK"
+E="$TMP/node"; mkready "$E" "$CFG_OK"
 mkdir -p "$TMP/bin"
 cat > "$TMP/bin/node" <<'EOF'
 #!/usr/bin/env bash
@@ -163,7 +186,7 @@ expect_line "(e) a node action reaches the verdict line" \
 # (f) an action line with no label is still an action: it can never match an
 # accept (the empty label is not a member of any list), and it is reported and
 # counted under `node`, so the printed action and the verdict reconcile.
-F="$TMP/node-empty-label"; mkproject "$F" "$CFG_OK"
+F="$TMP/node-empty-label"; mkready "$F" "$CFG_OK"
 mkdir -p "$TMP/bin-empty"
 cat > "$TMP/bin-empty/node" <<'EOF'
 #!/usr/bin/env bash
@@ -182,7 +205,7 @@ expect_line "(f) an unlabelled action is counted and named in the verdict" \
 
 # (g) two findings sharing one label are two actions: the verdict counts emitted
 # occurrences while the label list stays unique, in first-raised order.
-G="$TMP/node-repeat"; mkproject "$G" "$CFG_OK"
+G="$TMP/node-repeat"; mkready "$G" "$CFG_OK"
 mkdir -p "$TMP/bin-repeat"
 cat > "$TMP/bin-repeat/node" <<'EOF'
 #!/usr/bin/env bash
@@ -202,7 +225,7 @@ expect_line "(g) the verdict counts occurrences and lists the label once" \
 
 # (h) clean plus accepted: an accepted label a finding really raises is reported
 # as accepted, not as an action.
-H="$TMP/node-accepted"; mkproject "$H" "$CFG_ACCEPT"
+H="$TMP/node-accepted"; mkready "$H" "$CFG_ACCEPT"
 mkdir -p "$TMP/bin-accepted"
 cat > "$TMP/bin-accepted/node" <<'EOF'
 #!/usr/bin/env bash
@@ -220,7 +243,7 @@ expect_line "(h) the clean verdict names what was accepted" \
 
 # (i) actions plus accepted: the accepted clause trails the label list, after a
 # ` — `, so a reader can split the verdict on that separator.
-I="$TMP/node-actions-accepted"; mkproject "$I" "$CFG_ACCEPT"
+I="$TMP/node-actions-accepted"; mkready "$I" "$CFG_ACCEPT"
 mkdir -p "$TMP/bin-actions-accepted"
 cat > "$TMP/bin-actions-accepted/node" <<'EOF'
 #!/usr/bin/env bash
@@ -238,6 +261,318 @@ expect_rc "(i) actions plus accepted still exits 0" 0 "$rc"
 expect "(i) two action lines are printed, the accepted one is not" "2" "$(printf '%s\n' "$out" | grep -c '^  action:')"
 expect_line "(i) the accepted clause trails the action label list" \
   "verdict: 2 actions, not drift — config matches the tree: agents-md, strategy — 1 accepted: hooks" "$out"
+
+
+# --- P2: the promoted findings --------------------------------------------
+CFG_FINDINGS="$CFG_OK
+artifacts:
+  concepts: CONCEPTS.md
+  strategy: docs/strategy.md
+knowledge:
+  read: [docs/solutions, CONCEPTS.md]"
+
+# (j) The three-finding fixture: a root glossary, a draft strategy, and no
+# routing block. Exactly three actions, in first-raised order, exit 0, and a
+# verdict line naming all three. Each carries the command that closes it.
+J="$TMP/findings"; mksynced "$J" "$CFG_FINDINGS"
+printf '# Concepts\n' > "$J/CONCEPTS.md"
+mkdir -p "$J/docs"
+printf -- '---\nstatus: draft\n---\n\n# Direction\n' > "$J/docs/strategy.md"
+out="$(bash "$DETECT" --root "$J" --check 2>&1)"; rc=$?
+expect_rc "(j) the three-finding fixture exits 0" 0 "$rc"
+expect "(j) exactly three actions are printed" "3" "$(printf '%s\n' "$out" | grep -c '^  action:')"
+expect_contains "(j) the glossary is one action" "action: concepts path — " "$out"
+expect_contains "(j) the glossary action carries the move" "mv CONCEPTS.md docs/concepts.md" "$out"
+expect_contains "(j) the glossary action carries the artifacts line" "artifacts.concepts: docs/concepts.md" "$out"
+expect_contains "(j) the glossary action carries the knowledge.read entry" "knowledge.read entry that names CONCEPTS.md" "$out"
+expect_contains "(j) the glossary action says why both lines are needed" "moving the glossary alone leaves knowledge.read pointing at a file that no longer exists" "$out"
+expect_contains "(j) the draft strategy is one action" "action: strategy — the strategy at 'docs/strategy.md' is a draft — sassy-strategy closes it" "$out"
+expect_contains "(j) the missing routing block is one action" "action: agents-md — AGENTS.md is missing" "$out"
+expect_contains "(j) the routing block names --sync --write" "--sync --write" "$out"
+expect_line "(j) the verdict names all three labels in order" \
+  "verdict: 3 actions, not drift — config matches the tree: concepts path, strategy, agents-md" "$out"
+
+# (k) Fixing one finding clears only its own action: move the glossary and
+# update both config lines, and the two other actions remain. The glossary is
+# untracked here, so stage it first — an untracked `git mv` would fail and leave
+# the fixture half-migrated without ever exercising the documented move.
+git -C "$J" add CONCEPTS.md
+git -C "$J" mv CONCEPTS.md docs/concepts.md
+[ -f "$J/docs/concepts.md" ] && pass "(k) the glossary move created docs/concepts.md" \
+  || fail "(k) the glossary move created docs/concepts.md"
+sed -i.bak 's#CONCEPTS.md#docs/concepts.md#g' "$J/.sassywares/config.yaml"
+out="$(bash "$DETECT" --root "$J" --check 2>&1)"; rc=$?
+expect_rc "(k) clearing the glossary action still exits 0" 0 "$rc"
+expect "(k) exactly two actions remain" "2" "$(printf '%s\n' "$out" | grep -c '^  action:')"
+expect_not_contains "(k) the glossary action is gone" "action: concepts path" "$out"
+expect_line "(k) the verdict no longer names the glossary" \
+  "verdict: 2 actions, not drift — config matches the tree: strategy, agents-md" "$out"
+
+# Fixing the strategy clears only its action too.
+sed -i.bak 's/^status: draft/status: active/' "$J/docs/strategy.md"
+out="$(bash "$DETECT" --root "$J" --check 2>&1)"; rc=$?
+expect_rc "(k) clearing the strategy action still exits 0" 0 "$rc"
+expect "(k) exactly one action remains" "1" "$(printf '%s\n' "$out" | grep -c '^  action:')"
+expect_not_contains "(k) the strategy action is gone" "action: strategy" "$out"
+expect_line "(k) the verdict names only the routing block" \
+  "verdict: 1 action, not drift — config matches the tree: agents-md" "$out"
+
+# And syncing the routing block leaves a clean run.
+bash "$DETECT" --root "$J" --sync --write >/dev/null 2>&1
+out="$(bash "$DETECT" --root "$J" --check 2>&1)"; rc=$?
+expect_rc "(k) all three fixed exits 0" 0 "$rc"
+expect_line "(k) the fixed fixture is clean" "verdict: clean — config matches the tree" "$out"
+
+# (k1) The glossary action is guarded by the file: a configured legacy path with
+# no file at it is not a move, and a destination already at docs/concepts.md is
+# named as taken instead of being overwritten by a command.
+K1="$TMP/concepts-absent"; mkready "$K1" "$CFG_FINDINGS"
+out="$(bash "$DETECT" --root "$K1" --check 2>&1)"; rc=$?
+expect_rc "(k1) a missing legacy glossary still exits 0" 0 "$rc"
+expect_not_contains "(k1) a missing legacy glossary is not a move" "action: concepts path" "$out"
+
+K2="$TMP/concepts-taken"; mkready "$K2" "$CFG_FINDINGS"
+printf '# old\n' > "$K2/CONCEPTS.md"
+mkdir -p "$K2/docs"; printf '# new\n' > "$K2/docs/concepts.md"
+out="$(bash "$DETECT" --root "$K2" --check 2>&1)"; rc=$?
+expect_rc "(k2) a taken glossary destination exits 0" 0 "$rc"
+expect_contains "(k2) the taken destination is named" \
+  "docs/concepts.md already exists, so the destination is taken" "$out"
+expect_not_contains "(k2) a taken destination is never a move command" "git mv CONCEPTS.md" "$out"
+expect_not_contains "(k2) a taken destination is never an mv command" "mv CONCEPTS.md" "$out"
+
+K3="$TMP/concepts-dot"; mkready "$K3" "$CFG_OK
+artifacts:
+  concepts: ./CONCEPTS.md"
+printf '# old\n' > "$K3/CONCEPTS.md"
+out="$(bash "$DETECT" --root "$K3" --check 2>&1)"; rc=$?
+expect_rc "(k3) a ./-prefixed glossary path exits 0" 0 "$rc"
+expect_contains "(k3) ./CONCEPTS.md is normalised to the legacy row" "action: concepts path — " "$out"
+expect_contains "(k3) the normalised row still carries the move" "mv CONCEPTS.md docs/concepts.md" "$out"
+expect_contains "(k3) a knowledge.read that does not name the old file gets the conditional wording" \
+  "if knowledge.read names CONCEPTS.md anywhere, add docs/concepts.md there" "$out"
+
+K4="$TMP/concepts-tracked"; mkready "$K4" "$CFG_FINDINGS"
+printf '# old\n' > "$K4/CONCEPTS.md"
+git -C "$K4" add CONCEPTS.md
+out="$(bash "$DETECT" --root "$K4" --check 2>&1)"; rc=$?
+expect_rc "(k4) a tracked glossary exits 0" 0 "$rc"
+expect_contains "(k4) a tracked glossary uses git mv" \
+  "git mv CONCEPTS.md docs/concepts.md" "$out"
+
+# (l) A present strategy with no status is an action; an active one is not.
+L="$TMP/statusless"; mkready "$L" "$CFG_OK"
+mkdir -p "$L/docs"
+printf -- '---\ntitle: Direction\n---\n\n# Direction\n' > "$L/docs/strategy.md"
+out="$(bash "$DETECT" --root "$L" --check 2>&1)"; rc=$?
+expect_rc "(l) a status-less strategy exits 0" 0 "$rc"
+expect_contains "(l) a status-less strategy is an action" \
+  "action: strategy — the strategy at 'docs/strategy.md' has no status — sassy-strategy closes it" "$out"
+expect_line "(l) the status-less strategy reaches the verdict" \
+  "verdict: 1 action, not drift — config matches the tree: strategy" "$out"
+
+M="$TMP/strategy-active"; mkready "$M" "$CFG_OK"
+mkdir -p "$M/docs"
+printf -- '---\nstatus: active\n---\n\n# Direction\n' > "$M/docs/strategy.md"
+out="$(bash "$DETECT" --root "$M" --check 2>&1)"; rc=$?
+expect_rc "(l) an active strategy exits 0" 0 "$rc"
+expect_not_contains "(l) an active strategy is not an action" "action: strategy" "$out"
+expect_line "(l) an active strategy leaves a clean run" "verdict: clean — config matches the tree" "$out"
+
+# (l1)-(l6) The frontmatter reader accepts the shapes a real strategy arrives
+# in, and refuses to read a status without a closing fence.
+FM1="$TMP/fm-crlf"; mkready "$FM1" "$CFG_OK"
+mkdir -p "$FM1/docs"; printf -- '---\r\nstatus: draft\r\n---\r\n\n# Direction\n' > "$FM1/docs/strategy.md"
+out="$(bash "$DETECT" --root "$FM1" --check 2>&1)"; rc=$?
+expect_rc "(l1) a CRLF strategy exits 0" 0 "$rc"
+expect_contains "(l1) a CRLF frontmatter fence closes and reads draft" \
+  "action: strategy — the strategy at 'docs/strategy.md' is a draft" "$out"
+
+FM2="$TMP/fm-quoted"; mkready "$FM2" "$CFG_OK"
+mkdir -p "$FM2/docs"; printf -- '---\nstatus: "draft"\n---\n' > "$FM2/docs/strategy.md"
+out="$(bash "$DETECT" --root "$FM2" --check 2>&1)"
+expect_contains "(l2) a quoted draft is a draft" \
+  "action: strategy — the strategy at 'docs/strategy.md' is a draft" "$out"
+
+FM3="$TMP/fm-commented"; mkready "$FM3" "$CFG_OK"
+mkdir -p "$FM3/docs"; printf -- '---\nstatus: draft  # wip\n---\n' > "$FM3/docs/strategy.md"
+out="$(bash "$DETECT" --root "$FM3" --check 2>&1)"
+expect_contains "(l3) a commented draft is a draft" \
+  "action: strategy — the strategy at 'docs/strategy.md' is a draft" "$out"
+
+FM4="$TMP/fm-case"; mkready "$FM4" "$CFG_OK"
+mkdir -p "$FM4/docs"; printf -- '---\nstatus: Draft\n---\n' > "$FM4/docs/strategy.md"
+out="$(bash "$DETECT" --root "$FM4" --check 2>&1)"
+expect_contains "(l4) a capitalised Draft is a draft" \
+  "action: strategy — the strategy at 'docs/strategy.md' is a draft" "$out"
+
+FM5="$TMP/fm-no-newline"; mkready "$FM5" "$CFG_OK"
+mkdir -p "$FM5/docs"; printf -- '---\nstatus: draft\n---' > "$FM5/docs/strategy.md"
+out="$(bash "$DETECT" --root "$FM5" --check 2>&1)"
+expect_contains "(l5) a final line with no newline still reads draft" \
+  "action: strategy — the strategy at 'docs/strategy.md' is a draft" "$out"
+
+FM6="$TMP/fm-unclosed"; mkready "$FM6" "$CFG_OK"
+mkdir -p "$FM6/docs"; printf -- '---\nstatus: active\n\n# Direction\n\nstatus: active\n' > "$FM6/docs/strategy.md"
+out="$(bash "$DETECT" --root "$FM6" --check 2>&1)"
+expect_contains "(l6) an unclosed fence has no status" \
+  "action: strategy — the strategy at 'docs/strategy.md' has no status" "$out"
+expect_not_contains "(l6) an unclosed fence never reads the body status" "is a draft" "$out"
+
+FM7="$TMP/fm-bom"; mkready "$FM7" "$CFG_OK"
+mkdir -p "$FM7/docs"; printf -- '\xef\xbb\xbf\n\n---\nstatus: draft\n---\n' > "$FM7/docs/strategy.md"
+out="$(bash "$DETECT" --root "$FM7" --check 2>&1)"
+expect_contains "(l7) a BOM and leading blank lines still open the fence" \
+  "action: strategy — the strategy at 'docs/strategy.md' is a draft" "$out"
+
+# (m) Template lag is an action naming the sync.
+N="$TMP/template"; mkready "$N" "$CFG_OK"
+sed -i.bak '/^check:/,$d' "$N/.sassywares/config.yaml"
+out="$(bash "$DETECT" --root "$N" --check 2>&1)"; rc=$?
+expect_rc "(m) template lag exits 0" 0 "$rc"
+expect_contains "(m) template lag is an action" "action: template — --sync --write would add" "$out"
+expect_contains "(m) the template action keeps the accepted-values clause" "values the check accepts stay" "$out"
+expect_line "(m) the template action reaches the verdict" \
+  "verdict: 1 action, not drift — config matches the tree: template" "$out"
+
+# (n) An untracked, present lock is an action.
+O="$TMP/lock"; mkready "$O" "$CFG_OK"
+git -C "$O" rm --cached -q skills-lock.json
+out="$(bash "$DETECT" --root "$O" --check 2>&1)"; rc=$?
+expect_rc "(n) an untracked lock exits 0" 0 "$rc"
+expect_contains "(n) an untracked lock is an action" \
+  "action: lock — skills-lock.json is not tracked yet — the setup commit carries it" "$out"
+expect_contains "(n) the lock action names its fix" \
+  "Fix: git add skills-lock.json" "$out"
+expect_contains "(n) the lock action names its accept closing" \
+  "accept: add 'lock' to check.accept in .sassywares/config.yaml" "$out"
+expect_line "(n) the lock action reaches the verdict" \
+  "verdict: 1 action, not drift — config matches the tree: lock" "$out"
+
+# (o) A hook that can never fire is an action, with the same message.
+CFG_HOOKS="$CFG_OK
+hooks:
+  pr:
+    \"*\":
+      before_create: [my-hook]"
+P="$TMP/hooks"; mkproject "$P" "$CFG_HOOKS"
+mkdir -p "$P/.agents/skills/my-hook"
+printf -- '---\nname: my-hook\ndescription: a project hook\n---\n' > "$P/.agents/skills/my-hook/SKILL.md"
+readify "$P"
+out="$(bash "$DETECT" --root "$P" --check 2>&1)"; rc=$?
+expect_rc "(o) a dead hook exits 0" 0 "$rc"
+expect_contains "(o) a dead hook is an action" \
+  "action: hooks — hooks.pr entries are declared but commit.branch is current — no PR, so they never run" "$out"
+expect_contains "(o) the hooks action names its fix" \
+  "Fix: install the skill each dead hooks.pr.<pattern>.<point> entry names, or remove the entry" "$out"
+expect_contains "(o) the hooks action names its accept closing" \
+  "accept: add 'hooks' to check.accept in .sassywares/config.yaml" "$out"
+expect_line "(o) the hooks action reaches the verdict" \
+  "verdict: 1 action, not drift — config matches the tree: hooks" "$out"
+
+# (p) Two declared worktree scripts that are gone are two actions sharing one
+# label: the verdict counts occurrences and names the label once.
+CFG_WT="$CFG_OK
+worktrees:
+  create: scripts/worktrees/create
+  remove: scripts/worktrees/remove"
+Q="$TMP/worktree-script"; mkready "$Q" "$CFG_WT"
+out="$(bash "$DETECT" --root "$Q" --check 2>&1)"; rc=$?
+expect_rc "(p) missing worktree scripts exit 0" 0 "$rc"
+expect "(p) both missing scripts are actions" "2" "$(printf '%s\n' "$out" | grep -c '^  action: worktree-script — ')"
+expect_contains "(p) the create script is named" "worktrees.create 'scripts/worktrees/create' is missing or not executable" "$out"
+expect_contains "(p) the remove script is named" "worktrees.remove 'scripts/worktrees/remove' is missing or not executable" "$out"
+expect_contains "(p) the create script action names its fix" \
+  "Fix: recreate 'scripts/worktrees/create', or remove the 'worktrees.create' key" "$out"
+expect_contains "(p) the worktree action names its accept closing" \
+  "accept: add 'worktree-script' to check.accept in .sassywares/config.yaml" "$out"
+expect_line "(p) the verdict counts two actions and names the label once" \
+  "verdict: 2 actions, not drift — config matches the tree: worktree-script" "$out"
+
+# (q) The legacy dogfood recipe with dogfood off is an action with the move and
+# the config line; with dogfood on the same state stays the existing drift.
+CFG_DG="$CFG_OK
+dogfood:
+  enabled: false
+  recipe: .sassywares/dogfood/recipe.md"
+R="$TMP/dogfood-legacy"; mkready "$R" "$CFG_DG"
+mkdir -p "$R/.sassywares/dogfood"
+printf '# Dogfood\n\n## checkout — an order is placed\n\n1. **Do** `true`\n   **Expect** exit 0\n' > "$R/.sassywares/dogfood/recipe.md"
+out="$(bash "$DETECT" --root "$R" --check 2>&1)"; rc=$?
+expect_rc "(q) the disabled legacy recipe exits 0" 0 "$rc"
+expect_contains "(q) the legacy recipe is an action" "action: dogfood.recipe path — " "$out"
+expect_contains "(q) the recipe action carries the move" "git mv .sassywares/dogfood/recipe.md docs/dogfood.md" "$out"
+expect_contains "(q) the recipe action carries the config line" "set 'recipe: docs/dogfood.md' under dogfood:" "$out"
+expect_line "(q) the recipe action reaches the verdict" \
+  "verdict: 1 action, not drift — config matches the tree: dogfood.recipe path" "$out"
+# enabled: true keeps the drift line, not an action.
+sed -i.bak 's/enabled: false/enabled: true/' "$R/.sassywares/config.yaml"
+out="$(bash "$DETECT" --root "$R" --check 2>&1)"; rc=$?
+expect_rc "(q) an enabled legacy recipe is drift" 1 "$rc"
+expect_contains "(q) the enabled recipe keeps its drift line" \
+  "drift: dogfood.recipe is still '.sassywares/dogfood/recipe.md'" "$out"
+expect_not_contains "(q) an enabled legacy recipe is not an action" "action: dogfood.recipe path" "$out"
+
+# (r) The malformed routing block names the hand edit, never "fix it by hand"
+# alone.
+T="$TMP/malformed"; mkready "$T" "$CFG_OK"
+printf '<!-- sassywares:skills v2 -->\n' > "$T/AGENTS.md"
+out="$(bash "$DETECT" --root "$T" --check 2>&1)"; rc=$?
+expect_rc "(r) an unterminated block exits 0" 0 "$rc"
+expect_contains "(r) an unterminated block is an action" \
+  "action: agents-md — AGENTS.md has an opening sassywares:skills marker with no matching closing marker" "$out"
+expect_contains "(r) the hand edit says delete both markers" "delete both markers, then run: bash" "$out"
+expect_contains "(r) the hand edit names the sync" "--sync --write" "$out"
+expect_not_contains "(r) no outcome is 'fix it by hand' alone" "fix it by hand" "$out"
+printf '<!-- sassywares:skills v2 -->\n\n<!-- /sassywares:skills v1 -->\n' > "$T/AGENTS.md"
+out="$(bash "$DETECT" --root "$T" --check 2>&1)"; rc=$?
+expect_rc "(r) mismatched markers exit 0" 0 "$rc"
+expect_contains "(r) mismatched markers are an action" \
+  "action: agents-md — AGENTS.md routing block markers disagree on the version" "$out"
+expect_contains "(r) the mismatch hand edit says delete both markers" "delete both markers, then run: bash" "$out"
+
+# (t) A root STRATEGY.md that is not the configured path is a location note
+# naming both paths, and its status is not reported.
+ST="$TMP/strategy-location"; mkready "$ST" "$CFG_OK"
+printf -- '---\nstatus: draft\n---\n\n# Direction\n' > "$ST/STRATEGY.md"
+out="$(bash "$DETECT" --root "$ST" --check 2>&1)"; rc=$?
+expect_rc "(t) a root STRATEGY.md exits 0" 0 "$rc"
+expect_contains "(t) the root strategy is a location note naming both paths" \
+  "strategy location: STRATEGY.md is at the root, but artifacts.strategy names 'docs/strategy.md'" "$out"
+expect_not_contains "(t) a root strategy's status is never an action" "action: strategy" "$out"
+expect_line "(t) the root strategy leaves the run clean" "verdict: clean — config matches the tree" "$out"
+
+# (u) The built-in worktree scripts are the fallback note, never an action.
+WT="$TMP/worktree-fallback"; mkready "$WT" "$CFG_OK
+worktrees:
+  enabled: true"
+mkdir -p "$WT/.sassywares"; cp -R "$REPO/skills/sassy-setup/assets/worktree" "$WT/.sassywares/worktree"
+out="$(bash "$DETECT" --root "$WT" --check 2>&1)"; rc=$?
+expect_rc "(u) an enabled worktree switch exits 0" 0 "$rc"
+expect_contains "(u) the built-in scripts are named as the fallback" \
+  "no create/remove declared — the built-in .sassywares/worktree/create and .sassywares/worktree/remove scripts are the fallback" "$out"
+expect_not_contains "(u) the fallback is never an action" "action: worktree-script" "$out"
+expect_line "(u) the fallback leaves the run clean" "verdict: clean — config matches the tree" "$out"
+
+# (s) The note fence stays a fence: each of these is a note, never an action,
+# and the run still ends clean.
+S="$TMP/notes"; mkready "$S" "$CFG_OK
+knowledge:
+  read: [docs/solutions, docs/missing.md]"
+mkdir -p "$S/.claude/skills"
+for n in $(seq 1 11); do
+  mkdir -p "$S/.sassywares/dogfood/reports/20260101-$(printf '%06d' "$n")"
+done
+out="$(bash "$DETECT" --root "$S" --check 2>&1)"; rc=$?
+expect_rc "(s) the note fixture exits 0" 0 "$rc"
+expect_contains "(s) .claude/skills is a note" ".claude/skills is not gitignored" "$out"
+expect_contains "(s) dogfood off is a note" "dogfood.enabled: false" "$out"
+expect_contains "(s) a missing knowledge.read path is a note" \
+  "knowledge.read 'docs/missing.md' does not exist — skipped, not fatal" "$out"
+expect_contains "(s) an over-quota reports folder is a note" \
+  "holds 11 runs — more than dogfood.keep (10); a completed green run prunes the oldest" "$out"
+expect "(s) no note became an action" "0" "$(printf '%s\n' "$out" | grep -c '^  action:')"
+expect_line "(s) the note fixture still ends clean" "verdict: clean — config matches the tree" "$out"
 
 printf '\n'
 if (( fails )); then printf '%d failed\n' "$fails"; exit 1; fi

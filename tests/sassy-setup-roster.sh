@@ -337,7 +337,7 @@ mksync() { # mksync <dir> <config>
 S="$TMP/s"; mksync "$S" "$CFG_SYNC"
 out="$(bash "$S/.agents/skills/sassy-setup/scripts/detect.sh" --root "$S" --check 2>&1)"
 before_ok=0
-printf '%s' "$out" | grep -q 'template: --sync --write would add' && before_ok=1
+printf '%s' "$out" | grep -q 'action: template — --sync --write would add' && before_ok=1
 bash "$S/.agents/skills/sassy-setup/scripts/detect.sh" --root "$S" --sync --write >/dev/null 2>&1
 out="$(bash "$S/.agents/skills/sassy-setup/scripts/detect.sh" --root "$S" --check 2>&1)"; rc=$?
 if [[ "$before_ok" -eq 1 ]] \
@@ -345,7 +345,7 @@ if [[ "$before_ok" -eq 1 ]] \
    && grep -qxF 'dogfood:' "$S/.sassywares/config.yaml" \
    && grep -qxF '# --- Worktrees ------------------------------------------------------------' "$S/.sassywares/config.yaml" \
    && grep -qxF '  dir: ~/.sassywares/worktrees    # parent of the per-repo folder; ~ is allowed' "$S/.sassywares/config.yaml" \
-   && [[ "$rc" -eq 0 ]] && ! printf '%s' "$out" | grep -q 'template:' \
+   && [[ "$rc" -eq 0 ]] && ! printf '%s' "$out" | grep -q 'action: template' \
    && ! printf '%s' "$out" | grep -q 'drift:'; then
   pass "(s) a missing block is added with its comments, and the note clears"
 else fail "(s) a missing block is added with its comments, and the note clears" "before_ok=$before_ok rc=$rc
@@ -396,7 +396,7 @@ else fail "(w) --sync without --write writes nothing" "rc=$rc"; fi
 X="$TMP/x"; mksync "$X" "$CFG_SYNC"
 out="$(bash "$X/.agents/skills/sassy-setup/scripts/detect.sh" --root "$X" --check 2>&1)"; rc=$?
 if [[ "$rc" -eq 0 ]] \
-   && printf '%s' "$out" | grep -q 'template: --sync --write would add' \
+   && printf '%s' "$out" | grep -q 'action: template — --sync --write would add' \
    && printf '%s' "$out" | grep -q -- '--sync --write' \
    && ! printf '%s' "$out" | grep -q 'drift:' \
    && printf '%s' "$out" | grep -q 'config matches the tree'; then
@@ -778,23 +778,25 @@ if [[ "$ax4rc" -ne 0 ]] \
   pass "(ax4) a workspace's legacy recipe with dogfood enabled is drift naming the per-repo split, no command"
 else fail "(ax4) a workspace's legacy recipe with dogfood enabled is drift naming the per-repo split, no command" "rc=$ax4rc file=$([[ -f "$AX4/.sassywares/dogfood/recipe.md" ]] && echo kept || echo deleted)
 $ax4out"; fi
-# (ax5) the same legacy file with dogfood disabled is a note and exits 0: it
-# still names the split and says why nothing reads it yet.
+# (ax5) the same legacy file with dogfood disabled is an action and exits 0: it
+# still names the split and says why nothing reads it yet, and it carries both
+# closings — the split, and the accept label.
 AX5="$TMP/ax5"; mkwsdg "$AX5" "${CFG_WS_DG/enabled: true/enabled: false}"
 writerecipe "$AX5" .sassywares/dogfood/recipe.md
 ax5out="$(bash "$AX5/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AX5" --check 2>&1)"; ax5rc=$?
 if [[ "$ax5rc" -eq 0 ]] \
    && ! printf '%s' "$ax5out" | grep -q 'drift:' \
-   && printf '%s' "$ax5out" | grep -q "dogfood.recipe is at the old path '.sassywares/dogfood/recipe.md'" \
+   && printf '%s' "$ax5out" | grep -q "action: dogfood.recipe path — dogfood.recipe is at the old path '.sassywares/dogfood/recipe.md'" \
    && printf '%s' "$ax5out" | grep -q 'a workspace keeps one recipe per repo at docs/dogfood/<repo>.md' \
    && printf '%s' "$ax5out" | grep -q 'dogfood.enabled is false, so nothing reads it; it is split before dogfood is turned on.' \
    && printf '%s' "$ax5out" | grep -q 'you decide which sections belong to which repo' \
+   && printf '%s' "$ax5out" | grep -q "accept: add 'dogfood.recipe path' to check.accept in .sassywares/config.yaml" \
    && ! printf '%s' "$ax5out" | grep -q 'git mv' \
    && ! printf '%s' "$ax5out" | grep -qE '(^|[^-])cp ' \
    && ! printf '%s' "$ax5out" | grep -q 'rm ' \
    && [[ -f "$AX5/.sassywares/dogfood/recipe.md" ]]; then
-  pass "(ax5) a workspace's legacy recipe with dogfood disabled is a note, exit 0, naming the split"
-else fail "(ax5) a workspace's legacy recipe with dogfood disabled is a note, exit 0, naming the split" "rc=$ax5rc file=$([[ -f "$AX5/.sassywares/dogfood/recipe.md" ]] && echo kept || echo deleted)
+  pass "(ax5) a workspace's legacy recipe with dogfood disabled is an action, exit 0, naming both closings"
+else fail "(ax5) a workspace's legacy recipe with dogfood disabled is an action, exit 0, naming both closings" "rc=$ax5rc file=$([[ -f "$AX5/.sassywares/dogfood/recipe.md" ]] && echo kept || echo deleted)
 $ax5out"; fi
 # (ax6) the third legacy state: the `recipes:` map is already declared, dogfood is
 # on, and the old file is still on disk — a workspace mid-migration. That is a note
