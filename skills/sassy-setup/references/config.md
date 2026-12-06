@@ -139,10 +139,48 @@ dogfood:
 | `dogfood.keep` | `10` | How many run directories one repo keeps. An integer `>= 1`, counted in invocations, not sections. A legacy `<id>-<label>` directory counts as one run. The next completed green run prunes oldest-first; an over-quota set is a `--check` note, never drift |
 | `worktrees.enabled` | `false` | `true` lets a run *offer* its own checkout; it asks, or takes one on a `worktree:on` token, and works in this checkout on `worktree:off`. Needs `commit.branch: new` |
 | `worktrees.dir` | `~/.sassywares/worktrees` | Parent of the per-repo worktree folder. The one path here that may be absolute or `~/` |
-| `worktrees.create` | absent | The project's own prepare step: one executable path, no arguments. Absent uses the built-in `.sassywares/worktree/create` silently; a declared file that is missing or not executable falls back to it with a warning naming the key and the file |
-| `worktrees.remove` | absent | The project's own teardown step: one executable path, no arguments. Same silent built-in for an absent key, same warning for a declared file that is missing or not executable |
+| `worktrees.create` | absent | The project's own prepare step: one executable path, no arguments. Absent uses the built-in `.sassywares/worktree/create` silently; a declared file that is missing or not executable falls back to it and is an `--check` action naming the key and the file |
+| `worktrees.remove` | absent | The project's own teardown step: one executable path, no arguments. Same silent built-in for an absent key, same action for a declared file that is missing or not executable |
 
 Paths are relative to the project root — the folder holding `.sassywares/` — never to the cwd. `worktrees.dir` is the one exception: it may be absolute or start with `~/`, because it names machine-local state, not something a teammate clones. `worktrees.create` and `worktrees.remove` are relative paths and must name executable files.
+
+## `check.accept` — declined findings
+
+The findings this project has looked at and declined to act on: an inline list of
+labels under `check:`.
+
+```yaml
+check:
+  accept: [agents-md]
+```
+
+The eight labels the check's own findings raise are `template`, `agents-md`,
+`concepts path`, `strategy`, `lock`, `hooks`, `worktree-script`, and
+`dogfood.recipe path`. Two more can appear in the output without being members
+of that set: a finding from a node checker with no label is reported as `node`,
+and a stale entry is reported as an action labelled with the accepted entry
+itself. There is no `strategy path` label: a strategy's location is a note, not
+an action, so accepting it could only ever be a stale accept.
+
+An accepted label is **counted, never silenced**. The finding is not printed,
+and the run's verdict line names it as accepted instead —
+`verdict: clean — config matches the tree, 1 accepted: agents-md` — so a reader
+can always see what was waived. It stays out of the action count, and it is
+never reported as drift. The list survives `--sync --write` byte for byte, like
+every other value the check accepts; an invalid value — a block list, or
+anything that is not an inline list — is drift, reported with the shape to
+write.
+
+Two hard rules:
+
+- **It can never silence a `drift:` line.** Accept covers actions only. Drift
+  still prints, still exits `1`, and still blocks, whatever the list says.
+- **A label no finding raised is itself an action.** A stale accept cannot lie
+  about the tree: the check judges the list after every finding, and an entry
+  nothing raised is reported as an action naming the label and the fix — clear
+  the finding and drop the label, or remove the label. A project that fixes an
+  action must therefore also drop its accept, or the next run reports the stale
+  label instead.
 
 ## `git.repo` — the three topologies
 
@@ -583,9 +621,10 @@ the exact command that moves it —
 `mkdir -p docs && git mv .sassywares/dogfood/recipe.md docs/dogfood.md`, then the
 key above. With `enabled: true` that is **drift**, a hard stop: a run would keep
 appending to a file the rule no longer calls the recipe. With `enabled: false` it
-is a **note** and the check still exits 0 — nothing reads the file, and a project
-that never dogfoods must not fail a close-out over it. The suite never moves the
-file itself; it names the command. In a `workspace` that command is never
+is an **action** and the check still exits 0 — nothing reads the file, and a
+project that never dogfoods must not fail a close-out over it; the action prints
+the move and the accept closing. The suite never moves the file itself; it names
+the command. In a `workspace` that command is never
 printed: the finding names the per-repo split, and a leftover file beside a
 written `recipes:` map is a note, not a stop — see
 [`workspace.md`](workspace.md).
@@ -628,7 +667,7 @@ over-quota note are [`dogfood.md`](dogfood.md)'s *Reports* section.
   a list of skill names that resolve to `.agents/skills/<name>/SKILL.md`.
   `hooks.worktree` is gone and is reported as an error, never ignored.
 - `worktrees.create` and `worktrees.remove` are one path each, relative to the
-  project root and naming an executable file. The drift and note outcomes are in
+  project root and naming an executable file. The drift, action, and note outcomes are in
   [`check.md`](check.md).
 - `up`, `down`, and `hooks.worktree` are gone. `--check` reports each with the
   exact line to delete, and the lifecycle now lives in the two script keys.
@@ -651,8 +690,8 @@ over-quota note are [`dogfood.md`](dogfood.md)'s *Reports* section.
   is a positive integer, `keep` is an integer `>= 1` (`0` would delete the report
   a run just wrote), and every path is repo-relative and inside the
   project. `recipe` defaults to `docs/dogfood.md`, and the old
-  `.sassywares/dogfood/recipe.md` is drift while `enabled` is `true`, a note
-  while it is `false` or once a workspace's `recipes:` map is written. A `repo`
+  `.sassywares/dogfood/recipe.md` is drift while `enabled` is `true`, an action
+  while it is `false`, and a note once a workspace's `recipes:` map is written. A `repo`
   topology gets the exact `git mv`; a `workspace` gets the per-repo split — see
   [`dogfood.md`](dogfood.md) and [`workspace.md`](workspace.md). `reports` must
   be gitignored in a `repo` topology, and the
@@ -684,7 +723,7 @@ it, and a suite found in neither scope is noted, not drift.
 
 A config that passes every rule can still be behind this template — a missing
 block, key, comment layer, or example — and the check says so in a `template:`
-note, never as drift; [`check.md`](check.md) has the outcomes. The merge that
+action, never as drift; [`check.md`](check.md) has the outcomes. The merge that
 closes it is `detect.sh --root <path> --sync --write`: it keeps every leaf the
 check accepts, value and same-line trailing comment byte for byte, and takes the
 rest from the template, so a comment carries the project's confirmation forward

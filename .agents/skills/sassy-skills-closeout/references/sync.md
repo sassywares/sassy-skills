@@ -53,4 +53,4 @@ without force, and removes the checkout.
 | 2 | the registry or this repo is malformed | relay the message verbatim; fix the registry, then re-run |
 
 The table to relay: consumer, branch, skills added/updated/deleted, commit, push
-result, and the setup alert (clean, or the named drift or template note).
+result, and the setup alert (clean, or the named drift or action).

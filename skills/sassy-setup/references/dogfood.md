@@ -97,11 +97,14 @@ no longer has — and the old file stays until every section is distributed.
 With `dogfood.enabled: true` the old path is **drift** and `--check` fails: a run
 would keep appending to a file the rule no longer calls the recipe, and a planner
 would write Auto rows against it. Dogfooding is stopped until the recipe moves.
-With `dogfood.enabled: false` it is a **note** and the check still exits 0 —
-nothing reads the file, and refusing a project that never dogfoods would fail a
-close-out over a path that is inert there. In a `workspace` once the `recipes:`
-map is written, the leftover file is a **note** either way: the split is under
-way, so keep it until every section is distributed and delete it yourself.
+With `dogfood.enabled: false` it is an **action** and the check still exits 0 —
+nothing reads the file, so it cannot block a close-out. In a `repo` the action
+prints the move above, the `recipe:` config line, and its accept closing; in a
+`workspace` with no `recipes:` map written yet it is the same action carrying
+the per-repo split and **no command**, because the single-file move would
+restore one combined recipe. Once that map is written the leftover file is a
+**note** either way: the split is under way, so keep it until every section is
+distributed and delete it yourself.
 
 The two ignore lines are setup-owned. `--check` reports it missing as drift,
 because a project that "helpfully" removes it commits screenshots by accident.
