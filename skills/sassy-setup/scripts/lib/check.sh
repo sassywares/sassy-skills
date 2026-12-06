@@ -7,6 +7,56 @@ mode_check() {
   note() { printf '%s\n' "$*"; }
   bad()  { printf '  drift: %s\n' "$*"; drift=1; }
 
+  # The third class (D1): a finding one command closes, or a config accepts. It
+  # is never drift — an action never touches the exit status (D6) — it only ends
+  # up in the verdict line (D5). Labels are the closed set in references/config.md
+  # and are held pipe-joined, so a label may contain a space (`concepts path`).
+  action_labels=""   # emitted, unique, order first raised
+  action_count=0     # emitted occurrences, so one label twice is two actions
+  accept_labels=""   # validated check.accept, in list order
+  accept_used=""     # accepted labels an action actually raised
+  _list_has() { # <pipe-list> <label> — an empty label is never a member
+    [[ -n "$2" ]] || return 1
+    case "|$1|" in *"|$2|"*) return 0 ;; esac
+    return 1
+  }
+  _label_add() { # <var-name> <label> — no-op when already present
+    local _list="${!1}" _lbl="$2"
+    _list_has "$_list" "$_lbl" && return 0
+    if [[ -n "$_list" ]]; then printf -v "$1" '%s|%s' "$_list" "$_lbl"
+    else printf -v "$1" '%s' "$_lbl"; fi
+  }
+  _emit_action() { # <label> <message>
+    local _lbl="$1"
+    # An unlabelled finding is still an action: it is counted and named under
+    # `node`, so a printed action and the verdict that counts it always agree
+    # (D15). The accept path is unaffected — an empty label is judged before
+    # this point and can never match check.accept.
+    [[ -n "$_lbl" ]] || _lbl="node"
+    note "  action: $_lbl — $2"
+    _label_add action_labels "$_lbl"
+    action_count=$((action_count + 1))
+  }
+  # The one helper a finding calls. An accepted label is not printed, and is not
+  # counted as an action, but the run records that the accept was used. An empty
+  # label can never be accepted; _emit_action still reports it, as `node`.
+  act() { # <label> <message>
+    local _lbl="$1"
+    shift
+    if [[ -n "$_lbl" ]] && _list_has "$accept_labels" "$_lbl"; then
+      _label_add accept_used "$_lbl"
+      return 0
+    fi
+    _emit_action "$_lbl" "$*"
+  }
+  _label_count() { # <pipe-list> -> number of labels
+    local _list="$1" _n=0
+    [[ -n "$_list" ]] || { printf '0'; return 0; }
+    while [[ "$_list" == *'|'* ]]; do _list="${_list#*|}"; _n=$((_n + 1)); done
+    printf '%s' "$((_n + 1))"
+  }
+  _labels_display() { printf '%s' "${1//|/, }"; }
+
   # A run directory is named YYYYMMDD-HHMMSS: fixed-width, so a lexical sort is
   # chronological. Older runs may carry a legacy `-<label>` suffix; its first 15
   # characters are still the clock id, so the same sort holds and it counts as one
@@ -40,22 +90,30 @@ mode_check() {
     done | awk -F'\t' '{seen[$1]++} END {for (b in seen) printf "%s\t%d\n", b, seen[b]}' | sort
   }
 
-  # A node checker prints `<drift|note>\t<message>` lines and exits 0; the caller
-  # owns the verdict, so its exit status is a finding too. Silencing a crash into
-  # zero output would read as "nothing to report", which is the one thing a
-  # verifier must never mean. On failure the first output line names the crash.
+  # A node checker prints `<drift|note>\t<message>` lines and exits 0; an action
+  # is `<action>\t<label>\t<message>`, so the kind it classifies with is never
+  # dropped as unknown. The caller owns the verdict, so its exit status is a
+  # finding too. Silencing a crash into zero output would read as "nothing to
+  # report", which is the one thing a verifier must never mean. On failure the
+  # first output line names the crash.
   check_with_node() { # <script> <missing-node note> [args...]
-    local script="$1" missing="$2" out first kind msg
+    local script="$1" missing="$2" out first kind rest al am line
     shift 2
     if ! command -v node >/dev/null 2>&1; then
       note "  $missing"
       return 0
     fi
     if out="$(node "$script" "$@" 2>&1)"; then
-      while IFS=$'\t' read -r kind msg; do
+      while IFS= read -r line; do
+        kind="${line%%$'\t'*}"
+        rest="${line#*$'\t'}"
+        [[ "$line" == *$'\t'* ]] || rest=""
         case "$kind" in
-          drift) bad "$msg" ;;
-          note)  note "  $msg" ;;
+          drift) bad "$rest" ;;
+          note)  note "  $rest" ;;
+          action)
+            al="${rest%%$'\t'*}"; am="${rest#*$'\t'}"
+            act "$al" "$am" ;;
         esac
       done <<< "$out"
     else
@@ -71,6 +129,25 @@ mode_check() {
   if [[ -z "$CONFIG" ]]; then
     bad "no .sassywares/config.yaml found — run sassy-setup"
     exit 1
+  fi
+
+  # check.accept (D7): the finding labels this project has declined to act on.
+  # Validated here, before any finding can raise a label, and as one predicate
+  # with --sync's leaf_ok so the two never disagree about what is a value. An
+  # invalid shape is drift, never a crash, and a label no finding raises is
+  # emitted as a stale action after every finding has had its chance.
+  accept_ok=1
+  if sed -n '/^check:/,/^[a-z]/p' "$CONFIG" | grep -Eq '^[[:space:]]+accept:'; then
+    accept_raw="$(block_value check accept || true)"
+    if leaf_ok "check${US}accept" "$accept_raw"; then
+      while IFS= read -r _accepted_label; do
+        [[ -n "$_accepted_label" ]] || continue
+        _label_add accept_labels "$_accepted_label"
+      done < <(list_items "$accept_raw")
+    else
+      bad "check.accept must be an inline list of finding labels — write accept: [agents-md]"
+      accept_ok=0
+    fi
   fi
 
   configured_repo="$(config_value repo 2>/dev/null || true)"
@@ -108,6 +185,7 @@ mode_check() {
       git.base_map.*) ;;
       repos.*) ;;
       commit.branch) ;;
+      check.accept) ;;                           # shape validated above
       pr.babysit|pr.merge|pr.delete_branch) ;;
       dogfood.enabled|dogfood.recipe|dogfood.reports|dogfood.timeout|dogfood.keep) ;;
       dogfood.recipes|dogfood.recipes.*) ;;      # the map's shape is checked below
@@ -934,7 +1012,41 @@ mode_check() {
       note "  agents-md: routing-block asset not found — AGENTS.md unchecked" ;;
   esac
 
+  # A label accepted but never raised is an accept that lies about the tree, so
+  # it is itself an action — never silence (D7). Emitted after every finding, so
+  # a label raised anywhere above is never called stale. An invalid accept list
+  # already reported drift, so there are no labels to judge.
+  if (( accept_ok )) && [[ -n "$accept_labels" ]]; then
+    _saved_ifs="$IFS"; IFS='|'
+    read -r -a _accept_list <<< "$accept_labels"
+    for _stale in "${_accept_list[@]}"; do
+      _list_has "$accept_used" "$_stale" \
+        || _emit_action "$_stale" "check.accept accepts '$_stale', but no finding raised it this run — the accept is stale; clear the finding and drop the label, or remove '$_stale' from check.accept"
+    done
+    IFS="$_saved_ifs"
+  fi
+
   if (( drift )); then exit 1; fi
-  note "  config matches the tree"
+
+  # One verdict line ends every non-drift run (D5): the class first, so a caller
+  # can prefix-match, and every finding by name, so a summariser that quotes the
+  # last line has quoted them all. Drift prints none, keeping the old wording and
+  # exit 1. Actions-pending stays exit 0 (D6).
+  _n="$action_count"
+  _verdict="verdict: clean — config matches the tree"
+  if (( _n > 0 )); then
+    _word="actions"; (( _n == 1 )) && _word="action"
+    _verdict="verdict: ${_n} ${_word}, not drift — config matches the tree: $(_labels_display "$action_labels")"
+  fi
+  if [[ -n "$accept_used" ]]; then
+    _an="$(_label_count "$accept_used")"
+    _accepted="${_an} accepted: $(_labels_display "$accept_used")"
+    if (( _n == 0 )); then
+      _verdict="${_verdict}, ${_accepted}"
+    else
+      _verdict="${_verdict} — ${_accepted}"
+    fi
+  fi
+  note "$_verdict"
   exit 0
 }

@@ -262,6 +262,18 @@ leaf_ok() { # PATH VALUE — PATH joined with US, value comment- and quote-strip
       return 0 ;;
     worktrees.dir)
       [[ -n "$v" ]] ;;
+    check.accept)
+      # A list of finding labels. Shape only: a label that names no finding is a
+      # valid value that the check reports as a stale action, never drift, so
+      # --sync keeps it rather than silently rewriting a deliberate record.
+      case "$v" in \[*\]) ;; *) return 1 ;; esac
+      while IFS= read -r entry; do
+        [[ -n "$entry" ]] || continue
+        case "$entry" in
+          *"["*|*"]"*|*"{"*|*"}"*|*:*|*'"'*) return 1 ;;
+        esac
+      done < <(list_items "$v")
+      return 0 ;;
     worktrees.create|worktrees.remove)
       ! wt_script_reason "$v" >/dev/null ;;
     hooks.*)

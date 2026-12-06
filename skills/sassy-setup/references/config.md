@@ -73,6 +73,8 @@ repos:                      # workspace only: sibling dir -> PR base
   fe: dev
 commit:
   branch: new               # current | new
+check:
+  accept: []                # declined labels: template, agents-md, concepts path, strategy, lock, hooks, worktree-script, dogfood.recipe path; a label no finding raises is an action
 pr:
   babysit: true
   merge: false
