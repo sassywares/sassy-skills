@@ -92,6 +92,25 @@ There is exactly one legacy finding, the root `CONCEPTS.md`. The suite itself wr
 
 A root `STRATEGY.md` is not legacy: it is a convention the suite never wrote, so its location is a note and only its status is reported. One fact, one row — there is no general deprecation engine, and no other path in the schema has a previous home to migrate from.
 
+## What the dogfood reports finding means
+
+`dogfood.reports` is judged only when the key is explicit. In a `repo` topology
+that path must be gitignored once a run could write there — `enabled` is `true`,
+or the path already exists — because a run's logs and screenshots would
+otherwise be committed without anyone noticing. With dogfood off and no reports
+directory the check is silent: nothing can be written yet.
+
+An omitted key is **not** judged, even when dogfood is enabled or the
+`.sassywares/dogfood/reports` default already exists. The default still applies
+to a run and setup writes its ignore line on every `repo` run, but the check
+never assumes a key the user did not write; it must not invent drift for a path
+nobody configured. That is a known limitation, not a clean bill — a project that
+removes the line or skips setup is not flagged until it writes the key. A custom
+path is likewise the project's to ignore: setup's fixed `/dogfood/reports/` line
+covers only the default. The finding is drift, and its closing is the ignore
+line, never an edit by the check. Ownership and the two-line file are in
+[`dogfood.md`](dogfood.md).
+
 ## What the template action means
 
 A config can match the tree and still be behind the shipped template: a block, a key, a comment layer, or a commented example that a later version added is missing, so the next reader gets a thinner file than [`config.md`](config.md) documents. `--check` prints it as an action — `action: template — --sync --write would add worktrees, dogfood and refresh the comments (values the check accepts stay)` — and still exits `0`. It is never drift: every value the file declares is valid.

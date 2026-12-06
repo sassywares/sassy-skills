@@ -58,13 +58,27 @@ mkproject() { # <dir> <config-yaml>
   printf '%s\n' "$2" > "$p/.sassywares/config.yaml"
 }
 
-# The .gitignore a dogfood report write needs, then one sync with the flags the
-# case wants. Shared so an environment the check depends on is never spelled
-# twice and cannot drift between fixtures.
+# The two ignore lines setup is documented to write, in the suite-owned file.
+# The fixture writes them by hand: these cases prove --check's reading, never
+# that a setup run wrote the file.
+write_suite_ignore() { # <dir>
+  mkdir -p "$1/.sassywares"
+  printf '/session/\n/dogfood/reports/\n' > "$1/.sassywares/.gitignore"
+}
+
+# The ignore a dogfood report write needs, then one sync with the flags the case
+# wants. Shared so an environment the check depends on cannot drift between
+# fixtures.
 readify() { # <dir> [sync flags...]
   local p="$1"; shift
-  printf '.sassywares/dogfood/reports/\n' > "$p/.gitignore"
+  write_suite_ignore "$p"
   bash "$DETECT" --root "$p" --sync --write "$@" >/dev/null 2>&1
+}
+
+# A synced config with the reports key removed: the state that proves an
+# omitted key is not judged.
+drop_reports_key() { # <dir>
+  sed -i.bak '/^  reports: /d' "$1/.sassywares/config.yaml"
 }
 
 # A fixture whose config is already at the shipped template, with its routing
@@ -601,6 +615,82 @@ expect_contains "(v) the control reports the routing block as an action" \
 expect_line "(v) the control's verdict names the label" \
   "verdict: 1 action, not drift — config matches the tree: agents-md" "$out"
 
+# (w) An explicit reports key with dogfood off and no reports directory is
+# silent: nothing can be written yet, so there is nothing to ignore. This is
+# the behavior the earlier fix preserved, and it is why a fresh project does not
+# start with drift it cannot fix.
+CFG_REPORTS="$CFG_OK
+dogfood:
+  enabled: false
+  reports: .sassywares/dogfood/reports"
+W="$TMP/reports-explicit-off"; mkproject "$W" "$CFG_REPORTS"
+bash "$DETECT" --root "$W" --sync --write >/dev/null 2>&1
+out="$(bash "$DETECT" --root "$W" --check 2>&1)"; rc=$?
+expect_rc "(w) an explicit reports key with dogfood off and no directory exits 0" 0 "$rc"
+expect_not_contains "(w) no directory means no reports finding yet" \
+  "is not gitignored" "$out"
+
+# (x) The same explicit key with the directory already present is drift: a run
+# could write there now. The fixture writes the ignore file in the documented
+# setup shape; it does not prove setup wrote it. The correct line clears the
+# drift.
+mkdir -p "$W/.sassywares/dogfood/reports"
+out="$(bash "$DETECT" --root "$W" --check 2>&1)"; rc=$?
+expect_rc "(x) an existing reports directory makes the missing ignore drift" 1 "$rc"
+expect_contains "(x) the drift names the configured reports path" \
+  "drift: dogfood.reports '.sassywares/dogfood/reports' is not gitignored" "$out"
+write_suite_ignore "$W"
+out="$(bash "$DETECT" --root "$W" --check 2>&1)"; rc=$?
+expect_rc "(x) the ignore line clears the existing-directory drift" 0 "$rc"
+expect_not_contains "(x) the ignored path is no longer drift" \
+  "is not gitignored" "$out"
+expect_contains "(x) the ignored path is named as a note" \
+  "dogfood.reports is gitignored" "$out"
+
+# (y) Enabled dogfood is the other state where a run could write: the explicit
+# key owes the ignore line even before a report exists.
+CFG_REPORTS_ON="$CFG_OK
+dogfood:
+  enabled: true
+  reports: .sassywares/dogfood/reports"
+Y="$TMP/reports-explicit-on"; mkproject "$Y" "$CFG_REPORTS_ON"
+mkdir -p "$Y/docs"
+printf '# Dogfood — fixture\n\n## catalog — a search returns products\n\n1. **Do** `true`\n   **Expect** exit 0\n\n**Prove it:** step 1\n' > "$Y/docs/dogfood.md"
+bash "$DETECT" --root "$Y" --sync --write >/dev/null 2>&1
+out="$(bash "$DETECT" --root "$Y" --check 2>&1)"; rc=$?
+expect_rc "(y) enabled dogfood with an explicit key and no directory still fails" 1 "$rc"
+expect_contains "(y) enabled dogfood raises the configured reports drift" \
+  "drift: dogfood.reports '.sassywares/dogfood/reports' is not gitignored" "$out"
+write_suite_ignore "$Y"
+out="$(bash "$DETECT" --root "$Y" --check 2>&1)"; rc=$?
+expect_rc "(y) the ignore line clears enabled dogfood's reports drift" 0 "$rc"
+expect_not_contains "(y) enabled dogfood with the correct ignore is not drift" \
+  "is not gitignored" "$out"
+
+# (z) An omitted reports key stays unjudged even when dogfood is enabled and the
+# default directory already exists. This is the documented limitation, not a
+# claim that the default is safe: setup writes the default line, but --check
+# never assumes a key the user did not write.
+Z="$TMP/reports-key-omitted"
+CFG_DG_ON='git:
+  repo: origin
+  base_map:
+    "*": main
+commit:
+  branch: current
+dogfood:
+  enabled: true'
+mkproject "$Z" "$CFG_DG_ON"
+mkdir -p "$Z/docs" "$Z/.sassywares/dogfood/reports"
+printf '# Dogfood — fixture\n\n## catalog — a search returns products\n\n1. **Do** `true`\n   **Expect** exit 0\n\n**Prove it:** step 1\n' > "$Z/docs/dogfood.md"
+bash "$DETECT" --root "$Z" --sync --write >/dev/null 2>&1
+drop_reports_key "$Z"
+out="$(bash "$DETECT" --root "$Z" --check 2>&1)"; rc=$?
+expect_rc "(z) an omitted reports key remains nonblocking" 0 "$rc"
+expect_not_contains "(z) an omitted reports key raises no reports drift" \
+  "is not gitignored" "$out"
+expect_line "(z) the omitted-key fixture only reports unrelated template lag" \
+  "verdict: 1 action, not drift — config matches the tree: template" "$out"
 printf '\n'
 if (( fails )); then printf '%d failed\n' "$fails"; exit 1; fi
 printf 'all check-findings assertions passed\n'

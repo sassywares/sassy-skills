@@ -2,7 +2,7 @@
 type: feat
 status: active
 created: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-07
 qa: off
 ---
 
@@ -42,7 +42,7 @@ presented as nothing, without a single new block, gate, or write.
 ## Constraints
 
 - Severity only: `action:` changes what a check run *says*, never what it does. No new gate, no new write, no new prompt, and no new blocking of the close-out (D2).
-- Drift semantics are frozen: no existing `drift:` line changes class, and nothing new becomes drift. The sweep stops at D4, D8, D9, D11 and D13 — a further note is a separate change.
+- Drift semantics are frozen: no existing `drift:` line changes class, and nothing new becomes drift. The sweep stops at D4, D8, D9, D11 and D13 — a further note is a separate change. The one exception is R02, and it narrows rather than widens: the reports-ignore drift already existed for an explicit `dogfood.reports`, and it now fires only once a run could write there (`enabled: true` or that path exists). An omitted key is still not judged. No line changes class and no note becomes drift; same line, same class, same closing.
 - No `--fix`, no repair, and no migration: the suite still never moves a project-owned file (D8).
 - Risk: `check.accept` read as a blanket mute. Mitigated by the verdict line counting what is accepted, and by a label that no finding raises being an action itself.
 - Gate-free by request (R01): no phase carries a QA table. The gate is one real run on a cloned repo in P6, judged by the user.
@@ -173,3 +173,4 @@ Status values: `Pending` | `In progress` | `Blocked` | `Done`
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
 | R01 | 2026-12-06 | scope | P1–P5, P6 | Drop every QA table (`qa: off`) and judge the whole plan once, on a cloned repo, by the user | open |
+| R02 | 2026-12-07 | gap | P2, P4, P5, P6 | P6 found the reports ignore fired before a run could write; judge an explicit key only once `enabled` or its path exists, keep an omitted key unjudged, and reconcile the prose | open |

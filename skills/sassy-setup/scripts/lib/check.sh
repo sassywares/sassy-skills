@@ -849,6 +849,10 @@ mode_check() {
     # dogfood on, or a recipe already sitting at the default, to avoid noise.
     dg_recipe="$dg_recipe_default"
   fi
+  # Only an explicit key is judged here. An omitted key stays unjudged, as it
+  # always was: the default is not assumed, because setup may not have run and
+  # --check must not invent drift for a path nobody configured. The limitation
+  # is documented in references/dogfood.md.
   dg_reports="$(block_value dogfood reports || true)"
   dg_timeout="$(block_value dogfood timeout || true)"
   dg_keep_raw="$(block_value dogfood keep || true)"
@@ -1005,7 +1009,14 @@ mode_check() {
   # commits them, and nobody notices until the history is heavy. Probed with a
   # child path: `/reports/` names a directory, so git only matches it when the
   # probe goes through the directory — and the directory may not exist yet.
-  if [[ "$TOPOLOGY" == "repo" && -n "$dg_reports" ]]; then
+  # Only an explicit key is judged, and only once a run could actually write
+  # there: with dogfood off and no reports directory, setup has not been asked
+  # to scaffold one yet, so silence is right — turning dogfood on later raises
+  # the drift then, when a run could create reports. An omitted key stays
+  # silent even if `enabled` is true: that is a documented limitation, not a
+  # clean bill, and setup writes the default line on every repo run instead.
+  if [[ "$TOPOLOGY" == "repo" && -n "$dg_reports" ]] \
+     && { [[ "$dg_enabled" == "true" ]] || [[ -e "$ROOT/$dg_reports" ]]; }; then
     if git -C "$ROOT" check-ignore -q -- "$dg_reports/run.log" 2>/dev/null; then
       note "  dogfood.reports is gitignored"
     else

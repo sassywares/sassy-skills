@@ -134,7 +134,7 @@ dogfood:
 | `dogfood.enabled` | `false` | `true` lets a plan write automated QA rows. Absent means `false` — manual QA, today's behavior |
 | `dogfood.recipe` | `docs/dogfood.md` | A `repo` topology's one procedure, which `sassy-dogfood` executes — the project's own document, next to its plans and concepts. Its `Prove it:` step is the verdict. Point it at an existing runbook only if that runbook is already in this format. In a `workspace` it is drift: the map below replaces it |
 | `dogfood.recipes` | `{}` | `workspace` only: repo folder → that repo's procedure, `docs/dogfood/<repo>.md`, or `false` for a repo that is deliberately not dogfooded. Keyed by `repos:`, so a key naming no repo is drift; a repo left out is one note and exits 0 |
-| `dogfood.reports` | `.sassywares/dogfood/reports` | Where a run writes its summary, step logs, and artifacts. Must be gitignored |
+| `dogfood.reports` | `.sassywares/dogfood/reports` | Where a run writes its summary, step logs, and artifacts. `--check` judges an explicit key in a `repo` topology once `enabled` is `true` or that path exists; an omitted key is not judged, and a custom path needs its own ignore line |
 | `dogfood.timeout` | `900` | Wall-clock for one run. A timeout is a failure, never a hang |
 | `dogfood.keep` | `10` | How many run directories one repo keeps. An integer `>= 1`, counted in invocations, not sections. A legacy `<id>-<label>` directory counts as one run. The next completed green run prunes oldest-first; an over-quota set is a `--check` note, never drift |
 | `worktrees.enabled` | `false` | `true` lets a run *offer* its own checkout; it asks, or takes one on a `worktree:on` token, and works in this checkout on `worktree:off`. Needs `commit.branch: new` |
@@ -693,8 +693,13 @@ over-quota note are [`dogfood.md`](dogfood.md)'s *Reports* section.
   `.sassywares/dogfood/recipe.md` is drift while `enabled` is `true`, an action
   while it is `false`, and a note once a workspace's `recipes:` map is written. A `repo`
   topology gets the exact `git mv`; a `workspace` gets the per-repo split — see
-  [`dogfood.md`](dogfood.md) and [`workspace.md`](workspace.md). `reports` must
-  be gitignored in a `repo` topology, and the
+  [`dogfood.md`](dogfood.md) and [`workspace.md`](workspace.md). `reports`
+  defaults to `.sassywares/dogfood/reports` when the key is omitted, and an
+  explicit key must be gitignored in a `repo` topology once `enabled` is `true`
+  or that path exists; with dogfood off and no reports directory the check is
+  silent. An omitted key is never judged — a documented limitation, so the
+  check does not invent drift for a path nobody configured — and a custom path
+  is the project's to ignore, since setup writes only the default line. The
   recipe is structurally linted — a section without a `Prove it:` line, a step
   without an `Expect`, or a secret-shaped string is drift. See
   [`dogfood.md`](dogfood.md).

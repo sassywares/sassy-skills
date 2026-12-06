@@ -205,7 +205,7 @@ dogfood:                         # agent QA: a stored procedure that proves a ch
   # recipes:                     # workspace topology instead: one per repo, keyed by repos:
   #   fe: docs/dogfood/fe.md     # that repo's procedure at its required path
   #   api: false                 # deliberately not dogfooded; no key also skips it
-  reports: .sassywares/dogfood/reports       # run output; gitignored
+  reports: .sassywares/dogfood/reports       # run output; setup ignores the default
   timeout: 900                   # whole procedure, seconds
   keep: 10                       # run directories kept per bucket: reports/ in a repo,
                                  # reports/<repo>/ in a workspace; a green run prunes its own
@@ -326,6 +326,8 @@ docs/
         ├── <run-id>/            a repo: one directory per invocation
         └── <repo>/<run-id>/     a workspace: one per repo the invocation runs
 ```
+
+Setup adds that ignore file on every `repo` run, so turning dogfood on later does not begin with drift. `--check` requires an explicit reports line once dogfood is enabled or that path already exists; with dogfood off and no reports directory it is silent. An omitted `reports` key is not judged, even though the default still applies — a documented limitation, so the check never invents drift for a path nobody wrote. A custom reports path needs its own ignore line; setup writes only the default.
 
 `docs/dogfood.md` is the project's (in a workspace, one `docs/dogfood/<repo>.md` per repo), written by `sassy-dogfood mode:discover` from what actually worked, and reviewed like code: numbered steps you append to, each with a `Do` and an `Expect`, ending in a `Prove it:` step whose exit code is the verdict. It names no tool, so it outlives whichever browser driver or emulator your harness happens to have this quarter. An optional `**Capture:**` line names the surface a run should photograph — a page, screen, or output, never the tool; absent means capture when the harness can see the surface, and `none — <reason>` is the only refusal. A run captures one image per executed step into the gitignored reports directory and lists it in the summary's `Capture` column, on the happy path as well as a failure, and a capture never changes a verdict.
 
