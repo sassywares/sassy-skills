@@ -8,16 +8,16 @@ generated_by: sassy-setup@0.17.3
 
 Read the shared sections in `SKILL.md` first, including steps 7–9. This file is only what a check run does differently: it enters at step 7 and never runs steps 1–6.
 
-1. **Enter at step 7.** No detection, no questions, no config write: a folder that is already wired is verified, never rebuilt from detection. Run `scripts/detect.sh --root <path> --check` exactly as step 7 says, and report each finding under its own class: every `drift:` line verbatim, every `action:` line together with the fix it prints, and every note line as context — or the `verdict:` line when the run found no drift. Drift prints no verdict line.
+1. **Enter at step 7.** No detection, no questions, no config write: a folder that is already wired is verified, never rebuilt from detection. Run `scripts/detect.sh --root <path> --check` exactly as step 7 says. Its three classes are your own checklist, not the report's prose: the `drift:` lines are step 9's **Broken**, the `action:` lines its **Needs your call**, and the plain note lines its **Just so you know**. Keep the class vocabulary to yourself; the verdict line is never shown, and neither a class prefix nor a flag ever reaches the person.
 2. **Report the scope you found.** Check the skills and the agents exactly as step 5's **Installed** rules say, and report the scope each was found in or what is missing. **Check installs nothing** — a missing suite or roster is reported with the fix, and it does not block step 8.
 3. **Commit only dirty setup-owned files.** Step 8 applies only when something setup already owns is uncommitted — an edited config, a scaffold nobody committed, a pin that drifted — and only when step 7 has no drift. Nothing dirty, nothing to commit.
-4. **Report as step 9 says,** then name what closes each finding: the command an action printed, and for drift the entry to edit plus `mode:init`.
+4. **Report as step 9 says,** then offer what closes each finding: for drift, the config entry to edit and a fresh setup run; for an action, the setup change that would close it. The check itself writes nothing, ever — when the person accepts an offer, open a setup run that shows exactly that one change, writes only it, and reports it. Never hand them a flag or a script path to type.
 
 A check run never edits the config, never installs a skill or an agent, never rewrites the tree, and never scaffolds a recipe. A check that "just fixes it while it is there" has become an unapproved `init`.
 
 | Rule | Requirement |
 |------|-------------|
-| Check reports, init repairs | Nothing is corrected in place, approved or not, and every finding names its own fix. A `drift:` line's fix is `mode:init`. An `action:` line carries the exact closing: `--sync --write` for template lag and a missing or stale routing block, the printed move plus both config lines for a legacy glossary, the move plus one config line for a legacy dogfood recipe in a `repo` (a `workspace` gets the split with no command), `sassy-strategy` for a `draft` or status-less strategy, and the entry to add, remove, or execute for a dead hook, an untracked `skills-lock.json`, or a declared worktree script that is gone. |
+| Check reports, init repairs | Nothing is corrected in place, approved or not, and every finding has its own closing. A `drift:` line's closing is a fresh setup run. An `action:` line carries the exact change the check prints: the template merge for template lag and a missing or stale routing block, the printed move plus both config lines for a legacy glossary, the move plus one config line for a legacy dogfood recipe in a `repo` (a `workspace` gets the split with no command), `sassy-strategy` for a `draft` or status-less strategy, and the entry to add, remove, or execute for a dead hook, an untracked `skills-lock.json`, or a declared worktree script that is gone. |
 | The three classes are the script's, never the report's | `drift:` is the only blocking class. `action:` is a finding one command closes and a wired project is expected to satisfy. A note is the project's own choice or a hint with no command. Report each finding under the class it was printed with; never promote a note or demote an action. |
 | Actions never block | An `action:` line never changes the exit status: the run exits `0`, and a release, a close-out, and a consumer sync proceed. `drift:` exits `1`; a broken install exits `2`. A caller that wants "fail when actions pile up" greps the verdict line. |
 | The strategy's presence is a note, its status is an action | A file at `artifacts.strategy` whose frontmatter `status` is `draft` or absent is an action with `sassy-strategy` as its closing. No file at all is a note: nothing has been started, so nothing has failed. A `STRATEGY.md` at the root that is not the configured path is a location note — the suite never calls a deliberate placement wrong. |
@@ -35,6 +35,25 @@ Each finding is one line, and the indented lines under an action are its two clo
 ```
 
 `drift:` is frozen: no action was ever drift, and no note became drift. A node checker that reports a finding without a label still gets an action — named `node` — so a printed action and the verdict that counts it always agree.
+
+## The report a person reads
+
+The check's own output is for the run, not for the person: its class prefixes and its verdict line are the agent's checklist and are never shown. Step 9 turns each finding into a sentence about their project, in this order:
+
+| Heading | What belongs under it |
+|---|---|
+| **Broken** | Every drift. What is wrong in their files or configuration, where, and what fixing it changes. One bullet each, ending in an offer to fix it. |
+| **Needs your call** | Every action. What the project could do next, in their words, with an offer that closes it: the move or edit, the interview that finishes the strategy, the routing block their `AGENTS.md` is missing or has fallen behind, the template the config is behind, the dogfood recipe still at its old path. |
+| **Just so you know** | Every note, plus every accepted entry. Their own choices and harmless context — a scope a skill was found in, agent QA off, a missing folder they do not read. One short line each, with no offer and no suggestion attached. An accepted label is the one finding that belongs here: it is decided already, so it is named as accepted, not as a fix. |
+
+Two hard rules, for every run:
+
+- **Never file a finding under a heading that says nothing needs doing.** An action under *Just so you know* is the flattening this report exists to prevent; a note under *Broken* is the same lie in reverse. The one exception is an accepted label: it is decided, not outstanding, so *Just so you know* is exactly where it belongs.
+- **Never re-rank the class the check assigned.** The report chooses their words, never a different class. If a finding reads like drift, it is drift; if it has a fix to offer, it is an action; if it is their own choice, it is a note.
+
+**The offer convention.** A finding is a sentence about their project followed by an offer — "your glossary is still at `CONCEPTS.md`, the old path — want me to move it?" The agent offers, the user says yes, and then — because a check run never writes — the agent opens a setup run that shows exactly that one change, writes only it, and reports the outcome. It never hands the person a flag to type or a script path to run. The only commands written out are a harness's own reload step (`/reload` in pi) and a public command the user may choose themselves (`npx skills add … -g`).
+
+**Reconciliation.** The report's last sentence says in plain words what was found and what was left alone. It reconciles against the findings and the accepted entries, never against notes: notes are not counted by the verdict line at all, so a clean run that printed them does not mean nothing was found. Where there is a verdict line, the count and names must match it exactly — a mismatch means the report is wrong, not the check — and the line itself is never shown. A drift run prints no verdict line, so its **Broken** bullets reconcile against the `drift:` lines the run did print.
 
 ## The verdict line
 
@@ -79,7 +98,7 @@ A config can match the tree and still be behind the shipped template: a block, a
 
 The fix is `bash scripts/detect.sh --root <path> --sync --write`, which merges the template onto the file; a project that declined the block takes the same merge with `--no-agents` (config only, `AGENTS.md` untouched), and `--agents` syncs only the block. It keeps the line of every leaf the check accepts — value and same-line trailing comment, byte for byte — so a project's `"*": main  # confirmed: …` stays exactly as written, and takes every block, key, comment, and example the file lacks from the proposal. A malformed value is not accepted, so it is replaced, the same judgement the check makes. Without `--write` it is a dry run that prints the merged file and writes nothing; a second run reports `already current` and touches nothing.
 
-Report the action and the command; run the sync only when the user asks, the same as every other repair.
+Report the action and the offer in plain words — "your config is behind the shipped template — want me to bring it up to date?" — and a check run never runs the sync itself. When the person says yes, a setup run shows the merge and writes that one change, then reports it.
 
 ## What the strategy finding means
 
@@ -101,8 +120,8 @@ Check reads presence, and the frontmatter `status` when the file exists; it neve
 - **A legacy key** — `up:`, `down:`, or `hooks.worktree` — a `drift:` line that
   names the key, says the lifecycle moved into the project's create/remove
   scripts, and gives the exact edit (delete the `up:`/`down:` line, or the
-  `worktree:` block under `hooks`). The fix is `mode:init` and only when the user
-  asks for it; a check never deletes the key itself.
+  `worktree:` block under `hooks`). Closing it is a fresh setup run, and only when
+  the user asks for it; a check never deletes the key itself.
 
 A scaffold header's `version=` is provenance, not a pin, so an old scaffold
 version is never drift — [`scaffold-header.md`](scaffold-header.md).
