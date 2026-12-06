@@ -2,7 +2,7 @@
 
 The second close-out step. This repo is the suite's source of truth, so its own
 `.sassywares/config.yaml` must show every block, comment, and example the suite
-documents. The step runs `detect.sh --check` and, on a `template:` note only,
+documents. The step runs `detect.sh --check` and, on the `template` action only,
 merges the template and commits just that.
 
 ## Hard rules
@@ -14,10 +14,11 @@ merges the template and commits just that.
 - **`drift:` is never merged over.** A `drift:` line is a key or value the check
   cannot accept — the project's decision, or a schema the suite changed. Report
   it verbatim and stop. `--sync --write` must not run over it, with or without a
-  template note in the same output.
+  `template` action in the same output.
 - **`--no-agents` is load-bearing.** This repo's `AGENTS.md` deliberately
-  carries no routing block, so its `agents-md:` note is expected; an unscoped
-  sync would append one.
+  carries no routing block, so its `agents-md` label is accepted in
+  `check.accept` and named as accepted in the verdict; an unscoped sync would
+  append a block.
 - **Commit only what the sync changed.** `git commit -- <paths>`, never
   `git add -A`. Anything else dirty is reported and left alone.
 - **Never force.** A non-fast-forward push is a stop-and-report.
@@ -28,9 +29,9 @@ From the base checkout the close-out resolved:
 
 ```bash
 bash skills/sassy-setup/scripts/detect.sh --root . --check
-# only with no drift: line, and only on a template: note:
+# only with no drift: line, and only on a template: action:
 bash skills/sassy-setup/scripts/detect.sh --root . --sync --write --no-agents
-bash skills/sassy-setup/scripts/detect.sh --root . --check      # the note must be gone
+bash skills/sassy-setup/scripts/detect.sh --root . --check      # the action must be gone
 git commit -m 'chore: sync config template' -- <the paths the sync changed>
 git push origin <base>
 ```
@@ -44,7 +45,7 @@ so a config-only commit bumps nothing. If the diff touched anything outside
 | How it stops | What to do |
 |---|---|
 | `drift:` lines | relay them verbatim; that is the whole report. Real drift is not this step's to fix |
-| the `template:` note survived the merge | report both check outputs and stop without committing |
+| the `template` action survived the merge | report both check outputs and stop without committing |
 | the merge introduced a `drift:` line | report both outputs; a suite schema change is the cause, not the project |
 | unexpected changes in the base checkout | report the paths, commit or stash nothing, stop |
 | a rejected push | report verbatim; never force |

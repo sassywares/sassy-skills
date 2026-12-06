@@ -8,59 +8,128 @@ generated_by: sassy-setup@0.17.3
 
 Read the shared sections in `SKILL.md` first, including steps 7–9. This file is only what a check run does differently: it enters at step 7 and never runs steps 1–6.
 
-1. **Enter at step 7.** No detection, no questions, no config write: a folder that is already wired is verified, never rebuilt from detection. Run `scripts/detect.sh --root <path> --check` exactly as step 7 says, and report every `drift:` line verbatim, or that the config matches the tree — plus any `template:` note, which is not drift (see below), any `agents-md:` note about a missing or stale routing block (step 7 owns the outcomes), and the strategy's presence note (see below).
+1. **Enter at step 7.** No detection, no questions, no config write: a folder that is already wired is verified, never rebuilt from detection. Run `scripts/detect.sh --root <path> --check` exactly as step 7 says. Its three classes are your own checklist, not the report's prose: the `drift:` lines are step 9's **Broken**, the `action:` lines its **Needs your call**, and the plain note lines its **Just so you know**. Keep the class vocabulary to yourself; the verdict line is never shown, and neither a class prefix nor a flag ever reaches the person.
 2. **Report the scope you found.** Check the skills and the agents exactly as step 5's **Installed** rules say, and report the scope each was found in or what is missing. **Check installs nothing** — a missing suite or roster is reported with the fix, and it does not block step 8.
-3. **Commit only dirty setup-owned files.** Step 8 applies only when something setup already owns is uncommitted — an edited config, a scaffold nobody committed, a pin that drifted — and only when step 7 is clean. Nothing dirty, nothing to commit.
-4. **Report as step 9 says,** then name what closes each finding: the drift line, the missing scope, and the mode that fixes it.
+3. **Commit only dirty setup-owned files.** Step 8 applies only when something setup already owns is uncommitted — an edited config, a scaffold nobody committed, a pin that drifted — and only when step 7 has no drift. Nothing dirty, nothing to commit.
+4. **Report as step 9 says,** then offer what closes each finding: for drift, the config entry to edit and a fresh setup run; for an action, the setup change that would close it. The check itself writes nothing, ever — when the person accepts an offer, open a setup run that shows exactly that one change, writes only it, and reports it. Never hand them a flag or a script path to type.
 
 A check run never edits the config, never installs a skill or an agent, never rewrites the tree, and never scaffolds a recipe. A check that "just fixes it while it is there" has become an unapproved `init`.
 
 | Rule | Requirement |
 |------|-------------|
-| Check reports, init repairs | Every finding is reported with `mode:init` as its fix, except the template note, whose fix is the explicit `--sync --write` merge. Nothing is corrected in place, approved or not. |
-| The strategy is a note, never drift | Presence, and the frontmatter `status` when the file exists: absent, or present and `draft`, is reported with `sassy-strategy` named as the fix and changes neither the verdict nor the exit code. A project that has not written a strategy has not failed a check. |
+| Check reports, init repairs | Nothing is corrected in place, approved or not, and every finding has its own closing. A `drift:` line's closing is a fresh setup run. An `action:` line carries the exact change the check prints: the template merge for template lag and a missing or stale routing block, the printed move plus both config lines for a legacy glossary, the move plus one config line for a legacy dogfood recipe in a `repo` (a `workspace` gets the split with no command), `sassy-strategy` for a `draft` or status-less strategy, and the entry to add, remove, or execute for a dead hook, an untracked `skills-lock.json`, or a declared worktree script that is gone. |
+| The three classes are the script's, never the report's | `drift:` is the only blocking class. `action:` is a finding one command closes and a wired project is expected to satisfy. A note is the project's own choice or a hint with no command. Report each finding under the class it was printed with; never promote a note or demote an action. |
+| Actions never block | An `action:` line never changes the exit status: the run exits `0`, and a release, a close-out, and a consumer sync proceed. `drift:` exits `1`; a broken install exits `2`. A caller that wants "fail when actions pile up" greps the verdict line. |
+| The strategy's presence is a note, its status is an action | A file at `artifacts.strategy` whose frontmatter `status` is `draft` or absent is an action with `sassy-strategy` as its closing. No file at all is a note: nothing has been started, so nothing has failed. A `STRATEGY.md` at the root that is not the configured path is a location note — the suite never calls a deliberate placement wrong. |
 | No detection | A check compares the file to the tree; it never re-derives the config from the tree and calls the difference drift. |
 
-## What the template note means
+## The three classes
 
-A config can match the tree and still be behind the shipped template: a block, a
-key, a comment layer, or a commented example that a later version added is
-missing, so the next reader gets a thinner file than [`config.md`](config.md)
-documents. `--check` prints it as a note — `template: --sync --write would add
-worktrees, dogfood and refresh the comments (values the check accepts stay)` —
-and still exits 0. It is never drift: every value the file declares is valid.
+Each finding is one line, and the indented lines under an action are its two closings. `drift:` and `action:` carry a class prefix; a note is a plain indented line with no prefix, because there is no command to attach:
 
-The fix is `bash scripts/detect.sh --root <path> --sync --write`, which merges
-the template onto the file; a project that declined the block takes the same
-merge with `--no-agents` (config only, `AGENTS.md` untouched), and `--agents`
-syncs only the block. It keeps the line of every leaf the check accepts —
-value and same-line trailing comment, byte for byte — so a project's
-`"*": main  # confirmed: …` stays exactly as written, and takes every block,
-key, comment, and example the file lacks from the proposal. A malformed value is
-not accepted, so it is replaced, the same judgement the check makes. Without
-`--write` it is a dry run that prints the merged file and writes nothing; a
-second run reports `already current` and touches nothing.
+```text
+  drift: <what breaks a rule, and the entry to edit>          exit 1, blocks step 8
+  action: <label> — <what to do>                              exit 0, never blocks
+    accept: add '<label>' to check.accept in .sassywares/config.yaml
+  <plain indented context line>                               note, exit 0
+```
 
-Report the note and the command; run the sync only when the user asks, the same
-as every other repair.
+`drift:` is frozen: no action was ever drift, and no note became drift. A node checker that reports a finding without a label still gets an action — named `node` — so a printed action and the verdict that counts it always agree.
 
-## What the strategy note means
+## The report a person reads
 
-Check reads presence, and the frontmatter `status` when the file exists; it
-never reads the content for a verdict and never edits it. `active` reports the
-path and nothing else, `draft` is unsettled and `absent` unwritten with
-`sassy-strategy` named for both: the outcomes and their "never drift, never
-non-zero" weight are the hard-rules row's, the rules are [`anchors.md`](anchors.md),
-and the report line is step 9's.
+The check's own output is for the run, not for the person: its class prefixes and its verdict line are the agent's checklist and are never shown. Step 9 turns each finding into a sentence about their project, in this order:
+
+| Heading | What belongs under it |
+|---|---|
+| **Broken** | Every drift. What is wrong in their files or configuration, where, and what fixing it changes. One bullet each, ending in an offer to fix it. |
+| **Needs your call** | Every action. What the project could do next, in their words, with an offer that closes it: the move or edit, the interview that finishes the strategy, the routing block their `AGENTS.md` is missing or has fallen behind, the template the config is behind, the dogfood recipe still at its old path. |
+| **Just so you know** | Every note, plus every accepted entry. Their own choices and harmless context — a scope a skill was found in, agent QA off, a missing folder they do not read. One short line each, with no offer and no suggestion attached. An accepted label is the one finding that belongs here: it is decided already, so it is named as accepted, not as a fix. |
+
+Two hard rules, for every run:
+
+- **Never file a finding under a heading that says nothing needs doing.** An action under *Just so you know* is the flattening this report exists to prevent; a note under *Broken* is the same lie in reverse. The one exception is an accepted label: it is decided, not outstanding, so *Just so you know* is exactly where it belongs.
+- **Never re-rank the class the check assigned.** The report chooses their words, never a different class. If a finding reads like drift, it is drift; if it has a fix to offer, it is an action; if it is their own choice, it is a note.
+
+**The offer convention.** A finding is a sentence about their project followed by an offer — "your glossary is still at `CONCEPTS.md`, the old path — want me to move it?" The agent offers, the user says yes, and then — because a check run never writes — the agent opens a setup run that shows exactly that one change, writes only it, and reports the outcome. It never hands the person a flag to type or a script path to run. The only commands written out are a harness's own reload step (`/reload` in pi) and a public command the user may choose themselves (`npx skills add … -g`).
+
+**Reconciliation.** The report's last sentence says in plain words what was found and what was left alone. It reconciles against the findings and the accepted entries, never against notes: notes are not counted by the verdict line at all, so a clean run that printed them does not mean nothing was found. Where there is a verdict line, the count and names must match it exactly — a mismatch means the report is wrong, not the check — and the line itself is never shown. A drift run prints no verdict line, so its **Broken** bullets reconcile against the `drift:` lines the run did print.
+
+## The verdict line
+
+Every run with no drift ends on exactly one `verdict:` line, and it is the last line. It names the class first, so a caller can prefix-match it, and every action by label:
+
+```text
+verdict: clean — config matches the tree
+verdict: clean — config matches the tree, 1 accepted: agents-md
+verdict: 2 actions, not drift — config matches the tree: template, strategy
+verdict: 1 action, not drift — config matches the tree: hooks — 1 accepted: agents-md
+```
+
+The count is emitted actions, not distinct labels: one label raised twice is two actions. The accepted clause trails the label list after an em dash when there are actions, and follows the clean phrase directly when there are none. A run with drift prints no verdict line at all.
+
+## `check.accept` — a declined finding
+
+`check.accept` is an inline list of labels in `.sassywares/config.yaml`:
+
+```yaml
+check:
+  accept: [agents-md]
+```
+
+The eight labels the check's own findings raise are `template`, `agents-md`, `concepts path`, `strategy`, `lock`, `hooks`, `worktree-script`, and `dogfood.recipe path`. Two more can appear in the output without being members of that set: a finding from a node checker with no label is reported as `node` (an empty label matches nothing, so it can never be accepted), and a stale `check.accept` entry is reported as an action labelled with that entry. `strategy path` is in none of these, deliberately: a strategy's location is a note, so accepting it could only ever be a stale accept.
+
+An accepted label is not printed as a finding and is not counted as an action; the run records that the accept was used and names it as *accepted* in the verdict line. Two hard rules:
+
+- **It can never silence a `drift:` line.** Accept covers actions only; drift still prints, still exits `1`, and still blocks.
+- **A label no finding raised is itself an action.** The check judges `check.accept` after every finding has had its chance, so a stale entry cannot lie about the tree: it is reported with the label named and exit `0`, and the fix is to clear the finding and drop the label, or remove the label.
+
+The list survives `--sync --write` byte for byte, like every other value the check accepts. An invalid value — a block list, or anything that is not an inline list — is drift, reported with the shape to write.
+
+## The one legacy row
+
+There is exactly one legacy finding, the root `CONCEPTS.md`. The suite itself wrote the glossary there and abandoned the path when it moved the default under `docs/`, so a file at the old path is a row the suite is responsible for. Its action carries the topology-aware move (`git mv` when the file is tracked in a repo, `mv` when the root is not a repo) **and** both config lines — `artifacts.concepts: docs/concepts.md` and the matching `knowledge.read` entry — because moving the glossary alone leaves `knowledge.read` pointing at a file that no longer exists. If `docs/concepts.md` already exists the action says so and asks for a hand merge; the suite never overwrites a project's file.
+
+A root `STRATEGY.md` is not legacy: it is a convention the suite never wrote, so its location is a note and only its status is reported. One fact, one row — there is no general deprecation engine, and no other path in the schema has a previous home to migrate from.
+
+## What the dogfood reports finding means
+
+`dogfood.reports` is judged only when the key is explicit. In a `repo` topology
+that path must be gitignored once a run could write there — `enabled` is `true`,
+or the path already exists — because a run's logs and screenshots would
+otherwise be committed without anyone noticing. With dogfood off and no reports
+directory the check is silent: nothing can be written yet.
+
+An omitted key is **not** judged, even when dogfood is enabled or the
+`.sassywares/dogfood/reports` default already exists. The default still applies
+to a run and setup writes its ignore line on every `repo` run, but the check
+never assumes a key the user did not write; it must not invent drift for a path
+nobody configured. That is a known limitation, not a clean bill — a project that
+removes the line or skips setup is not flagged until it writes the key. A custom
+path is likewise the project's to ignore: setup's fixed `/dogfood/reports/` line
+covers only the default. The finding is drift, and its closing is the ignore
+line, never an edit by the check. Ownership and the two-line file are in
+[`dogfood.md`](dogfood.md).
+
+## What the template action means
+
+A config can match the tree and still be behind the shipped template: a block, a key, a comment layer, or a commented example that a later version added is missing, so the next reader gets a thinner file than [`config.md`](config.md) documents. `--check` prints it as an action — `action: template — --sync --write would add worktrees, dogfood and refresh the comments (values the check accepts stay)` — and still exits `0`. It is never drift: every value the file declares is valid.
+
+The fix is `bash scripts/detect.sh --root <path> --sync --write`, which merges the template onto the file; a project that declined the block takes the same merge with `--no-agents` (config only, `AGENTS.md` untouched), and `--agents` syncs only the block. It keeps the line of every leaf the check accepts — value and same-line trailing comment, byte for byte — so a project's `"*": main  # confirmed: …` stays exactly as written, and takes every block, key, comment, and example the file lacks from the proposal. A malformed value is not accepted, so it is replaced, the same judgement the check makes. Without `--write` it is a dry run that prints the merged file and writes nothing; a second run reports `already current` and touches nothing.
+
+Report the action and the offer in plain words — "your config is behind the shipped template — want me to bring it up to date?" — and a check run never runs the sync itself. When the person says yes, a setup run shows the merge and writes that one change, then reports it.
+
+## What the strategy finding means
+
+Check reads presence, and the frontmatter `status` when the file exists; it never reads the content for a verdict and never edits it. `active` reports the path and nothing else. `draft`, or a file with no `status`, is an action with `sassy-strategy` as its closing. `absent` is the note the artifacts pass prints: nothing has been started, and an unwritten strategy breaks nothing. The rules are [`anchors.md`](anchors.md), and the report line is step 9's.
 
 ## What a worktree finding means
 
-`worktrees.create` and `worktrees.remove` are the project's own files, so a check
-never hashes them and never treats them as suite-owned. Five outcomes:
+`worktrees.create` and `worktrees.remove` are the project's own files, so a check never hashes them and never treats them as suite-owned. Five outcomes:
 
 - **Declared and executable** — a note naming the path. Nothing to do.
-- **Declared but missing or not executable** — a note, never drift:
-  `worktrees.create 'scripts/worktrees/create' is missing or not executable — the built-in .sassywares/worktree/create is used instead`. Report it so the user can restore the file or drop the key.
+- **Declared but missing or not executable** — an action, never drift:
+  `action: worktree-script — worktrees.create 'scripts/worktrees/create' is missing or not executable — the built-in .sassywares/worktree/create is used instead. Fix: recreate 'scripts/worktrees/create', or remove the 'worktrees.create' key`.
 - **A wrong shape** — whitespace, an absolute or `~/` path, `..`, a list, or a
   block — is drift: `--check` names the key and the value, and the fix is one
   relative path with no arguments.
@@ -70,8 +139,8 @@ never hashes them and never treats them as suite-owned. Five outcomes:
 - **A legacy key** — `up:`, `down:`, or `hooks.worktree` — a `drift:` line that
   names the key, says the lifecycle moved into the project's create/remove
   scripts, and gives the exact edit (delete the `up:`/`down:` line, or the
-  `worktree:` block under `hooks`). The fix is `mode:init` and only when the user
-  asks for it; a check never deletes the key itself.
+  `worktree:` block under `hooks`). Closing it is a fresh setup run, and only when
+  the user asks for it; a check never deletes the key itself.
 
 A scaffold header's `version=` is provenance, not a pin, so an old scaffold
 version is never drift — [`scaffold-header.md`](scaffold-header.md).

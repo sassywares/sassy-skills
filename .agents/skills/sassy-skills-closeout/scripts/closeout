@@ -206,13 +206,13 @@ if has_line "$CHECK_OUT" '  drift:'; then
   printf '%s\n' "$CHECK_OUT" | grep '^  drift:' >&2
   die "selfcheck: config drift — a template merge must not paper over it"
 fi
-if has_line "$CHECK_OUT" '  template:'; then
+if has_line "$CHECK_OUT" '  action: template —'; then
   ( cd "$FOUND" && bash skills/sassy-setup/scripts/detect.sh --root "$FOUND" --sync --write --no-agents ) >/dev/null 2>&1 \
     || die "selfcheck: the template merge failed"
   # --no-agents is load-bearing: this repo's AGENTS.md carries no routing block
   # on purpose, and an unscoped sync would append one.
   run_check "$FOUND"
-  has_line "$CHECK_OUT" '  template:' \
+  has_line "$CHECK_OUT" '  action: template —' \
     && die "selfcheck: the template note survived the merge"
   if has_line "$CHECK_OUT" '  drift:'; then
     printf '%s\n' "$CHECK_OUT" | grep '^  drift:' >&2

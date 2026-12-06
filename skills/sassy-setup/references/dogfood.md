@@ -45,7 +45,7 @@ dogfood:
 | `dogfood.enabled` | `false` | `true` lets `sassy-plan` write `Mode: Auto` QA rows. `false` forbids them. Absent means `false`: no block is today's behavior — manual QA |
 | `dogfood.recipe` | `docs/dogfood.md` | A `repo` topology's procedure. Relative to the config. Point it at an existing runbook only if that runbook is already in this format. In a workspace it is drift — `recipes:` replaces it |
 | `dogfood.recipes` | `{}` | `workspace` only: repo folder → that repo's procedure at `docs/dogfood/<repo>.md`, or `false` for a repo that is deliberately not dogfooded. Keyed by `repos:` |
-| `dogfood.reports` | `.sassywares/dogfood/reports` | Where a run writes its summary, step logs, and artifacts. Must be gitignored |
+| `dogfood.reports` | `.sassywares/dogfood/reports` | Where a run writes its summary, step logs, and artifacts. `--check` judges an explicit key in a `repo` topology once `enabled` is `true` or that path exists; an omitted key is not judged. A custom path needs its own ignore line — setup writes only the default's |
 | `dogfood.timeout` | `900` | Wall-clock for one whole run. A timeout is a failure, never a hang |
 | `dogfood.keep` | `10` | How many run directories one repo keeps — invocations, not sections. A legacy `<id>-<label>` directory counts as one run. The next completed green run prunes oldest-first; over quota is a `--check` note, never drift |
 
@@ -97,14 +97,33 @@ no longer has — and the old file stays until every section is distributed.
 With `dogfood.enabled: true` the old path is **drift** and `--check` fails: a run
 would keep appending to a file the rule no longer calls the recipe, and a planner
 would write Auto rows against it. Dogfooding is stopped until the recipe moves.
-With `dogfood.enabled: false` it is a **note** and the check still exits 0 —
-nothing reads the file, and refusing a project that never dogfoods would fail a
-close-out over a path that is inert there. In a `workspace` once the `recipes:`
-map is written, the leftover file is a **note** either way: the split is under
-way, so keep it until every section is distributed and delete it yourself.
+With `dogfood.enabled: false` it is an **action** and the check still exits 0 —
+nothing reads the file, so it cannot block a close-out. In a `repo` the action
+prints the move above, the `recipe:` config line, and its accept closing; in a
+`workspace` with no `recipes:` map written yet it is the same action carrying
+the per-repo split and **no command**, because the single-file move would
+restore one combined recipe. Once that map is written the leftover file is a
+**note** either way: the split is under way, so keep it until every section is
+distributed and delete it yourself.
 
-The two ignore lines are setup-owned. `--check` reports it missing as drift,
-because a project that "helpfully" removes it commits screenshots by accident.
+The two ignore lines are setup-owned, and setup adds both on every `repo`
+run so turning dogfood on later does not begin with drift. `--check` requires
+the reports line once a run could actually write there — an explicit
+`reports:` key with `enabled: true` or that directory already present — and
+reports it missing as drift, because a project that "helpfully" removes it
+commits screenshots by accident. With dogfood off and no reports directory the
+line is not yet required and the check is silent.
+
+**A limitation, stated plainly:** `--check` does not judge an omitted
+`reports:` key, even with `enabled: true` or the `.sassywares/dogfood/reports`
+default already on disk. The default still applies to a run, and setup writes
+the default's ignore line, but the check never assumes a key the user did not
+write — it must not invent drift for a path nobody configured. A project that
+removes the line or skips setup is therefore not flagged until it writes the
+key. A custom `reports:` path is the project's to ignore: setup's fixed
+`/dogfood/reports/` line does not cover it, and `--check` judges it only once
+the explicit key is paired with `enabled: true` or an existing directory. The
+session line is checked once `.sassywares/session` exists.
 
 ## Recipe format
 
@@ -427,7 +446,7 @@ lying switch.
 | `docs/dogfood.md` | `sassy-dogfood` (`mode:discover` authors and repairs it; a `mode:run` never edits it to pass) — scaffolded once by `sassy-setup`, then the project's |
 | `.sassywares/.gitignore` | `sassy-setup`; never removes a line |
 | `.sassywares/session/` contents | the project — obtained and written by its own step or hook, never by this skill |
-| `reports/` | `sassy-dogfood`, always gitignored, pruned to `dogfood.keep` by a completed green run |
+| `reports/` | `sassy-dogfood`; setup gitignores the default once a run can write there, pruned to `dogfood.keep` by a completed green run. A custom path is the project's to ignore |
 | `Mode: Auto` QA rows | `sassy-plan`, a section name per row |
 | Row results | `sassy-work`, from a passing report — never from an opinion |
 
@@ -442,10 +461,13 @@ Structural, never executed:
 - `recipe` is accepted wherever it points; the one path flagged is the legacy
   `.sassywares/dogfood/recipe.md`, named with the command that moves it in a
   `repo` topology, or with the per-repo split in a `workspace`.
-- `reports` is gitignored in a `repo` topology (`git check-ignore`), since a run
-  once committed would be drift nobody catches later. The same check covers
-  `.sassywares/session` whenever that directory exists — a committed session is a
-  credential leak, not a heavy history.
+- `reports` is judged only when the key is explicit: in a `repo` topology it
+  must be gitignored once `enabled` is `true` or that path exists
+  (`git check-ignore`), since a run once committed would be drift nobody
+  catches later. With dogfood off and no reports directory it is not yet
+  required, and an omitted key is never judged — the limitation above. The same
+  check covers `.sassywares/session` whenever that directory exists — a
+  committed session is a credential leak, not a heavy history.
 - A surface named under `**Out of scope:**` has no section; one under
   `**Uncovered:**` has a section ending `**Prove it:** none`.
 - The recipe has at least one `## ` section, every section has a `**Prove it:**`

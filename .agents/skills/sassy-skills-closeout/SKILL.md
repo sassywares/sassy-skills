@@ -58,7 +58,7 @@ there, and disposes a checkout it created.
 | The run stopped at | Load |
 |---|---|
 | `release` — a dirty tree, a diverged base, a version below the highest tag, a rejected push | `references/release.md` |
-| `selfcheck` — `drift:`, a template note that survived, a stray change, a rejected push | `references/selfcheck.md` |
+| `selfcheck` — `drift:`, a `template` action that survived, a stray change, a rejected push | `references/selfcheck.md` |
 | `sync` — a blocked consumer, a malformed registry, a kept checkout | `references/sync.md` |
 | Usage or a repo that is not wired (`exit 2`) | nothing to recover: fix the argument or run it in the repo root |
 

@@ -121,7 +121,7 @@ and only then does it start changing the questions a run asks.
 | `sassy-plan` | before the grill, and again at its non-goals sweep | a quoted conflict with the three outs; Boundaries pre-fills the non-goals row |
 | `sassy-goal` | `mode:write` at the start, and one question at `mode:close` ("did this change what the product is for?") | the revision offer for a yes — close's question is yes/no, not a conflict |
 | `sassy-docs mode:review` | whether the strategy is stale against the change | a report-only row, naming `sassy-strategy`: a `draft`, an `updated` far behind the work, or a Track with no commits behind it |
-| `sassy-setup mode:check` | presence, and the frontmatter `status` when the file exists | a note, never drift; a missing file is not a failure |
+| `sassy-setup mode:check` | presence, and the frontmatter `status` when the file exists | an action for `draft` or no `status`, a note for an absent file; never drift, never a failure |
 
 Every reader here is read-only toward the strategy. The document moves only when
 the user runs `sassy-strategy`, which is the one thing that keeps the anchor worth

@@ -106,7 +106,7 @@ dogfood:
   every section is distributed.
 - **A pre-P1 file gets the split too.** A workspace still holding
   `.sassywares/dogfood/recipe.md` with no `recipe:` key is stopped the same way —
-  drift while `enabled` is `true`, a note while it is `false` — naming that file,
+  drift while `enabled` is `true`, an action while it is `false` — naming that file,
   each repo's `docs/dogfood/<repo>.md`, and the `recipes:` map. The single-file
   move a repo topology is told is wrong here: it would restore one combined
   recipe. Once the `recipes:` map is written the leftover file is a **note, not a

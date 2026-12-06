@@ -166,7 +166,20 @@ A quoted strategy line the work would meet: a Boundary it resists, a Positioning
 
 ## Routing block
 
-The marker-delimited section of a project's `AGENTS.md` — `<!-- sassywares:skills v1 -->` and its close — that `sassy-setup` writes so the suite is visible to an agent nobody told to load a skill: what it is, where each anchor lives, and which gates a run keeps. It is shipped as one asset, `skills/sassy-setup/assets/agents-md.md`, used two ways — the whole file when the project has no `AGENTS.md`, the block alone when it does. Every path in it is rendered from the resolved `artifacts.*` values, and the strategy is named even when the file is absent, with `sassy-strategy` beside it. It is created or appended, never a rewrite: only the bytes between the markers change, and a differing block is a diff the user answers. The marker version is what lets the block move forward — `mode:check` reports a missing or stale block as a note, never drift, and `--sync --write` replaces it. In a `workspace` it goes at the root always and into a nested repo only where an `AGENTS.md` already exists.
+The marker-delimited section of a project's `AGENTS.md` — `<!-- sassywares:skills v1 -->` and its close — that `sassy-setup` writes so the suite is visible to an agent nobody told to load a skill: what it is, where each anchor lives, and which gates a run keeps. It is shipped as one asset, `skills/sassy-setup/assets/agents-md.md`, used two ways — the whole file when the project has no `AGENTS.md`, the block alone when it does. Every path in it is rendered from the resolved `artifacts.*` values, and the strategy is named even when the file is absent, with `sassy-strategy` beside it. It is created or appended, never a rewrite: only the bytes between the markers change, and a differing block is a diff the user answers. The marker version is what lets the block move forward — `mode:check` reports a missing or stale block as an exit-0 action, never drift, and `--sync --write` replaces it. In a `workspace` it goes at the root always and into a nested repo only where an `AGENTS.md` already exists.
+
+## Check finding
+
+What `sassy-setup mode:check` prints about an already-wired project, in one of three classes. The class is the agent's own checklist, never the report's words.
+
+- **Drift** — a key, value, or file the check cannot accept. It exits non-zero, and a setup run writes nothing until it is fixed.
+- **Action** — a legal config with work left: the template is behind, the routing block is missing or stale, the glossary still sits at an old path, the strategy is `draft` or has no `status`, a hook can never fire, a configured worktree script is gone, a lock is untracked, or the dogfood recipe sits at the old path with dogfood off (with dogfood on, that last one is drift, because a run would read the wrong file). It exits 0 and prints both closings: the fix, and the accept.
+- **Note** — the project's own choice or harmless context (agent QA off, the scope a skill was found in, a `STRATEGY.md` where the suite would not put one). No closing, no offer.
+
+The class is never re-ranked: a finding that reads like drift is drift, one with a fix to offer is an action, one that is the project's choice is a note. A person reads them under three plain headings — **Broken** (drift), **Needs your call** (action), **Just so you know** (note, and every accepted entry) — each naming their own file or key with an offer to close it, and ending on one sentence that reconciles the counts against the findings and the accepted entries only, since notes are not counted at all.
+
+- **Accept** — `check.accept`, the project's record of a finding it has decided not to act on, keyed by the finding's label: `template`, `agents-md`, `concepts path`, `strategy`, `lock`, `hooks`, `worktree-script`, `dogfood.recipe path`. An accepted finding is named as accepted rather than printed as an action. Two hard rules: an accept can never silence drift, and a label no finding raises is itself an action, so a stale accept cannot lie about the tree.
+- **Verdict line** — the single `verdict:` line ending every non-drift run, carrying the count and the name of each action plus any accepted clause. It is the agent's summary, never shown to the person, and it never counts notes.
 
 ## Plan
 

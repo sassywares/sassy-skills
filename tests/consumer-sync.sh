@@ -408,5 +408,26 @@ git -C "$C5" rev-parse --verify --quiet "refs/heads/skills-sync-$HEAD7-r2" >/dev
   && fail "the retried run deletes its retry scratch branch" || pass "the retried run deletes its retry scratch branch"
 expect "the retried run advanced last-synced-head" "$SRC_CUR" "$(tr -d '[:space:]' < "$MARKER")"
 
+# 9. A consumer whose config lags the template reports the action, not clean:
+# the setup column is the only place a second run says so, so a broken alert
+# here is a consumer's real drift going unread.
+C6="$TMP/consumer-six"
+consumer_skeleton "$C6" staging
+cp -R "$SRC/skills/sassy-setup/assets/worktree" "$C6/.sassywares/worktree"
+printf '.sassywares/dogfood/reports/\n' > "$C6/.gitignore"
+bash "$SRC/skills/sassy-setup/scripts/detect.sh" --root "$C6" --sync --write >/dev/null 2>&1
+sed -i.bak '/^check:/,$d' "$C6/.sassywares/config.yaml"
+git_q -C "$C6" add -A
+git_q -C "$C6" commit -qm "config lags the template"
+git_q -C "$C6" push -q origin HEAD
+set_registry "$C6 staging"
+rm -f "$MARKER"
+out="$(run_sync --write 2>&1)"; rc=$?
+expect_rc "a template-lagged consumer still syncs" 0 "$rc"
+C6_ROW="$(printf '%s\n' "$out" | grep '^| consumer-six |' || true)"
+expect_contains "a template-lagged consumer reports out of date" \
+  "out of date — action: template" "$C6_ROW"
+expect_not_contains "a template-lagged consumer never reads clean" "| clean |" "$C6_ROW"
+
 printf '\n%s\n' "fails: $fails"
 [ "$fails" -eq 0 ]

@@ -7,7 +7,7 @@ One file, two uses:
     replaces only the lines between the markers.
 The version lives in the markers, so a later shipped version can find and
 replace an older block. `detect.sh --check` reports a missing or stale block as
-a note (never drift); `detect.sh --sync --write` creates, appends, or replaces
+an exit-0 action (never drift); `detect.sh --sync --write` creates, appends, or replaces
 it and leaves every byte outside the markers alone.
 `{{artifacts.*}}` placeholders are rendered by detect.sh from the resolved
 config, so nothing in the block may hardcode a configured path.

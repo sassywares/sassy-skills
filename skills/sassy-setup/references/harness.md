@@ -25,7 +25,7 @@ A missing sibling means the suite is incomplete: stop and point at `sassy-setup`
 
 ## Commands the user types
 
-Skills tell the user what to run next. Write the command for the harness you are running in:
+A command the user chooses to run themselves — installing or updating the suite, reloading the harness — is written out in their harness's own words:
 
 | Harness | Invoke a skill | Pick up new or changed skills and agents |
 |---|---|---|
@@ -34,6 +34,8 @@ Skills tell the user what to run next. Write the command for the harness you are
 | Hermes Agent | `/sassy-plan <args>` | a new session for the `/` menu; a skill is read from disk on every load, so a changed file takes effect immediately |
 
 For any other harness, give the skill name and its arguments and let the user invoke it their way.
+
+Everything else is the agent's work. When a fix needs a command, offer it in plain words ("want me to move your glossary to `docs/concepts.md`?"), wait for the yes, say what you will change, run it yourself, and report the outcome. Never print a flag, an option, a mode, or one of this suite's script paths for the person to type — not even as a fix line. They answer in their own words; they never have to learn the suite's control surface.
 
 ## Temp files
 
