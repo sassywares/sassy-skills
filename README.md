@@ -213,7 +213,7 @@ check:                           # findings this project has declined to act on
   accept: []                     # e.g. [agents-md, concepts path]
 ```
 
-A label in `check.accept` is a `--check` finding this project has decided not to act on: it moves out of the report and into the check's verdict line as *accepted* — counted, never silent, and it never silences drift.
+A label in `check.accept` is a `--check` finding this project has decided not to act on: it moves out of the report and into the check's verdict line as *accepted* — counted, never silent, and it never silences drift. The labels are `template`, `agents-md`, `concepts path`, `strategy`, `lock`, `hooks`, `worktree-script`, and `dogfood.recipe path`; a label no finding raises is itself an action, so a stale entry cannot claim the tree is clean.
 
 A project is one topology or the other. A repo declares one `recipe:`; a workspace declares `recipes:` keyed by `repos:`, and the two forms never coexist — `--check` names whichever form the topology does not use.
 
