@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-dogfood@0.17.3
+generated_by: sassy-dogfood@0.17.4
 ---
 
 # Mode: discover — build or repair the recipe from what really worked

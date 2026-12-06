@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-setup@0.17.3
+generated_by: sassy-setup@0.17.4
 ---
 
 # Workspace install
