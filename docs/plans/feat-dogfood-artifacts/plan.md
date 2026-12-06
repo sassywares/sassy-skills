@@ -1,6 +1,6 @@
 ---
 type: feat
-status: active
+status: done
 created: 2026-12-05
 updated: 2026-12-05
 ---
@@ -174,12 +174,12 @@ being a sentence an executor skims and becomes a number the config holds and
 
 | Phase | Goal | Status |
 |-------|------|--------|
-| P1 | The recipe becomes `docs/dogfood.md`, scaffolded with the scaffold header, with the old path reported as a migration note | In progress |
-| P2 | Capture capability is discovered, recorded per surface in the recipe, and a run captures every step it can | In progress |
-| P3 | Retention is a config value enforced by the run and reported by `--check`, and one run produces one report directory | In progress |
-| P4 | In `workspace` topology each repo gets its own recipe at the root, keyed by `repos:` | In progress |
-| P5 | In `workspace` topology run output is grouped per repo, and a run targets one repo | In progress |
-| P6 | Docs, reference files, tests, and the knit migration path | In progress |
+| P1 | The recipe becomes `docs/dogfood.md`, scaffolded with the scaffold header, with the old path reported as a migration note | Done |
+| P2 | Capture capability is discovered, recorded per surface in the recipe, and a run captures every step it can | Done |
+| P3 | Retention is a config value enforced by the run and reported by `--check`, and one run produces one report directory | Done |
+| P4 | In `workspace` topology each repo gets its own recipe at the root, keyed by `repos:` | Done |
+| P5 | In `workspace` topology run output is grouped per repo, and a run targets one repo | Done |
+| P6 | Docs, reference files, tests, and the knit migration path | Done |
 
 ## Phases
 
@@ -212,8 +212,8 @@ refused with the exact command; no shipped text still points at the old default.
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P1-Q1 | In a throwaway repo holding `.sassywares/dogfood/recipe.md`, `detect.sh --check` fails, names the old path *and* `docs/dogfood.md`, and prints the `git mv` command | Manual | Pending | |
-| P1-Q2 | `mode:init` on a project with no recipe writes `docs/dogfood.md` with the `# sassywares:scaffold` header, and a second run leaves the edited file byte-identical | Manual | Pending | |
+| P1-Q1 | In a throwaway repo holding `.sassywares/dogfood/recipe.md`, `detect.sh --check` fails, names the old path *and* `docs/dogfood.md`, and prints the `git mv` command | Manual | Done | approved at the gate |
+| P1-Q2 | `mode:init` on a project with no recipe writes `docs/dogfood.md` with the `# sassywares:scaffold` header, and a second run leaves the edited file byte-identical | Manual | Done | approved at the gate |
 
 ### P2 — Capture is discovered, then used
 
@@ -244,9 +244,9 @@ verdicts.
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P2-Q1 | A recipe with no `**Capture:**` line, run against a project the harness can render, produces one image per passing step and lists them in the summary | Manual | Pending | |
-| P2-Q2 | A section marked `**Capture:** none` produces no image, records the reason, and its step still passes | Manual | Pending | |
-| P2-Q3 | An environment with no capture surface records `capture: unavailable — <reason>` and changes no verdict | Manual | Pending | |
+| P2-Q1 | A recipe with no `**Capture:**` line, run against a project the harness can render, produces one image per passing step and lists them in the summary | Manual | Done | approved at the gate |
+| P2-Q2 | A section marked `**Capture:** none` produces no image, records the reason, and its step still passes | Manual | Done | approved at the gate |
+| P2-Q3 | An environment with no capture surface records `capture: unavailable — <reason>` and changes no verdict | Manual | Done | approved at the gate |
 
 ### P3 — Retention, and one report per invocation
 
@@ -274,9 +274,9 @@ leaves its directory and prunes nothing; eleven runs leave ten.
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P3-Q1 | Three sections in one invocation produce one directory holding three step logs, three images, and a summary with three verdict rows | Manual | Pending | |
-| P3-Q2 | A run killed mid-section leaves its directory and prunes nothing; a completed run that exceeds `keep` removes exactly the oldest | Manual | Pending | |
-| P3-Q3 | `--check` on a reports directory holding more than `keep` prints the count and exits 0 | Manual | Pending |
+| P3-Q1 | Three sections in one invocation produce one directory holding three step logs, three images, and a summary with three verdict rows | Manual | Done | approved at the gate |
+| P3-Q2 | A run killed mid-section leaves its directory and prunes nothing; a completed run that exceeds `keep` removes exactly the oldest | Manual | Done | approved at the gate |
+| P3-Q3 | `--check` on a reports directory holding more than `keep` prints the count and exits 0 | Manual | Done | approved at the gate |
 
 ### P4 — A workspace declares one recipe per repo
 
@@ -303,8 +303,8 @@ mapped workspace checks clean.
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P4-Q1 | A workspace with one `dogfood.recipe` fails `--check` and refuses a run, both naming the split | Manual | Pending | |
-| P4-Q2 | A `dogfood.recipes` key that is not in `repos:` is an error; a repo left out of the map is named in a note and `--check` exits 0 | Manual | Pending | |
+| P4-Q1 | A workspace with one `dogfood.recipe` fails `--check` and refuses a run, both naming the split | Manual | Done | approved at the gate |
+| P4-Q2 | A `dogfood.recipes` key that is not in `repos:` is an error; a repo left out of the map is named in a note and `--check` exits 0 | Manual | Done | approved at the gate |
 
 ### P5 — A workspace run covers its repos
 
@@ -329,8 +329,8 @@ and a rollup line per repo, and `repo:` produces exactly one.
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P5-Q1 | From the workspace root and from inside a repo, the same command covers every mapped repo, filing each under `reports/<repo>/<run-id>/` | Manual | Pending | |
-| P5-Q2 | `repo:<name>` runs exactly that repo; the fan-out prints one rollup line per repo and writes no workspace-level file | Manual | Pending | |
+| P5-Q1 | From the workspace root and from inside a repo, the same command covers every mapped repo, filing each under `reports/<repo>/<run-id>/` | Manual | Done | approved at the gate |
+| P5-Q2 | `repo:<name>` runs exactly that repo; the fan-out prints one rollup line per repo and writes no workspace-level file | Manual | Done | approved at the gate |
 
 ### P6 — Docs, tests, and knit
 
@@ -358,8 +358,8 @@ run files per repo with screenshots.
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P6-Q1 | `bash tests/sassy-setup-roster.sh`, `tests/agents-md.sh`, and the new fixture test pass | Manual | Pending | |
-| P6-Q2 | knit's `detect.sh --check` is clean, `reports/fe/` and `reports/urs/` each hold ten or fewer, and one run per repo produces images | Manual | Pending | |
+| P6-Q1 | `bash tests/sassy-setup-roster.sh`, `tests/agents-md.sh`, and the new fixture test pass | Manual | Done | approved at the gate |
+| P6-Q2 | knit's `detect.sh --check` is clean, `reports/fe/` and `reports/urs/` each hold ten or fewer, and one run per repo produces images | Manual | Done | approved at the gate |
 
 ## Revisions
 

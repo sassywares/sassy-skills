@@ -31,7 +31,7 @@ sassy-skills/
 ├── .pi/
 │   └── settings.json          # dev only: loads ./skills while working here
 ├── .sassywares/
-│   ├── config.yaml            # sassy-setup config (commit.branch: current, hooks.push)
+│   ├── config.yaml            # sassy-setup config (commit.branch: new, hooks.pr after_merge)
 │   ├── consumers              # projects that vendor the suite: <path> <branch>
 │   ├── last-synced-head       # gitignored: the commit the last consumer sync covered
 │   └── README.md              # what the folder is
