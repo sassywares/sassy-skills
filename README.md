@@ -201,10 +201,17 @@ worktrees:                       # parallel checkouts of this repo
   remove: scripts/worktrees/remove  # this project's teardown; absent = built-in
 dogfood:                         # agent QA: a stored procedure that proves a change runs
   enabled: false                 # true lets a plan write Mode: Auto QA rows
-  recipe: .sassywares/dogfood/recipe.md      # the procedure; never commands here
+  recipe: docs/dogfood.md        # repo topology: the one procedure; never commands here
+  # recipes:                     # workspace topology instead: one per repo, keyed by repos:
+  #   fe: docs/dogfood/fe.md     # that repo's procedure at its required path
+  #   api: false                 # deliberately not dogfooded; no key also skips it
   reports: .sassywares/dogfood/reports       # run output; gitignored
   timeout: 900                   # whole procedure, seconds
+  keep: 10                       # run directories kept per bucket: reports/ in a repo,
+                                 # reports/<repo>/ in a workspace; a green run prunes its own
 ```
+
+A project is one topology or the other. A repo declares one `recipe:`; a workspace declares `recipes:` keyed by `repos:`, and the two forms never coexist — `--check` names whichever form the topology does not use.
 
 ### Working in parallel
 
@@ -301,18 +308,33 @@ This is deliberately not a fork mechanism. A project skill that *adds* a step is
 
 ### Dogfooding a project
 
-Agent QA is opt-in and stores a **procedure**, not a command. One command can never say "seed first, boot the simulator, wait for the health endpoint, then re-auth if the token is stale" — and that ordering is the only genuinely project-specific part. So the config holds four keys and the work lives in a file:
+Agent QA is opt-in and stores a **procedure**, not a command. One command can never say "seed first, boot the simulator, wait for the health endpoint, then re-auth if the token is stale" — and that ordering is the only genuinely project-specific part. So the config holds six keys and the work lives in a file:
 
 ```text
+docs/
+└── dogfood.md         committed — ordered steps, one `Prove it:` step per section
+                       a workspace keeps one docs/dogfood/<repo>.md per repo instead
 .sassywares/
 ├── config.yaml
+├── .gitignore         /session/ and /dogfood/reports/ — setup-owned (a repo; a workspace root commits nothing)
 └── dogfood/
-    ├── recipe.md      committed — ordered steps, one `Prove it:` step per section
-    ├── .gitignore     one line: /reports/
     └── reports/       run logs and artifacts — never committed
+        ├── <run-id>/            a repo: one directory per invocation
+        └── <repo>/<run-id>/     a workspace: one per repo the invocation runs
 ```
 
-`recipe.md` is the project's, written by `sassy-dogfood mode:discover` from what actually worked, and reviewed like code: numbered steps you append to, each with a `Do` and an `Expect`, ending in a `Prove it:` step whose exit code is the verdict. It names no tool, so it outlives whichever browser driver or emulator your harness happens to have this quarter.
+`docs/dogfood.md` is the project's (in a workspace, one `docs/dogfood/<repo>.md` per repo), written by `sassy-dogfood mode:discover` from what actually worked, and reviewed like code: numbered steps you append to, each with a `Do` and an `Expect`, ending in a `Prove it:` step whose exit code is the verdict. It names no tool, so it outlives whichever browser driver or emulator your harness happens to have this quarter. An optional `**Capture:**` line names the surface a run should photograph — a page, screen, or output, never the tool; absent means capture when the harness can see the surface, and `none — <reason>` is the only refusal. A run captures one image per executed step into the gitignored reports directory and lists it in the summary's `Capture` column, on the happy path as well as a failure, and a capture never changes a verdict.
+
+A run writes one directory per invocation — `reports/<run-id>/` in a repo, `reports/<repo>/<run-id>/` in a workspace, where the id is `YYYYMMDD-HHMMSS` and the path is the run's identity — holding `summary.md` (status, class, one row per section, and the capture index), one log per executed step, and the captures. An older release may have written a legacy `-<label>` suffix (`20261204-215042-messages`); its first 15 characters still order it and it counts as one run, and a new run never writes a label. `dogfood.keep` caps those run directories per bucket, default `10`: a completed green run prunes its own bucket oldest-first, a failed or killed run prunes nothing, and `--check` reports an over-quota bucket as a note, never drift and never a deletion — except a bucket under a repo that is not dogfooded (`false`, or absent from the map), which no run will ever prune and so is not counted.
+
+In a `workspace`, the default invocation covers every repo whose `dogfood.recipes` entry is a path, files each under its own bucket, and prints one rollup line per repo it ran; a repo declared `false`, or absent from the map, is skipped and is never a rollup line. `repo:<name>` narrows the invocation to exactly that repo and is accepted from the workspace root or inside any repo that still resolves the root's config; an unknown name, a `false` name, or a workspace with nothing mapped stops before any run starts with one of three fixed refusals, and a default invocation with nothing to run is a stop too: its rollup names every repo skipped and it exits non-zero. A repo topology accepts `repo:<name>` only for its own folder name. A workspace whose flat `reports/<run-id>/` bucket is left over from the old layout is still counted and named by `--check` once it is over `keep`, because no run maintains that bucket any more; move it under `reports/<repo>/`.
+
+**Upgrading a project that stored the recipe under `.sassywares/`.** The recipe is a project document at `docs/dogfood.md` now; `.sassywares/` holds only run state. The move depends on topology, and the two are never interchangeable.
+
+- **Workspace:** split it — one `docs/dogfood/<repo>.md` per repo, declared as a `dogfood.recipes` map keyed by `repos:`, because an agent dogfooding one repo must never have to read every other repo's procedure. Do not run the single-file `git mv` below here: it puts one combined recipe at the path the split replaces. A workspace with no `recipe:` key but that same pre-P1 file gets the per-repo split too — the reader decides which sections belong to which repo. Here the leftover file is a stop before the map is written while `dogfood.enabled` is `true` (a note while it is `false`), a note after it, and it is never deleted for you.
+- **Repo:** stopped by `detect.sh --check` while `dogfood.enabled` is `true` (a note while it is `false`) with the exact move: `mkdir -p docs && git mv .sassywares/dogfood/recipe.md docs/dogfood.md`, then `recipe: docs/dogfood.md`.
+
+A workspace still carrying one combined `recipe:` is stopped too while `enabled` is `true`: split it into one `docs/dogfood/<repo>.md` per repo and declare `dogfood.recipes` keyed by `repos:`. The suite never moves or deletes the file — it is yours.
 
 A QA row is `Auto` only when `dogfood.enabled` is `true` **and** the row names a recipe section with a `Prove it:` step. One without the other keeps the row `Manual`, which is how an unfinished recipe degrades safely instead of turning into a gate that proves nothing. Anything subjective, physical, irreversible, or unobservable stays a human's check — a false `Auto` pass is unrecoverable. The directory also makes a good fence: a run that trips on a step may not edit the recipe to pass, only propose the diff.
 

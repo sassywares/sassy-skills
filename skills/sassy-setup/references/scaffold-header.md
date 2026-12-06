@@ -21,8 +21,15 @@ its own `worktree-version` line instead.
 # sassywares:scaffold v1 skill=<name> version=<version> date=<YYYY-MM-DD>
 ```
 
+A Markdown document carries the same block inside an HTML comment, so it does not
+render: `<!--`, the header line above, a blank line, the prose block, `-->`. `#`
+is an ATX heading in Markdown, so the bare form would open the project's document
+with a bogus H1 and a heading per prose line; inside the comment the header's
+bytes — the `# sassywares:scaffold` marker included — are unchanged. Scripts keep
+the `#` form.
+
 `skill` is the suite skill that wrote it (`sassy-setup`), `date` is the day it was
-written. After that line come a blank comment line and the prose block: the
+written. After that line come a blank line and the prose block: the
 file's contract — what it is called as, what it must exit with, what it must
 print — and the statement that future setup runs leave it alone. The header is
 part of the file; never move it below the contract.

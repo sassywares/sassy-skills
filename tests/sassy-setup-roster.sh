@@ -495,4 +495,522 @@ else fail "(ad) a truncated module exits 2 naming it, with no false pass" "rc=$r
 $err
 $out"; fi
 
+# (ae–aq) the recipe's **Capture:** lint: absent is legal, a surface passes, a
+# product name anywhere is drift, a generic tool word is drift only when it is
+# the whole value, placeholders and a reasonless `none` are drift, and a line
+# under a `### ` subsection or inside a heading never hides another finding.
+CFG_DG='git:
+  repo: origin
+  base_map:
+    "*": main
+commit:
+  branch: current
+dogfood:
+  enabled: true
+  recipe: docs/dogfood.md'
+mkdog() { # mkdog <dir>
+  mkproject "$1" "$CFG_DG"
+  mkdir -p "$1/docs"
+}
+# One body for every fixture recipe: the sections, their Expectations, and the
+# verdict step. The map and the single recipe write the same procedure.
+DOGFOOD_STEPS='## catalog — a search returns products
+
+1. **Do** `true`
+   **Expect** exit 0
+
+**Prove it:** step 1'
+writedog() { # writedog <dir> <capture-line-or-empty>
+  local p="$1" cap="$2"
+  mkdir -p "$p/docs"
+  {
+    printf '# Dogfood — fixture\n\n'
+    [[ -n "$cap" ]] && printf '%s\n\n' "$cap"
+    printf '%s\n' "$DOGFOOD_STEPS"
+  } > "$p/docs/dogfood.md"
+}
+DG_OUT=""; DG_RC=0
+dgcheck() { # dgcheck <name> <dir> <clean|drift> [needle] [absent] — sets DG_OUT/DG_RC
+  local name="$1" p="$2" mode="$3" needle="${4:-}" absent="${5:-}"
+  DG_OUT="$(bash "$p/.agents/skills/sassy-setup/scripts/detect.sh" --root "$p" --check 2>&1)"; DG_RC=$?
+  if [[ "$mode" == clean ]]; then
+    if [[ "$DG_RC" -eq 0 ]] && ! printf '%s' "$DG_OUT" | grep -q 'drift:' \
+       && { [[ -z "$needle" ]] || printf '%s' "$DG_OUT" | grep -q "$needle"; } \
+       && { [[ -z "$absent" ]] || ! printf '%s' "$DG_OUT" | grep -q "$absent"; }; then
+      pass "$name"
+    else fail "$name" "rc=$DG_RC
+$DG_OUT"; fi
+  else
+    if [[ "$DG_RC" -ne 0 ]] && printf '%s' "$DG_OUT" | grep -q "$needle"; then pass "$name"; else fail "$name" "rc=$DG_RC
+$DG_OUT"; fi
+  fi
+}
+AE="$TMP/ae"; mkdog "$AE"; writedog "$AE" ""
+dgcheck "(ae) an absent **Capture:** line is legal" "$AE" clean
+AF="$TMP/af"; mkdog "$AF"; writedog "$AF" '**Capture:** the catalog page'
+dgcheck "(af) a surface value passes" "$AF" clean
+AG="$TMP/ag"; mkdog "$AG"; writedog "$AG" '**Capture:** a Playwright screenshot'
+dgcheck "(ag) a product name is drift naming it" "$AG" drift 'names a tool ("playwright")'
+AH="$TMP/ah"; mkdog "$AH"; writedog "$AH" '**Capture:** the browser'
+dgcheck "(ah) a bare generic tool word is drift" "$AH" drift 'names a tool ("browser")'
+AI="$TMP/ai"; mkdog "$AI"; writedog "$AI" '**Capture:** none'
+dgcheck "(ai) none without a reason is drift" "$AI" drift 'none needs a reason'
+AJ="$TMP/aj"; mkdog "$AJ"; writedog "$AJ" '**Capture:** none — no display in this environment'
+dgcheck "(aj) none with a reason passes" "$AJ" clean
+AK="$TMP/ak"; mkdog "$AK"
+printf '# Dogfood — fixture\n\n## catalog **Capture:** the page\n\n1. **Do** `true`\n' > "$AK/docs/dogfood.md"
+dgcheck "(ak) a heading carrying the token does not swallow the step's missing Expect" "$AK" drift 'has no \*\*Expect\*\*'
+AL="$TMP/al"; mkdog "$AL"; writedog "$AL" '**Capture:** the browser tab strip settings page'
+dgcheck "(al) a generic word inside a surface is not mistaken for a tool" "$AL" clean
+AM="$TMP/am"; mkdog "$AM"; writedog "$AM" '**Capture:** the simulator screen'
+dgcheck "(am) the simulator screen is a surface" "$AM" clean
+AN="$TMP/an"; mkdog "$AN"
+for ph in '—' '?' 'TBD'; do
+  writedog "$AN" "**Capture:** $ph"
+  dgcheck "(an) '$ph' names nothing and is drift" "$AN" drift 'names nothing'
+done
+AO="$TMP/ao"; mkdog "$AO"
+printf '# Dogfood — fixture\n\n## catalog — a search returns products\n\n### details\n\n**Capture:** the catalog page\n\n1. **Do** `true`\n   **Expect** exit 0\n\n**Prove it:** step 1\n' > "$AO/docs/dogfood.md"
+dgcheck "(ao) a capture line under a subsection is drift" "$AO" drift 'subsection is never read'
+AP="$TMP/ap"; mkdog "$AP"
+cp "$REPO/skills/sassy-setup/assets/dogfood-recipe.md" "$AP/docs/dogfood.md"
+dgcheck "(ap) the shipped scaffold lints clean" "$AP" clean
+AQ="$TMP/aq"; mkdog "$AQ"; writedog "$AQ" '  **Capture:** the browser'
+dgcheck "(aq) a capture line with leading whitespace is still linted" "$AQ" drift 'names a tool ("browser")'
+
+# (ar–au) Retention. `dogfood.keep` caps run history **per repo**, and an
+# over-quota reports directory is a note naming the count with exit 0 — run
+# history is not config drift and must never block a close-out, and a check that
+# deleted would be a run without evidence. A keep of 0, a negative, or a
+# non-integer is drift naming the key. The nested case is the shape P5 writes:
+# `reports/<repo>/<run-id>/`, counted per bucket, told apart from a flat
+# `reports/<run-id>/` by the run-id name alone.
+mkkeep() { # mkkeep <dir> [keep-value]
+  local p="$1"
+  mkdog "$p"
+  writedog "$p" ""
+  [[ -n "${2:-}" ]] && printf '  keep: %s\n' "$2" >> "$p/.sassywares/config.yaml"
+  return 0
+}
+mkruns() { # mkruns <dir> <bucket-prefix> <count>
+  local p="$1" prefix="$2" n="$3" i d
+  mkdir -p "$p/.sassywares/dogfood/reports/$prefix"
+  for ((i = 1; i <= n; i++)); do
+    d="$(printf '%s/.sassywares/dogfood/reports/%s202601%02d-1200%02d' "$p" "$prefix" "$i" "$i")"
+    mkdir -p "$d/steps" "$d/artifacts"
+  done
+}
+AR="$TMP/ar"; mkkeep "$AR" 10
+mkruns "$AR" "" 11
+# A mix of complete and empty run directories is counted honestly, not skipped:
+# (ar) writes the one non-empty run; an empty directory is what a killed run
+# leaves behind.
+printf '# Dogfood run\n\n**status:** failed\n' > "$AR/.sassywares/dogfood/reports/20260101-120001/summary.md"
+arout="$(bash "$AR/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AR" --check 2>&1)"; arrc=$?
+ardirs="$(ls -1 "$AR/.sassywares/dogfood/reports" | wc -l | tr -d ' ')"
+if [[ "$arrc" -eq 0 ]] && printf '%s' "$arout" | grep -q 'dogfood.reports holds 11 runs' \
+   && ! printf '%s' "$arout" | grep -q 'drift:' && [[ "$ardirs" -eq 11 ]]; then
+  pass "(ar) an over-quota reports dir is one note naming the count, exit 0, nothing deleted"
+else fail "(ar) an over-quota reports dir is one note naming the count, exit 0, nothing deleted" "rc=$arrc dirs=$ardirs
+$arout"; fi
+AS="$TMP/as"; mkkeep "$AS" 10; mkruns "$AS" "" 2
+asout="$(bash "$AS/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AS" --check 2>&1)"; asrc=$?
+if [[ "$asrc" -eq 0 ]] && ! printf '%s' "$asout" | grep -q 'dogfood.reports holds' \
+   && ! printf '%s' "$asout" | grep -q 'drift:'; then
+  pass "(as) a reports dir within keep prints no retention note"
+else fail "(as) a reports dir within keep prints no retention note" "rc=$asrc
+$asout"; fi
+AT="$TMP/at"; mkkeep "$AT" 10; mkruns "$AT" "fe/" 11; mkruns "$AT" "urs/" 2
+atout="$(bash "$AT/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AT" --check 2>&1)"; atrc=$?
+if [[ "$atrc" -eq 0 ]] && printf '%s' "$atout" | grep -q "dogfood.reports/fe holds 11 runs" \
+   && ! printf '%s' "$atout" | grep -q 'dogfood.reports/urs holds' \
+   && ! printf '%s' "$atout" | grep -q 'drift:'; then
+  pass "(at) a nested reports dir is counted per repo, so an under-quota repo is silent"
+else fail "(at) a nested reports dir is counted per repo, so an under-quota repo is silent" "rc=$atrc
+$atout"; fi
+# (at2) A labelled run directory is one run, not invisible. Older releases wrote
+# `<run-id>-<label>` (`20261204-215042-messages`); the count includes it, so a
+# bucket of ten plain runs plus two labelled ones is over quota. Removing the
+# optional label from is_run_id must make this case see only ten and go silent.
+AT2="$TMP/at2"; mkkeep "$AT2" 10; mkruns "$AT2" "" 10
+for at2label in 20260111-120011-messages 20260112-120012-od; do
+  mkdir -p "$AT2/.sassywares/dogfood/reports/$at2label/steps" "$AT2/.sassywares/dogfood/reports/$at2label/artifacts"
+done
+at2out="$(bash "$AT2/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AT2" --check 2>&1)"; at2rc=$?
+if [[ "$at2rc" -eq 0 ]] && printf '%s' "$at2out" | grep -q 'dogfood.reports holds 12 runs' \
+   && ! printf '%s' "$at2out" | grep -q 'drift:'; then
+  pass "(at2) a labelled run directory is counted as one run"
+else fail "(at2) a labelled run directory is counted as one run" "rc=$at2rc
+$at2out"; fi
+for badkeep in 0 -1 1.5 abc 010 0109; do
+  AU="$TMP/au-${badkeep//[^a-z0-9]/x}"; mkkeep "$AU" "$badkeep"
+  dgcheck "(au) keep '$badkeep' is drift naming the key" "$AU" drift 'dogfood.keep'
+done
+for goodkeep in 1 10; do
+  AU="$TMP/au-${goodkeep}"; mkkeep "$AU" "$goodkeep"
+  dgcheck "(au) keep '$goodkeep' is accepted" "$AU" clean
+done
+# Exactly at quota is not over quota: changing the `>` to `>=` must fail this.
+AV="$TMP/av"; mkkeep "$AV" 10; mkruns "$AV" "" 10
+avout="$(bash "$AV/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AV" --check 2>&1)"; avrc=$?
+if [[ "$avrc" -eq 0 ]] && ! printf '%s' "$avout" | grep -q 'dogfood.reports holds' \
+   && ! printf '%s' "$avout" | grep -q 'drift:'; then
+  pass "(av) exactly at quota prints no retention note"
+else fail "(av) exactly at quota prints no retention note" "rc=$avrc
+$avout"; fi
+# No `keep:` key means 10, not 0: deleting the default must fail this.
+AW="$TMP/aw"; mkkeep "$AW"; mkruns "$AW" "" 11
+awout="$(bash "$AW/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AW" --check 2>&1)"; awrc=$?
+if [[ "$awrc" -eq 0 ]] && printf '%s' "$awout" | grep -q 'dogfood.reports holds 11 runs — more than dogfood.keep (10)' \
+   && ! printf '%s' "$awout" | grep -q 'drift:'; then
+  pass "(aw) an absent keep uses the default 10"
+else fail "(aw) an absent keep uses the default 10" "rc=$awrc
+$awout"; fi
+
+# (ax–bf) A workspace declares one recipe per repo, keyed by `repos:`. The map
+# is read only in `workspace` topology, a key outside `repos:` is a hard error,
+# a repo left out of it is one note with exit 0, `false` is the entry that
+# records a deliberate off, and the single `recipe:` key is a stop naming the
+# split — the shape a workspace carried before this rule.
+CFG_WS_DG='git:
+  repo: workspace
+  remote: origin
+  mirror_branch: main
+repos:
+  fe: main
+  urs: main
+dogfood:
+  enabled: true'
+mkwsdg() { # mkwsdg <dir> <config>
+  mkworkspace "$1" "$2"
+  mkdir -p "$1/urs"
+  git -C "$1/urs" init -q 2>/dev/null
+}
+writerecipe() { # writerecipe <dir> <path>
+  mkdir -p "$(dirname "$1/$2")"
+  printf '# Dogfood — fixture\n\n%s\n' "$DOGFOOD_STEPS" > "$1/$2"
+}
+wscfg() { # wscfg <dir> <recipes-block-body> — the map, indented four spaces
+  mkwsdg "$1" "$CFG_WS_DG"
+  printf '  recipes:\n%b\n' "$2" >> "$1/.sassywares/config.yaml"
+}
+wscfg_off() { # wscfg_off <dir> <recipes-block-body> — the same map, dogfood disabled
+  mkwsdg "$1" "${CFG_WS_DG/enabled: true/enabled: false}"
+  printf '  recipes:\n%b\n' "$2" >> "$1/.sassywares/config.yaml"
+}
+dgmap() { # dgmap <config> — the recipes: block exactly as written
+  awk '/^  recipes:/{f=1; print; next} f && /^    /{print; next} f{exit}' "$1"
+}
+# (ax) the single combined recipe is a hard stop in workspace topology, and the
+# finding names the split. It prints no command: a `cp` can target its own
+# source (`recipe: docs/dogfood/fe.md`) or overwrite a file the user already
+# finished, and an `rm` would delete the project's file. So the text is checked
+# for both, and the combined file is checked to still be there.
+AX="$TMP/ax"; mkwsdg "$AX" "$CFG_WS_DG"
+printf '  recipe: docs/dogfood.md\n' >> "$AX/.sassywares/config.yaml"
+writerecipe "$AX" docs/dogfood.md
+axout="$(bash "$AX/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AX" --check 2>&1)"; axrc=$?
+if [[ "$axrc" -ne 0 ]] \
+   && printf '%s' "$axout" | grep -q "drift: dogfood.recipe is 'docs/dogfood.md', one combined procedure" \
+   && printf '%s' "$axout" | grep -q 'create one file per repo (fe, urs) under docs/dogfood/' \
+   && printf '%s' "$axout" | grep -q 'no command here copies or deletes it' \
+   && printf '%s' "$axout" | grep -q "replace 'recipe: docs/dogfood.md' with 'recipes:'" \
+   && printf '%s' "$axout" | grep -q 'fe: docs/dogfood/fe.md, urs: docs/dogfood/urs.md' \
+   && ! printf '%s' "$axout" | grep -q 'rm ' \
+   && ! printf '%s' "$axout" | grep -qE '(^|[^-])cp ' \
+   && [[ -f "$AX/docs/dogfood.md" ]] \
+   && ! printf '%s' "$axout" | grep -q 'config matches the tree'; then
+  pass "(ax) a workspace holding one combined recipe is drift naming the split, with no unsafe command"
+else fail "(ax) a workspace holding one combined recipe is drift naming the split, with no unsafe command" "rc=$axrc file=$([[ -f "$AX/docs/dogfood.md" ]] && echo kept || echo deleted)
+$axout"; fi
+# (ax2) the same-path shape: the map's own value is the combined file, which is
+# the case a printed `cp` could not survive. The text still names the split and
+# the file is untouched.
+AX2="$TMP/ax2"; mkwsdg "$AX2" "$CFG_WS_DG"
+printf '  recipe: docs/dogfood/fe.md\n' >> "$AX2/.sassywares/config.yaml"
+writerecipe "$AX2" docs/dogfood/fe.md
+ax2out="$(bash "$AX2/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AX2" --check 2>&1)"; ax2rc=$?
+if [[ "$ax2rc" -ne 0 ]] \
+   && printf '%s' "$ax2out" | grep -q "drift: dogfood.recipe is 'docs/dogfood/fe.md'" \
+   && ! printf '%s' "$ax2out" | grep -q 'rm ' \
+   && ! printf '%s' "$ax2out" | grep -qE '(^|[^-])cp ' \
+   && [[ -f "$AX2/docs/dogfood/fe.md" ]]; then
+  pass "(ax2) a same-path combined recipe is named, never copied onto itself or deleted"
+else fail "(ax2) a same-path combined recipe is named, never copied onto itself or deleted" "rc=$ax2rc
+$ax2out"; fi
+# (ax3) no repos: the split still names the split and prints a placeholder, not
+# a command built from an empty inventory.
+AX3="$TMP/ax3"; mkworkspace "$AX3" 'git:
+  repo: workspace
+  remote: origin
+  mirror_branch: main
+dogfood:
+  enabled: true'
+printf '  recipe: docs/dogfood.md\n' >> "$AX3/.sassywares/config.yaml"
+writerecipe "$AX3" docs/dogfood.md
+ax3out="$(bash "$AX3/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AX3" --check 2>&1)"; ax3rc=$?
+if [[ "$ax3rc" -ne 0 ]] \
+   && printf '%s' "$ax3out" | grep -q 'create one file per repo (<repo>) under docs/dogfood/' \
+   && printf '%s' "$ax3out" | grep -q '<repo>: docs/dogfood/<repo>.md' \
+   && ! printf '%s' "$ax3out" | grep -q 'rm ' \
+   && ! printf '%s' "$ax3out" | grep -qE '(^|[^-])cp '; then
+  pass "(ax3) an empty repos: prints the placeholder, no command"
+else fail "(ax3) an empty repos: prints the placeholder, no command" "rc=$ax3rc
+$ax3out"; fi
+# (ax4) A workspace still holding the pre-P1 recipe at
+# `.sassywares/dogfood/recipe.md`, with no `recipe:` key, is a split — not the
+# single-file move a repo topology is told. The finding names the old file, the
+# per-repo paths, and the `recipes:` map; the reader decides the sections; and
+# no command copies, moves, or deletes a project-owned document. Enabled is
+# drift, disabled is a note with exit 0, matching the existing gate.
+AX4="$TMP/ax4"; mkwsdg "$AX4" "$CFG_WS_DG"
+writerecipe "$AX4" .sassywares/dogfood/recipe.md
+ax4out="$(bash "$AX4/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AX4" --check 2>&1)"; ax4rc=$?
+if [[ "$ax4rc" -ne 0 ]] \
+   && printf '%s' "$ax4out" | grep -q "drift: dogfood.recipe is still '.sassywares/dogfood/recipe.md'" \
+   && printf '%s' "$ax4out" | grep -q 'a workspace keeps one recipe per repo at docs/dogfood/<repo>.md' \
+   && printf '%s' "$ax4out" | grep -q 'you decide which sections belong to which repo' \
+   && printf '%s' "$ax4out" | grep -q 'fe: docs/dogfood/fe.md, urs: docs/dogfood/urs.md' \
+   && ! printf '%s' "$ax4out" | grep -q 'git mv' \
+   && ! printf '%s' "$ax4out" | grep -qE '(^|[^-])cp ' \
+   && ! printf '%s' "$ax4out" | grep -q 'rm ' \
+   && [[ -f "$AX4/.sassywares/dogfood/recipe.md" ]]; then
+  pass "(ax4) a workspace's legacy recipe with dogfood enabled is drift naming the per-repo split, no command"
+else fail "(ax4) a workspace's legacy recipe with dogfood enabled is drift naming the per-repo split, no command" "rc=$ax4rc file=$([[ -f "$AX4/.sassywares/dogfood/recipe.md" ]] && echo kept || echo deleted)
+$ax4out"; fi
+# (ax5) the same legacy file with dogfood disabled is a note and exits 0: it
+# still names the split and says why nothing reads it yet.
+AX5="$TMP/ax5"; mkwsdg "$AX5" "${CFG_WS_DG/enabled: true/enabled: false}"
+writerecipe "$AX5" .sassywares/dogfood/recipe.md
+ax5out="$(bash "$AX5/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AX5" --check 2>&1)"; ax5rc=$?
+if [[ "$ax5rc" -eq 0 ]] \
+   && ! printf '%s' "$ax5out" | grep -q 'drift:' \
+   && printf '%s' "$ax5out" | grep -q "dogfood.recipe is at the old path '.sassywares/dogfood/recipe.md'" \
+   && printf '%s' "$ax5out" | grep -q 'a workspace keeps one recipe per repo at docs/dogfood/<repo>.md' \
+   && printf '%s' "$ax5out" | grep -q 'dogfood.enabled is false, so nothing reads it; it is split before dogfood is turned on.' \
+   && printf '%s' "$ax5out" | grep -q 'you decide which sections belong to which repo' \
+   && ! printf '%s' "$ax5out" | grep -q 'git mv' \
+   && ! printf '%s' "$ax5out" | grep -qE '(^|[^-])cp ' \
+   && ! printf '%s' "$ax5out" | grep -q 'rm ' \
+   && [[ -f "$AX5/.sassywares/dogfood/recipe.md" ]]; then
+  pass "(ax5) a workspace's legacy recipe with dogfood disabled is a note, exit 0, naming the split"
+else fail "(ax5) a workspace's legacy recipe with dogfood disabled is a note, exit 0, naming the split" "rc=$ax5rc file=$([[ -f "$AX5/.sassywares/dogfood/recipe.md" ]] && echo kept || echo deleted)
+$ax5out"; fi
+# (ax6) the third legacy state: the `recipes:` map is already declared, dogfood is
+# on, and the old file is still on disk — a workspace mid-migration. That is a note
+# with exit 0, not the ax4 stop: a stop could only be cleared by deleting a
+# project-owned file the message says to keep, so a close-out would be impossible
+# until the migration finished. The leftover is asserted to be the one thing not
+# linted — its section has no **Prove it:**, so it would drift if it were — while
+# the map's two entries are linted and clean.
+AX6="$TMP/ax6"; wscfg "$AX6" '    fe: docs/dogfood/fe.md\n    urs: docs/dogfood/urs.md'
+writerecipe "$AX6" docs/dogfood/fe.md; writerecipe "$AX6" docs/dogfood/urs.md
+mkdir -p "$AX6/.sassywares/dogfood"
+printf '# Dogfood — legacy\n\n## checkout — an order is placed\n\n1. **Do** `true`\n   **Expect** exit 0\n' > "$AX6/.sassywares/dogfood/recipe.md"
+ax6out="$(bash "$AX6/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AX6" --check 2>&1)"; ax6rc=$?
+if [[ "$ax6rc" -eq 0 ]] \
+   && ! printf '%s' "$ax6out" | grep -q 'drift:' \
+   && printf '%s' "$ax6out" | grep -q "dogfood.recipe is still '.sassywares/dogfood/recipe.md' beside the 'recipes:' map — the split may not be finished" \
+   && printf '%s' "$ax6out" | grep -q 'Keep it until every section is distributed, then delete it yourself' \
+   && printf '%s' "$ax6out" | grep -q 'it is no longer the recipe, and nothing here reads or deletes it' \
+   && printf '%s' "$ax6out" | grep -q 'dogfood.recipes.fe: docs/dogfood/fe.md' \
+   && printf '%s' "$ax6out" | grep -q 'dogfood.recipes.urs: docs/dogfood/urs.md' \
+   && ! printf '%s' "$ax6out" | grep -q 'has no \*\*Prove it:\*\* line' \
+   && [[ -f "$AX6/.sassywares/dogfood/recipe.md" ]]; then
+  pass "(ax6) a leftover legacy recipe beside a declared map is a note, exit 0, and is the one file not linted"
+else fail "(ax6) a leftover legacy recipe beside a declared map is a note, exit 0, and is the one file not linted" "rc=$ax6rc file=$([[ -f "$AX6/.sassywares/dogfood/recipe.md" ]] && echo kept || echo deleted)
+$ax6out"; fi
+# (ay) a complete map whose files exist is clean: no drift, no missing-entry note.
+AY="$TMP/ay"; wscfg "$AY" '    fe: docs/dogfood/fe.md\n    urs: docs/dogfood/urs.md'
+writerecipe "$AY" docs/dogfood/fe.md; writerecipe "$AY" docs/dogfood/urs.md
+dgcheck "(ay) a complete per-repo map checks clean" "$AY" clean
+ayout="$(bash "$AY/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AY" --check 2>&1)"
+if ! printf '%s' "$ayout" | grep -q 'dogfood.recipes has no entry' \
+   && ! printf '%s' "$ayout" | grep -q 'still exists beside'; then
+  pass "(ay2) a complete map prints no missing-entry note and no leftover-file note"
+else fail "(ay2) a complete map prints no missing-entry note and no leftover-file note" "$ayout"; fi
+# (az) a key that is not in repos: names no repo, so it is a hard error.
+AZ="$TMP/az"; wscfg "$AZ" '    fe: docs/dogfood/fe.md\n    urs: docs/dogfood/urs.md\n    ghost: docs/dogfood/ghost.md'
+writerecipe "$AZ" docs/dogfood/fe.md; writerecipe "$AZ" docs/dogfood/urs.md; writerecipe "$AZ" docs/dogfood/ghost.md
+dgcheck "(az) a recipes key outside repos is drift naming the key" "$AZ" drift "dogfood.recipes.ghost is not a repo"
+# (ba) a repo in repos: but absent from the map is one note naming it, exit 0.
+BA="$TMP/ba"; wscfg "$BA" '    fe: docs/dogfood/fe.md'
+writerecipe "$BA" docs/dogfood/fe.md
+baout="$(bash "$BA/.agents/skills/sassy-setup/scripts/detect.sh" --root "$BA" --check 2>&1)"; barc=$?
+if [[ "$barc" -eq 0 ]] \
+   && printf '%s' "$baout" | grep -q "dogfood.recipes has no entry for 'urs'" \
+   && ! printf '%s' "$baout" | grep -q "no entry for 'fe'" \
+   && ! printf '%s' "$baout" | grep -q 'drift:'; then
+  pass "(ba) an unmapped repo is one note naming it, exit 0"
+else fail "(ba) an unmapped repo is one note naming it, exit 0" "rc=$barc
+$baout"; fi
+# (bb) the same repo declared false is not named and is not drift: the entry
+# records that the decision was made, which deleting it would erase.
+BB="$TMP/bb"; wscfg "$BB" '    fe: docs/dogfood/fe.md\n    urs: false'
+writerecipe "$BB" docs/dogfood/fe.md
+bbout="$(bash "$BB/.agents/skills/sassy-setup/scripts/detect.sh" --root "$BB" --check 2>&1)"; bbrc=$?
+if [[ "$bbrc" -eq 0 ]] \
+   && printf '%s' "$bbout" | grep -q 'dogfood.recipes.urs: false (deliberately not dogfooded)' \
+   && ! printf '%s' "$bbout" | grep -q 'dogfood.recipes has no entry' \
+   && ! printf '%s' "$bbout" | grep -q 'drift:'; then
+  pass "(bb) a repo declared false is silent and not drift"
+else fail "(bb) a repo declared false is silent and not drift" "rc=$bbrc
+$bbout"; fi
+# (bc) a bad value is drift: absolute, escaping, a block where a path belongs,
+# a list, and a bare on/off. A parsed but unusable map is exactly what a run
+# would act on, so all of them fail.
+for badrec in '    fe: /tmp/fe.md' '    fe: ../fe.md' '    fe:\n      path: docs/dogfood/fe.md' '    fe: [docs/dogfood/fe.md]' '    fe: on'; do
+  BC="$TMP/bc-$(printf '%s' "$badrec" | shasum | cut -c1-8)"; wscfg "$BC" "$badrec
+    urs: false"
+  dgcheck "(bc) recipes '$badrec' is drift" "$BC" drift 'dogfood.recipes'
+done
+# (bd) --sync --write keeps a valid map byte-identical: the merge keeps what the
+# check accepts, and a map the check accepts must never be rewritten.
+BD="$TMP/bd"; wscfg "$BD" '    fe: docs/dogfood/fe.md\n    urs: false'
+writerecipe "$BD" docs/dogfood/fe.md
+map_before="$(dgmap "$BD/.sassywares/config.yaml")"
+bash "$BD/.agents/skills/sassy-setup/scripts/detect.sh" --root "$BD" --sync --write >/dev/null 2>&1
+map_after="$(dgmap "$BD/.sassywares/config.yaml")"
+if [[ -n "$map_before" && "$map_before" == "$map_after" ]] \
+   && printf '%s' "$map_after" | grep -qx '    fe: docs/dogfood/fe.md' \
+   && printf '%s' "$map_after" | grep -qx '    urs: false'; then
+  pass "(bd) --sync --write keeps a valid map byte-identical"
+else fail "(bd) --sync --write keeps a valid map byte-identical" "before:
+$map_before
+after:
+$map_after"; fi
+# (be) the proposal never writes recipes: into a repo-topology project, and a
+# stray recipes: key there is drift naming the topology — a dead block a reader
+# would trust over the single recipe that applies.
+BE="$TMP/be"; mkdog "$BE"; writedog "$BE" ''
+beout="$(bash "$BE/.agents/skills/sassy-setup/scripts/detect.sh" --root "$BE" 2>&1)"
+if ! printf '%s' "$beout" | grep -q 'recipes:' \
+   && printf '%s' "$beout" | grep -q 'recipe: docs/dogfood.md'; then
+  pass "(be) a repo-topology proposal emits no recipes: map"
+else fail "(be) a repo-topology proposal emits no recipes: map" "$beout"; fi
+printf '  recipes:\n    fe: docs/dogfood/fe.md\n' >> "$BE/.sassywares/config.yaml"
+dgcheck "(be2) a repo-topology recipes key is drift naming the topology" "$BE" drift "dogfood.recipes is workspace-only — git.repo is 'origin'"
+
+# (bf–bm) The map's values are held to their shape before `enabled` is consulted:
+# an empty value, a list, an absolute or escaping path, the root, and on/off are
+# drift whether dogfood runs or not, and so is a file that is not this repo's
+# `docs/dogfood/<repo>.md`. Only a missing file is left to the first run while
+# the block is off.
+BF="$TMP/bf"; wscfg "$BF" '    fe: ""\n    urs: false'
+dgcheck "(bf) an empty recipes value is drift naming the key" "$BF" drift "dogfood.recipes.fe '' must be a path or false, never empty"
+for badoff in '    fe: ""' '    fe: [docs/dogfood/fe.md]' '    fe: /tmp/fe.md' '    fe: ~/fe.md' '    fe: .' '    fe: ..' '    fe: on'; do
+  BG="$TMP/bg-$(printf '%s' "$badoff" | shasum | cut -c1-8)"; wscfg_off "$BG" "$badoff
+    urs: false"
+  dgcheck "(bg) recipes '$badoff' is drift even with dogfood disabled" "$BG" drift 'dogfood.recipes'
+done
+BH="$TMP/bh"; wscfg_off "$BH" '    fe: docs/dogfood/fe.md\n    urs: false'
+bhout="$(bash "$BH/.agents/skills/sassy-setup/scripts/detect.sh" --root "$BH" --check 2>&1)"; bhrc=$?
+if [[ "$bhrc" -eq 0 ]] && printf '%s' "$bhout" | grep -q 'dogfood.recipes.fe: docs/dogfood/fe.md (written by the first sassy-dogfood run)' \
+   && ! printf '%s' "$bhout" | grep -q 'drift:'; then
+  pass "(bh) a missing recipe file is only a note while dogfood is disabled"
+else fail "(bh) a missing recipe file is only a note while dogfood is disabled" "rc=$bhrc
+$bhout"; fi
+# (bi) the name is part of the rule: `web.md` and another repo's file are drift
+# naming the path the map requires.
+for wrongname in web.md docs/dogfood/api.md; do
+  BI="$TMP/bi-$(printf '%s' "$wrongname" | shasum | cut -c1-8)"; wscfg "$BI" "    fe: $wrongname\n    urs: false"
+  writerecipe "$BI" "$wrongname"
+  biout="$(bash "$BI/.agents/skills/sassy-setup/scripts/detect.sh" --root "$BI" --check 2>&1)"; birc=$?
+  if [[ "$birc" -ne 0 ]] && printf '%s' "$biout" | grep -q "dogfood.recipes.fe '$wrongname' is not this repo's recipe" \
+     && printf '%s' "$biout" | grep -q "docs/dogfood/fe.md"; then
+    pass "(bi) recipes '$wrongname' is drift naming docs/dogfood/fe.md"
+  else fail "(bi) recipes '$wrongname' is drift naming docs/dogfood/fe.md" "rc=$birc
+$biout"; fi
+done
+# (bj) a nested block is one mistake and one finding: it marks the repo mapped,
+# so the missing-entry note does not ask for the entry the user just wrote.
+BJ="$TMP/bj"; wscfg "$BJ" '    fe:\n      path: docs/dogfood/fe.md\n    urs: false'
+bjout="$(bash "$BJ/.agents/skills/sassy-setup/scripts/detect.sh" --root "$BJ" --check 2>&1)"; bjrc=$?
+bjcount="$(printf '%s\n' "$bjout" | grep -c 'drift: dogfood.recipes.fe.path is a nested block')"
+if [[ "$bjrc" -ne 0 && "$bjcount" -eq 1 ]] \
+   && ! printf '%s' "$bjout" | grep -q "no entry for 'fe'"; then
+  pass "(bj) a nested block is exactly one finding"
+else fail "(bj) a nested block is exactly one finding" "rc=$bjrc count=$bjcount
+$bjout"; fi
+# (bk) a leftover docs/dogfood.md beside the map is one note, exit 0: the split
+# may not be finished and the reader decides. The check never deletes it.
+BK="$TMP/bk"; wscfg "$BK" '    fe: docs/dogfood/fe.md\n    urs: false'
+writerecipe "$BK" docs/dogfood/fe.md; writerecipe "$BK" docs/dogfood.md
+bkout="$(bash "$BK/.agents/skills/sassy-setup/scripts/detect.sh" --root "$BK" --check 2>&1)"; bkrc=$?
+if [[ "$bkrc" -eq 0 ]] \
+   && printf '%s' "$bkout" | grep -q "docs/dogfood.md still exists beside the 'recipes:' map" \
+   && ! printf '%s' "$bkout" | grep -q 'drift:' \
+   && [[ -f "$BK/docs/dogfood.md" ]]; then
+  pass "(bk) a leftover docs/dogfood.md beside the map is one note, exit 0"
+else fail "(bk) a leftover docs/dogfood.md beside the map is one note, exit 0" "rc=$bkrc
+$bkout"; fi
+# (bl) a workspace whose nested repos are not cloned (no .git) is still a
+# workspace by its config: the stop is keyed on git.repo, so a combined recipe
+# is drift there too rather than silently passing.
+BL="$TMP/bl"; mkwsdg "$BL" "$CFG_WS_DG"
+printf '  recipe: docs/dogfood.md\n' >> "$BL/.sassywares/config.yaml"
+writerecipe "$BL" docs/dogfood.md
+rm -rf "$BL/fe/.git" "$BL/urs/.git"
+dgcheck "(bl) a configured workspace with no cloned repos still stops a combined recipe" "$BL" drift "one combined procedure"
+# (bm) the proposed map comes from repos: when the config has one, never from a
+# disk folder the config does not list; without repos:, the disk is the fallback.
+BM="$TMP/bm"; mkwsdg "$BM" "$CFG_WS_DG"
+mkdir -p "$BM/extra"; git -C "$BM/extra" init -q 2>/dev/null
+bmout="$(bash "$BM/.agents/skills/sassy-setup/scripts/detect.sh" --root "$BM" 2>&1)"
+if printf '%s' "$bmout" | grep -q '#   fe: docs/dogfood/fe.md' \
+   && printf '%s' "$bmout" | grep -q '#   urs: docs/dogfood/urs.md' \
+   && ! printf '%s' "$bmout" | grep -q '#   extra:'; then
+  pass "(bm) the proposed recipes map is keyed by repos:, not by disk folders"
+else fail "(bm) the proposed recipes map is keyed by repos:, not by disk folders" "$bmout"; fi
+BN="$TMP/bn"; mkworkspace "$BN" 'git:
+  repo: workspace
+  remote: origin
+  mirror_branch: main'
+bnout="$(bash "$BN/.agents/skills/sassy-setup/scripts/detect.sh" --root "$BN" 2>&1)"
+if printf '%s' "$bnout" | grep -q '#   fe: docs/dogfood/fe.md'; then
+  pass "(bn) without repos:, the proposal falls back to the disk folders"
+else fail "(bn) without repos:, the proposal falls back to the disk folders" "$bnout"; fi
+
+# (bo-bs) A workspace run files per repo, so retention is counted in the shape a
+# run writes — `reports/<repo>/<run-id>/` — and per bucket: one repo's count never
+# decides another's. A bucket at the cap is silent, and a repo that is not
+# dogfooded (`false` or unmapped) is not counted at all, because no run will ever
+# prune it and a note there would be permanent noise with nothing to act on.
+BO="$TMP/bo"; wscfg "$BO" '    fe: docs/dogfood/fe.md\n    urs: docs/dogfood/urs.md'
+writerecipe "$BO" docs/dogfood/fe.md; writerecipe "$BO" docs/dogfood/urs.md
+mkruns "$BO" "fe/" 11; mkruns "$BO" "urs/" 3
+dgcheck "(bo) nested buckets are counted per repo: over quota names the repo, under quota is silent" \
+  "$BO" clean 'dogfood.reports/fe holds 11 runs' 'dogfood.reports/urs holds'
+# (bp) Exactly at the cap is not over the cap; (bq) a `false` repo is never run,
+# so its bucket is frozen history. Both are the same predicate — clean, with no
+# retention note — so one loop builds them and each keeps its own message.
+for dgfix in bp bq; do
+  case "$dgfix" in
+    bp) dgdir="$TMP/bp"; wscfg "$dgdir" '    fe: docs/dogfood/fe.md\n    urs: docs/dogfood/urs.md'
+        writerecipe "$dgdir" docs/dogfood/fe.md; writerecipe "$dgdir" docs/dogfood/urs.md
+        mkruns "$dgdir" "fe/" 10; mkruns "$dgdir" "urs/" 10
+        dgname="(bp) two nested buckets exactly at quota print no retention note" ;;
+    bq) dgdir="$TMP/bq"; wscfg "$dgdir" '    fe: docs/dogfood/fe.md\n    urs: false'
+        writerecipe "$dgdir" docs/dogfood/fe.md
+        mkruns "$dgdir" "fe/" 2; mkruns "$dgdir" "urs/" 11
+        dgname="(bq) a false repo's over-quota bucket is not counted" ;;
+  esac
+  dgcheck "$dgname" "$dgdir" clean '' 'dogfood.reports/.* holds'
+done
+# (br) An unmapped repo's bucket is frozen history too, and a mapped over-quota
+# bucket is still named beside it — the skip is per bucket, not a blanket off.
+BR="$TMP/br"; wscfg "$BR" '    fe: docs/dogfood/fe.md'
+writerecipe "$BR" docs/dogfood/fe.md
+mkruns "$BR" "fe/" 11; mkruns "$BR" "urs/" 11
+dgcheck "(br) an unmapped repo's bucket is skipped while a mapped one is still named" \
+  "$BR" clean 'dogfood.reports/fe holds 11 runs' 'dogfood.reports/urs holds'
+# (bs) A workspace cover is N runs, so ship names each with its repo: the review
+# gate's own sentence must say so. Slice that section first — the rules row says
+# the same words, so a grep over the whole file would pass on the row alone and
+# never notice the summary sentence losing its repo.
+shipgate="$(sed -n '/^1\. \*\*Review gate\./,/^2\. \*\*Compound/p' "$REPO/skills/sassy-ship/SKILL.md")"
+if printf '%s' "$shipgate" | grep -q 'named with its repo'; then
+  pass "(bs) the shipping summary names each run with its repo"
+else fail "(bs) the shipping summary names each run with its repo" "the review gate no longer names each run with its repo"; fi
+
 (( fails == 0 )) && echo "all passed" || { echo "$fails failed"; exit 1; }

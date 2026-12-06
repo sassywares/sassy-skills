@@ -7,6 +7,39 @@ mode_check() {
   note() { printf '%s\n' "$*"; }
   bad()  { printf '  drift: %s\n' "$*"; drift=1; }
 
+  # A run directory is named YYYYMMDD-HHMMSS: fixed-width, so a lexical sort is
+  # chronological. Older runs may carry a legacy `-<label>` suffix; its first 15
+  # characters are still the clock id, so the same sort holds and it counts as one
+  # run. A new run never writes a label. The reports root holds runs directly
+  # (reports/<run-id>); once a workspace run files per repo (reports/<repo>/<run-id>)
+  # the level below the root is a bucket, told apart from a run by its name alone.
+  # Counting per bucket is the rule either way, so the nesting is a new writer, not
+  # a new count.
+  is_run_id() {
+    local n="$1"
+    [[ "$n" =~ ^[0-9]{8}-[0-9]{6}(-[A-Za-z0-9][A-Za-z0-9._-]*)?$ ]]
+  }
+  dogfood_run_counts() { # <reports-root> -> "<bucket>\t<count>", one per bucket
+    local root="$1" d c n cn
+    [[ -d "$root" ]] || return 0
+    # A `*/` glob only matches directories, and an unmatched one stays literal
+    # and fails is_run_id, so neither loop needs a guard of its own.
+    for d in "$root"/*/; do
+      n="$(basename "$d")"
+      if is_run_id "$n"; then
+        # `.` is the flat root bucket: a leading empty field would be swallowed
+        # by `read`'s IFS whitespace handling, and a sentinel keeps the two
+        # layouts on one code path.
+        printf '.\t%s\n' "$n"
+      else
+        for c in "$d"*/; do
+          cn="$(basename "$c")"
+          is_run_id "$cn" && printf '%s\t%s\n' "$n" "$cn"
+        done
+      fi
+    done | awk -F'\t' '{seen[$1]++} END {for (b in seen) printf "%s\t%d\n", b, seen[b]}' | sort
+  }
+
   # A node checker prints `<drift|note>\t<message>` lines and exits 0; the caller
   # owns the verdict, so its exit status is a finding too. Silencing a crash into
   # zero output would read as "nothing to report", which is the one thing a
@@ -76,7 +109,8 @@ mode_check() {
       repos.*) ;;
       commit.branch) ;;
       pr.babysit|pr.merge|pr.delete_branch) ;;
-      dogfood.enabled|dogfood.recipe|dogfood.reports|dogfood.timeout) ;;
+      dogfood.enabled|dogfood.recipe|dogfood.reports|dogfood.timeout|dogfood.keep) ;;
+      dogfood.recipes|dogfood.recipes.*) ;;      # the map's shape is checked below
       worktrees.enabled|worktrees.dir) ;;
       worktrees.create|worktrees.remove)
         # A single path, no arguments: the script is the lifecycle, so a command
@@ -155,9 +189,7 @@ mode_check() {
     while IFS= read -r rname; do
       [[ -n "$rname" ]] || continue
       bad "repos.$rname is workspace-only — git.repo is '${configured_repo:-unset}'"
-    done < <(yaml_flat "$CONFIG" \
-               | awk -F'\t' -v us="$US" '{n=split($1,a,us); if (n>=2 && a[1]=="repos") print a[2]}' \
-               | sort -u)
+    done < <(repo_names | sort -u)
   fi
 
   if [[ "$TOPOLOGY" == "workspace" ]]; then
@@ -513,16 +545,135 @@ mode_check() {
   # procedure and its `Prove it:` step is the verdict. Everything below is
   # structural. A check run never runs the product — a validator that boots an
   # app is a validator nobody runs.
+  # The recipe is the project's own document, so it lives in docs/ with the other
+  # documents the project edits; .sassywares/ is suite-owned state and never holds
+  # project-editable content.
+  dg_recipe_default="docs/dogfood.md"
+  dg_recipe_legacy=".sassywares/dogfood/recipe.md"
   dg_enabled="$(block_value dogfood enabled || true)"
   dg_recipe="$(block_value dogfood recipe || true)"
-  # The default path applies even when the key is absent: the scripts use it, so
-  # --check must lint what they will actually read. Only for a project that has
-  # dogfood on, or a recipe already sitting at the default, to avoid noise.
-  if [[ -z "$dg_recipe" ]] && { [[ "$dg_enabled" == "true" ]] || [[ -f "$ROOT/.sassywares/dogfood/recipe.md" ]]; }; then
-    dg_recipe=".sassywares/dogfood/recipe.md"
+  # The repos a workspace inventories — the key set `dogfood.recipes` is keyed by.
+  dg_repo_set=" $(repo_names | tr '\n' ' ')"
+  # Whether the workspace has already declared the per-repo map. Read here, before
+  # any path check, because a leftover legacy file is judged by it: once the map is
+  # written the split is user-directed and under way, which is D18's own
+  # intermediate state, not a migration that has not started.
+  dg_map_declared=0
+  if yaml_flat "$CONFIG" 2>/dev/null | grep -q "^dogfood${US}recipes${US}"; then
+    dg_map_declared=1
+  fi
+
+  # The shape tail both path checks share: relative to the config, never the
+  # root itself, never outside the project. One line on stdout, or nothing.
+  dg_path_tail() { # <label> <value>
+    local label="$1" v="$2"
+    case "$v" in
+      /*|~*) printf "%s '%s' is not relative to the config\n" "$label" "$v"; return 0 ;;
+      .|./) printf '%s is the project root itself\n' "$label"; return 0 ;;
+    esac
+    escapes_root "$v" && printf "%s '%s' walks outside the project\n" "$label" "$v"
+    return 0
+  }
+  # A recipe file that exists: its structural lint, its secret-shaped scan, and
+  # the path note. The map's values and the single recipe differ only by label.
+  dg_recipe_file() { # <path> <label>
+    local path="$1" label="$2" msg line0
+    while IFS= read -r msg; do
+      [[ -n "$msg" ]] || continue
+      bad "$label $msg"
+    done < <(recipe_lint "$ROOT/$path")
+    while IFS= read -r line0; do
+      [[ -n "$line0" ]] || continue
+      bad "$label has a secret-shaped string at line $line0 — env var names only, never a value"
+    done < <(grep -nE 'sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}' "$ROOT/$path" 2>/dev/null | cut -d: -f1)
+    note "  $label: $path"
+  }
+
+  # The map a workspace must write, built once from repos: so both the combined
+  # `recipe:` stop and the pre-P1 legacy-file stop name the same files.
+  dg_split_map=""
+  dg_split_repos=""
+  if [[ "$configured_repo" == "workspace" ]]; then
+    for r in $dg_repo_set; do
+      dg_split_map="$dg_split_map${dg_split_map:+, }$r: docs/dogfood/$r.md"
+      dg_split_repos="$dg_split_repos${dg_split_repos:+, }$r"
+    done
+    if [[ -z "$dg_split_map" ]]; then
+      dg_split_map="<repo>: docs/dogfood/<repo>.md"
+      dg_split_repos="<repo>"
+    fi
+  fi
+  dg_split=0
+  if [[ "$configured_repo" == "workspace" && -n "$dg_recipe" ]]; then
+    # D14/D18: a workspace declares one recipe per repo, keyed by `repos:`, so an
+    # agent dogfooding one repo never has to read every other repo's procedure.
+    # One combined recipe is the shape the rule replaces, and it is a stop rather
+    # than a working fallback — that fallback is how a combined recipe sat in a
+    # workspace for a week. The project owns the file, so the finding names the
+    # split and the map to write, in prose: a printed `cp` can target its own
+    # source (`recipe: docs/dogfood/fe.md`) or overwrite a file the user already
+    # finished, and an `rm` would delete a project-owned document. The suite
+    # never moves or deletes it.
+    dg_split="dogfood.recipe is '$dg_recipe', one combined procedure — a workspace declares one recipe per repo, at docs/dogfood/<repo>.md, as a 'recipes:' map under dogfood: keyed by repos:. Dogfooding is stopped until it is split: create one file per repo ($dg_split_repos) under docs/dogfood/ and carry over only that repo's sections; '$dg_recipe' stays where it is until you decide every section is distributed, and no command here copies or deletes it. Then replace 'recipe: $dg_recipe' with 'recipes:' in .sassywares/config.yaml — $dg_split_map"
+    if [[ "$dg_enabled" == "true" ]]; then
+      bad "$dg_split"
+    else
+      note "  $dg_split"
+    fi
+    # The single-recipe path below is a repo-topology form: nothing else here
+    # lints the combined file or claims the per-repo map is missing — the split
+    # already says what to write, and nine "no entry for" notes under it would
+    # bury the one finding that matters.
+    dg_recipe=""
+    dg_split=1
+  elif [[ "$dg_recipe" == "$dg_recipe_legacy" ]] || { [[ -z "$dg_recipe" ]] && [[ -f "$ROOT/$dg_recipe_legacy" ]]; }; then
+    # A recipe still at the old path is a migration, and the project owns the file:
+    # the suite never moves it. In a repo topology the finding is the exact move; in
+    # a workspace that move would put the combined procedure at the single-repo path,
+    # which is the shape P4 replaces — so the workspace form names the per-repo split
+    # and prints no command at all, because nothing here copies or deletes a
+    # project-owned document. With dogfood on it is a hard stop — a run would keep
+    # reading a file the rule no longer calls the recipe, and a planner would write
+    # Auto rows against it — while a disabled block is only told, because nothing
+    # reads the file and refusing a project that never dogfoods would fail its own
+    # close-out selfcheck.
+    if [[ "$configured_repo" == "workspace" ]]; then
+      dg_legacy_split="the recipe is a project document now, and a workspace keeps one recipe per repo at docs/dogfood/<repo>.md, declared as a 'recipes:' map under dogfood: keyed by repos:. Dogfooding is stopped until it is split: create one file per repo ($dg_split_repos) under docs/dogfood/ and carry over only that repo's sections — you decide which sections belong to which repo; '$dg_recipe_legacy' stays where it is until you decide every section is distributed, and no command here copies or deletes it. Then write 'recipes:' in .sassywares/config.yaml — $dg_split_map"
+      # Two states, never one: with no map yet this is the migration stop, but with
+      # `recipes:` already written the split is under way and a leftover file is the
+      # same note the default path gets — a stop here could only be cleared by
+      # deleting a project-owned file the message tells the reader to keep, so a
+      # close-out would be impossible mid-migration.
+      if (( dg_map_declared )); then
+        note "  dogfood.recipe is still '$dg_recipe_legacy' beside the 'recipes:' map — the split may not be finished. Keep it until every section is distributed, then delete it yourself: it is no longer the recipe, and nothing here reads or deletes it."
+      elif [[ "$dg_enabled" == "true" ]]; then
+        bad "dogfood.recipe is still '$dg_recipe_legacy' — $dg_legacy_split"
+      else
+        note "  dogfood.recipe is at the old path '$dg_recipe_legacy' — $dg_legacy_split. dogfood.enabled is false, so nothing reads it; it is split before dogfood is turned on."
+      fi
+      # Like the combined-recipe stop above: the split already says what to write,
+      # so the per-repo missing-entry notes stay out of its way.
+      dg_split=1
+    else
+      dg_move="mkdir -p docs && git mv $dg_recipe_legacy $dg_recipe_default"
+      if [[ "$dg_enabled" == "true" ]]; then
+        bad "dogfood.recipe is still '$dg_recipe_legacy' — the recipe is a project document now, at '$dg_recipe_default'. Dogfooding is stopped until it moves: $dg_move, then set 'recipe: $dg_recipe_default' under dogfood: in .sassywares/config.yaml"
+      else
+        note "  dogfood.recipe is at the old path '$dg_recipe_legacy' — the recipe lives at '$dg_recipe_default' now. dogfood.enabled is false, so nothing reads it; it moves before dogfood is turned on: $dg_move, then set 'recipe: $dg_recipe_default' under dogfood: in .sassywares/config.yaml"
+      fi
+    fi
+    # The old file is not the recipe any more, so nothing below lints it or claims
+    # the configured path is a missing recipe: there is exactly one thing to do.
+    dg_recipe=""
+  elif [[ "$configured_repo" != "workspace" && -z "$dg_recipe" ]] && { [[ "$dg_enabled" == "true" ]] || [[ -f "$ROOT/$dg_recipe_default" ]]; }; then
+    # The default path applies even when the key is absent: the scripts use it, so
+    # --check must lint what they will actually read. Only for a project that has
+    # dogfood on, or a recipe already sitting at the default, to avoid noise.
+    dg_recipe="$dg_recipe_default"
   fi
   dg_reports="$(block_value dogfood reports || true)"
   dg_timeout="$(block_value dogfood timeout || true)"
+  dg_keep_raw="$(block_value dogfood keep || true)"
   case "$dg_enabled" in
     "") ;;
     true|false) note "  dogfood.enabled: $dg_enabled" ;;
@@ -534,18 +685,142 @@ mode_check() {
       *) dpath="$dg_reports" ;;
     esac
     [[ -n "$dpath" ]] || continue
-    case "$dpath" in
-      /*|~*) bad "dogfood.$dkey '$dpath' is not relative to the config" ;;
-      .|./) bad "dogfood.$dkey is the project root itself" ;;
-      *) escapes_root "$dpath" && bad "dogfood.$dkey '$dpath' walks outside the project" ;;
-    esac
+    dg_tail="$(dg_path_tail "dogfood.$dkey" "$dpath")"
+    [[ -n "$dg_tail" ]] && bad "$dg_tail"
   done
+  # One recipe per repo, in one map at the root: never a per-repo config, and
+  # never a second place the dogfood keys live. A value is a path inside the
+  # project (the same shape recipe and reports are held to) or `false`, which
+  # records a repo that is deliberately not dogfooded — turning a repo off by
+  # deleting its entry would erase the only record of what dogfooding it means.
+  # A key outside `repos:` is a hard error (it names no repo), while a repo
+  # absent from the map is only named: most repos in a workspace are never
+  # dogfooded, and that is a decision, not drift.
+  dg_recipes_root="$(yflat "dogfood${US}recipes" 2>/dev/null || true)"
+  dg_recipes_declared=0
+  dg_mapped=" "
+  # The repos a green run can prune: those whose entry is a procedure.
+  dg_live=" "
+  if [[ "$configured_repo" != "workspace" ]]; then
+    # The map is workspace-only. In a repo config it is a dead block, and a
+    # reader would trust it over the single `recipe:` that actually applies.
+    if [[ -n "$dg_recipes_root" ]] || yaml_flat "$CONFIG" | grep -q "^dogfood${US}recipes${US}"; then
+      bad "dogfood.recipes is workspace-only — git.repo is '${configured_repo:-unset}', so a repo declares one 'recipe:'"
+    fi
+  elif [[ -n "$dg_recipes_root" ]]; then
+    bad "dogfood.recipes '$dg_recipes_root' is one value — write a map keyed by repo: recipes: with '<repo>: docs/dogfood/<repo>.md' per repo, or '<repo>: false' for a repo that is deliberately not dogfooded"
+  else
+    while IFS=$'\t' read -r rpath rval; do
+      [[ -n "$rpath" ]] || continue
+      dg_recipes_declared=1
+      rkey="${rpath#dogfood${US}recipes${US}}"
+      # Mapped is recorded before the value is judged: a block or a malformed
+      # value still names the repo, so the one mistake is one finding and the
+      # missing-entry note does not tell the reader to add what they just wrote.
+      dg_mapped="$dg_mapped${rkey%%$US*} "
+      # Recorded before the value is fully judged, like `mapped`: a malformed path
+      # is drift on its own line, and silence here would hide an over-quota bucket
+      # behind a finding about the same entry.
+      case "$rval" in
+        false|true|yes|no|on|off|"") ;;
+        *) dg_live="$dg_live${rkey%%$US*} " ;;
+      esac
+      if [[ "$rkey" == *"$US"* ]]; then
+        bad "dogfood.recipes.${rkey//$US/.} is a nested block — each repo maps to one file: '${rkey%%$US*}: docs/dogfood/${rkey%%$US*}.md', or false"
+        continue
+      fi
+      case "$dg_repo_set" in
+        *" $rkey "*) ;;
+        *) bad "dogfood.recipes.$rkey is not a repo — repos: does not list '$rkey', and the map is keyed by the repo folder"; continue ;;
+      esac
+      # Shape first, and independently of `enabled`: an absolute path, a list,
+      # or an empty value is malformed whether dogfood runs or not. Only a
+      # missing file is a state a disabled block may leave for the first run.
+      case "$rval" in
+        false) note "  dogfood.recipes.$rkey: false (deliberately not dogfooded)" ;;
+        true|yes|no|on|off) bad "dogfood.recipes.$rkey '$rval' must be a path or false, never on/off" ;;
+        "") bad "dogfood.recipes.$rkey '$rval' must be a path or false, never empty — a repo maps to docs/dogfood/$rkey.md, or false when it is deliberately not dogfooded" ;;
+        \[* ) bad "dogfood.recipes.$rkey '$rval' must be a path or false, never a list — a repo maps to one file: docs/dogfood/$rkey.md" ;;
+        /*|~*|.|./)
+           bad "$(dg_path_tail "dogfood.recipes.$rkey" "$rval")" ;;
+        *) if escapes_root "$rval"; then
+             bad "$(dg_path_tail "dogfood.recipes.$rkey" "$rval")"
+           elif [[ "$rval" != "docs/dogfood/$rkey.md" ]]; then
+             bad "dogfood.recipes.$rkey '$rval' is not this repo's recipe — a workspace keeps each repo's procedure at 'docs/dogfood/$rkey.md'; move it there and set '$rkey: docs/dogfood/$rkey.md'"
+           elif [[ ! -f "$ROOT/$rval" ]]; then
+             if [[ "$dg_enabled" == "true" ]]; then
+               bad "dogfood.recipes.$rkey '$rval' does not exist — run sassy-dogfood mode:discover"
+             else
+               note "  dogfood.recipes.$rkey: $rval (written by the first sassy-dogfood run)"
+             fi
+           else
+             dg_recipe_file "$rval" "dogfood.recipes.$rkey"
+           fi ;;
+      esac
+    done < <(yaml_flat "$CONFIG" \
+               | awk -F'\t' -v us="$US" '{n=split($1,a,us); if (n>=3 && a[1]=="dogfood" && a[2]=="recipes") print $1 "\t" $2}')
+
+    # A repo with no recipe needs none — most are never dogfooded — so an
+    # omission is a note, never drift. `false` is the entry that says the
+    # decision was made, which is why a repo that carries one is not named.
+    if (( dg_recipes_declared )) || [[ "$dg_split" -eq 0 && "$dg_enabled" == "true" ]]; then
+      for rname in $dg_repo_set; do
+        case "$dg_mapped" in *" $rname "*) continue ;; esac
+        note "  dogfood.recipes has no entry for '$rname' — it is not dogfooded; add '$rname: docs/dogfood/$rname.md' under recipes:, or '$rname: false' if that is deliberate"
+      done
+    fi
+  fi
+
+  # A half-migrated workspace: the map exists but the combined file the split
+  # replaces is still on disk, so the split may not have finished. One note and
+  # the reader decides — the check never deletes a project-owned document.
+  if [[ "$configured_repo" == "workspace" ]] && (( dg_recipes_declared )) && [[ -f "$ROOT/$dg_recipe_default" ]]; then
+    note "  docs/dogfood.md still exists beside the 'recipes:' map — the split may not be finished; keep it until every section is distributed, then delete it yourself"
+  fi
+
   if [[ -n "$dg_timeout" ]]; then
     case "$dg_timeout" in
       *[!0-9]*) bad "dogfood.timeout '$dg_timeout' is not a positive integer" ;;
       0) bad "dogfood.timeout is 0 — a procedure that can never finish" ;;
       *) note "  dogfood.timeout: ${dg_timeout}s" ;;
     esac
+  fi
+  # Retention is a cap on run history, so zero is not a value: a run would prune
+  # every report it just wrote, including the one on disk. One predicate, shared
+  # with the sync's leaf_ok, because `*[!0-9]*` would accept `010` and `(( ))`
+  # would then read it as octal.
+  dg_keep="${dg_keep_raw:-10}"
+  dg_keep_ok=1
+  if [[ "$dg_keep" =~ ^[1-9][0-9]*$ ]]; then
+    [[ -z "$dg_keep_raw" ]] || note "  dogfood.keep: $dg_keep runs"
+  else
+    bad "dogfood.keep '$dg_keep' is not an integer >= 1"
+    dg_keep_ok=0
+  fi
+
+  # Run history is not config drift: an over-quota reports directory is a note and
+  # the check still exits 0. Failing it would let a week of runs block a close-out,
+  # and the next green run is what prunes — this check only listens and reports.
+  if (( dg_keep_ok )); then
+    while IFS=$'\t' read -r dg_bucket dg_count; do
+      [[ -n "$dg_count" ]] || continue
+      (( dg_count > dg_keep )) || continue
+      # A bucket under a repo this workspace does not dogfood is frozen history:
+      # no run will ever prune it, so counting it would be one permanent note on
+      # every check. The prune there is the user's, by hand.
+      #
+      # `.` is the flat-root sentinel, so it and an empty bucket name the root
+      # reports path, not a repo below it — and in a workspace that legacy flat
+      # bucket is a half-migrated layout to move into `reports/<repo>/`, not a
+      # bucket any run maintains, so it stays loud instead of being skipped with
+      # a repo that is not dogfooded.
+      dg_suffix=""
+      [[ -z "$dg_bucket" || "$dg_bucket" == "." ]] || dg_suffix="/$dg_bucket"
+      if [[ "$configured_repo" == "workspace" && -n "$dg_suffix" ]]; then
+        case "$dg_live" in *" $dg_bucket "*) ;; *) continue ;; esac
+      fi
+      note "  dogfood.reports${dg_suffix} holds $dg_count runs — more than dogfood.keep ($dg_keep); a completed green run prunes the oldest, or prune by hand"
+    done < <(dogfood_run_counts "$ROOT/${dg_reports:-.sassywares/dogfood/reports}")
   fi
 
   # Reports are logs and screenshots. A project that drops the ignore line
@@ -580,15 +855,7 @@ mode_check() {
         note "  dogfood.recipe: $dg_recipe (written by the first sassy-dogfood run)"
       fi
     else
-      while IFS= read -r msg; do
-        [[ -n "$msg" ]] || continue
-        bad "dogfood.recipe $msg"
-      done < <(recipe_lint "$ROOT/$dg_recipe")
-      while IFS= read -r line0; do
-        [[ -n "$line0" ]] || continue
-        bad "dogfood.recipe has a secret-shaped string at line $line0 — env var names only, never a value"
-      done < <(grep -nE 'sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}' "$ROOT/$dg_recipe" 2>/dev/null | cut -d: -f1)
-      note "  dogfood.recipe: $dg_recipe"
+      dg_recipe_file "$dg_recipe" dogfood.recipe
     fi
   fi
 

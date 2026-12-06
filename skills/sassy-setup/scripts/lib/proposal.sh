@@ -215,7 +215,34 @@ cat <<'EOF'
 dogfood:
 EOF
 kv enabled false 42 '# true = plan writes Auto QA rows; false = all Manual'
-kv recipe .sassywares/dogfood/recipe.md 42 '# the procedure; sassy-dogfood writes it'
+if [[ "$TOPOLOGY" == "workspace" ]]; then
+  # A workspace declares one recipe per repo, keyed by `repos:` — the single
+  # `recipe:` key is a repo-topology form and is drift here. The map is shown as
+  # a commented example rather than a guessed entry: a path nobody wrote would
+  # be a note today and drift the moment dogfood is turned on.
+  printf '  # recipes:                          # workspace only: one recipe per repo; false = deliberately not dogfooded\n'
+  # Propose the keys `--check` validates: `repos:` when the config has one, and
+  # the disk only when it does not (a fresh setup). A key from a folder the
+  # config never lists would be drift the moment it is uncommented.
+  dg_any=0
+  if [[ -n "$CONFIG" && -f "$CONFIG" ]] && [[ -n "$(repo_names)" ]]; then
+    while IFS= read -r name; do
+      [[ -n "$name" ]] || continue
+      printf '  #   %s: docs/dogfood/%s.md\n' "$name" "$name"
+      dg_any=1
+    done < <(repo_names)
+  else
+    while IFS= read -r name; do
+      [[ -n "$name" ]] || continue
+      printf '  #   %s: docs/dogfood/%s.md\n' "$name" "$name"
+      dg_any=1
+    done < <(nested_repos)
+  fi
+  (( dg_any )) || printf '  #   <repo>: docs/dogfood/<repo>.md\n'
+else
+  kv recipe docs/dogfood.md 42 '# the procedure; sassy-dogfood writes it'
+fi
 kv reports .sassywares/dogfood/reports 42 '# run output; must stay gitignored'
 kv timeout 900 42 '# seconds for the whole procedure'
+kv keep 10 42 '# runs kept per repo; a green run prunes the oldest'
 }

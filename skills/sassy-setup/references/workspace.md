@@ -67,6 +67,68 @@ and asked about. Where it goes is the one place a workspace differs:
   own file: setup leaves it uncommitted, says so in the report, and never sweeps it
   into a sync.
 
+## Dogfood: one recipe per repo
+
+The dogfood block is a workspace's, like every other key: it lives in the one
+`.sassywares/config.yaml` at the root. What changes is the recipe, because a
+procedure is written against a product and a workspace holds several.
+
+```yaml
+dogfood:
+  enabled: true
+  recipes:
+    web: docs/dogfood/web.md        # the browser flow
+    api: docs/dogfood/api.md        # the request flow
+    infra: false                    # deliberately not dogfooded
+```
+
+- **One file per repo, at the root's `docs/dogfood/<repo>.md`.** Not inside the
+  repo: the root is where the config, the plans, and the glossary already are,
+  and a recipe per repo inside each repo is a second document set with its own
+  review story. The name is the repo folder, so `<repo>` is the key in `repos:`
+  and the map needs no second inventory.
+- **Keyed by `repos:`.** `web` above is the folder, so a key naming no repo is a
+  hard error: it points at a procedure nothing can run. A repo with no entry is
+  one `--check` note naming it and the check still exits 0 — most repos in a
+  workspace are never dogfooded, and demanding a file per repo would make every
+  repo a chore.
+- **`false` records the decision.** A repo that is deliberately off says so,
+  which is why it is not the same as an omission: deleting the entry erases the
+  only record that the question was asked. `false` prints
+  `dogfood.recipes.<repo>: false (deliberately not dogfooded)` and is never drift.
+- **Never a `recipe:` alongside it.** One combined recipe is the shape this
+  replaces, and an agent dogfooding one repo must not read every other repo's
+  prerequisites. `--check` reports a workspace `recipe:` as drift while
+  `dogfood.enabled: true` — a note, exit 0, while it is `false` — naming each
+  repo's `docs/dogfood/<repo>.md`, the `recipes:` map to write, and the `recipe:`
+  line to replace. It prints no command: the suite never moves, copies, or
+  deletes the project's file, and the combined file stays until the reader says
+  every section is distributed.
+- **A pre-P1 file gets the split too.** A workspace still holding
+  `.sassywares/dogfood/recipe.md` with no `recipe:` key is stopped the same way —
+  drift while `enabled` is `true`, a note while it is `false` — naming that file,
+  each repo's `docs/dogfood/<repo>.md`, and the `recipes:` map. The single-file
+  move a repo topology is told is wrong here: it would restore one combined
+  recipe. Once the `recipes:` map is written the leftover file is a **note, not a
+  stop**, whatever `enabled` says: the split is under way, so keep it until every
+  section is distributed and delete it yourself. The reader decides which
+  sections belong to which repo, and no command copies or deletes the old file.
+- **Never a per-repo config.** A nested repo does not get its own
+  `.sassywares/config.yaml`; the root's map is the only place the dogfood keys
+  live, and the run passes the repo it is proving.
+
+**What a run writes.** One directory per repo it ran, at
+`reports/<repo>/<run-id>/` under `dogfood.reports` — never a workspace-level
+report and never a merged summary, so which repo a run belonged to is readable
+from the path. `dogfood.keep` caps each `reports/<repo>/` bucket by itself;
+`--check` reports an over-quota bucket per repo and never a repo that is not
+dogfooded. What a run covers, and the rollup it prints, are `sassy-dogfood`'s
+`references/run.md` §1 and §7.
+
+`--sync --write` keeps the map as written: every entry the check accepts is
+carried through byte for byte, including `false`, so a valid map is never
+replaced by the commented example the template carries.
+
 ## Script aliases (optional)
 
 The scripts are executable and tracked, so the whole contract is the path itself:

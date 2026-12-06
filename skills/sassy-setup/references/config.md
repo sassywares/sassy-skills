@@ -99,9 +99,12 @@ worktrees:
   remove: scripts/worktrees/remove  # this project's teardown; absent = built-in
 dogfood:
   enabled: false              # true = sassy-plan writes Mode: Auto QA rows
-  recipe: .sassywares/dogfood/recipe.md      # the procedure
+  recipe: docs/dogfood.md     # the procedure — a project document, reviewed like code
+  # recipes:                  # workspace only: one recipe per repo, keyed by repos:
+  #   <repo>: docs/dogfood/<repo>.md    # a path, or false — deliberately not dogfooded
   reports: .sassywares/dogfood/reports       # run output, never committed
   timeout: 900                # whole procedure, seconds
+  keep: 10                    # runs kept per repo; a green run prunes the oldest
 ```
 
 | Key | Default | Meaning |
@@ -127,9 +130,11 @@ dogfood:
 | `hooks.goal.<slug>.after_close` | `[]` | Project steps as `sassy-goal mode:close` persists the status, keyed by goal slug |
 | `hooks.push.<pattern>.after_push` | `[]` | Project steps after a push, keyed by the pushed branch (see Hooks) |
 | `dogfood.enabled` | `false` | `true` lets a plan write automated QA rows. Absent means `false` — manual QA, today's behavior |
-| `dogfood.recipe` | `.sassywares/dogfood/recipe.md` | The stored procedure `sassy-dogfood` executes. Its `Prove it:` step is the verdict |
+| `dogfood.recipe` | `docs/dogfood.md` | A `repo` topology's one procedure, which `sassy-dogfood` executes — the project's own document, next to its plans and concepts. Its `Prove it:` step is the verdict. Point it at an existing runbook only if that runbook is already in this format. In a `workspace` it is drift: the map below replaces it |
+| `dogfood.recipes` | `{}` | `workspace` only: repo folder → that repo's procedure, `docs/dogfood/<repo>.md`, or `false` for a repo that is deliberately not dogfooded. Keyed by `repos:`, so a key naming no repo is drift; a repo left out is one note and exits 0 |
 | `dogfood.reports` | `.sassywares/dogfood/reports` | Where a run writes its summary, step logs, and artifacts. Must be gitignored |
 | `dogfood.timeout` | `900` | Wall-clock for one run. A timeout is a failure, never a hang |
+| `dogfood.keep` | `10` | How many run directories one repo keeps. An integer `>= 1`, counted in invocations, not sections. A legacy `<id>-<label>` directory counts as one run. The next completed green run prunes oldest-first; an over-quota set is a `--check` note, never drift |
 | `worktrees.enabled` | `false` | `true` lets a run *offer* its own checkout; it asks, or takes one on a `worktree:on` token, and works in this checkout on `worktree:off`. Needs `commit.branch: new` |
 | `worktrees.dir` | `~/.sassywares/worktrees` | Parent of the per-repo worktree folder. The one path here that may be absolute or `~/` |
 | `worktrees.create` | absent | The project's own prepare step: one executable path, no arguments. Absent uses the built-in `.sassywares/worktree/create` silently; a declared file that is missing or not executable falls back to it with a warning naming the key and the file |
@@ -547,14 +552,18 @@ The namespace, the four toolbox scripts, and every refusal are in
 
 Agent QA: a stored procedure that proves a change works in the running product,
 not just in the diff. The block is a **pointer and a switch**, deliberately —
-four keys, no commands.
+six keys, no commands.
 
 ```yaml
 dogfood:
   enabled: true
-  recipe: .sassywares/dogfood/recipe.md
+  recipe: docs/dogfood.md          # repo topology: the one procedure
+  # recipes:                       # workspace topology: one per repo, keyed by repos:
+  #   web: docs/dogfood/web.md
+  #   infra: false                 # deliberately not dogfooded
   reports: .sassywares/dogfood/reports
   timeout: 900
+  keep: 10
 ```
 
 Commands live in the recipe, not here. A copied command duplicates
@@ -563,6 +572,25 @@ cannot express what makes dogfooding project-specific anyway: which order, which
 prerequisites, and what counts as success between the steps. The recipe holds
 the order, an `Expect` per step, and one `Prove it:` step whose exit code is the
 verdict.
+
+**The recipe is a project document.** It sits in `docs/` with the plans and the
+glossary because the project edits it, and `.sassywares/` is suite-owned: only
+our skills write there, and only run state (`reports/`, `session/`) lives there.
+A recipe still at the old path `.sassywares/dogfood/recipe.md` is reported with
+the exact command that moves it —
+`mkdir -p docs && git mv .sassywares/dogfood/recipe.md docs/dogfood.md`, then the
+key above. With `enabled: true` that is **drift**, a hard stop: a run would keep
+appending to a file the rule no longer calls the recipe. With `enabled: false` it
+is a **note** and the check still exits 0 — nothing reads the file, and a project
+that never dogfoods must not fail a close-out over it. The suite never moves the
+file itself; it names the command. In a `workspace` that command is never
+printed: the finding names the per-repo split, and a leftover file beside a
+written `recipes:` map is a note, not a stop — see
+[`workspace.md`](workspace.md).
+
+**A workspace holds one map, at its root:** `recipes:` keyed by `repos:`, each
+value `docs/dogfood/<repo>.md` or `false`, never a single `recipe:`. See
+[`workspace.md`](workspace.md).
 
 **Two gates.** An `Auto` QA row needs `enabled: true` **and** a recipe section
 with a `Prove it:` step. One without the other keeps the row `Manual`, which is
@@ -573,6 +601,9 @@ proves nothing.
 `false`, which is today's behavior — every QA row is manual. The format, the
 report layout, the verdict classes, and the lint are in
 [`dogfood.md`](dogfood.md).
+
+**Retention is a number, not a sentence.** The cap, the green-only prune, and the
+over-quota note are [`dogfood.md`](dogfood.md)'s *Reports* section.
 
 ## Fail closed vs soft
 
@@ -613,12 +644,26 @@ report layout, the verdict classes, and the lint are in
   booleans and parse inconsistently.
 - `knowledge.read` is an inline list (`read: [a, b]`). A block list is not read
   by the config reader, so it would silently scout nothing.
-- `dogfood.*` is exactly four keys; `enabled` is `true` or `false`, `timeout`
-  is a positive integer, and both paths are repo-relative and inside the
-  project. `reports` must be gitignored in a `repo` topology, and the recipe is
-  structurally linted — a section without a `Prove it:` line, a step without an
-  `Expect`, or a secret-shaped string is drift. See
+- `dogfood.*` is `enabled`, `recipe`, `reports`, `timeout`, `keep`, plus
+  `recipes` in a workspace; `enabled` is `true` or `false`, `timeout`
+  is a positive integer, `keep` is an integer `>= 1` (`0` would delete the report
+  a run just wrote), and every path is repo-relative and inside the
+  project. `recipe` defaults to `docs/dogfood.md`, and the old
+  `.sassywares/dogfood/recipe.md` is drift while `enabled` is `true`, a note
+  while it is `false` or once a workspace's `recipes:` map is written. A `repo`
+  topology gets the exact `git mv`; a `workspace` gets the per-repo split — see
+  [`dogfood.md`](dogfood.md) and [`workspace.md`](workspace.md). `reports` must
+  be gitignored in a `repo` topology, and the
+  recipe is structurally linted — a section without a `Prove it:` line, a step
+  without an `Expect`, or a secret-shaped string is drift. See
   [`dogfood.md`](dogfood.md).
+- `dogfood.recipes` is a map, keyed by the repo folder `repos:` lists, and only
+  in a `workspace`: a key outside `repos:` is drift (it names no repo), a value
+  must be that repo's own `docs/dogfood/<repo>.md` or the literal `false`, and a
+  repo absent from the map is a note with exit 0 — most repos in a workspace are
+  never dogfooded. A `recipes:` key in a `repo` topology is drift, and so is a
+  stray `recipe:` in a `workspace`: the two forms never coexist. See
+  [`workspace.md`](workspace.md).
 - An unknown key is an error, not a fallback: a typo parses, is ignored, and the
   run uses a default this project never chose.
 
