@@ -89,10 +89,11 @@ Support an opt-in ticket workflow that carries a provided ticket end to end whil
 **Work (vertical):**
 - Define the tracker-agnostic per-operation contract, safe skill/script invocation, approvals, config schema and setup/check behavior; ground project-specific rules in tap2-workspace without shipping them.
 - R01: Update setup's config reference, proposal and checker together for the optional tracker setting, and exercise existing configs and configured trackers without drift.
+- R02: Make the generated `tickets` block's comments name both override forms — `skill:<project-skill> [args…]` and `script:<relative-path>` — and, where a generated comment cannot carry that, state both forms plainly in the config reference and README beside the overrides.
 - Handle supplied tickets, primary selection for multiple tickets, configured existing/create/skip offers, missing integrations, search selection, ticket draft approval and fail-closed overrides per D3–D10, D16–D19, D23, D28, D30, D32–D33, D35.
 - Add disposable fixtures, harness checks and consumer documentation for the supported paths and existing-config compatibility.
 
-**Done when:** Ticket entry follows the agreed consent and failure paths, while an unconfigured ticket-less run is unchanged and a custom tracker can be integrated without a named provider.
+**Done when:** Ticket entry follows the agreed consent and failure paths, while an unconfigured ticket-less run is unchanged and a custom tracker can be integrated without a named provider. Whichever surface a project reads — setup's generated `.sassywares/config.yaml` or the config reference and README — names a project skill alongside a script as a valid operation override, so that option is never buried.
 
 #### QA — P1
 
@@ -156,3 +157,4 @@ Support an opt-in ticket workflow that carries a provided ticket end to end whil
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
 | R01 | 2026-12-07 | amend | P1, P2 | Remove the premature debug foothold and capture setup and plan-format integration | open |
+| R02 | 2026-12-07 | amend | P1 | Keep both override forms — project skill and script — visible in the generated config and docs | open |

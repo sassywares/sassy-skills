@@ -213,8 +213,8 @@ dogfood:                         # agent QA: a stored procedure that proves a ch
 tickets:                         # optional ticket entry; no block = ticket-less work unchanged
   tracker: acme                # the project's tracker; a name, not an integration
   operations:                    # optional per-operation override; absent = the harness's tools
-    read: skill:tap2-ticket read # a project skill, by name and args
-    search: script:scripts/tickets/search  # or one executable file inside the project
+    read: skill:tap2-ticket read # skill:<name> [args…] — a project skill
+    search: script:scripts/tickets/search  # script:<relative-path> — one executable file
 check:                           # findings this project has declined to act on
   accept: []                     # e.g. [agents-md, concepts path]
 ```
@@ -223,7 +223,7 @@ A label in `check.accept` is a `--check` finding this project has decided not to
 
 A project is one topology or the other. A repo declares one `recipe:`; a workspace declares `recipes:` keyed by `repos:`, and the two forms never coexist — `--check` names whichever form the topology does not use.
 
-`tickets:` is off by default and names no product. With no block, no ticket handling loads and nothing is offered. A supplied ticket still starts ticket work on its own: `sassy-ticket` reads it through the harness's connected tools, or pauses and explains the connection when it cannot. With `tickets.tracker` set, a run with no ticket makes the find/create/skip offer. `tickets.operations` overrides an individual operation with a project skill (`skill:<name> [args…]`) or one executable file (`script:<relative-path>`); an override that is missing or fails stops that operation instead of silently falling back to the connected tools. The config holds pointers, never credentials, and `detect.sh --ticket-op <op>` prints where one operation resolves without running it. The five operations, their JSON contract, and their approval gates are in [`skills/sassy-setup/references/tickets.md`](skills/sassy-setup/references/tickets.md); `comment` is ship's one close-out update and `upload` is its separately approved artifact.
+`tickets:` is off by default and names no product. With no block, no ticket handling loads and nothing is offered. A supplied ticket still starts ticket work on its own: `sassy-ticket` reads it through the harness's connected tools, or pauses and explains the connection when it cannot. With `tickets.tracker` set, a run with no ticket makes the find/create/skip offer. `tickets.operations` overrides an individual operation with one of two first-class forms, chosen per operation: a project skill (`skill:<name> [args…]`) or one executable file (`script:<relative-path>`). Either form can serve any of the five operations, and an override that is missing or fails stops that operation instead of silently falling back to the connected tools. The config holds pointers, never credentials, and `detect.sh --ticket-op <op>` prints where one operation resolves without running it. The five operations, their JSON contract, and their approval gates are in [`skills/sassy-setup/references/tickets.md`](skills/sassy-setup/references/tickets.md); `comment` is ship's one close-out update and `upload` is its separately approved artifact.
 
 ### Working in parallel
 

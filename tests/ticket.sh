@@ -16,8 +16,10 @@
 #     missing project skill, a missing/non-executable/absolute/escaping/spaced
 #     script, a symlink out of the project, operations without a tracker, a
 #     scalar `tickets:`, an unknown key, and an unknown operation name;
-#   * proposal and sync — the commented Tickets block is offered, and a valid
-#     block survives `--sync --write` rather than being replaced;
+#   * proposal and sync — the commented Tickets block is offered and shows both
+#     first-class override forms, a valid block survives `--sync --write` rather
+#     than being replaced, and the config reference and README name both forms
+#     beside the overrides;
 #   * read-only — the resolver writes nothing;
 #   * usage — `--ticket-op` refuses to combine with another mode.
 #
@@ -276,7 +278,9 @@ P="$TMP/proposal"; mkproj "$P"
 PROP="$(bash "$DETECT" --root "$P")"
 expect_contains "(l) the proposal offers a commented Tickets block" "# tickets:" "$PROP"
 expect_contains "(l) it names the tracker key" "#   tracker: <the tracker this project uses>" "$PROP"
-expect_contains "(l) it shows both override forms" "script:<path/to/tickets> search" "$PROP"
+expect_contains "(l) it names both override forms as first-class" "An operation override is one of two first-class forms" "$PROP"
+expect_contains "(l) it shows the skill override form" "read: skill:<project-ticket-skill> read" "$PROP"
+expect_contains "(l) it shows the script override form" "script:<path/to/tickets> search" "$PROP"
 
 P="$TMP/sync"; mkproj "$P" "$(basecfg 'tickets:
   tracker: linear
@@ -306,6 +310,17 @@ P="$TMP/usage"; mkproj "$P" "$(basecfg 'tickets:
 OUT="$(bash "$DETECT" --root "$P" --ticket-op read --check 2>&1)"; RC=$?
 expect_rc "(n) --ticket-op with --check exits 2" 2 "$RC"
 expect_contains "(n) the usage error names the conflict" "--ticket-op is a mode of its own" "$OUT"
+
+# (p) the docs a project reads name both override forms; the generated block
+# is checked in (l).
+CFG_TXT="$(cat "$REPO/skills/sassy-setup/references/config.md")"
+README_TXT="$(cat "$REPO/README.md")"
+expect_contains "(p) the config reference calls both forms first-class" "Both override forms are first-class" "$CFG_TXT"
+expect_contains "(p) the config reference names the skill form" '`skill:<project-skill> [args…]`' "$CFG_TXT"
+expect_contains "(p) the config reference names the script form" '`script:<relative-path>`' "$CFG_TXT"
+expect_contains "(p) README calls both forms first-class" "one of two first-class forms" "$README_TXT"
+expect_contains "(p) README names the skill form" '`skill:<name> [args…]`' "$README_TXT"
+expect_contains "(p) README names the script form" '`script:<relative-path>`' "$README_TXT"
 
 if (( fails )); then printf '\n%d failure(s)\n' "$fails"; exit 1; fi
 printf '\nall ticket cases passed\n'

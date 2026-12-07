@@ -251,16 +251,21 @@ cat <<'EOF'
 # Optional: this project's tracker and per-operation overrides. A tracker name
 # lets a run offer existing/create/skip when no ticket is supplied; without one,
 # only a ticket the user brings starts ticket work. Operations are read, search,
-# create, comment, and upload. An override is `skill:<project-skill> [args…]` or
-# `script:<relative-path>`; a configured override is authoritative and a missing
-# one stops that operation instead of falling back to generic tools. Never put a
-# credential here. See references/tickets.md for the operation contract.
+# create, comment, and upload.
+#
+# An operation override is one of two first-class forms, chosen per operation:
+#   skill:<project-skill> [args…]   a skill in the project's .agents/skills/
+#   script:<relative-path>          one executable file inside the project
+#
+# A configured override is authoritative: a missing or unusable one stops that
+# operation instead of falling back to generic tools. Never put a credential
+# here. See references/tickets.md for the operation contract.
 # tickets:
 #   tracker: <the tracker this project uses>
 #   operations:
-#     read: skill:<project-ticket-skill> read
-#     search: script:<path/to/tickets> search
-#     create: script:<path/to/tickets> create
+#     read: skill:<project-ticket-skill> read       # project skill: name + args
+#     search: script:<path/to/tickets> search       # or one executable file
+#     create: skill:<project-ticket-skill> create   # either form, per operation
 
 # --- Check ----------------------------------------------------------------
 # Findings a check run would otherwise report as pending, keyed by their label:

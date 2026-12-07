@@ -159,7 +159,8 @@ script. With neither, nothing changes: no ticket handling loads and no tracker
 product is offered.
 
 One entry per operation, and an operation without an entry uses whatever tracker
-tools the harness has connected. The two forms are not interchangeable:
+tools the harness has connected. Both override forms are first-class, and either
+can serve any of the five operations — they are not interchangeable in syntax:
 `skill:<project-skill> [args…]` loads a project skill, and
 `script:<relative-path>` executes one executable file inside the project. There
 is no shell evaluation of the value, no credential belongs here, and an
