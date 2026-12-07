@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// generated_by: sassy-setup@0.17.4
+// generated_by: sassy-setup@0.17.5
 // Verify the vendored suite skill folders against skills-lock.json.
 //
 // The suite installs in one of two scopes, like the agents: the project
