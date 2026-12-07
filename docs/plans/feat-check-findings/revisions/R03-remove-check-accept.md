@@ -2,10 +2,10 @@
 artifact: revision
 r: 3
 date: 2026-12-07
-status: open
+status: applied
 supersedes: []
 phases: [P1, P3, P4, P5, P6]
-commit: null
+commit: 9669abc
 ---
 
 # R03 — remove `check.accept` and the generated check block
@@ -59,5 +59,8 @@ commit: null
 
 ## Sealed by
 
-Open — the revision lands with the removal change and is sealed when that
-change is committed.
+Applied in `9669abc` — the removal change that dropped `check.accept` and the
+generated Check block, preserved every documented legacy shape through
+`--sync --write`, made the deletion explicit and user-approved, and reconciled
+the code, tests, references, README, `AGENTS.md`, concepts, and close-out. All
+four items are implemented; P1–P6 stay `Done` in the Phase tracking table.

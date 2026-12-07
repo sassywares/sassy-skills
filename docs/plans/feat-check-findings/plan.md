@@ -176,4 +176,4 @@ Status values: `Pending` | `In progress` | `Blocked` | `Done`
 |---|------|-------|--------|---------|--------|
 | R01 | 2026-12-06 | scope | P1–P5, P6 | Drop every QA table (`qa: off`) and judge the whole plan once, on a cloned repo, by the user | applied |
 | R02 | 2026-12-07 | gap | P2, P4, P5, P6 | P6 found the reports ignore fired before a run could write; judge an explicit key only once `enabled` or its path exists, keep an omitted key unjudged, and reconcile the prose | applied |
-| R03 | 2026-12-07 | scope | P1, P3, P4, P5, P6 | Remove `check.accept` and the generated check block; keep every finding visible, make an older block a nonblocking cleanup deleted only on request, and prove the documented legacy shapes survive a sync | open |
+| R03 | 2026-12-07 | scope | P1, P3, P4, P5, P6 | Remove `check.accept` and the generated check block; keep every finding visible, make an older block a nonblocking cleanup deleted only on request, and prove the documented legacy shapes survive a sync | applied |

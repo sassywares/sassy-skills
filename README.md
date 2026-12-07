@@ -211,7 +211,7 @@ dogfood:                         # agent QA: a stored procedure that proves a ch
                                  # reports/<repo>/ in a workspace; a green run prunes its own
 ```
 
-`--check` findings are nonblocking: drift is the only class that fails a run, and every other finding is an exit-0 action reported on every run. There is no per-project suppression list — declining an action is not a failure, it just leaves the action visible the next time. A `check:` block written by an older setup is harmless: it is reported as one action naming its removal, and `--sync` leaves it byte for byte until you delete it.
+`--check` findings are nonblocking: drift is the only class that fails a run, and every other finding is an exit-0 action reported on every run. There is no per-project suppression list — declining an action is not a failure, it just leaves the action visible the next time. A `check:` block written by an older setup is harmless: it is reported as one action naming its removal, and `--sync` leaves it byte for byte until you delete it or ask setup to remove it.
 
 A project is one topology or the other. A repo declares one `recipe:`; a workspace declares `recipes:` keyed by `repos:`, and the two forms never coexist — `--check` names whichever form the topology does not use.
 
