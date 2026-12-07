@@ -99,7 +99,7 @@ would keep appending to a file the rule no longer calls the recipe, and a planne
 would write Auto rows against it. Dogfooding is stopped until the recipe moves.
 With `dogfood.enabled: false` it is an **action** and the check still exits 0 —
 nothing reads the file, so it cannot block a close-out. In a `repo` the action
-prints the move above, the `recipe:` config line, and its accept closing; in a
+prints the move above and the `recipe:` config line; in a
 `workspace` with no `recipes:` map written yet it is the same action carrying
 the per-repo split and **no command**, because the single-file move would
 restore one combined recipe. Once that map is written the leftover file is a

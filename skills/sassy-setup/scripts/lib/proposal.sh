@@ -245,15 +245,4 @@ fi
 kv reports .sassywares/dogfood/reports 42 '# run output; must stay gitignored'
 kv timeout 900 42 '# seconds for the whole procedure'
 kv keep 10 42 '# runs kept per repo; a green run prunes the oldest'
-cat <<'EOF'
-
-# --- Check ----------------------------------------------------------------
-# Findings a check run would otherwise report as pending, keyed by their label:
-# template, agents-md, concepts path, strategy, lock, hooks, worktree-script,
-# dogfood.recipe path. An accepted finding is still named in the closing verdict,
-# never hidden. Drift is never accepted, and a label no finding raises is itself
-# reported, so a stale accept cannot lie about the tree.
-check:
-EOF
-kv accept '[]' 34 '# e.g. [agents-md, concepts path]'
 }

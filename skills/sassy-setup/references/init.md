@@ -97,7 +97,7 @@ Two independent sets, each only when its answer was yes.
 
   Do not create a worktree, do not run either script, and do not start or stop anything: installing and scaffolding are the whole job, and the first `create` belongs to the user — a run asks, or takes one on `worktree:on`.
 
-  **Legacy keys, on request only.** `up:`, `down:`, and `hooks.worktree` were removed with the old lifecycle, and `--check` hard-errors on each with the exact edit. Never migrate on your own: a `mode:init` run the user asks for performs it — delete those keys, write the two new paths, and scaffold the pair as above.
+  **Legacy keys, on request only.** `up:`, `down:`, and `hooks.worktree` were removed with the old lifecycle, and `--check` hard-errors on each with the exact edit. A `check:` block from the old `check.accept` key is removed too but is only a nonblocking action, never an error. Never migrate on your own: a `mode:init` run the user asks for performs it — show the exact deletion and get an explicit yes, then delete those keys and the `check:` block, write the two new paths, and scaffold the pair as above.
 - **Workspace, `workspace` topology only.** The snapshot plus the `branches` / `pull` / `checkout-bases` git helpers, run by path. Aliases are an offer into a command file the root already has — never a `package.json` created for them. Read `references/workspace.md` and follow it.
 
 Then return to `SKILL.md` for steps 7–9.

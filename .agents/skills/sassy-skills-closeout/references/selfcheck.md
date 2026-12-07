@@ -16,9 +16,10 @@ merges the template and commits just that.
   it verbatim and stop. `--sync --write` must not run over it, with or without a
   `template` action in the same output.
 - **`--no-agents` is load-bearing.** This repo's `AGENTS.md` deliberately
-  carries no routing block, so its `agents-md` label is accepted in
-  `check.accept` and named as accepted in the verdict; an unscoped sync would
-  append a block.
+  carries no routing block, so `--check` reports one `action: agents-md` on
+  every run. That action is a nonblocking observation, not a failure — only a
+  `drift:` line or a surviving `template` action stops the step — and an
+  unscoped sync would append a block this repo does not want.
 - **Commit only what the sync changed.** `git commit -- <paths>`, never
   `git add -A`. Anything else dirty is reported and left alone.
 - **Never force.** A non-fast-forward push is a stop-and-report.
@@ -45,6 +46,7 @@ so a config-only commit bumps nothing. If the diff touched anything outside
 | How it stops | What to do |
 |---|---|
 | `drift:` lines | relay them verbatim; that is the whole report. Real drift is not this step's to fix |
+| `action: agents-md` | expected here: this repo keeps no routing block. It is not a failure and never stops the step |
 | the `template` action survived the merge | report both check outputs and stop without committing |
 | the merge introduced a `drift:` line | report both outputs; a suite schema change is the cause, not the project |
 | unexpected changes in the base checkout | report the paths, commit or stash nothing, stop |

@@ -173,13 +173,17 @@ The marker-delimited section of a project's `AGENTS.md` — `<!-- sassywares:ski
 What `sassy-setup mode:check` prints about an already-wired project, in one of three classes. The class is the agent's own checklist, never the report's words.
 
 - **Drift** — a key, value, or file the check cannot accept. It exits non-zero, and a setup run writes nothing until it is fixed.
-- **Action** — a legal config with work left: the template is behind, the routing block is missing or stale, the glossary still sits at an old path, the strategy is `draft` or has no `status`, a hook can never fire, a configured worktree script is gone, a lock is untracked, or the dogfood recipe sits at the old path with dogfood off (with dogfood on, that last one is drift, because a run would read the wrong file). It exits 0 and prints both closings: the fix, and the accept.
+- **Action** — a legal config with work left: the template is behind, the routing block is missing or stale, the glossary still sits at an old path, the strategy is `draft` or has no `status`, a hook can never fire, a configured worktree script is gone, a lock is untracked, or the dogfood recipe sits at the old path with dogfood off (with dogfood on, that last one is drift, because a run would read the wrong file). It exits 0 and prints its fix in the same line. Every finding is reported on every run: declining one is never a failure, and no config value suppresses it.
 - **Note** — the project's own choice or harmless context (agent QA off, the scope a skill was found in, a `STRATEGY.md` where the suite would not put one). No closing, no offer.
 
-The class is never re-ranked: a finding that reads like drift is drift, one with a fix to offer is an action, one that is the project's choice is a note. A person reads them under three plain headings — **Broken** (drift), **Needs your call** (action), **Just so you know** (note, and every accepted entry) — each naming their own file or key with an offer to close it, and ending on one sentence that reconciles the counts against the findings and the accepted entries only, since notes are not counted at all.
+The class is never re-ranked: a finding that reads like drift is drift, one with a fix to offer is an action, one that is the project's choice is a note. A person reads them under three plain headings — **Broken** (drift), **Needs your call** (action), **Just so you know** (note) — each naming their own file or key with an offer to close it, and ending on one sentence that reconciles the counts against the findings only, since notes are not counted at all.
 
-- **Accept** — `check.accept`, the project's record of a finding it has decided not to act on, keyed by the finding's label: `template`, `agents-md`, `concepts path`, `strategy`, `lock`, `hooks`, `worktree-script`, `dogfood.recipe path`. An accepted finding is named as accepted rather than printed as an action. Two hard rules: an accept can never silence drift, and a label no finding raises is itself an action, so a stale accept cannot lie about the tree.
-- **Verdict line** — the single `verdict:` line ending every non-drift run, carrying the count and the name of each action plus any accepted clause. It is the agent's summary, never shown to the person, and it never counts notes.
+- **Removed check key** — `check.accept` no longer exists. An older config that still carries the block is compatible: it is reported as one nonblocking action naming the deletion, and `--sync` leaves it byte for byte until its owner removes it. There is no replacement key.
+- **Verdict line** — the single `verdict:` line ending every non-drift run, carrying the count and the name of each action. It is the agent's summary, never shown to the person, and it never counts notes.
+
+## Config proposal
+
+The config the suite generates for a project from its resolved values: what a project with no config receives, and the shape a sync merges the project's own file onto. It is the output's outline, not a default — a block it does not carry has no slot in the merged result, so a project's line there is dropped even when its value is otherwise valid, except a removed `check:` block, which the sync carries over verbatim for compatibility. Not a work proposal, which argues for a piece of work.
 
 ## Plan
 

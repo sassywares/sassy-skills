@@ -113,12 +113,3 @@ dogfood:
   reports: .sassywares/dogfood/reports    # run output; must stay gitignored
   timeout: 900                            # seconds for the whole procedure
   keep: 10                                # runs kept per repo; a green run prunes the oldest
-
-# --- Check ----------------------------------------------------------------
-# Findings a check run would otherwise report as pending, keyed by their label:
-# template, agents-md, concepts path, strategy, lock, hooks, worktree-script,
-# dogfood.recipe path. An accepted finding is still named in the closing verdict,
-# never hidden. Drift is never accepted, and a label no finding raises is itself
-# reported, so a stale accept cannot lie about the tree.
-check:
-  accept: [agents-md]              # this repo's AGENTS.md deliberately carries no routing block: accepted, not fixed
