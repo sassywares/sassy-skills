@@ -26,8 +26,9 @@ its operation requires.
 ticket the run already carries at an execution or ship handoff. Entry decides
 what the run is about; the re-read confirms the ticket still says the same thing
 before work continues or ships. It does not persist state in a plan, choose a
-branch name, link a PR, or post a closeout update: `sassy-plan` owns the plan
-keys, and the delivery skills own the branch and PR.
+branch name, link a PR, post a closeout update, or open a follow-up ticket:
+`sassy-plan` owns the plan keys, and the delivery skills own the branch, the PR,
+and the closeout.
 
 **Read the `sassy-setup` skill's `references/tickets.md` first.** It owns the
 `tickets` config, the five operations, the override syntax, the request/result
@@ -91,7 +92,7 @@ to continue without an unreadable ticket. It is never a silent fallback.
 | Pause, don't improvise | An unreadable ticket pauses ticket work. Continuing without it is the user's explicit choice, taken after the pause (D6). |
 | Conflict is the user's | When the ticket and the request disagree, surface both and ask which is authoritative. Execute only after they agree; if a needed ticket edit is declined or cannot be approved, pause ticket-based execution (D7, D33). |
 | One primary | With several supplied tickets, ask which is primary. Only it owns the run; the others are context, never automatic co-ownership (D35). |
-| No follow-up ticket yet | Entry does not create a ticket for a discovered issue. That offer belongs to closeout. |
+| No follow-up ticket yet | Entry does not create a ticket for a discovered issue. The closeout offer, with its own approved draft, lives in the `sassy-ship` skill's `references/ticket-closeout.md` (D22). |
 | Re-read, never re-offer | A handoff re-reads the identity it was handed. It never searches, creates, or asks existing/create/skip again, and never replaces the identity with a different ticket (D25). |
 | Identity changes are surfaced | A re-read that returns a different id or URL, or a scope that no longer matches the agreed one, is a conflict for the user. Never silently adopt the newer ticket, and never edit the ticket without approval (D7, D25, D33). |
 

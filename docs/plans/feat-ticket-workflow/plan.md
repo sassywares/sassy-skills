@@ -74,7 +74,7 @@ Support an opt-in ticket workflow that carries a provided ticket end to end whil
 |-------|------|--------|
 | P1 | Ticket entry and project integration | In progress |
 | P2 | Carry ticket identity through delivery | In progress |
-| P3 | Ship-owned ticket closeout | Pending |
+| P3 | Ship-owned ticket closeout | In progress |
 
 ## Phases
 

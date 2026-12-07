@@ -23,4 +23,4 @@ Ordinary: forward the caller's `merge:on|off` and `delete-branch:on|off`, else `
 
 ## Closing report
 
-One line each: plan path and its new status, commit hash, the docs step 3 wrote, the PR URL or the pushed hash with "no PR — hooks.pr.* skipped", and the babysit status.
+One line each: plan path and its new status, commit hash, the docs step 3 wrote, the PR URL or the pushed hash with "no PR — hooks.pr.* skipped", the babysit status, and — when the run carried a ticket — the closeout result, with the prepared update only when it is incomplete.

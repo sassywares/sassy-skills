@@ -278,7 +278,7 @@ contains "(b) work carries the tracker branch into naming" 'goes straight to `br
 contains "(b) work hands the identity to ship" 'Pass the run'"'"'s five ticket fields' "$WORK_TXT"
 contains "(b) ship re-reads before its gate" 'Before the review gate' "$SHIP_TXT"
 contains "(b) ship names the re-read in the gate" 'ticket identity and its re-read result' "$SHIP_TXT"
-contains "(b) ship posts no ticket update" 'no ticket write' "$SHIP_TXT"
+contains "(b) ship writes nothing to the ticket before delivery" 'after step 5 has produced a PR URL or pushed commit' "$SHIP_TXT"
 contains "(b) debug carries the five fields" '`ticket`, `url`, `source`, `tracker`, `scope`' "$DEBUG_TXT"
 contains "(b) debug passes them to work" 'ticket identity = the five fields' "$DEBUG_TXT"
 contains "(b) debug passes them to plan" 'five ticket fields' "$DEBUG_TXT"

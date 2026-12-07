@@ -1,0 +1,197 @@
+#!/usr/bin/env bash
+# closeout-comment — build the one ticket close-out update ship posts.
+#
+# Deterministic and offline: it renders the comment body and its dedupe key from
+# what the run already knows, writes nothing, and talks to no tracker. The body
+# states what changed and links every delivery. It never claims a merge, never
+# moves ticket status, and never invents a closing keyword; the PR (or the
+# pushed commit) is the source for its own state.
+#
+# Usage:
+#   closeout-comment --repo NAME --commit SHA --link URL --kind pr|commit \
+#                    [--repo NAME --commit SHA --link URL]... \
+#                    --change LINE [--change LINE]... [--artifact URL]...
+#
+# A workspace passes one --repo/--commit/--link triple per delivered repo, in
+# any order: the key and the body are sorted, so the same deliveries always
+# render the same update. A single delivery renders exactly as it always did.
+#
+# Output (stdout, one JSON object):
+#   {"dedupe_key":"<repo>@<sha>","marker":"<!-- sassy-closeout:<repo>@<sha> -->","body":"..."}
+#
+# The dedupe key is the delivery event. For one repo it is `<repo>@<sha>`; for a
+# workspace it is the sorted `<repo>@<sha>` list joined by `+`. The same repo and
+# commit always produce the same key and marker, so a retry of the same delivery
+# can be recognized instead of posted twice. `--artifact` is only for an image
+# the user already approved for upload; its returned URL is what belongs here.
+#
+# Exit: 0 written; 3 an input cannot be used as given; 2 usage error.
+set -euo pipefail
+
+USAGE='usage: closeout-comment --repo NAME --commit SHA --link URL --kind pr|commit
+                        [--repo NAME --commit SHA --link URL]...
+                        --change LINE [--change LINE]... [--artifact URL]...
+
+Prints {"dedupe_key","marker","body"} for the one ticket close-out update.
+Pass one --repo/--commit/--link triple per delivered repo; the same deliveries
+always render the same key and body regardless of order.
+The body says what changed and links every delivery; it never claims a merge.
+Exit: 0 written, 3 unusable input, 2 usage error.'
+
+die_usage() { printf 'closeout-comment: %s\n%s\n' "$*" "$USAGE" >&2; exit 2; }
+die_value() { printf 'closeout-comment: %s\n' "$*" >&2; exit 3; }
+
+KIND=""
+repos=() commits=() links=()
+changes=() artifacts=()
+
+while (( $# )); do
+  case "$1" in
+    --repo)     (( $# >= 2 )) || die_usage "missing NAME after --repo"; repos[${#repos[@]}]="$2"; shift 2 ;;
+    --repo=*)   repos[${#repos[@]}]="${1#*=}"; shift ;;
+    --commit)   (( $# >= 2 )) || die_usage "missing SHA after --commit"; commits[${#commits[@]}]="$2"; shift 2 ;;
+    --commit=*) commits[${#commits[@]}]="${1#*=}"; shift ;;
+    --link)     (( $# >= 2 )) || die_usage "missing URL after --link"; links[${#links[@]}]="$2"; shift 2 ;;
+    --link=*)   links[${#links[@]}]="${1#*=}"; shift ;;
+    --kind)     (( $# >= 2 )) || die_usage "missing pr|commit after --kind"; KIND="$2"; shift 2 ;;
+    --kind=*)   KIND="${1#*=}"; shift ;;
+    --change)   (( $# >= 2 )) || die_usage "missing LINE after --change"; changes[${#changes[@]}]="$2"; shift 2 ;;
+    --change=*) changes[${#changes[@]}]="${1#*=}"; shift ;;
+    --artifact) (( $# >= 2 )) || die_usage "missing URL after --artifact"; artifacts[${#artifacts[@]}]="$2"; shift 2 ;;
+    --artifact=*) artifacts[${#artifacts[@]}]="${1#*=}"; shift ;;
+    --help|-h) printf '%s\n' "$USAGE"; exit 0 ;;
+    -*) die_usage "unknown option '$1'" ;;
+    *) die_usage "unexpected argument '$1'" ;;
+  esac
+done
+
+# --- validate every input before printing anything ------------------------
+(( ${#repos[@]} > 0 )) || die_usage "missing --repo"
+[[ -n "$KIND" ]] || die_usage "missing --kind"
+(( ${#changes[@]} > 0 )) || die_usage "missing --change (the update must say what changed)"
+(( ${#repos[@]} == ${#commits[@]} && ${#repos[@]} == ${#links[@]} )) \
+  || die_usage "--repo, --commit, and --link must be given once per delivered repo"
+
+no_ctrl() { # no_ctrl <name> <value> — one printable line, nothing a shell or a marker would swallow
+  case "$2" in
+    *[[:cntrl:]]*) die_value "$1 contains a control character or a newline" ;;
+  esac
+}
+
+no_marker() { # no_marker <name> <value> — the body owns its one marker line
+  case "$2" in
+    *"sassy-closeout:"*) die_value "$1 must not contain the closeout marker prefix" ;;
+  esac
+}
+
+url_ok() { # url_ok <name> <url>
+  local name="$1" url="$2"
+  no_ctrl "$name" "$url"
+  no_marker "$name" "$url"
+  case "$url" in
+    http://*|https://*) ;;
+    *) die_value "$name '$url' must be an http(s) URL; report the blocker instead of posting a hash" ;;
+  esac
+  case "$url" in
+    *" "*|*"<"*|*">"*) die_value "$name '$url' must not contain spaces or angle brackets" ;;
+  esac
+}
+
+case "$KIND" in
+  pr|commit) ;;
+  *) die_value "kind '$KIND' must be 'pr' or 'commit'" ;;
+esac
+
+# Validate each delivery, then order them so the same set renders identically.
+i=0
+while (( i < ${#repos[@]} )); do
+  repo="${repos[$i]}" commit="${commits[$i]}" link="${links[$i]}"
+  case "$repo" in
+    *[!A-Za-z0-9._/-]*) die_value "repo '$repo' must be letters, numbers, dot, underscore, slash, or hyphen" ;;
+    *@*) die_value "repo '$repo' must not contain '@'; the dedupe key uses it as its separator" ;;
+  esac
+  case "$commit" in
+    *[!0-9a-fA-F]*) die_value "commit '$commit' is not a hexadecimal object name" ;;
+  esac
+  (( ${#commit} >= 7 && ${#commit} <= 40 )) || die_value "commit '$commit' must be 7 to 40 hex characters"
+  url_ok "link" "$link"
+  i=$((i + 1))
+done
+
+ordered="$(
+  i=0
+  while (( i < ${#repos[@]} )); do
+    printf '%s\t%s\t%s\n' "${repos[$i]}" "${commits[$i]}" "${links[$i]}"
+    i=$((i + 1))
+  done | LC_ALL=C sort
+)"
+repos=() commits=() links=()
+while IFS=$'\t' read -r repo commit link; do
+  [ -n "$repo" ] || continue
+  repos[${#repos[@]}]="$repo"
+  commits[${#commits[@]}]="$commit"
+  links[${#links[@]}]="$link"
+done <<< "$ordered"
+
+keys=()
+i=0
+while (( i < ${#repos[@]} )); do
+  key="${repos[$i]}@${commits[$i]}"
+  if (( ${#keys[@]} > 0 )); then
+    prev="$((i - 1))"
+    [[ "$key" != "${keys[$prev]}" ]] || die_value "delivery '$key' is listed twice"
+  fi
+  keys[${#keys[@]}]="$key"
+  i=$((i + 1))
+done
+KEY="$(IFS=+; printf '%s' "${keys[*]}")"
+MARKER="<!-- sassy-closeout:$KEY -->"
+
+for line in "${changes[@]}"; do
+  [[ -n "${line// /}" ]] || die_value "a --change line is empty"
+  no_ctrl "a --change line" "$line"
+  no_marker "a --change line" "$line"
+  case "$line" in
+    "- "*) die_value "a --change line already starts with '- '; pass the text only" ;;
+  esac
+done
+if (( ${#artifacts[@]} > 0 )); then
+  for url in "${artifacts[@]}"; do
+    [[ -n "$url" ]] || die_value "an --artifact URL is empty"
+    url_ok "artifact" "$url"
+  done
+fi
+
+# --- render ----------------------------------------------------------------
+body="$(
+  printf 'Work delivered.\n\n'
+  for line in "${changes[@]}"; do printf -- '- %s\n' "$line"; done
+  printf '\n'
+  if (( ${#repos[@]} == 1 )); then
+    if [[ "$KIND" == "pr" ]]; then printf 'PR: %s\n' "${links[0]}"; else printf 'Commit: %s\n' "${links[0]}"; fi
+  else
+    if [[ "$KIND" == "pr" ]]; then printf 'PRs:\n'; else printf 'Commits:\n'; fi
+    i=0
+    while (( i < ${#repos[@]} )); do
+      printf -- '- %s: %s\n' "${repos[$i]}" "${links[$i]}"
+      i=$((i + 1))
+    done
+  fi
+  if (( ${#artifacts[@]} > 0 )); then
+    printf '\nScreenshots:\n'
+    for url in "${artifacts[@]}"; do printf -- '- %s\n' "$url"; done
+  fi
+  printf '\n%s\n' "$MARKER"
+)"
+
+json_escape() { # <string> — one JSON string body, newlines included
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\t'/\\t}"
+  s="${s//$'\n'/\\n}"
+  printf '%s' "$s"
+}
+
+printf '{"dedupe_key":"%s","marker":"%s","body":"%s"}\n' \
+  "$(json_escape "$KEY")" "$(json_escape "$MARKER")" "$(json_escape "$body")"
