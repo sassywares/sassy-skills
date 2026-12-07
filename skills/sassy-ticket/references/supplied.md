@@ -78,5 +78,6 @@ Compare it with the request in one or two sentences:
 ## 5. Return
 
 Return the five fields from the skill body. Ticket content stays out of the
-returned scope beyond the couple of sentences the user agreed to; a later phase
-re-reads the ticket when it needs detail (P2).
+returned scope beyond the couple of sentences the user agreed to; a later
+handoff re-reads the ticket for detail through `reread.md`, never from this
+returned prose.

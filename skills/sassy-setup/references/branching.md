@@ -73,19 +73,58 @@ ask at step 6, never a token of its own. There is no `worktree:ask`.
    is a stop: cutting from local HEAD would carry commits stranded on the base
    into the new branch, and cutting from a missing upstream ref silently does
    exactly that. Name the count, the branch, and the choice.
-3. Name it `<type>/<slug>` from the plan path or the topic, deterministically,
-   so a retried run converges on the same name instead of forking `-2`. The slug
-   is the plan's name relative to `artifacts.plans` — the directory for a v2
-   plan, the filename without `.md` for a legacy flat one — with a standalone
-   plan's `<type>-` prefix dropped: `feat-worktree-cut/plan.md` and
-   `feat-worktree-cut.md` both name `feat/worktree-cut`. A goal slice nests as
-   `<type>/<goal>/<NN-slice>`, where `<goal>` is the goal's folder minus its
-   `<type>-` prefix and `<NN-slice>` is the slice's own folder:
-   `feat-powersync/02-offline-reads/plan.md` names
+3. Name it deterministically, so a retried run converges on the same name
+   instead of forking `-2`. A run that carries a ticket identity names its
+   branch by the first rule that answers (D11):
+
+   1. **An explicit name from the user** in this run. Use it as given, once it
+      passes the validation below.
+   2. **A naming convention the project documents** in `AGENTS.md` or its
+      process docs. Follow it exactly; it owns the shape, including where the
+      ticket id goes.
+   3. **The tracker's own branch name**, `ticket.branch` from the `read` result,
+      when the tracker exposes one and it passes validation below.
+   4. **The suite convention with the ticket**: `<type>/<ticket-id>-<slug>`,
+      with `<ticket-id>` validated as one ref component and the same
+      `<type>`/`<slug>` rules as below — `feat/ENG-42-worktree-cut`.
+
+   If none of those determines a name, ask once and use the answer. Never
+   invent a ticket's id or branch for the name, and never rename a branch that
+   already exists: a `reuse` action keeps its name whether or not the run is
+   ticket-backed.
+
+   **Every candidate name is validated before it is cut, and tracker content is
+   untrusted input.** The rules are the same for all four, including a name the
+   user pasted from the tracker:
+
+   - `git check-ref-format --branch <name>` must exit `0`. A name that fails it
+     — `main..x`, `feat/ x`, a leading `-`, a trailing `.lock` — is refused; it
+     is never repaired into a different name the user did not choose.
+   - The name must not be a base head. Compare it with step 2's set: every
+     `base_map` value, the `repos[]` rung, and the remote default. A tracker
+     that hands back `main`, `staging`, or the repo's default branch is refused,
+     because cutting there would commit onto the base.
+   - A `<ticket-id>` used in a name is one ref component, not a path: refuse an
+     id containing `/`, `..`, whitespace, `~^:?*[\`, a leading `-` or `.`, or
+     a trailing `.lock`.
+
+   A refusal is a stop-and-ask naming the offending value and the rule it broke:
+   offer the project convention, another name, or the next precedence rule that
+   yields a valid one. Never sanitize tracker content into a ref and never fall
+   through to the suite convention with an unsafe id.
+
+   Without a ticket identity the name is `<type>/<slug>` from the plan path or
+   the topic. The slug is the plan's name relative to `artifacts.plans` — the
+   directory for a v2 plan, the filename without `.md` for a legacy flat one —
+   with a standalone plan's `<type>-` prefix dropped:
+   `feat-worktree-cut/plan.md` and `feat-worktree-cut.md` both name
+   `feat/worktree-cut`. A goal slice nests as `<type>/<goal>/<NN-slice>`, where
+   `<goal>` is the goal's folder minus its `<type>-` prefix and `<NN-slice>` is
+   the slice's own folder: `feat-powersync/02-offline-reads/plan.md` names
    `feat/powersync/02-offline-reads`. `<type>` comes from the slice plan's
    frontmatter because its `NN-` prefix carries none. A
-   `feat/*`-style `base_map` or
-   `hooks.pr` family still matches the nested name by prefix.
+   `feat/*`-style `base_map` or `hooks.pr` family still matches the nested name
+   by prefix, and a ticket-named branch is matched the same way.
 4. Re-run with `--name <name>` and take `pr-base` from that answer: a name like
    `release/1.2` or `hotfix/x` matches a `base_map` family and retargets the PR,
    and it also changes which `hooks.pr` pattern applies — a plan slug containing

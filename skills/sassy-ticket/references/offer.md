@@ -80,7 +80,7 @@ Return the five fields with `source: created`.
 
 Record `ticket: none`, `source: none`, and the tracker name. Do not search, do
 not create, and do not offer again in this run. The ordinary workflow continues
-unchanged, and later phases do not add ticket behavior to it (D2, D4).
+unchanged, and no later handoff re-reads or adds ticket behavior to it (D2, D4).
 
 ## Related context
 

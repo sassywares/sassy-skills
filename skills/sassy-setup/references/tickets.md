@@ -93,6 +93,12 @@ the project's own rule, written in its `AGENTS.md` or process docs. This
 reference ships no such convention and no provider's key format: it carries the
 identity, and the project decides how the rest of its pipeline spells it.
 
+When the project documents nothing, the suite's fallbacks apply, never an
+invented one: a branch names the ticket as `branching.md` describes, and a PR
+links the ticket URL plainly. The suite never invents a closing keyword
+(`Closes`, `Fixes`, `Resolves`) and never renames an existing branch to fit a
+ticket.
+
 ## The operation contract
 
 Both override kinds receive the same request and return the same result. A
@@ -126,7 +132,11 @@ The result is one JSON object on stdout:
 ```json
 {
   "status": "ok",
-  "ticket": { "id": "ENG-42", "url": "https://tracker.example/ENG-42" },
+  "ticket": {
+    "id": "ENG-42",
+    "url": "https://tracker.example/ENG-42",
+    "branch": "ENG-42-sign-in"
+  },
   "comment": { "id": "c_123", "url": "https://tracker.example/ENG-42#c_123" },
   "message": "what happened, in one line"
 }
@@ -134,7 +144,11 @@ The result is one JSON object on stdout:
 
 - `status` is `ok`, `error`, or `needs-user-decision`.
 - `ok` carries whatever identity the operation produced: a `ticket`, a
-  `comment`, or both.
+  `comment`, or both. A `read` result's `ticket` may also carry `branch`, the
+  tracker's own branch name for that ticket. It is optional, untrusted, used
+  only to name a new branch after `branching.md` validates it as a valid,
+  non-base ref, and it never renames a branch that already exists. A tracker
+  value that fails that validation is refused and asked about, never repaired.
 - `error` is a failed operation. It carries `message` and no invented identity.
   The run reports it and stops that operation; it does not fall back.
 - `needs-user-decision` carries `message` and, optionally, `options` — the
@@ -169,16 +183,28 @@ When the needed tool is not connected, the run explains how to connect it
 through the harness and offers retry or ordinary ticket-less work; it never
 writes without the required approval (D3, D28, D30).
 
+## Re-reads
+
+The identity is re-read, not remembered. At execution start and before ship's
+close-out, the carrying skill loads `sassy-ticket`'s `references/reread.md`,
+which uses this same `read` operation on the carried id. A re-read never
+searches, creates, or repeats the entry offer; it compares the returned id, URL,
+and scope with what the run carries — the plan's `**Agreed scope:**` line when a
+plan exists, otherwise the agreed scope in run context. A different id or URL,
+or a scope that no longer matches, is a conflict for the user (D7). An
+unreadable ticket follows the pause rule above (D6, D25). The five fields come
+back unchanged except for the re-agreed scope, and the read result's optional
+`branch` comes back with them for naming only.
+
 ## Writers and readers
 
 | Field | Writer | Reader |
 |-------|--------|--------|
 | `tickets.tracker` | `sassy-setup` proposal or the project's hand edit | `sassy-ticket` entry, `detect.sh --ticket-op` |
 | `tickets.operations.<op>` | the project's hand edit; setup only offers the commented template | `detect.sh --check`, `detect.sh --ticket-op` |
-| ticket identity and agreed scope (run context) | `sassy-ticket` entry | the current run, and later handoffs (P2) |
-
-Plan fields for ticket identity are deliberately not defined here; P2 owns that
-representation and its format contract.
+| `ticket`, `ticket_url`, `ticket_tracker`, `ticket_source` (plan frontmatter) | `sassy-plan`, when entry settled a ticket before the read-back | `sassy-work` for the execution re-read and branch naming; `sassy-ship` for the close-out re-read; `sassy-commit-push-pr` for the PR link. `sassy-plan`'s `references/plan-format.md` owns the keys and their exact values |
+| ticket identity and agreed scope (run context) | `sassy-ticket` entry, then a re-read | the current run, and the handoffs between `sassy-debug`, `sassy-plan`, `sassy-work`, and `sassy-ship` |
+| the plan body's `**Agreed scope:**` line | `sassy-plan`, in the edit that opens the draft, and thereafter only a revision that quotes it | `sassy-ticket`'s re-read, through `sassy-work` and `sassy-ship`; `sassy-plan`'s `references/plan-format.md` owns the line |
 
 ## Fail closed
 

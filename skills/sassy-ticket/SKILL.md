@@ -7,9 +7,11 @@ description: >-
   Enter ticket-backed work from a ticket the user supplied or from the project's
   configured tracker: read the ticket, choose one primary when several are given,
   offer existing/create/skip when no ticket was supplied, get drafts approved,
-  and fail closed on a broken project override. Use when a request carries a
-  ticket or issue reference, or before planning, debugging, or direct work when
-  the project has a ticket tracker configured.
+  and fail closed on a broken project override. Also re-reads a settled ticket
+  at an execution or ship handoff to catch changed or unreadable scope. Use when
+  a request carries a ticket or issue reference, before planning, debugging, or
+  direct work when the project has a ticket tracker configured, or when a run
+  with a settled ticket reaches execution or close-out.
 argument-hint: "[ticket reference or brief]"
 ---
 
@@ -20,9 +22,12 @@ agrees with the request, held in this run's context; or an explicit decision to
 proceed without a ticket. Nothing is written to the tracker without the approval
 its operation requires.
 
-**This skill is entry only.** It carries identity into the current run. It does
-not persist ticket state in a plan, choose a branch name, link a PR, or post a
-closeout update. Those are later phases of the ticket workflow.
+**Two jobs.** It enters ticket work when the run has none, and it re-reads a
+ticket the run already carries at an execution or ship handoff. Entry decides
+what the run is about; the re-read confirms the ticket still says the same thing
+before work continues or ships. It does not persist state in a plan, choose a
+branch name, link a PR, or post a closeout update: `sassy-plan` owns the plan
+keys, and the delivery skills own the branch and PR.
 
 **Read the `sassy-setup` skill's `references/tickets.md` first.** It owns the
 `tickets` config, the five operations, the override syntax, the request/result
@@ -36,12 +41,13 @@ the user follow its `references/harness.md`. Read both once, with
 
 ## Which path
 
-Exactly one per run. The state decides it; the user does not pick a reference.
+Exactly one per dispatch: one reference when the run enters ticket work, and one more at an execution or ship handoff re-read. The state decides it; the user does not pick a reference.
 
 | State | Load | It ends with |
 |---|---|---|
 | The user supplied one or more ticket references | `references/supplied.md` | the primary ticket read, or a paused run |
 | No ticket supplied, and `tickets.tracker` is configured | `references/offer.md` | a found or created ticket, or an explicit skip |
+| The run already carries an identity and is at an execution or ship handoff | `references/reread.md` | the same identity re-read and scope confirmed, or a paused run |
 | Neither | none — this skill should not have been loaded | normal ticket-less work, unchanged |
 
 A ticket counted as supplied is a reference the user gave in the request: a URL,
@@ -51,7 +57,8 @@ name, the diff, or tracker content.
 ## Return to the caller
 
 Report these five fields in the run's context, never only in prose buried in a
-conversation. They are what a later phase reads:
+conversation. They are what every later handoff reads. A re-read returns the
+same five, plus the optional `branch` when `read` gave one:
 
 ```text
 ticket: <id or none>
@@ -59,7 +66,11 @@ url: <url or none>
 source: supplied | found | created | none
 tracker: <the configured name, or the tracker the ticket came from>
 scope: <one or two sentences the user agreed to>
+branch: <the tracker's optional branch name, re-reads only; omit when none>
 ```
+
+`branch` is untrusted data passed to `branching.md` for naming a new ref; it is
+never stored in a plan and never renames an existing branch.
 
 `ticket: none` is a real answer only when the user explicitly chose to skip or
 to continue without an unreadable ticket. It is never a silent fallback.
@@ -81,17 +92,20 @@ to continue without an unreadable ticket. It is never a silent fallback.
 | Conflict is the user's | When the ticket and the request disagree, surface both and ask which is authoritative. Execute only after they agree; if a needed ticket edit is declined or cannot be approved, pause ticket-based execution (D7, D33). |
 | One primary | With several supplied tickets, ask which is primary. Only it owns the run; the others are context, never automatic co-ownership (D35). |
 | No follow-up ticket yet | Entry does not create a ticket for a discovered issue. That offer belongs to closeout. |
+| Re-read, never re-offer | A handoff re-reads the identity it was handed. It never searches, creates, or asks existing/create/skip again, and never replaces the identity with a different ticket (D25). |
+| Identity changes are surfaced | A re-read that returns a different id or URL, or a scope that no longer matches the agreed one, is a conflict for the user. Never silently adopt the newer ticket, and never edit the ticket without approval (D7, D25, D33). |
 
 ## Workflow
 
 1. **Find the ticket reference.** Read the user's request for a supplied ticket.
    Do not search the tracker until the user chooses search in `references/offer.md`.
+   A handoff re-read starts with the identity it was handed instead.
 2. **Resolve the config once.** Read `tickets.tracker`. It decides whether the
    no-ticket offer exists, not whether a supplied ticket can be read.
 3. **Take the one path** the table names, and load only that reference.
 4. **Reconcile scope with the user.** Read the ticket and compare it with what
-   they asked for. State the agreed scope in one or two sentences they can
-   correct. A conflict follows the hard rule, never a quiet preference for
-   either side.
+   they asked for — or, on a re-read, with the scope the run already agreed.
+   State the agreed scope in one or two sentences they can correct. A conflict
+   follows the hard rule, never a quiet preference for either side.
 5. **Return the five fields** to the caller. Proceed with the caller's work; do
    not start implementing here.

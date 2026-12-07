@@ -40,7 +40,7 @@ build, not while writing the build:
 | Skill | What it does | When it runs |
 | --- | --- | --- |
 | `sassy-plan` | Grills the request into a phased plan, writing the plan file as it goes. | Asked to brainstorm, scope, or plan. |
-| `sassy-ticket` | Reads a supplied ticket, or offers find/create/skip when the project has a tracker, and returns its identity and agreed scope. | A request carries a ticket, or a project with a configured tracker starts work without one. |
+| `sassy-ticket` | Reads a supplied ticket, or offers find/create/skip when the project has a tracker, and returns its identity and agreed scope; re-reads a carried ticket at an execution or ship handoff. | A request carries a ticket, a project with a configured tracker starts work without one, or a run with a settled ticket reaches execution. |
 | `sassy-work` | Runs a plan: every phase, then the close-out — or one phase at a time with `mode:phase`. | A settled plan or brief is ready to build. |
 | `sassy-goal` | Splits work too large for one plan into slices that plan, ship, and check on their own. | A migration, epic, milestone, or multi-PR effort. |
 | `sassy-cycle`, `sassy-scout` | The quality loop for one unit of work; the grounding brief other agents read. | Called by plan, fix, and review runs; before work needs verified project evidence. |

@@ -30,7 +30,7 @@ The directory name is the plan's identity and it never changes. `status` flips `
 
 ## The frontmatter
 
-Keys, in this order: `type`, `status`, `created`, and `updated` are required; `qa` is optional.
+Keys, in this order: `type`, `status`, `created`, and `updated` are required; `qa` and the four ticket keys are optional; `goal` and `slice` are added for a slice plan. Only `type`, `status`, `created`, `updated`, and `qa` are described here; the ticket keys are the next section and the slice keys the one after it.
 
 - **`type`** — matches the filename prefix and names the commit type the work will ship as. For a standalone plan the prefix must equal it; for a slice plan it equals the parent `goal.md`'s `type`, which the caller passes.
 - **`status`** — `draft` | `active` | `done`. Each transition has exactly one writer, and no executor sets a status it does not own:
@@ -49,6 +49,24 @@ Keys, in this order: `type`, `status`, `created`, and `updated` are required; `q
 
 **`qa`** is a gate switch, not a record of mode. Write `qa: off` only when the user asked for a plan with no QA gates at all, which also means no QA tables anywhere in the file; omit the key otherwise, and the QA gate is on. Never write `on`, `auto`, or `manual`. A check's mode lives only in the row `Mode` column, where rows freely mix `Auto` and `Manual`.
 
+### Ticket identity
+
+A plan that settles a ticket carries four optional flat keys, in the order above, after `qa` and before `goal`/`slice`. They are the ticket's identity as entry returned it, never a reconstruction from the branch, the diff, or a pasted body:
+
+| Key | Value | Writer | Reader |
+|---|---|---|---|
+| `ticket` | the primary ticket's id, exactly as the tracker returned it | `sassy-plan`, when ticket entry settled one before the plan's read-back | `sassy-work` (execution re-read and branch naming), `sassy-ship` (close-out re-read) |
+| `ticket_url` | the URL the tracker returned for that id | the same `sassy-plan` edit as `ticket` | `sassy-work`, `sassy-ship`; `sassy-commit-push-pr` for the PR's `Related` link |
+| `ticket_tracker` | the tracker label from the config, or the name the ticket's source gave; `unknown` when neither names one | the same `sassy-plan` edit | `sassy-work`, `sassy-ship` |
+| `ticket_source` | `supplied`, `found`, or `created` — the `source` entry returned | the same `sassy-plan` edit | `sassy-work`, `sassy-ship`, so a re-read returns the same five fields |
+
+- **Written together or not at all.** `ticket` and `ticket_url` always land in the same edit; a partial pair is a broken plan, not a partial identity. `ticket_tracker` and `ticket_source` land with them; the tracker may be `unknown`, the source may never be.
+- **Only from a real read.** The identity comes from the five fields `sassy-ticket` returned. If the ticket was unreadable and the user chose to continue without it, the plan carries no ticket keys. Never invent an id, a URL, a tracker name, a source, or a branch.
+- **Ticket-less plans are unchanged.** All four keys are omitted for a plan with no ticket, which is also how every plan written before these keys existed reads. A missing key is ticket-less or legacy, never an error and never a migration trigger.
+- **A later ticket is a revision.** A plan written ticket-less that gains ticket work takes the keys in the commit that applies the revision, and the revision's `## Recorded` names the identity it added. The writer is still `sassy-plan`; no executor writes these keys.
+- **Scope is not a key.** The agreed scope is the plan body's `**Agreed scope:**` line, never frontmatter: a plan that settled a ticket opens with that line as the first line under `## Intent`, one or two sentences the user agreed to, written by `sassy-plan` in the same edit that opens the draft. It is what a re-read compares the ticket against. A statement of intent that is not the agreed scope stays in the rest of `## Intent`.
+- **A scope mismatch is a conflict, not an edit.** When a re-read finds the ticket asking for something the line does not say, the run shows both, asks which is authoritative, and pauses ticket-based execution until they match. An accepted change is a plan revision (`sassy-plan mode:revise`) that quotes the old line and replaces it; a declined or unapprovable one leaves the line as it is and the run paused, unless the user explicitly says the ticket is no longer the source of truth (D7, D33). No executor writes this line. A plan with no `**Agreed scope:**` line is legacy or ticket-less: a re-read then compares the ticket with `## Intent` and the phases and surfaces any difference as the same conflict, never as an implicit match.
+
 Slice plans add `goal` (relative path to the parent `goal.md`) and `slice` (the slice ID, e.g. `S1`).
 
 The H1 title stays: frontmatter does not render on GitHub, so the heading is what a reader sees.
@@ -61,7 +79,7 @@ A line in the body carries no revision number until a revision is what put it th
 
 ## Written while the interview runs
 
-The plan is written at its final path while the grill is still running, as `status: draft`: the frontmatter and every section heading first, then each section appended as its branch settles. The file grows in the section order above, which is the interview's own order.
+The plan is written at its final path while the grill is still running, as `status: draft`: the frontmatter and every section heading first — plus the `**Agreed scope:**` line and the four ticket keys when entry already settled a ticket — then each section appended as its branch settles. The file grows in the section order above, which is the interview's own order.
 
 Once it exists, the only permitted operations are: append a section, a row, or a decision; replace a single superseded decision in the same turn the user reopens it; set `updated`; and flip `status` on the confirmed read-back. After the read-back, a line is only replaced through a revision that quotes the text it replaced (`references/revision-format.md`); before it, a reopened branch replaces its own line in the same turn. A full-file rewrite is forbidden — it costs the run quadratically, and it swaps the text the user confirmed for a fresh paraphrase, which is the one thing the draft exists to prevent. When the user reopens a branch, the old bullet goes in the same edit as the new one.
 
