@@ -34,7 +34,7 @@ Both modes run **one process**; only the gate's position differs. `phase:<n>` is
 ## Input
 
 - **Plan input** — a path under `artifacts.plans`, resolved per the `sassy-setup` skill's `references/plan-resolution.md`: a directory whose `plan.md` is the plan, or a legacy flat `.md` file. Both shapes are legal forever, so never refuse one for being flat and never migrate it just to read it. Read the frontmatter `status` first: `draft` → refuse and send the user back to `sassy-plan`; `done` → refuse, because running a closed plan means reopening it through `sassy-plan`; `active` → run; no `status` key → run, since it counts as `active` (`sassy-plan`'s `references/plan-format.md` owns that rule). Take `mode:` and an optional `phase:<n>`.
-- **Writing a plan is a write path.** Marking a phase `In progress` or `Done`, recording a QA result, or sealing a revision migrates a legacy flat plan first — `git mv` into `<type>-<slug>/plan.md`, `mkdir revisions/`, no other line changed — in the same commit as the write, per `plan-resolution.md`.
+- **Writing a plan is a write path.** Marking a phase `In progress` or `Done`, recording a QA result, or sealing a revision migrates a legacy flat plan first — `git mv` into `<type>-<slug>/plan.md`, no other line changed; create `revisions/` only when opening a revision — in the same commit as the write, per `plan-resolution.md`.
 - **Brief input** — anything else. One settled brief, run once, never revised (see **Brief input**).
 
 If a plan path is given but does not resolve to a plan, run `sassy-plan` first and stop.

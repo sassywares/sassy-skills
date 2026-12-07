@@ -25,7 +25,7 @@ Find the root cause of a failure, get approval for the fix, fix it through the s
 
 ## Phase 0 — Triage
 
-Establish the exact input, the observed symptom, the expected behavior, and how to reproduce it. If an issue/ticket is given, carry its identifier and URL through to the end. If only a stack trace or description is given, there is no issue of record — that is fine; never manufacture one.
+Establish the exact input, the observed symptom, the expected behavior, and how to reproduce it. If only a stack trace or description is given, there is no issue of record — that is fine; never manufacture one.
 
 Trivial bugs whose cause is readable from the input may skip the scout, but still state the causal chain and pass the fix gate before changing code, then run the fix through `sassy-work`.
 

@@ -147,7 +147,7 @@ Three shared mode tokens: `mode:manual` (default) asks at the skill's gate; `mod
 
 Everything else is decided by the artifact, not a mode:
 
-- A plan under `docs/plans/` — a directory `<type>-<slug>/` holding `plan.md` and an append-only `revisions/`, with YAML frontmatter for `type`, `status`, `created`, `updated` (plus `qa: off` when the user asks for no QA gates) — drives phased execution and carries QA tables whose rows are `Auto` or `Manual`.
+- A plan under `docs/plans/` — a directory `<type>-<slug>/` holding `plan.md` and, once revised, an append-only `revisions/`, with YAML frontmatter for `type`, `status`, `created`, `updated` (plus `qa: off` when the user asks for no QA gates) — drives phased execution and carries QA tables whose rows are `Auto` or `Manual`.
 - An in-context brief drives one cycle, has no plan directory, and is never revised.
 
 ## Anchor
@@ -183,7 +183,7 @@ The class is never re-ranked: a finding that reads like drift is drift, one with
 
 ## Plan
 
-A durable directory under `docs/plans/<type>-<slug>/` holding `plan.md` and an append-only `revisions/`, with frontmatter, intent, decisions, constraints, phase tracking, and per-phase QA tables. Its `status` is `draft` while `sassy-plan` is still grilling — the file is opened at that final path at the framing step and appended to as branches settle — `active` once the read-back is confirmed against the file, and `done` once `sassy-ship` closes it out, ship being the only writer of `done` and only when every phase row is `Done`. A plan whose phases are all `Done` but which was never shipped stays `active`: finished, not closed out, which is a real and visible state. A plan is never deleted and its directory never moves, so the path handed out at the framing step is still the plan later. A plan written before the directory shape is a flat `<type>-<slug>.md`: every reader accepts it, and the first write to it migrates it in that commit. Every executor — `sassy-work`, `sassy-validate`, `sassy-ship` — refuses a `draft`, and `sassy-work` refuses a `done` one too, since running a closed plan means reopening it through `sassy-plan`.
+A durable directory under `docs/plans/<type>-<slug>/` holding `plan.md` and, once revised, an append-only `revisions/`, with frontmatter, intent, decisions, constraints, phase tracking, and per-phase QA tables. Its `status` is `draft` while `sassy-plan` is still grilling — the file is opened at that final path at the framing step and appended to as branches settle — `active` once the read-back is confirmed against the file, and `done` once `sassy-ship` closes it out, ship being the only writer of `done` and only when every phase row is `Done`. A plan whose phases are all `Done` but which was never shipped stays `active`: finished, not closed out, which is a real and visible state. A plan is never deleted and its directory never moves, so the path handed out at the framing step is still the plan later. A plan written before the directory shape is a flat `<type>-<slug>.md`: every reader accepts it, and the first write to it migrates it in that commit. Every executor — `sassy-work`, `sassy-validate`, `sassy-ship` — refuses a `draft`, and `sassy-work` refuses a `done` one too, since running a closed plan means reopening it through `sassy-plan`.
 
 ## Revision
 

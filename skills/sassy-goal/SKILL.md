@@ -29,7 +29,7 @@ argument-hint: "<idea | goal path> [mode:write|revise|next|check|close] [slice:<
 
 ## The goal
 
-A goal is the folder `<artifacts.plans>/<type>-<slug>/`: `goal.md` plus one directory per started slice, `NN-<slice-slug>/plan.md`, where `NN` matches the slice ID (`S1` → `01-`) and the plan carries its own `revisions/` because it is an ordinary sassy plan. `references/goal-format.md` owns the `goal.md` format, the slice statuses, and the template — read it before writing or revising `goal.md`.
+A goal is the folder `<artifacts.plans>/<type>-<slug>/`: `goal.md` plus one directory per started slice, `NN-<slice-slug>/plan.md`, where `NN` matches the slice ID (`S1` → `01-`) and the plan gets its own `revisions/` with its first revision, like any ordinary sassy plan. `references/goal-format.md` owns the `goal.md` format, the slice statuses, and the template — read it before writing or revising `goal.md`.
 
 `goal.md` carries its own frontmatter `status` — `draft` while it is being written, `active` once it is settled, `done` once it is verified — and `references/goal-format.md` owns which mode writes each and which modes read it. A goal is written while it is grilled: `mode:write` creates it as `draft` and appends a section per settled branch, so the file, not the conversation, is the ledger. Only the confirmed read-back flips it to `active`.
 

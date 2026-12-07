@@ -18,10 +18,10 @@ A goal is a folder under `artifacts.plans`:
 ├── revisions/              # append-only: one file per turn of feedback
 ├── 01-<slice-slug>/        # S1's plan, written by sassy-plan when S1 starts
 │   ├── plan.md
-│   └── revisions/
+│   └── revisions/          # created with the first slice-plan revision
 └── 02-<slice-slug>/        # S2's plan, written when S2 starts
     ├── plan.md
-    └── revisions/
+    └── revisions/          # created with the first slice-plan revision
 ```
 
 The folder name is `<type>-<slug>`, and that whole name is the key `hooks.goal` uses in the project config — prefix included: `hooks.goal.feat-powersync`. The `slug` alone is the part after the `<type>-`.
@@ -31,7 +31,7 @@ The folder name is `<type>-<slug>`, and that whole name is the key `hooks.goal` 
 - **Unique.** Two goals on the same object take a qualifier (`-phase-two`), never a timestamp, because the folder name is the `hooks.goal` key.
 - **Undated.** A date in the folder name would land in every `hooks.goal` entry and break when the goal is renamed.
 
-Slice plans keep `NN-<slice-slug>` as their folder name (written via `out:`). `NN` is the slice's order and matches its ID: `S1` → `01-`, `S2` → `02-`. A slice plan is an ordinary sassy plan — a directory holding `plan.md` and its own `revisions/`, the same format as any other — so `sassy-work`, `sassy-ship`, and `sassy-validate` run on it unchanged.
+Slice plans keep `NN-<slice-slug>` as their folder name (written via `out:`). `NN` is the slice's order and matches its ID: `S1` → `01-`, `S2` → `02-`. A slice plan is an ordinary sassy plan — a directory holding `plan.md` and, once revised, its own `revisions/`, the same format as any other — so `sassy-work`, `sassy-ship`, and `sassy-validate` run on it unchanged.
 
 A goal is revised exactly like a plan: `mode:revise` opens one `revisions/R<nn>-<slug>.md` per turn, applies its items to `goal.md`, and seals it in the commit that persists the change. `goal.md` is never rewritten wholesale and no row is ever deleted — a slice that stops being wanted is `Withdrawn — R<nn>`, which is why the reasoning behind a dropped slice outlives the decision.
 
