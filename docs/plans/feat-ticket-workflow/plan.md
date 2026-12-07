@@ -48,6 +48,7 @@ Support an opt-in ticket workflow that carries a provided ticket end to end whil
 - D33: If a scope conflict is resolved but the necessary ticket edit is declined or cannot be approved, pause ticket-based execution until ticket and agreed scope match; the user may explicitly proceed without treating the ticket as source of truth (user-approved, over silently executing against a conflicting ticket).
 - D34: Preserve backwards compatibility of existing configs and plans and document every new field's writer and reader (user-approved, while exact representations are deferred to implementation).
 - D35: When multiple tickets are supplied for one run, ask the user to choose one primary ticket; others may be related context, but only the primary owns branch identity and the ship comment (user-approved, over updating all automatically or refusing the request).
+- D36: `sassy-setup`'s check reports ticket configuration as a nonblocking note, like the strategy pointer, and `sassy-ticket` gains an explicit configuration mode for a tracker the user has already chosen: it previews the `.sassywares/config.yaml` change and writes only after approval, using generic tools or project skill/script overrides. The suite never recommends or chooses a tracker, and leaving it unset preserves ticket-less work (user-directed).
 
 ## Constraints
 
@@ -90,10 +91,11 @@ Support an opt-in ticket workflow that carries a provided ticket end to end whil
 - Define the tracker-agnostic per-operation contract, safe skill/script invocation, approvals, config schema and setup/check behavior; ground project-specific rules in tap2-workspace without shipping them.
 - R01: Update setup's config reference, proposal and checker together for the optional tracker setting, and exercise existing configs and configured trackers without drift.
 - R02: Make the generated `tickets` block's comments name both override forms — `skill:<project-skill> [args…]` and `script:<relative-path>` — and, where a generated comment cannot carry that, state both forms plainly in the config reference and README beside the overrides.
+- R03: Add a nonblocking `sassy-setup` check line that points at ticket/issue tracking setup via `sassy-ticket` without making it drift, and add an explicit `sassy-ticket` configuration mode for the user's chosen tracker with preview and approval before writing config; support generic tools and project skill/script overrides, never recommend or choose a tracker, and keep ticket-less work unchanged.
 - Handle supplied tickets, primary selection for multiple tickets, configured existing/create/skip offers, missing integrations, search selection, ticket draft approval and fail-closed overrides per D3–D10, D16–D19, D23, D28, D30, D32–D33, D35.
 - Add disposable fixtures, harness checks and consumer documentation for the supported paths and existing-config compatibility.
 
-**Done when:** Ticket entry follows the agreed consent and failure paths, while an unconfigured ticket-less run is unchanged and a custom tracker can be integrated without a named provider. Whichever surface a project reads — setup's generated `.sassywares/config.yaml` or the config reference and README — names a project skill alongside a script as a valid operation override, so that option is never buried.
+**Done when:** Ticket entry follows the agreed consent and failure paths, while an unconfigured ticket-less run is unchanged and a custom tracker can be integrated without a named provider. Whichever surface a project reads — setup's generated `.sassywares/config.yaml` or the config reference and README — names a project skill alongside a script as a valid operation override, so that option is never buried. The setup check surfaces ticket configuration as a nonblocking note that never becomes drift, and `sassy-ticket` can configure a user-chosen tracker only after showing the config change and receiving approval, without recommending a tracker.
 
 #### QA — P1
 
@@ -158,3 +160,4 @@ Support an opt-in ticket workflow that carries a provided ticket end to end whil
 |---|------|-------|--------|---------|--------|
 | R01 | 2026-12-07 | amend | P1, P2 | Remove the premature debug foothold and capture setup and plan-format integration | open |
 | R02 | 2026-12-07 | amend | P1 | Keep both override forms — project skill and script — visible in the generated config and docs | open |
+| R03 | 2026-12-07 | amend | P1 | Surface ticket configuration in `sassy-setup --check` and add an explicit, approval-gated `sassy-ticket` configuration mode for the user's chosen tracker | open |

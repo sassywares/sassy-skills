@@ -86,6 +86,16 @@ symlink, is missing, or is not executable is drift in `--check` and a stop in
 `--ticket-op`. An absolute path, `~`, `.`, or `./` is refused. So is a path with
 spaces: arguments belong to the operation contract, not the config line.
 
+## Configuring it
+
+`sassy-ticket mode:config` writes this block for a tracker the user has already
+chosen. It asks for the tracker label and any per-operation project overrides,
+shows the exact merged `.sassywares/config.yaml`, and writes only after an
+explicit approval. It never proposes, ranks, or selects a tracker, and it keeps
+every key and comment outside the `tickets:` block. Without the mode, nothing
+writes this config: entry reads it, and setup only offers the commented
+template. A project that leaves it unset keeps ticket-less work unchanged.
+
 ## Project conventions
 
 How a ticket id reaches a branch name, a commit, a PR body, or a release note is
@@ -254,8 +264,8 @@ back unchanged except for the re-agreed scope, and the read result's optional
 
 | Field | Writer | Reader |
 |-------|--------|--------|
-| `tickets.tracker` | `sassy-setup` proposal or the project's hand edit | `sassy-ticket` entry, `detect.sh --ticket-op` |
-| `tickets.operations.<op>` | the project's hand edit; setup only offers the commented template | `detect.sh --check`, `detect.sh --ticket-op` |
+| `tickets.tracker` | `sassy-ticket mode:config` (the user's chosen tracker, after preview and approval), `sassy-setup` proposal, or the project's hand edit | `sassy-ticket` entry, `detect.sh --ticket-op`, `detect.sh --check` |
+| `tickets.operations.<op>` | `sassy-ticket mode:config` (one named override at a time), or the project's hand edit; setup only offers the commented template | `detect.sh --check`, `detect.sh --ticket-op` |
 | the closeout body, its dedupe key, and its marker | `sassy-ship`'s `scripts/closeout-comment` | the `comment` operation, and any retry of it |
 | `ticket`, `ticket_url`, `ticket_tracker`, `ticket_source` (plan frontmatter) | `sassy-plan`, when entry settled a ticket before the read-back | `sassy-work` for the execution re-read and branch naming; `sassy-ship` for the close-out re-read; `sassy-commit-push-pr` for the PR link. `sassy-plan`'s `references/plan-format.md` owns the keys and their exact values |
 | ticket identity and agreed scope (run context) | `sassy-ticket` entry, then a re-read | the current run, and the handoffs between `sassy-debug`, `sassy-plan`, `sassy-work`, and `sassy-ship` |

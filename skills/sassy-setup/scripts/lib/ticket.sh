@@ -36,6 +36,14 @@ ticket_operations_nested_paths() {
 # predicate for --check and --ticket-op, so the two never disagree.
 ticket_override_reason() { # <entry>
   local entry="$1" rest name path target link real_root real_dir
+  # The entry is written verbatim into one line of YAML, so anything that would
+  # start a comment, break the line, or split the value is unusable — the same
+  # rule the config writer applies before it merges a change.
+  case "$entry" in
+    *'#'*) printf 'entry cannot contain a comment marker (#)'; return 0 ;;
+    *$'\t'*) printf 'entry cannot contain a tab'; return 0 ;;
+    *$'\n'*|*$'\r'*) printf 'entry cannot contain a line break'; return 0 ;;
+  esac
   case "$entry" in
     skill:*)
       rest="${entry#skill:}"

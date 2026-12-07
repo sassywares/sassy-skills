@@ -259,7 +259,9 @@ cat <<'EOF'
 #
 # A configured override is authoritative: a missing or unusable one stops that
 # operation instead of falling back to generic tools. Never put a credential
-# here. See references/tickets.md for the operation contract.
+# here. To set this block up for the tracker you already use, run the
+# sassy-ticket skill with mode:config — it shows the change before writing.
+# See references/tickets.md for the operation contract.
 # tickets:
 #   tracker: <the tracker this project uses>
 #   operations:

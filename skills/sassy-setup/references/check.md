@@ -119,6 +119,22 @@ The fix is `bash scripts/detect.sh --root <path> --sync --write`, which merges t
 
 Report the action and the offer in plain words — "your config is behind the shipped template — want me to bring it up to date?" — and a check run never runs the sync itself. When the person says yes, a setup run shows the merge and writes that one change, then reports it.
 
+## What the ticket configuration note means
+
+With no `tickets.tracker`, the check prints one note naming the route to set it
+up. The note reads `ticket/issue tracking: not configured` and names
+`sassy-ticket` for the tracker the project already uses. Nothing else is said.
+It is never an action, never drift, and never a gate: ticket work is optional,
+so an unconfigured project is complete. The note prints with drift and actions
+too, because a note is not conditional on a clean run, and it names no product.
+It names no mode or flag either: the report is written for the person, and the
+route is a skill they can ask for, not a token they type. When the person asks
+to set ticket tracking up, run `sassy-ticket`'s `mode:config`; the note itself
+never says so. A configured tracker is the `tickets.tracker: <name>` note the
+tickets pass already prints, and the note is absent. The mode's preview,
+approval, and preservation rules are in `sassy-ticket`'s
+`references/configure.md`.
+
 ## What the strategy finding means
 
 Check reads presence, and the frontmatter `status` when the file exists; it never reads the content for a verdict and never edits it. `active` reports the path and nothing else. `draft`, or a file with no `status`, is an action with `sassy-strategy` as its closing. `absent` is the note the artifacts pass prints: nothing has been started, and an unwritten strategy breaks nothing. The rules are [`anchors.md`](anchors.md), and the report line is step 9's.

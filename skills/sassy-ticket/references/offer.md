@@ -27,7 +27,9 @@ This project uses <tracker> but no ticket was supplied. Pick one:
 Say the tracker's own name only when the config or the project documentation
 names it. Never suggest a different tracker product, and never offer to set one
 up: a project with no tracker gets no offer at all (D5, D30). The offer is made
-once per run; a skip is not re-asked.
+once per run; a skip is not re-asked. Configuration is not an entry offer:
+the user asks for ticket setup themselves, and setup's check names the route as
+a note. Do not print a mode token to them.
 
 ## 1. Find an existing ticket
 

@@ -743,8 +743,15 @@ mode_check() {
       \[*|\{*) bad "tickets.tracker '$tk_tracker' must be the tracker's name, not a list or block" ;;
       *) note "  tickets.tracker: $tk_tracker" ;;
     esac
-  elif (( tk_ops )); then
-    bad "tickets.operations is configured but tickets.tracker is missing — name the tracker so a run knows it can offer existing/create/skip"
+  else
+    # Discovery, never a gate: ticket work is optional, so an unconfigured
+    # project gets the route to set up the tracker it already uses and no
+    # finding. It prints with drift and actions too — a note is not conditional
+    # on a clean run — and it names no product (D5, D30, D36).
+    note "  ticket/issue tracking: not configured — optional, and ticket-less work is unchanged; sassy-ticket sets it up for the tracker you already use, after showing the config change"
+    if (( tk_ops )); then
+      bad "tickets.operations is configured but tickets.tracker is missing — name the tracker so a run knows it can offer existing/create/skip"
+    fi
   fi
   if (( tk_ops )) && [[ -n "$tk_tracker" ]]; then
     while IFS=$'\t' read -r tk_path tk_entry; do
