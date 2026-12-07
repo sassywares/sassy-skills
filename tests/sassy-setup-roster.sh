@@ -779,8 +779,8 @@ if [[ "$ax4rc" -ne 0 ]] \
 else fail "(ax4) a workspace's legacy recipe with dogfood enabled is drift naming the per-repo split, no command" "rc=$ax4rc file=$([[ -f "$AX4/.sassywares/dogfood/recipe.md" ]] && echo kept || echo deleted)
 $ax4out"; fi
 # (ax5) the same legacy file with dogfood disabled is an action and exits 0: it
-# still names the split and says why nothing reads it yet, and it carries both
-# closings — the split, and the accept label.
+# still names the split and says why nothing reads it yet, and it carries the
+# split as its one closing — there is no accept label any more.
 AX5="$TMP/ax5"; mkwsdg "$AX5" "${CFG_WS_DG/enabled: true/enabled: false}"
 writerecipe "$AX5" .sassywares/dogfood/recipe.md
 ax5out="$(bash "$AX5/.agents/skills/sassy-setup/scripts/detect.sh" --root "$AX5" --check 2>&1)"; ax5rc=$?
@@ -790,13 +790,13 @@ if [[ "$ax5rc" -eq 0 ]] \
    && printf '%s' "$ax5out" | grep -q 'a workspace keeps one recipe per repo at docs/dogfood/<repo>.md' \
    && printf '%s' "$ax5out" | grep -q 'dogfood.enabled is false, so nothing reads it; it is split before dogfood is turned on.' \
    && printf '%s' "$ax5out" | grep -q 'you decide which sections belong to which repo' \
-   && printf '%s' "$ax5out" | grep -q "accept: add 'dogfood.recipe path' to check.accept in .sassywares/config.yaml" \
+   && ! printf '%s' "$ax5out" | grep -q 'accept: add' \
    && ! printf '%s' "$ax5out" | grep -q 'git mv' \
    && ! printf '%s' "$ax5out" | grep -qE '(^|[^-])cp ' \
    && ! printf '%s' "$ax5out" | grep -q 'rm ' \
    && [[ -f "$AX5/.sassywares/dogfood/recipe.md" ]]; then
-  pass "(ax5) a workspace's legacy recipe with dogfood disabled is an action, exit 0, naming both closings"
-else fail "(ax5) a workspace's legacy recipe with dogfood disabled is an action, exit 0, naming both closings" "rc=$ax5rc file=$([[ -f "$AX5/.sassywares/dogfood/recipe.md" ]] && echo kept || echo deleted)
+  pass "(ax5) a workspace's legacy recipe with dogfood disabled is an action, exit 0, naming the split"
+else fail "(ax5) a workspace's legacy recipe with dogfood disabled is an action, exit 0, naming the split" "rc=$ax5rc file=$([[ -f "$AX5/.sassywares/dogfood/recipe.md" ]] && echo kept || echo deleted)
 $ax5out"; fi
 # (ax6) the third legacy state: the `recipes:` map is already declared, dogfood is
 # on, and the old file is still on disk — a workspace mid-migration. That is a note

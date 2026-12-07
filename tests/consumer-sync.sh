@@ -416,7 +416,8 @@ consumer_skeleton "$C6" staging
 cp -R "$SRC/skills/sassy-setup/assets/worktree" "$C6/.sassywares/worktree"
 printf '.sassywares/dogfood/reports/\n' > "$C6/.gitignore"
 bash "$SRC/skills/sassy-setup/scripts/detect.sh" --root "$C6" --sync --write >/dev/null 2>&1
-sed -i.bak '/^check:/,$d' "$C6/.sassywares/config.yaml"
+# The shipped template has no check block, so lag the last block it does ship.
+sed -i.bak '/^# --- Dogfood/,$d' "$C6/.sassywares/config.yaml"
 git_q -C "$C6" add -A
 git_q -C "$C6" commit -qm "config lags the template"
 git_q -C "$C6" push -q origin HEAD

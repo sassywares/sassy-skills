@@ -209,11 +209,9 @@ dogfood:                         # agent QA: a stored procedure that proves a ch
   timeout: 900                   # whole procedure, seconds
   keep: 10                       # run directories kept per bucket: reports/ in a repo,
                                  # reports/<repo>/ in a workspace; a green run prunes its own
-check:                           # findings this project has declined to act on
-  accept: []                     # e.g. [agents-md, concepts path]
 ```
 
-A label in `check.accept` is a `--check` finding this project has decided not to act on: it moves out of the report and into the check's verdict line as *accepted* — counted, never silent, and it never silences drift. The labels are `template`, `agents-md`, `concepts path`, `strategy`, `lock`, `hooks`, `worktree-script`, and `dogfood.recipe path`; a label no finding raises is itself an action, so a stale entry cannot claim the tree is clean.
+`--check` findings are nonblocking: drift is the only class that fails a run, and every other finding is an exit-0 action reported on every run. There is no per-project suppression list — declining an action is not a failure, it just leaves the action visible the next time. A `check:` block written by an older setup is harmless: it is reported as one action naming its removal, and `--sync` leaves it byte for byte until you delete it.
 
 A project is one topology or the other. A repo declares one `recipe:`; a workspace declares `recipes:` keyed by `repos:`, and the two forms never coexist — `--check` names whichever form the topology does not use.
 
@@ -361,7 +359,7 @@ In a `workspace` there is exactly one ignore file, and it is not at the root:
 
 Setup also writes `AGENTS.md` — the file an agent reads before anyone tells it a suite exists — with a routing block between `<!-- sassywares:skills v1 -->` markers: what the suite is, where each anchor lives, and which gates a run keeps. A project with no `AGENTS.md` gets the whole file from the shipped template; a project that already has one gets the block appended, and no other line of that file changes. Every path in it comes from the resolved `artifacts.*` values, so a project that moved its plans, its glossary, or its strategy is described correctly, and the strategy route is named whether or not the file has been written yet, with `/sassy-strategy` beside it. It is `AGENTS.md` only: no per-harness copy, and a `CLAUDE.md` is never touched.
 
-The write is idempotent — a second run that finds the same block leaves the file alone — and any difference, a hand-edited row or an older marker version, is shown as a diff and asked about, never replaced blind. The version in the marker is what makes a stale block reportable: `mode:check` reports a missing or out-of-date block as an exit-0 action — never drift, and never a block — and `--sync --write` is what replaces it in place, byte for byte outside the markers. `--no-agents` scopes that run to the config and `--agents` to the block alone, so a project that declines one half can still fix the other. A project that has decided to keep its own file records the label in `check.accept`, and the finding moves out of the report and into the check's verdict line as *accepted*.
+The write is idempotent — a second run that finds the same block leaves the file alone — and any difference, a hand-edited row or an older marker version, is shown as a diff and asked about, never replaced blind. The version in the marker is what makes a stale block reportable: `mode:check` reports a missing or out-of-date block as an exit-0 action — never drift, and never a block — and `--sync --write` is what replaces it in place, byte for byte outside the markers. `--no-agents` scopes that run to the config and `--agents` to the block alone, so a project that declines one half can still fix the other. A project that has decided to keep its own file simply leaves the block out: `mode:check` reports it as an exit-0 action on every run — never drift, never a gate — and nothing records the decision for it.
 
 In a `workspace` the block goes at the workspace root always, and into a nested repo only when that repo already keeps an `AGENTS.md`: setup writes both lists into the report, and never invents an `AGENTS.md` in a repo that never had one. Nothing commits it — the root isn't a repo, so the block rides the next snapshot.
 

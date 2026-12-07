@@ -27,6 +27,24 @@ block_value() { # $1 block name, $2 key — value only, comments stripped
     | sed -E 's/[[:space:]]+#.*$//; s/[[:space:]]+$//'
 }
 
+# The removed `check:` block, verbatim, and only when it carries an `accept:`
+# key. The header may have a trailing comment and the value may be an inline or
+# a block list: an older config is compatible whatever shape it was written in.
+# Empty output means the key is absent.
+legacy_check_block() { # [FILE]
+  awk '
+    /^[[:space:]]*check:[[:space:]]*(#.*)?$/ { inb = 1; buf = $0 "\n"; found = 0; next }
+    inb {
+      if ($0 ~ /^[[:space:]]*$/) { inb = 0; next }
+      if ($0 ~ /^[^[:space:]]/) { if (found) printf "%s", buf; inb = 0; next }
+      buf = buf $0 "\n"
+      if ($0 ~ /^[[:space:]]+accept:[[:space:]]*/) found = 1
+      next
+    }
+    END { if (inb && found) printf "%s", buf }
+  ' "${1:-$CONFIG}"
+}
+
 hook_skill_path() { # $1 hook skill name — nearest .agents/skills/<name>/SKILL.md
   local name="$1" dir="$ROOT"
   while :; do

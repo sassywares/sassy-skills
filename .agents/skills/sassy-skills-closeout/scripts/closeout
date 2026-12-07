@@ -202,6 +202,9 @@ run_check() { # $1 root -> check output; status in CHECK_RC
   CHECK_OUT="$( cd "$1" && bash skills/sassy-setup/scripts/detect.sh --root "$1" --check 2>&1 )" || CHECK_RC=$?
 }
 run_check "$FOUND"
+# Only drift and a surviving template action stop this step. This repo keeps no
+# routing block in AGENTS.md on purpose, so an `action: agents-md` is expected on
+# every run and is a nonblocking observation, not a failure.
 if has_line "$CHECK_OUT" '  drift:'; then
   printf '%s\n' "$CHECK_OUT" | grep '^  drift:' >&2
   die "selfcheck: config drift — a template merge must not paper over it"
@@ -210,7 +213,8 @@ if has_line "$CHECK_OUT" '  action: template —'; then
   ( cd "$FOUND" && bash skills/sassy-setup/scripts/detect.sh --root "$FOUND" --sync --write --no-agents ) >/dev/null 2>&1 \
     || die "selfcheck: the template merge failed"
   # --no-agents is load-bearing: this repo's AGENTS.md carries no routing block
-  # on purpose, and an unscoped sync would append one.
+  # on purpose, and an unscoped sync would append one (and clear a deliberately
+  # kept nonblocking agents-md observation).
   run_check "$FOUND"
   has_line "$CHECK_OUT" '  action: template —' \
     && die "selfcheck: the template note survived the merge"
