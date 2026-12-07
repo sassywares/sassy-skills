@@ -169,7 +169,9 @@ unusable override is drift — never a silent fallback.
 [`tickets.md`](tickets.md) owns the five operations, the JSON request/result
 contract, the approval gates, and the fail-closed rules. Setting the block up
 for a tracker the user has already chosen is `sassy-ticket mode:config`: it
-previews the exact merge, keeps every other key, and writes only after approval.
+asks how the project should connect to that tracker, previews only the proposed
+addition or change with what it is used for, keeps every other key, and writes
+only after approval.
 It never proposes or selects a tracker, and a project that leaves the block out
 keeps ticket-less work unchanged.
 

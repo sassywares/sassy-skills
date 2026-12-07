@@ -89,12 +89,22 @@ spaces: arguments belong to the operation contract, not the config line.
 ## Configuring it
 
 `sassy-ticket mode:config` writes this block for a tracker the user has already
-chosen. It asks for the tracker label and any per-operation project overrides,
-shows the exact merged `.sassywares/config.yaml`, and writes only after an
-explicit approval. It never proposes, ranks, or selects a tracker, and it keeps
-every key and comment outside the `tickets:` block. Without the mode, nothing
-writes this config: entry reads it, and setup only offers the commented
-template. A project that leaves it unset keeps ticket-less work unchanged.
+chosen. It asks for the tracker label, then asks how the project should connect
+to it — a harness MCP, project-owned scripts, a project skill, or a path the
+user supplies — without asking the person to enumerate tools or operations. For
+an MCP it checks only what this harness has connected: absent tools are
+explained and left for the user to connect, never installed by the suite. A
+scripts connection is written as project-owned scripts in the project's own
+conventions, and a skill connection is created through `sassy-skill` as
+`<project>-<what-it-does>`; both only with the user's consent. It shows only the
+proposed config addition or change and what it is used for — never the project's
+whole config — and writes only after an explicit approval. If the user declines
+the connection, setup stops with ticket operations unavailable, keeping the
+tracker label only on an explicit yes to keeping it. It never proposes, ranks, or
+selects a tracker, and it keeps every key and comment outside the changed lines.
+Without the mode, nothing writes this config: entry reads it, and setup only
+offers the commented template. A project that leaves it unset keeps ticket-less
+work unchanged.
 
 ## Project conventions
 
@@ -264,7 +274,7 @@ back unchanged except for the re-agreed scope, and the read result's optional
 
 | Field | Writer | Reader |
 |-------|--------|--------|
-| `tickets.tracker` | `sassy-ticket mode:config` (the user's chosen tracker, after preview and approval), `sassy-setup` proposal, or the project's hand edit | `sassy-ticket` entry, `detect.sh --ticket-op`, `detect.sh --check` |
+| `tickets.tracker` | `sassy-ticket mode:config` (the user's chosen tracker, after a preview of the proposed change and approval), `sassy-setup` proposal, or the project's hand edit | `sassy-ticket` entry, `detect.sh --ticket-op`, `detect.sh --check` |
 | `tickets.operations.<op>` | `sassy-ticket mode:config` (one named override at a time), or the project's hand edit; setup only offers the commented template | `detect.sh --check`, `detect.sh --ticket-op` |
 | the closeout body, its dedupe key, and its marker | `sassy-ship`'s `scripts/closeout-comment` | the `comment` operation, and any retry of it |
 | `ticket`, `ticket_url`, `ticket_tracker`, `ticket_source` (plan frontmatter) | `sassy-plan`, when entry settled a ticket before the read-back | `sassy-work` for the execution re-read and branch naming; `sassy-ship` for the close-out re-read; `sassy-commit-push-pr` for the PR link. `sassy-plan`'s `references/plan-format.md` owns the keys and their exact values |

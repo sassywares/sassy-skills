@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 # ticket-config — preview or write the project's ticket configuration.
 #
-# `sassy-ticket mode:config` runs this twice: once without --write to show the
-# exact merged .sassywares/config.yaml, and once with --write after the user
-# approves it. Nothing here talks to a tracker, chooses a tracker, or touches a
-# line outside the top-level `tickets:` block.
+# `sassy-ticket mode:config` runs this twice: once without --write to show only
+# the addition or change being proposed to .sassywares/config.yaml, and once
+# with --write after the user approves it. Nothing here talks to a tracker,
+# chooses a tracker, or touches a line outside the changed `tickets:` lines.
 #
 #   ticket-config --root <project> [--tracker <name>]
 #                 [--op <operation>=<entry>]... [--unset-op <operation>]...
 #                 [--write]
 #
-# Without --write it prints the merged config on stdout and writes nothing.
-# With --write it writes that config and prints one summary line. Exit 2 is a
-# usage error; exit 3 is a value or an existing config this cannot safely write.
+# Without --write it prints the proposed config addition or change on stdout and
+# writes nothing; the rest of the file is never shown. With --write it writes
+# the merged config and prints one summary line. Exit 2 is a usage error; exit 3
+# is a value or an existing config this cannot safely write.
 
 set -u
 
@@ -27,7 +28,8 @@ usage: ticket-config --root <project> [--tracker <name>]
   --op <op>=<entry>     set one operation: skill:<project-skill> [args…]
                         or script:<relative-path>
   --unset-op <op>       remove one operation override
-  --write               write the merged config; without it, preview only
+  --write               write the merged config; without it, preview the
+                        proposed addition or change only
 EOF
 }
 
@@ -390,6 +392,45 @@ new_val_for() { # <operation> -> value in NEW_VALS, or fails
   return 1
 }
 
+old_op_val() { # <operation> -> its current value in the file, or fails
+  local key="$1" i=0
+  while [ $i -lt "${#OPL_KEY[@]}" ]; do
+    if [ "${OPL_KEY[$i]}" = "$key" ]; then
+      line_value "${LINES[${OPL_IDX[$i]}]}"
+      return 0
+    fi
+    i=$((i + 1))
+  done
+  return 1
+}
+
+op_index() { # <operation> -> its index in OPL_KEY, or fails
+  local key="$1" i=0
+  while [ $i -lt "${#OPL_KEY[@]}" ]; do
+    if [ "${OPL_KEY[$i]}" = "$key" ]; then printf '%s' "$i"; return 0; fi
+    i=$((i + 1))
+  done
+  return 1
+}
+
+line_comment() { # <line> -> its trailing comment, spacing included, or empty
+  printf '%s\n' "$1" | awk '
+    { p = index($0, "#"); if (p == 0) next
+      q = p
+      while (q > 1 && substr($0, q - 1, 1) ~ /[ \t]/) q--
+      print substr($0, q) }'
+}
+
+op_is_noop() { # <operation> — the requested value is already in the file
+  local old
+  old="$(old_op_val "$1")" || return 1
+  [ "$old" = "$(new_val_for "$1")" ]
+}
+
+ops_header_dropped() { # the change removes the last operation, so the map goes
+  [ $has_ops -eq 1 ] && [ $final_ops -eq 0 ] && [ "${#UNSET_KEYS[@]}" -gt 0 ]
+}
+
 is_unset() { # <operation>
   local key="$1" i=0
   while [ $i -lt "${#UNSET_KEYS[@]}" ]; do
@@ -404,14 +445,33 @@ TMPOUT="$(mktemp "${TMPDIR:-/tmp}/sassy-ticket-config.XXXXXX")" \
 TMPCFG=""
 trap 'rm -f "$TMPOUT" "$TMPCFG"' EXIT
 
-emit_ops_header_and_added() { # <indent> — the operations key plus only added entries
+emit_ops_header_and_added() { # <header-indent> <op-indent> — operations plus added entries
   printf '%soperations:\n' "$1"
   local i=0
   while [ $i -lt "${#ADDED_KEYS[@]}" ]; do
-    printf '%s  %s: %s\n' "$1" "${ADDED_KEYS[$i]}" "$(new_val_for "${ADDED_KEYS[$i]}")"
+    printf '%s%s: %s\n' "$2" "${ADDED_KEYS[$i]}" "$(new_val_for "${ADDED_KEYS[$i]}")"
     i=$((i + 1))
   done
 }
+
+# The indentation the file already uses, so a write changes lines rather than
+# reflowing the block. A new block uses the suite's two-space shape.
+if [ $has_tracker -eq 1 ]; then
+  child_indent="$tracker_indent"
+elif [ $has_ops -eq 1 ]; then
+  child_indent="$ops_indent"
+else
+  child_indent=2
+fi
+if [ $has_ops -eq 1 ]; then
+  if [ "${#OPL_IDX[@]}" -gt 0 ]; then
+    new_op_indent="${OPL_INDENT[$((${#OPL_INDENT[@]} - 1))]}"
+  else
+    new_op_indent=$((ops_indent + 2))
+  fi
+else
+  new_op_indent=$((child_indent + 2))
+fi
 
 : > "$TMPOUT"
 if [ $block_start -lt 0 ]; then
@@ -442,7 +502,6 @@ else
     i=$((i + 1))
   done
 
-  inserted_tracker=0
   inserted_ops=0
   last_op_idx=-1
   [ "${#OPL_IDX[@]}" -gt 0 ] && last_op_idx="${OPL_IDX[$((${#OPL_IDX[@]} - 1))]}"
@@ -453,10 +512,9 @@ else
     if [ $j -eq $block_start ]; then
       printf '%s\n' "$line" >> "$TMPOUT"
       if [ $has_tracker -eq 0 ] && [ -n "$FINAL_TRACKER" ]; then
-        printf '  tracker: %s\n' "$FINAL_TRACKER" >> "$TMPOUT"
-        inserted_tracker=1
+        printf '%*s%s: %s\n' "$child_indent" "" "tracker" "$FINAL_TRACKER" >> "$TMPOUT"
         if [ $has_ops -eq 0 ] && [ $final_ops -gt 0 ]; then
-          emit_ops_header_and_added "  " >> "$TMPOUT"
+          emit_ops_header_and_added "$(printf '%*s' "$child_indent" '')" "$(printf '%*s' "$new_op_indent" '')" >> "$TMPOUT"
           inserted_ops=1
         fi
       fi
@@ -464,24 +522,28 @@ else
     fi
 
     if [ $j -eq $tracker_idx ]; then
-      if [ $TRACKER_SET -eq 1 ]; then
-        printf '%s%s: %s\n' "$(printf '%*s' "$tracker_indent" '')" "tracker" "$FINAL_TRACKER" >> "$TMPOUT"
+      if [ $TRACKER_SET -eq 1 ] && [ "$FINAL_TRACKER" != "$tracker_val" ]; then
+        printf '%s%s: %s%s\n' "$(printf '%*s' "$tracker_indent" '')" "tracker" "$FINAL_TRACKER" "$(line_comment "$line")" >> "$TMPOUT"
       else
         printf '%s\n' "$line" >> "$TMPOUT"
       fi
       if [ $has_ops -eq 0 ] && [ $final_ops -gt 0 ] && [ $inserted_ops -eq 0 ]; then
-        emit_ops_header_and_added "$(printf '%*s' "$tracker_indent" '')" >> "$TMPOUT"
+        emit_ops_header_and_added "$(printf '%*s' "$child_indent" '')" "$(printf '%*s' "$new_op_indent" '')" >> "$TMPOUT"
         inserted_ops=1
       fi
       j=$((j + 1)); continue
     fi
 
     if [ $j -eq $ops_idx ]; then
-      printf '%s\n' "$line" >> "$TMPOUT"
+      if ops_header_dropped; then
+        : # the last operation is gone, so the empty map goes too
+      else
+        printf '%s\n' "$line" >> "$TMPOUT"
+      fi
       if [ "${#OPL_IDX[@]}" -eq 0 ] && [ "${#ADDED_KEYS[@]}" -gt 0 ]; then
         k=0
         while [ $k -lt "${#ADDED_KEYS[@]}" ]; do
-          printf '%s%s  %s: %s\n' "$(printf '%*s' "$ops_indent" '')" "" "${ADDED_KEYS[$k]}" "$(new_val_for "${ADDED_KEYS[$k]}")" >> "$TMPOUT"
+          printf '%s%s: %s\n' "$(printf '%*s' "$new_op_indent" '')" "${ADDED_KEYS[$k]}" "$(new_val_for "${ADDED_KEYS[$k]}")" >> "$TMPOUT"
           k=$((k + 1))
         done
         inserted_ops=1
@@ -500,15 +562,15 @@ else
       key="${OPL_KEY[$match_i]}"
       if is_unset "$key"; then
         : # dropped
-      elif new_val_for "$key" > /dev/null; then
-        printf '%s%s: %s\n' "$(printf '%*s' "${OPL_INDENT[$match_i]}" '')" "$key" "$(new_val_for "$key")" >> "$TMPOUT"
+      elif new_val_for "$key" > /dev/null && ! op_is_noop "$key"; then
+        printf '%s%s: %s%s\n' "$(printf '%*s' "${OPL_INDENT[$match_i]}" '')" "$key" "$(new_val_for "$key")" "$(line_comment "$line")" >> "$TMPOUT"
       else
         printf '%s\n' "$line" >> "$TMPOUT"
       fi
       if [ $j -eq $last_op_idx ] && [ "${#ADDED_KEYS[@]}" -gt 0 ] && [ $inserted_ops -eq 0 ]; then
         k=0
         while [ $k -lt "${#ADDED_KEYS[@]}" ]; do
-          printf '%s%s: %s\n' "$(printf '%*s' "${OPL_INDENT[$match_i]}" '')" "${ADDED_KEYS[$k]}" "$(new_val_for "${ADDED_KEYS[$k]}")" >> "$TMPOUT"
+          printf '%s%s: %s\n' "$(printf '%*s' "$new_op_indent" '')" "${ADDED_KEYS[$k]}" "$(new_val_for "${ADDED_KEYS[$k]}")" >> "$TMPOUT"
           k=$((k + 1))
         done
         inserted_ops=1
@@ -548,6 +610,78 @@ if [ $WRITE -eq 1 ]; then
   TMPCFG=""
   printf 'wrote %s\n' "${CONFIG#"$ROOT"/}"
 else
-  cat "$TMPOUT"
+  # The preview is the change, not the file: only the tracker and operation
+  # lines this run adds or changes, plus what it removes. Every other key and
+  # comment is untouched and stays out of the person's view (D40). A requested
+  # value already in the file is a no-op, not a change to re-propose.
+  tracker_changed=0
+  if [ $TRACKER_SET -eq 1 ] && { [ $has_tracker -eq 0 ] || [ "$FINAL_TRACKER" != "$tracker_val" ]; }; then
+    tracker_changed=1
+  fi
+  shown_keys=0
+  i=0
+  while [ $i -lt "${#NEW_KEYS[@]}" ]; do
+    key="${NEW_KEYS[$i]}"
+    if ! old_op_val "$key" > /dev/null; then
+      shown_keys=$((shown_keys + 1))
+    elif ! op_is_noop "$key"; then
+      shown_keys=$((shown_keys + 1))
+    fi
+    i=$((i + 1))
+  done
+  if [ $tracker_changed -eq 0 ] && [ $shown_keys -eq 0 ] && [ "${#UNSET_KEYS[@]}" -eq 0 ]; then
+    printf '# proposed change — .sassywares/config.yaml (nothing written)\n'
+    printf '# no change — the tickets block already matches; nothing will be written\n'
+  else
+    printf '# proposed change — .sassywares/config.yaml (nothing written)\n'
+    printf 'tickets:\n'
+    if [ $tracker_changed -eq 1 ]; then
+      if [ $has_tracker -eq 1 ]; then
+        suffix="$(line_comment "${LINES[$tracker_idx]}")"
+      else
+        suffix=""
+      fi
+      printf '%*s%s: %s%s\n' "$child_indent" "" "tracker" "$FINAL_TRACKER" "$suffix"
+    fi
+    if [ $shown_keys -gt 0 ]; then
+      if [ $has_ops -eq 1 ]; then
+        header_indent="$ops_indent"
+      else
+        header_indent="$child_indent"
+      fi
+      printf '%*s%s:\n' "$header_indent" "" "operations"
+      i=0
+      while [ $i -lt "${#NEW_KEYS[@]}" ]; do
+        key="${NEW_KEYS[$i]}"
+        if ! old_op_val "$key" > /dev/null; then
+          printf '%*s%s: %s\n' "$new_op_indent" "" "$key" "$(new_val_for "$key")"
+        elif ! op_is_noop "$key"; then
+          idx="$(op_index "$key")"
+          suffix="$(line_comment "${LINES[${OPL_IDX[$idx]}]}")"
+          printf '%*s%s: %s%s\n' "${OPL_INDENT[$idx]}" "" "$key" "$(new_val_for "$key")" "$suffix"
+        fi
+        i=$((i + 1))
+      done
+    fi
+    if [ $has_tracker -eq 1 ] && [ $tracker_changed -eq 1 ]; then
+      printf '# was: tickets.tracker = %s\n' "$tracker_val"
+    fi
+    i=0
+    while [ $i -lt "${#NEW_KEYS[@]}" ]; do
+      key="${NEW_KEYS[$i]}"
+      if old_val="$(old_op_val "$key")" && ! op_is_noop "$key"; then
+        printf '# was: tickets.operations.%s = %s\n' "$key" "$old_val"
+      fi
+      i=$((i + 1))
+    done
+    i=0
+    while [ $i -lt "${#UNSET_KEYS[@]}" ]; do
+      printf '# remove: tickets.operations.%s\n' "${UNSET_KEYS[$i]}"
+      i=$((i + 1))
+    done
+    if ops_header_dropped; then
+      printf '# remove: tickets.operations (now empty)\n'
+    fi
+  fi
   printf 'preview: %s unchanged — re-run with --write after the user approves\n' "${CONFIG#"$ROOT"/}" >&2
 fi
