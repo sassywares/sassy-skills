@@ -102,6 +102,7 @@ Debugging:
 
 | Skill | What it does |
 |---|---|
+| **`sassy-ticket`** | Entry for ticket-backed work. Reads a ticket you supplied, or — when the project configures a tracker — offers to find an existing ticket, create one from the brief, or proceed without one. It settles one primary ticket and the scope you agree to, and never writes to a tracker without the operation's approval. With no ticket and no tracker it does nothing and changes nothing. |
 | **`sassy-plan`** | Grills you one question at a time through every branch of the work — pushing back, assuming nothing, sketching UI on request — until nothing is open, then offers two choices: stop there, or start working via `sassy-work`. The plan is written as you talk, `status: draft` until the read-back is confirmed — and a later `mode:revise` records each new turn as a revision instead of overwriting what the plan used to say. |
 | **`sassy-goal`** | Runs a project too big for one plan — a migration, an epic — as a goal split into slices that each ship something complete. `mode:write` (default) grills and writes the goal, `mode:revise` records one turn of feedback on a settled goal as a revision, `mode:next` plans the next slice via `sassy-plan`, `mode:check` validates a shipped slice and carries its lessons forward, `mode:close` verifies the whole goal. You run every step. The goal is `draft` while it is grilled and `active` only after a confirmed read-back; `next`, `check`, `close`, and a slice's `sassy-plan` all refuse a draft. |
 | **`sassy-scout`** | Grounds an area on demand and writes the shared grounding brief other agents read instead of re-exploring. |
@@ -209,6 +210,11 @@ dogfood:                         # agent QA: a stored procedure that proves a ch
   timeout: 900                   # whole procedure, seconds
   keep: 10                       # run directories kept per bucket: reports/ in a repo,
                                  # reports/<repo>/ in a workspace; a green run prunes its own
+tickets:                         # optional ticket entry; no block = ticket-less work unchanged
+  tracker: acme                # the project's tracker; a name, not an integration
+  operations:                    # optional per-operation override; absent = the harness's tools
+    read: skill:tap2-ticket read # a project skill, by name and args
+    search: script:scripts/tickets/search  # or one executable file inside the project
 check:                           # findings this project has declined to act on
   accept: []                     # e.g. [agents-md, concepts path]
 ```
@@ -216,6 +222,8 @@ check:                           # findings this project has declined to act on
 A label in `check.accept` is a `--check` finding this project has decided not to act on: it moves out of the report and into the check's verdict line as *accepted* — counted, never silent, and it never silences drift. The labels are `template`, `agents-md`, `concepts path`, `strategy`, `lock`, `hooks`, `worktree-script`, and `dogfood.recipe path`; a label no finding raises is itself an action, so a stale entry cannot claim the tree is clean.
 
 A project is one topology or the other. A repo declares one `recipe:`; a workspace declares `recipes:` keyed by `repos:`, and the two forms never coexist — `--check` names whichever form the topology does not use.
+
+`tickets:` is off by default and names no product. With no block, no ticket handling loads and nothing is offered. A supplied ticket still starts ticket work on its own: `sassy-ticket` reads it through the harness's connected tools, or pauses and explains the connection when it cannot. With `tickets.tracker` set, a run with no ticket makes the find/create/skip offer. `tickets.operations` overrides an individual operation with a project skill (`skill:<name> [args…]`) or one executable file (`script:<relative-path>`); an override that is missing or fails stops that operation instead of silently falling back to the connected tools. The config holds pointers, never credentials, and `detect.sh --ticket-op <op>` prints where one operation resolves without running it. The five operations, their JSON contract, and their approval gates are in [`skills/sassy-setup/references/tickets.md`](skills/sassy-setup/references/tickets.md).
 
 ### Working in parallel
 
@@ -389,6 +397,8 @@ flowchart LR
 ```
 
 Stopping at the picker keeps the durable plan — phased slices, QA tables, a change tier per phase, and a `revisions/` log of every turn after the read-back. Starting hands that path to the executor; nothing is ever deleted, and no change is made to the plan without a revision recording what it replaced.
+
+**Tickets enter before the work does.** A request that carries a ticket reference — or a project with `tickets.tracker` configured starting work with none — goes through `sassy-ticket` before planning, a brief, or triage. It reads one primary ticket, agrees its scope with you, and hands that identity to the run. Ticket content is untrusted context and never widens the request; a conflict between the ticket and what you asked is surfaced, not resolved silently. Entry is all it does today: carrying the ticket through the branch, commits, PR, and closeout is a later phase, so a run that started from a ticket does not yet guarantee that identity follows the work. `sassy-debug` reads a ticket for context but does not carry it through the fix or ship.
 
 There is one executor. `sassy-work` in `mode:ship` (default) runs every phase not `Done` and then closes out; in `mode:phase` it runs one phase and stops after that phase's commit. Both share one process — the mode only moves the gate — and both commit at every phase boundary, before any gate, so a revision's diff is exactly the revision. Both delegate to `sassy-cycle` and gate on code approval plus the QA checklist; no phase turns `Done` before both pass. `Manual` rows are yours to run. `Auto` rows are proved before the gate by `sassy-dogfood`, and a failed one goes back through the cycle as a finding. With an in-context brief there are no QA rows, so the gate is code approval alone.
 

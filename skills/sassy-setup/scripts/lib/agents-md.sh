@@ -204,7 +204,7 @@ agents_md_sync() {
 # context: a `worktrees.enabled: true` with no tooling installed is a valid value
 # in a wrong state, so the sync keeps it and the check keeps reporting it.
 leaf_ok() { # PATH VALUE — PATH joined with US, value comment- and quote-stripped
-  local path="$1" v="$2" key kind rest pat point entry name
+  local path="$1" v="$2" key kind rest pat point entry name op
   key="${path//$US/.}"
   case "$key" in
     artifacts.plans|artifacts.solutions|artifacts.handbooks|artifacts.concepts|artifacts.strategy)
@@ -276,6 +276,18 @@ leaf_ok() { # PATH VALUE — PATH joined with US, value comment- and quote-strip
       return 0 ;;
     worktrees.create|worktrees.remove)
       ! wt_script_reason "$v" >/dev/null ;;
+    tickets.tracker)
+      [[ -n "$v" ]] || return 1
+      case "$v" in \[*|\{*) return 1 ;; esac
+      return 0 ;;
+    tickets.operations)
+      return 1 ;;
+    tickets.operations.*)
+      op="${key#tickets.operations.}"
+      case " $(ticket_operations) " in *" $op "*) ;; *) return 1 ;; esac
+      [[ -z "$(ticket_override_reason "$v")" ]] ;;
+    tickets|tickets.*)
+      return 1 ;;
     hooks.*)
       kind="${key#hooks.}"; kind="${kind%%.*}"
       case "$kind" in pr|push|goal) ;; *) return 1 ;; esac
@@ -339,8 +351,20 @@ function under_accepted(P,   a) {
   for (a = 1; a <= na; a++) if (index(aorder[a], P us) == 1) return 1
   return 0
 }
+# The operations map is one scalar per operation. A scalar in place of the map,
+# a key where an operation scalar belongs, or a path below an operation is a
+# shape the merge must not carry forward just because a sibling (the tracker)
+# is accepted. --check and --ticket-op reject the same shapes.
+function ticket_bad(cp, kind,   n, a) {
+  n = split(cp, a, us)
+  if (a[1] != "tickets" || a[2] != "operations") return 0
+  if (n == 2 && kind == "leaf") return 1
+  if (n == 3 && kind == "key") return 1
+  if (n > 3) return 1
+  return 0
+}
 function emit_acc(P, d) { o++; oraw[o] = acc[P]; okind[o] = "leaf"; odepth[o] = d; opath[o] = P; emitted[P] = 1 }
-function emit_block(P,   i, j, e, a) {
+function emit_block(P,   i, j, e, a, keep, m, opP) {
   b0 = 0
   for (i = 1; i <= cn; i++) if (ckind[i] == "key" && cpath[i] == P) { b0 = i; break }
   if (b0 == 0) { warn[++nw] = P; return }
@@ -351,6 +375,17 @@ function emit_block(P,   i, j, e, a) {
     break
   }
   for (j = b0; j <= e; j++) {
+    if (ticket_bad(cpath[j], ckind[j])) continue
+    # An operations map whose every entry was malformed is empty, not a value;
+    # keep the key only when at least one flat override survives.
+    opP = "tickets" us "operations"
+    if (ckind[j] == "key" && cpath[j] == opP) {
+      keep = 0
+      for (m = b0; m <= e; m++) {
+        if (ckind[m] == "leaf" && index(cpath[m], opP us) == 1 && !ticket_bad(cpath[m], ckind[m])) { keep = 1; break }
+      }
+      if (!keep) continue
+    }
     if (ckind[j] == "key") outfk(crawl[j], cdepth[j], cpath[j])
     else if (ckind[j] == "leaf") outfl(crawl[j], cdepth[j], cpath[j])
     else outf(crawl[j])

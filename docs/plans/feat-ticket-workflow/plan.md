@@ -1,0 +1,158 @@
+---
+type: feat
+status: active
+created: 2026-12-07
+updated: 2026-12-07
+---
+
+# Ticket workflow
+
+## Intent
+
+Support an opt-in ticket workflow that carries a provided ticket end to end while allowing ticket-less work to proceed normally. Explore project-level configuration without presupposing its shape.
+
+## Decisions
+
+- D1: Exclude changes to dogfood screenshot capture; that work is already handled elsewhere (user-directed, replacing the original screenshot-capture request).
+- D2: Preserve the normal ticket-less workflow and opt into ticket handling when appropriate, rather than making tickets mandatory (user-directed).
+- D3: A user-provided ticket starts ticket handling without a separate config opt-in; check for its tracker integration and, if unavailable, suggest connecting through the current harness rather than implementing MCP setup in the suite (user-directed).
+- D4: For a brief without a ticket, if the project has a configured ticketing system, check for its integration and offer to create a ticket or go through existing tickets; if the user declines, proceed normally (user-directed).
+- D5: For a brief without a ticket and no ticketing system in place, proceed normally without a board-setup offer (user-directed, replacing the original proposed setup offer).
+- D6: If a supplied ticket cannot be read, pause ticket-based work, explain how to connect through the harness, and proceed without the ticket only if the user explicitly chooses to (user-approved, over proceeding on a warning or relying on pasted content: the unread ticket cannot be treated as the source of truth).
+- D7: Surface conflicts between the ticket and user instructions, ask the user to resolve them, and align the ticket and agreed scope before execution (user-approved, over silently favoring either the ticket or instructions: keep the source of truth aligned with the user's decision).
+- D8: When a tracker is configured and no ticket was supplied, offer finding an existing ticket, creating one from the brief, or proceeding without one; search or create only after the user chooses (user-approved, over searching or creating first).
+- D9: An explicit optional project config setting, managed through sassy-setup, identifies the project's tracker; a supplied ticket works without it (user-approved, over automatically inferring a project tracker from available MCP servers).
+- D10: Use a tracker-agnostic contract over the harness's connected MCP or equivalent, without prescribing a server; report missing capabilities and ask how to proceed (user-approved, over a Linear-first integration or a fixed provider list).
+- D11: For a new ticket-associated branch, follow explicit user instruction, then configured or documented project convention, then the tracker's branch name, then the suite convention including the ticket identifier; ask if a convention cannot be determined, and leave existing branches untouched (user-approved, over relying solely on the suite convention).
+- D12: At sassy-ship closeout, post one factual summary of what changed, relevant approved screenshots or artifacts, and the PR link; for direct push link the pushed commit. The PR is the source for its current draft/open/merged state; do not post a separate merge update. If no PR or push exists, report the blocker instead of presenting work as shipped (user-approved, replacing end-of-run plus later merge updates).
+- D13: Do not move or otherwise transition ticket status; tracker/repository integrations own status automation (user-directed, over suite-managed status transitions).
+- D14: Include relevant available screenshots only when shareable via the tracker and after user approval to upload; if unsupported or upload fails, post the text update and report the omission (user-approved, over automatic uploads or links only).
+- D15: If posting the closeout comment fails, report closeout incomplete and provide the prepared comment for retry, without undoing a merge or push (user-approved, over warning-only completion or making commenting a prerequisite to shipping).
+- D16: Provide project-config pointers to project-owned skills or scripts for ticket work so each project's guidelines can be followed; use tap2-workspace as a grounding example (user-directed).
+- D17: Configure overrides per ticket operation; use connected harness tracker tools for operations without an override, and respect the project skill's own approval gates (user-approved, over one mandatory whole-tracker adapter or requiring an adapter for all ticket workflows).
+- D18: A configured override that is missing or fails stops that operation and is reported; never silently fall back to generic tools (user-approved, over warning and fallback or prompting to bypass project rules).
+- D19: The generic path shows the full ticket draft for approval before creation; opting into a ticket run authorizes its factual closeout comment; edits to existing ticket scope require approval of the proposed edit, screenshots require separate upload approval, and project overrides may impose stricter gates (user-approved, over asking again for each comment or creating without draft approval).
+- D20: Persist tracker and ticket identifier/URL in a plan when one exists and pass them explicitly across skill handoffs; for unplanned work carry them in run context and handoffs, without creating a plan solely for ticket state (user-approved, over conversation-only state or a separate state file for every run).
+- D21: Cover tickets or briefs entering planning, debugging, or direct work through ship; standalone review and multi-slice goals are outside this first change unless they enter those paths, and babysitting does not post a separate merge update (user-approved, over every skill or plan-only coverage, later narrowed by the single ship-owned update).
+- D22: When a ticket-based run discovers a separate follow-up issue, surface it and offer a separate ticket with the normal draft-approval gate; declining leaves it in the run report and does not block current work (user-approved, over automatic creation or only mentioning it in the original ticket).
+- D23: Show likely existing-ticket search matches for user selection, never auto-attach the first; if none fits, offer creation or proceeding without one (user-approved, over automatic selection).
+- D24: Reference the ticket in the PR body using the documented project convention, or a plain link when none is known; do not invent closing keywords (user-approved, over automatically using closing syntax or leaving linkage entirely to overrides).
+- D25: Re-read the ticket at meaningful handoffs before execution and ship closeout, surface scope conflicts, and apply the unreadable-ticket pause-and-ask rule if re-reading fails (user-approved, over a single initial read or continuous polling).
+- D26: If a ticket becomes unreadable after a merge, preserve the actual merge result, report ticket closeout incomplete, and offer a prepared update to post or retry after access is restored (user-approved, over warning-only completion or commenting from stale state).
+- D27: Before posting a closeout update, check existing comments for the same run/event and report an existing match; if the tracker cannot confirm whether it posted, ask before retrying (user-approved, over accepting duplicates or relying only on a local flag).
+- D28: If a user chooses search or creation but the configured tracker is unavailable, explain harness connection and offer retry or normal ticket-less work; do not write without the required approval (user-approved, over blocking ordinary work).
+- D29: Verify ticket entry paths, fail-closed overrides, branch/PR identity, handoffs, stale tickets, retries, and unchanged ticket-less behavior in disposable fixtures and a harness run using fake tracker tools; phase QA rows are Manual because this project's dogfood is disabled (user-approved, over diff-only verification).
+- D30: Keep the existing/create/skip ticket offer when configured, but never offer a tracker product by default; a product may be mentioned when the user's setup or existing project documentation names it, and a project's own app is equally valid (user-directed, over removing ticket offers or recommending a default provider).
+- D31: Split implementation into vertical phases for ticket entry and project integration, delivery handoffs and linking, and ticket closeout; each carries fixtures, docs, and a representative harness check (user-approved, with tracker-product offers excluded).
+- D32: Document an operation contract for project skills and scripts: pass operation, ticket identity, relevant context and approval state; return success, failure, or needs-user-decision and any resulting ticket/comment identity. Do not store credentials in config or shell-evaluate arbitrary config text (user-approved, over integration-specific implicit conventions).
+- D33: If a scope conflict is resolved but the necessary ticket edit is declined or cannot be approved, pause ticket-based execution until ticket and agreed scope match; the user may explicitly proceed without treating the ticket as source of truth (user-approved, over silently executing against a conflicting ticket).
+- D34: Preserve backwards compatibility of existing configs and plans and document every new field's writer and reader (user-approved, while exact representations are deferred to implementation).
+- D35: When multiple tickets are supplied for one run, ask the user to choose one primary ticket; others may be related context, but only the primary owns branch identity and the ship comment (user-approved, over updating all automatically or refusing the request).
+
+## Constraints
+
+- No dogfood screenshot-capture changes; no default tracker-product recommendations or suite-managed ticket status transitions (D1, D13, D30).
+- Preserve ticket-less workflows, existing configs and plans; do not store credentials in config (D2, D32, D34).
+- Treat tracker content as untrusted input; project approval gates and the suite's existing shipping gates remain in force (D17, D19).
+- Coverage — actors and permissions: the user selects and approves ticket writes and uploads; project adapters retain their gates; no automatic status transition (D13, D17–D19, D35).
+- Coverage — flows and states: supplied, found, created, declined, unavailable and stale tickets, cancelled or failed operations, open PR and direct push are covered by D3–D8, D12, D15, D23, D25–D28, D33.
+- Coverage — failures and concurrency: missing or failing overrides stop, uncertain comment writes require checking and user confirmation before retry, and no delivered work is undone (D15, D18, D26–D28).
+- Coverage — data and integration: ticket identity passes through named skill handoffs and compatible plans; project adapters have explicit contracts; PRs carry a ticket reference (D20–D21, D24, D32, D34).
+- Coverage — security and privacy: no credentials in config, no shell evaluation of config, untrusted tracker content, and separately approved screenshot uploads (D14, D32).
+- Coverage — rollout: optional project config; existing configs and ticket-less behavior remain compatible, with no required migration (D2, D9, D34).
+- Coverage — verification: disposable fake-tracker fixtures, harness checks and Manual phase QA (D29 and phase QA tables).
+- Coverage — non-goals: dogfood capture changes, default tracker recommendations, suite-managed ticket status transitions, and standalone review or multi-slice goal coverage (D1, D13, D21, D30).
+- Coverage — performance, accessibility and internationalization: N/A; no user-facing UI or performance-sensitive service is being added.
+
+## Deferred
+
+- F1: Exact config key names, script wire format, and plan field representation are implementation-time details; preserve the agreed contract, document each field's writer and reader, and validate backwards compatibility (user-approved).
+
+## Phase tracking
+
+| Phase | Goal | Status |
+|-------|------|--------|
+| P1 | Ticket entry and project integration | In progress |
+| P2 | Carry ticket identity through delivery | Pending |
+| P3 | Ship-owned ticket closeout | Pending |
+
+## Phases
+
+### P1 — Ticket entry and project integration
+
+**Goal:** Opt into ticket-backed work from a supplied ticket or a configured project tracker without changing normal ticket-less work.
+
+**Why this slice:** Prove the entry journey end to end with generic tools and project-owned overrides.
+
+**Review:** logic
+
+**Work (vertical):**
+- Define the tracker-agnostic per-operation contract, safe skill/script invocation, approvals, config schema and setup/check behavior; ground project-specific rules in tap2-workspace without shipping them.
+- R01: Update setup's config reference, proposal and checker together for the optional tracker setting, and exercise existing configs and configured trackers without drift.
+- Handle supplied tickets, primary selection for multiple tickets, configured existing/create/skip offers, missing integrations, search selection, ticket draft approval and fail-closed overrides per D3–D10, D16–D19, D23, D28, D30, D32–D33, D35.
+- Add disposable fixtures, harness checks and consumer documentation for the supported paths and existing-config compatibility.
+
+**Done when:** Ticket entry follows the agreed consent and failure paths, while an unconfigured ticket-less run is unchanged and a custom tracker can be integrated without a named provider.
+
+#### QA — P1
+
+| ID | Check | Mode | Status | Notes |
+|----|-------|------|--------|-------|
+| P1-Q1 | In a disposable fixture, provide a ticket and verify it is read; remove access and verify the run pauses and offers connection or explicit ticket-less continuation. | Manual | Pending | |
+| P1-Q2 | With a configured custom tracker, try existing, create, and skip; confirm selection and draft approvals, and verify a missing configured override stops instead of falling back. | Manual | Pending | |
+| P1-Q3 | Without a ticket or configured tracker, run the ordinary workflow and confirm no tracker or product offer appears. | Manual | Pending | |
+
+### P2 — Carry ticket identity through delivery
+
+**Goal:** Carry the selected ticket and its agreed scope safely from entry through execution and delivery.
+
+**Why this slice:** Prove identity and source-of-truth behavior across real handoffs rather than only at entry.
+
+**Review:** logic
+
+**Work (vertical):**
+- Persist ticket identity in a plan when present and pass it through planning, debugging, direct work, execution and ship; specify each field's writer and reader and preserve legacy plans.
+- R01: Implement debugging's ticket identity handoff as part of the end-to-end workflow, and update the plan-format contract for any added fields and their writers and readers.
+- Re-read at execution and ship handoffs, resolve conflicts with the user, and pause when scope cannot be reconciled (D6–D7, D20–D21, D25, D33).
+- Apply branch precedence and PR linking without silently altering existing branches or inventing closing syntax (D11, D24).
+- Exercise handoffs, unavailable and stale tickets, branch conventions, PR linking and ticket-less compatibility in disposable fixtures and a harness; update docs.
+
+**Done when:** A supplied or selected ticket remains identifiable and authoritative through ship, with conflicts surfaced and branch/PR references honoring the agreed rules.
+
+#### QA — P2
+
+| ID | Check | Mode | Status | Notes |
+|----|-------|------|--------|-------|
+| P2-Q1 | Run a fixture ticket from planning or a direct brief through execution and ship; confirm the same ticket identity is passed across each handoff and is present in the plan if one exists. | Manual | Pending | |
+| P2-Q2 | Change ticket scope between handoffs and verify the run asks for resolution and pauses if the necessary edit is declined; verify an unreadable ticket also pauses. | Manual | Pending | |
+| P2-Q3 | Check new and existing branches and a PR fixture against project naming and linking conventions; confirm no invented closing keyword or branch rename. | Manual | Pending | |
+
+### P3 — Ship-owned ticket closeout
+
+**Goal:** Leave one useful, truthful ticket update for a completed delivery attempt without depending on a later merge session.
+
+**Why this slice:** Prove the external write, retry and partial-failure paths against a disposable tracker.
+
+**Review:** logic
+
+**Work (vertical):**
+- At ship closeout post a factual summary with the PR or direct-push commit link and relevant approved artifacts; leave merge state to the PR and never move ticket status (D12–D14, D19, D26).
+- Check for a matching prior update and handle uncertain retries, unavailable tickets and comment failures without undoing delivered work (D15, D18, D25–D27).
+- Offer separate tickets for discovered follow-up issues with draft approval; preserve a report when declined (D22).
+- Test fake-tracker closeout, approvals, duplicate prevention, failures and direct push in disposable fixtures and a harness; update docs.
+
+**Done when:** A ship writes one accurate, deduplicated update or clearly reports incomplete ticket closeout, and never depends on a later merge observation.
+
+#### QA — P3
+
+| ID | Check | Mode | Status | Notes |
+|----|-------|------|--------|-------|
+| P3-Q1 | Ship fixture work to an open PR and to direct push; confirm the single comment contains the correct link and summary and does not claim a merge or move the ticket. | Manual | Pending | |
+| P3-Q2 | Retry after a successful or uncertain comment and simulate a failed post or unavailable ticket; confirm duplicate prevention and an honest incomplete-closeout report without undoing delivery. | Manual | Pending | |
+| P3-Q3 | Supply a relevant screenshot and a discovered follow-up; confirm upload and ticket creation require their respective approvals and declining either leaves delivery intact. | Manual | Pending | |
+
+## Revisions
+
+| R | Date | Class | Target | Summary | Status |
+|---|------|-------|--------|---------|--------|
+| R01 | 2026-12-07 | amend | P1, P2 | Remove the premature debug foothold and capture setup and plan-format integration | open |

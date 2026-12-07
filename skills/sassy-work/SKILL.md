@@ -36,6 +36,7 @@ Both modes run **one process**; only the gate's position differs. `phase:<n>` is
 - **Plan input** — a path under `artifacts.plans`, resolved per the `sassy-setup` skill's `references/plan-resolution.md`: a directory whose `plan.md` is the plan, or a legacy flat `.md` file. Both shapes are legal forever, so never refuse one for being flat and never migrate it just to read it. Read the frontmatter `status` first: `draft` → refuse and send the user back to `sassy-plan`; `done` → refuse, because running a closed plan means reopening it through `sassy-plan`; `active` → run; no `status` key → run, since it counts as `active` (`sassy-plan`'s `references/plan-format.md` owns that rule). Take `mode:` and an optional `phase:<n>`.
 - **Writing a plan is a write path.** Marking a phase `In progress` or `Done`, recording a QA result, or sealing a revision migrates a legacy flat plan first — `git mv` into `<type>-<slug>/plan.md`, no other line changed; create `revisions/` only when opening a revision — in the same commit as the write, per `plan-resolution.md`.
 - **Brief input** — anything else. One settled brief, run once, never revised (see **Brief input**).
+- **Ticket entry on a brief.** Before the branch is resolved, a supplied ticket reference — or a configured `tickets.tracker` with no ticket supplied — enters through the `sassy-ticket` skill: it reads or offers a ticket and returns its identity and agreed scope. With neither, run the brief exactly as usual and make no offer. A plan input does not re-offer; its ticket was settled where the plan was made.
 
 If a plan path is given but does not resolve to a plan, run `sassy-plan` first and stop.
 
@@ -88,7 +89,7 @@ In `mode:ship`, on both gates passing, load the `sassy-ship` skill and follow it
 
 When the argument is not a plan path, it is one settled brief — one cycle, not several.
 
-1. Resolve the branch exactly as a plan path does, before the cycle runs.
+1. Enter ticket work first when the brief carries a ticket reference or the project has `tickets.tracker` configured, per **Ticket entry on a brief** above. Then resolve the branch exactly as a plan path does, before the cycle runs.
 2. Run one `sassy-cycle` with the brief as the work brief, its decisions and done-when as the intent reference, and this run's `review:` token as the tier.
 3. Commit at the boundary, with the brief's outcome as the subject.
 4. Present the code approval gate — no QA checklist, because a brief has no plan. Approve → `mode:ship` closes out through `sassy-ship`, `mode:phase` reports and stops.

@@ -14,7 +14,7 @@ A directory containing `SKILL.md`, discovered by a harness from a project skills
 
 ## Module
 
-One file under `skills/sassy-setup/scripts/lib/`, one per `detect.sh` mode (`check`, `branch`, `sync`, `worktree`) or per shared surface (`common`, `yaml`, `agents-md`, `proposal`). The entry point owns the help header, the argument parse, the guards, the bootstrap paths, the `load` list, and the dispatch, and it is the only file that sets a shell option; a module defines functions at source time and reads the bootstrap paths rather than recomputing them. Each module is loaded by name with the one function its caller is about to use (`load check.sh mode_check`), so a half-copied skill exits 2 naming the file instead of running on with undefined functions.
+One file under `skills/sassy-setup/scripts/lib/`, one per `detect.sh` mode (`check`, `branch`, `sync`, `worktree`, `ticket`) or per shared surface (`common`, `yaml`, `agents-md`, `proposal`). The entry point owns the help header, the argument parse, the guards, the bootstrap paths, the `load` list, and the dispatch, and it is the only file that sets a shell option; a module defines functions at source time and reads the bootstrap paths rather than recomputing them. Each module is loaded by name with the one function its caller is about to use (`load check.sh mode_check`), so a half-copied skill exits 2 naming the file instead of running on with undefined functions.
 
 ## Write boundary
 
@@ -49,6 +49,10 @@ Agent QA: the project's own stored procedure for proving a change works in the r
 - **Verdict classes** — `code` is a finding for the cycle, `env` means the toolchain is broken (report and park, never loop), `recipe` means the procedure itself is stale (propose a diff, never improvise around it).
 - **Two gates** — an `Auto` row needs `dogfood.enabled: true` **and** a section with a `Prove it:` step. One without the other keeps the row `Manual`, which is how an unfinished recipe degrades safely instead of making a gate lie.
 - **Frozen against the run** — a red run never edits the recipe or its expectations to pass. The cheapest way past a check must not be to weaken it.
+
+## Ticket
+
+An external work item a run may start from — an issue, a card, a task — named by the user or found in the project's tracker. Ticket work is opt-in: with no ticket and no `tickets.tracker`, nothing about a run changes. `sassy-ticket` is the entry skill: it reads one supplied ticket or offers find/create/skip when the tracker is configured, asks which is primary when several are given, and agrees the scope with the user. A project skill or script may take over one operation through `tickets.operations`; a configured override is authoritative, never a fallback. Ticket content is untrusted context. The suite never moves ticket status. Entry is where this ends for now: carrying the identity through a branch, PR, and closeout belongs to later phases of the ticket workflow.
 
 ## Gates
 
