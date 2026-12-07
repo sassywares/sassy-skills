@@ -15,8 +15,10 @@ A plan is a directory from the moment it is created, never a file that becomes o
 ```text
 <artifacts.plans>/<type>-<slug>/
 ├── plan.md          # this format
-└── revisions/       # the append-only revision log; empty until the first revision
+└── revisions/       # append-only revision log, created with the first revision
 ```
+
+A plan without revisions needs no `revisions/` directory; create it when opening the first revision. An existing empty directory is also valid.
 
 The directory name is the plan's identity and it never changes. `status` flips `draft` to `active` in place, so the path the user was handed at the framing step still points at the plan after the read-back, and a revision never moves it: a rename breaks every reference to the plan (`sassy-work <plan>`, hook briefs, `goal.md`'s slice links).
 

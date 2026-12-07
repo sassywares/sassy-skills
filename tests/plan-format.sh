@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Proves the plan/revision contract: a plan is a directory with an append-only
-# revision log, the log is contiguous and sealed once, and a line is only
+# revision log created with the first revision, the log is contiguous and sealed once, and a line is only
 # replaced by a revision that names what it replaced. Runs over this repo's real
 # plans and over fixtures that break exactly one rule each, so a rule that stops
 # being checked fails the test instead of passing quietly.
@@ -36,9 +36,6 @@ check_tree() {
     name="$(basename "$dir")"
     plan="$dir/plan.md"
     [[ -f "$plan" ]] || continue   # a goal folder is not a plan
-
-    # 1. a plan directory carries its log, always — even when empty
-    [[ -d "$dir/revisions" ]] || out+="$name: plan.md has no revisions/ directory"$'\n'
 
     # 2. no integer format key (provenance is per-skill, never a schema number)
     awk '/^---$/{n++;next} n==1 && /^format:[[:space:]]*[0-9]+$/{print}' "$plan" \
@@ -204,11 +201,17 @@ sed -i '' 's/^supersedes: \[R01.1\]$/supersedes: [R01.9]/' "$G/docs/plans/feat-g
 out="$(check_tree "$G")"
 expect_contains "(g) a dangling supersedes is a violation" "no revision defines" "$out"
 
-# --- (h) a plan directory without revisions/ is caught -------------------
+# --- (h) a revision-free plan needs no log directory -----------------------
 H="$TMP/norevs"; mkdir -p "$H/docs/plans/feat-bare"
 cp "$C/docs/plans/feat-good/plan.md" "$H/docs/plans/feat-bare/plan.md"
+awk '!/^\| R[0-9]/' "$H/docs/plans/feat-bare/plan.md" > "$H/plan" && mv "$H/plan" "$H/docs/plans/feat-bare/plan.md"
+expect_empty "(h) a revision-free plan needs no revisions/" "$(check_tree "$H")"
+mkdir "$H/docs/plans/feat-bare/revisions"
+expect_empty "(h1) an existing empty revisions/ is valid" "$(check_tree "$H")"
+rmdir "$H/docs/plans/feat-bare/revisions"
+printf '| R01 | 2025-01-02 | amend | P1 | missing revision | open |\n' >> "$H/docs/plans/feat-bare/plan.md"
 out="$(check_tree "$H")"
-expect_contains "(h) a plan directory without revisions/ is caught" "no revisions/ directory" "$out"
+expect_contains "(h2) an indexed revision without a log is caught" "index does not match revisions/" "$out"
 
 # --- (i) a Withdrawn naming no revision is caught ------------------------
 I="$TMP/withdrawn"; cp -R "$C" "$I"
@@ -235,6 +238,20 @@ for f in "$ROOT"/docs/plans/*.md; do
   [[ -d "${f%.md}" ]] && { printf 'FAIL (k) %s exists as both a file and a directory\n' "$(basename "$f")"; FAILS=$((FAILS+1)); }
   printf 'ok   (k) %s is a v1 flat plan\n' "$(basename "$f")"
 done
+
+# --- (l) a legacy write migrates without a log; its first revision adds one
+L="$TMP/migration"; mkdir -p "$L/docs/plans"
+git -C "$L" init -q
+cp "$B/docs/plans/feat-legacy.md" "$L/docs/plans/feat-legacy.md"
+git -C "$L" add docs/plans/feat-legacy.md
+mkdir -p "$L/docs/plans/feat-legacy"
+git -C "$L" mv docs/plans/feat-legacy.md docs/plans/feat-legacy/plan.md
+expect "(l) migration leaves revisions/ absent" "absent" "$([[ -d "$L/docs/plans/feat-legacy/revisions" ]] && echo present || echo absent)"
+expect_empty "(l1) migrated plan without a revision is valid" "$(check_tree "$L")"
+mkdir "$L/docs/plans/feat-legacy/revisions"
+cp "$C/docs/plans/feat-good/revisions/R01-label.md" "$L/docs/plans/feat-legacy/revisions/R01-label.md"
+printf '\n## Revisions\n\n| R | Date | Class | Target | Summary | Status |\n|---|---|---|---|---|---|\n| R01 | 2025-01-02 | amend | P1 | label | applied |\n' >> "$L/docs/plans/feat-legacy/plan.md"
+expect_empty "(l2) migrated plan with its first revision and index is valid" "$(check_tree "$L")"
 
 echo
 if [[ "$FAILS" -eq 0 ]]; then echo "all plan-format checks passed"; exit 0; fi
