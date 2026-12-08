@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-worktree@0.18.0
+generated_by: sassy-worktree@0.18.1
 name: sassy-worktree
 description: >-
   Run more than one agent, or more than one line of work, in the same repo: a

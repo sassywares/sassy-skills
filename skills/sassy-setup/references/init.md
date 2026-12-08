@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-setup@0.18.0
+generated_by: sassy-setup@0.18.1
 ---
 
 # Mode: init — detect, ask, write, wire

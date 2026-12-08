@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.18.0
+# generated_by: sassy-setup@0.18.1
 # lib/common.sh — topology and config helpers, the suite roster predicate, and
 # the functions that resolve the paths the proposal and the check read.
 # Sourced by detect.sh. Never sets shell options; ROOT, CONFIG, and START are
