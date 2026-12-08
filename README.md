@@ -197,6 +197,7 @@ hooks:
       after_push: []             # right after the push succeeds
 worktrees:                       # parallel checkouts of this repo
   enabled: false                 # true = a run may offer its own checkout
+  prune: false                   # true = remove this run's checkout after a merged PR and its hooks
   dir: ~/.sassywares/worktrees   # parent of the per-repo folder
   create: scripts/worktrees/create  # this project's prepare step; absent = built-in
   remove: scripts/worktrees/remove  # this project's teardown; absent = built-in
@@ -297,6 +298,20 @@ state of `merged`, `gone`, or `unmerged`. `remove` refuses a dirty tree, unpushe
 commits, or the main checkout, deletes the checkout, and leaves the branch so the
 work stays reachable. There is no bulk sweep: removing several is `list`, one
 confirmation, then one `remove <slug>` per checkout, sequentially.
+
+`worktrees.prune: true` is the one automatic removal. After `sassy-babysit`
+observes a PR `MERGED` — whether this run merged it or it was already merged —
+and every `after_merge` hook has succeeded, it removes the managed checkout the
+run is standing in. It runs the project's configured `remove` script with no
+`--force`; a dirty tree, unpushed commits, a failed hook, or another checkout is
+left in place and reported, and the branch always survives. It reads the opt-in
+and the `remove` script from the main checkout's config, the same copy the
+worktree toolbox reads, so a stale copy on the branch cannot change what happens.
+`delete-branch:on` runs at merge time, before the cleanup; deleting the remote
+head never turns into a forced removal, and a local branch that is already gone
+leaves the checkout in place. The cleanup is the run's last filesystem action: it
+has to be, because the checkout it removes is the one the run was working in. The
+default is `false`, and there is no background pass or sweep.
 
 ### Extending the pipeline
 

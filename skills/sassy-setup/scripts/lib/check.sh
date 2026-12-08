@@ -205,7 +205,7 @@ mode_check() {
       pr.babysit|pr.merge|pr.delete_branch) ;;
       dogfood.enabled|dogfood.recipe|dogfood.reports|dogfood.timeout|dogfood.keep) ;;
       dogfood.recipes|dogfood.recipes.*) ;;      # the map's shape is checked below
-      worktrees.enabled|worktrees.dir) ;;
+      worktrees.enabled|worktrees.prune|worktrees.dir) ;;
       worktrees.create|worktrees.remove)
         # A single path, no arguments: the script is the lifecycle, so a command
         # line here would define a second place it lives.
@@ -592,15 +592,25 @@ mode_check() {
     esac
   fi
 
-  # Worktrees: a switch, one mechanical setting, and the project's own lifecycle
-  # scripts. Creating, addressing, and refusing all belong to the scripts, so this
-  # validates only what a run reads.
+  # Worktrees: two switches, one mechanical setting, and the project's own
+  # lifecycle scripts. Creating, addressing, and refusing all belong to the
+  # scripts, so this validates only what a run reads.
   wt_on="$(block_value worktrees enabled || true)"
   case "$wt_on" in
     "") ;;
     true|false) note "  worktrees.enabled: $wt_on" ;;
     *) bad "worktrees.enabled '$wt_on' must be true|false" ;;
   esac
+
+  wt_cleanup="$(block_value worktrees prune || true)"
+  case "$wt_cleanup" in
+    "") ;;
+    true|false) note "  worktrees.prune: $wt_cleanup" ;;
+    *) bad "worktrees.prune '$wt_cleanup' must be true|false" ;;
+  esac
+  if [[ "$wt_cleanup" == "true" && "$wt_on" != "true" ]]; then
+    note "  worktrees.prune with worktrees.enabled: false — no run takes a checkout, so nothing is cleaned up"
+  fi
 
   # worktrees.create/remove name the project's own lifecycle scripts. A declared
   # path that is missing or not executable degrades to the built-in with a

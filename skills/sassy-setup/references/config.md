@@ -94,6 +94,7 @@ hooks:
       after_push: []          # commit.branch: current only
 worktrees:
   enabled: false              # true = a run may offer its own checkout
+  prune: false                # true = remove this run's checkout after a merged PR and its hooks
   dir: ~/.sassywares/worktrees     # parent of the per-repo folder; ~ is allowed here
   create: scripts/worktrees/create  # this project's prepare step; absent = built-in
   remove: scripts/worktrees/remove  # this project's teardown; absent = built-in
@@ -143,6 +144,7 @@ tickets:                     # optional ticket entry; no block = ticket-less wor
 | `tickets.tracker` | absent | The project's tracker, as a name or short label. Its presence means a run may offer existing/create/skip when no ticket was supplied; without it, only a supplied ticket starts ticket work. It selects no provider and stores no credential |
 | `tickets.operations.<op>` | absent | One override for `read`, `search`, `create`, `comment`, or `upload`. `skill:<project-skill> [args…]` loads a project skill; `script:<relative-path>` executes one project file. A configured override is authoritative: if it is missing or unusable that operation stops, and a run never falls back to the connected tools. `tickets.tracker` is required when any operation is declared. [`tickets.md`](tickets.md) owns the operation contract |
 | `worktrees.enabled` | `false` | `true` lets a run *offer* its own checkout; it asks, or takes one on a `worktree:on` token, and works in this checkout on `worktree:off`. Needs `commit.branch: new` |
+| `worktrees.prune` | `false` | `true` lets `sassy-babysit` remove the managed checkout the run is standing in after it observes the PR merged — including one already merged — but only after every `after_merge` hook succeeded. It never forces, never removes another checkout, and leaves the checkout and branch in place on a refusal or failure. It is not the retired toolbox `prune` and not `git worktree prune`: nothing is classified or swept, only the one checkout this run took. Needs `worktrees.enabled: true` to have a checkout at all |
 | `worktrees.dir` | `~/.sassywares/worktrees` | Parent of the per-repo worktree folder. The one path here that may be absolute or `~/` |
 | `worktrees.create` | absent | The project's own prepare step: one executable path, no arguments. Absent uses the built-in `.sassywares/worktree/create` silently; a declared file that is missing or not executable falls back to it and is an `--check` action naming the key and the file |
 | `worktrees.remove` | absent | The project's own teardown step: one executable path, no arguments. Same silent built-in for an absent key, same action for a declared file that is missing or not executable |
@@ -554,7 +556,9 @@ reported as "checkout is real but unprepared".
 
 **The scripts are the entry point.** `sassy-worktree` runs the project's pair; the
 contract, the slots, and the scaffold are [`worktree.md`](worktree.md)'s and
-[`scaffold-header.md`](scaffold-header.md)'s.
+[`scaffold-header.md`](scaffold-header.md)'s. The automatic post-merge removal
+uses the same configured `remove` script; its ordering and identity rules are
+[`worktree.md`](worktree.md)'s.
 
 **Order is the script's.** Identity → stop → delete → dispose, and the slot that
 holds each step, are in [`worktree.md`](worktree.md).
@@ -571,6 +575,7 @@ namespace, so two runs never fight over a working tree.
 ```yaml
 worktrees:
   enabled: true
+  prune: false
   dir: ~/.sassywares/worktrees
   create: scripts/worktrees/create
   remove: scripts/worktrees/remove
@@ -578,6 +583,21 @@ worktrees:
 
 The scripts in `.sassywares/worktree/` own the git mechanics, the project's pair
 owns everything else, and `sassy-worktree` runs the pair (see Lifecycle).
+
+**`prune` is the only automatic removal.** With `true`,
+`sassy-babysit` removes the run's own managed checkout after it observes the PR
+merged and every `after_merge` hook has succeeded. It resolves the checkout by
+the PR head, requires the run to be standing in it, runs the project's configured
+`remove` script without `--force`, and reports a refusal or failure while leaving
+the checkout and its branch in place. A hook that fails or blocks means no
+removal. The opt-in and `worktrees.remove` are read from the main checkout's copy
+of this file — the same copy the toolbox reads — so a worktree's own copy is
+never a second source. `delete-branch:on` runs at merge time, before the cleanup:
+deleting the remote head does not change the local branch identity, and if the
+local branch is gone the cleanup leaves the checkout rather than forcing a
+removal. There is no background sweep and no bulk path; the default `false`
+leaves every checkout for the user, and removing several is still `list`, one
+confirmation, then one `remove` per checkout.
 
 **`enabled: true` is permission, not a default.** It makes a checkout available;
 `branching.md` still asks before a run takes one, unless the caller forwarded
@@ -691,7 +711,7 @@ over-quota note are [`dogfood.md`](dogfood.md)'s *Reports* section.
 - A `check:` block from an older setup is gone too, with no replacement. It is
   a nonblocking cleanup action, never drift, and `--sync` keeps it as written;
   setup deletes it only when the user asks.
-- `worktrees.enabled` is `true` or `false`. A checkout must resolve outside the
+- `worktrees.enabled` and `worktrees.prune` are `true` or `false`. A checkout must resolve outside the
   working tree and must not hold a branch `base_map` names as a base. An
   `enabled: true` with no tooling installed is drift, and so is an older tooling
   set than the one this skill ships: a stale set lacks the flags and helpers the

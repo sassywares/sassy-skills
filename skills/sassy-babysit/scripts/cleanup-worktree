@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# Remove this run's managed checkout after its PR merged.
+#
+# The caller owns WHEN: sassy-babysit runs this only after every `after_merge`
+# hook succeeded, for a PR it observed merged (including one already merged when
+# the run started). This script owns WHICH: only the managed checkout the run is
+# standing in, only when it holds exactly <head-branch>. It never passes
+# --force, and a refusal or failure leaves the checkout in place.
+#
+# Usage: cleanup-worktree <head-branch>
+#        cleanup-worktree --version
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: cleanup-worktree <head-branch>
+
+Remove the managed checkout this run is standing in after its PR merged. Reads
+worktrees.prune (default false); runs the project's configured
+remove script, never --force, and leaves the checkout on any refusal or failure.
+EOF
+}
+
+branch=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --version) printf 'cleanup-worktree 1\n'; exit 0 ;;
+    -*) usage >&2; exit 2 ;;
+    *) [ -z "$branch" ] || { usage >&2; exit 2; }; branch="$1" ;;
+  esac
+  shift
+done
+[ -n "$branch" ] || { usage >&2; exit 2; }
+
+# Find the run's checkout, then the main checkout it belongs to. The nearest
+# config is how the run names the checkout it is standing in; decisions below read
+# the main checkout's copy, because that is the one the toolbox itself reads.
+find_config() {
+  local dir
+  dir="$(pwd -P)"
+  while :; do
+    if [ -f "$dir/.sassywares/config.yaml" ]; then
+      printf '%s' "$dir/.sassywares/config.yaml"
+      return 0
+    fi
+    [ "$dir" = "/" ] && return 1
+    dir="$(dirname "$dir")"
+  done
+}
+
+run_config="$(find_config || true)"
+[ -n "$run_config" ] || { printf 'cleanup: no .sassywares/config.yaml found — leaving any checkout in place\n'; exit 0; }
+project="$(cd "$(dirname "$run_config")/.." && pwd -P)"
+common="$(git -C "$project" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+[ -n "$common" ] || { printf 'cleanup: %s is not inside a git repo — leaving any checkout in place\n' "$project"; exit 0; }
+main="$(cd "$common/.." && pwd -P)"
+config="$main/.sassywares/config.yaml"
+
+lib="$main/.sassywares/worktree/_lib.sh"
+[ -f "$lib" ] || { printf 'cleanup: .sassywares/worktree/_lib.sh is missing — cannot read worktrees.prune; leaving the checkout in place\n'; exit 1; }
+[ -f "$config" ] || { printf 'cleanup: %s has no .sassywares/config.yaml — no opt-in to read; leaving any checkout in place\n' "$main"; exit 0; }
+# shellcheck source=/dev/null
+. "$lib"
+# The toolbox reads MAIN/.sassywares/config.yaml. Read the same copy here so the
+# opt-in, the identity, and the remove script can never come from different
+# branches; a checkout's own copy may be stale.
+CONFIG="$config"
+value="$(wt_cfg prune "")"
+case "$value" in
+  ""|false)
+    printf 'cleanup: worktrees.prune is off — no checkout removed\n'
+    exit 0 ;;
+  true) ;;
+  *)
+    printf 'cleanup: worktrees.prune is %q, not true|false — leaving the checkout in place\n' "$value"
+    exit 1 ;;
+esac
+
+list="$main/.sassywares/worktree/list"
+[ -x "$list" ] || { printf 'cleanup: .sassywares/worktree/list is missing — cannot prove which checkout this is; leaving it in place\n'; exit 1; }
+
+# `list --env` names the one managed checkout for this branch. Exit 3 is its
+# no-match, the one failure that means "nothing to remove"; every other failure —
+# an ambiguous match, an unmanaged checkout, a broken toolbox — carries its own
+# diagnostic and must fail rather than be reported as a successful no-op.
+errfile="$(mktemp "${TMPDIR:-/tmp}/sassy-cleanup.XXXXXX")" \
+  || { printf 'cleanup: could not create a temporary file — leaving any checkout in place\n'; exit 1; }
+trap 'rm -f "$errfile"' EXIT
+if env_block="$("$list" --env "$branch" 2>"$errfile")"; then
+  :
+else
+  rc=$?
+  diag="$(cat "$errfile" 2>/dev/null || true)"
+  if [ "$rc" -eq 3 ]; then
+    printf 'cleanup: no managed checkout for %q — nothing to remove\n' "$branch"
+    exit 0
+  fi
+  printf 'cleanup: could not resolve the managed checkout for %q (list exit %s) — leaving any checkout in place\n' "$branch" "$rc"
+  [ -z "$diag" ] || printf '%s\n' "$diag"
+  exit "$rc"
+fi
+eval "$env_block"
+if [ "$WT_BRANCH" != "$branch" ]; then
+  printf 'cleanup: list returned %q for %q — leaving the checkout in place\n' "$WT_BRANCH" "$branch"
+  exit 1
+fi
+
+current="$(git -C "$project" rev-parse --show-toplevel 2>/dev/null || true)"
+[ -n "$current" ] || { printf 'cleanup: the run is not inside a git checkout — leaving %q in place\n' "$WT_PATH"; exit 1; }
+current_real="$(cd "$current" && pwd -P)"
+wt_real="$(cd "$WT_PATH" 2>/dev/null && pwd -P || true)"
+[ -n "$wt_real" ] || { printf 'cleanup: %q is not a checkout on disk — nothing to remove\n' "$WT_PATH"; exit 0; }
+if [ "$wt_real" != "$current_real" ]; then
+  printf 'cleanup: %q is not the checkout this run is standing in (%q) — left in place\n' "$wt_real" "$current_real"
+  exit 0
+fi
+
+# The project's configured remove script is the entry point, as detect.sh
+# resolves it from the main checkout's config. Run it from the main checkout so
+# the checkout being deleted is never the process's own cwd.
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+detect="$script_dir/../../sassy-setup/scripts/detect.sh"
+if [ -f "$detect" ]; then
+  remove_script="$(bash "$detect" --root "$main" --worktree-script remove)" \
+    || { printf 'cleanup: could not resolve the configured remove script — leaving %q in place\n' "$wt_real"; exit 1; }
+else
+  declared="$(wt_cfg remove "")"
+  if [ -n "$declared" ]; then
+    printf 'cleanup: no detect.sh beside this skill to resolve worktrees.remove %q — leaving %q in place\n' "$declared" "$wt_real"
+    exit 1
+  fi
+  remove_script="$main/.sassywares/worktree/remove"
+fi
+[ -x "$remove_script" ] || { printf 'cleanup: %q is not executable — leaving %q in place\n' "$remove_script" "$wt_real"; exit 1; }
+
+if (cd "$main" && "$remove_script" "$WT_SLUG"); then
+  printf 'cleanup: removed %q — branch %q stays, so the work is still reachable; continue from %q\n' "$wt_real" "$WT_BRANCH" "$main"
+else
+  rc=$?
+  printf 'cleanup: removing %q failed (exit %s) — left in place; branch %q stays; continue from %q\n' "$wt_real" "$rc" "$WT_BRANCH" "$main"
+  exit "$rc"
+fi

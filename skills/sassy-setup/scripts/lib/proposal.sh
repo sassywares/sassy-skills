@@ -198,6 +198,7 @@ cat <<'EOF'
 worktrees:
 EOF
 kv enabled false 34 '# true = a run may offer its own checkout'
+kv prune false 34 "# true = remove this run's checkout after a merged PR and its after_merge hooks"
 kv dir '~/.sassywares/worktrees' 34 '# parent of the per-repo folder; ~ is allowed'
 cat <<'EOF'
   # create: scripts/worktrees/create   # this project's own; runs before and after git

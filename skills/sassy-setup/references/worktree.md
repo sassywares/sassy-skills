@@ -74,8 +74,9 @@ still reads the narration, and `create` and `list --env` are interchangeable for
 that.
 
 **Exit codes.** `0` success, `1` a refusal with the reason, `2` bad usage with the
-usage on stderr — a usage error touches nothing. A removal either happened or was
-refused before touching anything.
+usage on stderr — a usage error touches nothing — and `3` for `list --env`'s
+no-match: no worktree resolves to the name, which a caller can tell apart from a
+failed lookup. A removal either happened or was refused before touching anything.
 
 Nothing else lives there. No state, no registry, no pid file. Every script takes
 `--version` (prints `WT_VERSION`) and `--help` (its own usage).
@@ -207,6 +208,48 @@ unpushed checks and nothing else; it is never implied. When git removes the
 registration but not the folder, the script says so and exits `1` rather than
 claiming success.
 
+## Removing this run's checkout after a merge
+
+`worktrees.prune: false` is the default. With `true`,
+`sassy-babysit` removes the managed checkout the run is standing in once it
+observes its PR `MERGED` — whether this run merged it or it was already merged —
+and **only after every `after_merge` hook has succeeded**. A hook that fails or
+blocks means no removal. The cleanup is the run's last filesystem action, because
+the checkout it removes is the one it was working in; report from the main
+checkout afterwards.
+
+The key name reuses the toolbox's retired `prune`, but this is neither that
+command nor `git worktree prune`: nothing is classified, listed, or swept, and
+the only checkout removed is the one this run took. A merged checkout the run
+never stood in stays where it is.
+
+The skill runs `<sassy-babysit skill>/scripts/cleanup-worktree <head>`, which is
+the identity and refusal boundary:
+
+| Rule | What it does |
+|---|---|
+| The key is permission | Off or absent removes nothing. An invalid value leaves the checkout and reports, never guesses |
+| One branch, one checkout | `list --env <head>` names the managed checkout; its `3` is the no-match no-op, while an ambiguous or broken lookup fails with its diagnostic |
+| One config source | The opt-in and `worktrees.remove` are read from the main checkout's `.sassywares/config.yaml`, the same copy `list` reads. A run checkout's own copy is never used, so a stale branch cannot enable, disable, or redirect the removal |
+| The run must be standing in it | The checkout's physical path must equal the checkout the run is in. A checkout the run did not take — even one holding the same repo — is left in place |
+| The project's script removes it | `detect.sh --worktree-script remove` resolves `worktrees.remove`, with the built-in fallback, and the script runs from the main checkout so the deleted path is never its own cwd |
+| Never force | The slug is passed with no `--force`. A dirty tree, unpushed commits, or a failed project step leaves the checkout; the branch survives either way |
+| No sweep | One checkout per run. There is no background pass, no list walk, and no bulk path; removing several remains the confirmed sequential walk above |
+
+**With `delete-branch:on`.** Branch deletion happens at merge time, before this
+cleanup. `gh pr merge --delete-branch` deletes the remote head; from the current
+linked worktree gh skips deleting the local branch and prints the manual command
+instead, so `list --env` still resolves the checkout. If the local branch is gone
+anyway, the lookup no longer resolves it and cleanup leaves the checkout rather
+than rebuilding an identity. A pruned upstream can make `remove`'s unpushed guard
+refuse; that is a safe stop, and deletion is never a reason to pass `--force`.
+
+On success, say the checkout went, the branch survived, and where to continue.
+On a refusal or failure, say what remains and what to run; never retry with
+force. The project's `remove` owns stop → delete → dispose, and its failure after
+the tree is gone still means the checkout is gone: report what is left rather
+than recreating it.
+
 ## A project's `remove` runs four steps in order
 
 The scaffold's slots exist because the order is the point:
@@ -228,9 +271,9 @@ list --env    project   toolbox    project
 4. **Dispose, after the tree is gone** — `$WT_NAMESPACE` is still set, so the
    project drops what it derived: a database, a preview deployment, a simulator.
 
-There is no hook handshake, no `--hook-ok`, and no exit `3`: a shell script cannot
-dispatch a skill, so anything needing one is the agent's job before it calls the
-script. The scaffold's slots are labelled comments — a comment is where a project
+`list --env`'s no-match is the only `3`. There is no hook handshake and no
+`--hook-ok`: a shell script cannot dispatch a skill, so anything needing one is
+the agent's job before it calls the script. The scaffold's slots are labelled comments — a comment is where a project
 writes a step, and setup writes none of them as code.
 
 ## The suite carries no stack, no port, and no registry
