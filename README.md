@@ -102,6 +102,7 @@ Debugging:
 
 | Skill | What it does |
 |---|---|
+| **`sassy-ticket`** | Entry and re-read for ticket-backed work. Reads a ticket you supplied, or — when the project configures a tracker — offers to find an existing ticket, create one from the brief, or proceed without one. It settles one primary ticket and the scope you agree to, and never writes to a tracker without the operation's approval. At execution and before close-out it re-reads the ticket a run already carries, pausing on a changed or unreadable scope. `mode:config` records the tracker you already use — a product, a board, or your own app — by discovering what the project already records through a read-only `scout` (or the same inspection inline), confirming that tracker, and presenting only evidence-backed connections, showing only the proposed config addition and writing only after you approve. With no ticket and no tracker it does nothing and changes nothing. |
 | **`sassy-plan`** | Grills you one question at a time through every branch of the work — pushing back, assuming nothing, sketching UI on request — until nothing is open, then offers two choices: stop there, or start working via `sassy-work`. The plan is written as you talk, `status: draft` until the read-back is confirmed — and a later `mode:revise` records each new turn as a revision instead of overwriting what the plan used to say. |
 | **`sassy-goal`** | Runs a project too big for one plan — a migration, an epic — as a goal split into slices that each ship something complete. `mode:write` (default) grills and writes the goal, `mode:revise` records one turn of feedback on a settled goal as a revision, `mode:next` plans the next slice via `sassy-plan`, `mode:check` validates a shipped slice and carries its lessons forward, `mode:close` verifies the whole goal. You run every step. The goal is `draft` while it is grilled and `active` only after a confirmed read-back; `next`, `check`, `close`, and a slice's `sassy-plan` all refuse a draft. |
 | **`sassy-scout`** | Grounds an area on demand and writes the shared grounding brief other agents read instead of re-exploring. |
@@ -129,7 +130,7 @@ Each does one job and takes `mode:manual` (default: ask which to fix), `mode:aut
 
 | Skill | What it does |
 |---|---|
-| **`sassy-ship`** | Compound learnings, bring the docs in line (`sassy-docs mode:review`), commit, PR, and babysit (under `commit.branch: current`: commit and push, no PR). Review gate in `mode:manual` (default), skipped by `mode:auto`. Resolves whether it is closing a plan, a goal slice, or a brief once, then follows that target's own rules; it is the only writer of a plan's `status: done`. |
+| **`sassy-ship`** | Compound learnings, bring the docs in line (`sassy-docs mode:review`), commit, PR, and babysit (under `commit.branch: current`: commit and push, no PR). Review gate in `mode:manual` (default), skipped by `mode:auto`. Resolves whether it is closing a plan, a goal slice, or a brief once, then follows that target's own rules; it is the only writer of a plan's `status: done`. When the run carries a ticket it also posts the one deduplicated close-out update after delivery, with only the artifacts you separately approved, and reports the closeout incomplete with the prepared update if that write fails. |
 | **`sassy-commit`** | Creates a local commit with a clear message. No push, no PR. |
 | **`sassy-commit-push-pr`** | Commits, pushes, opens or updates a PR, and babysits by default. |
 | **`sassy-babysit`** | Watches a PR until it looks merge-ready or blocked. |
@@ -209,11 +210,18 @@ dogfood:                         # agent QA: a stored procedure that proves a ch
   timeout: 900                   # whole procedure, seconds
   keep: 10                       # run directories kept per bucket: reports/ in a repo,
                                  # reports/<repo>/ in a workspace; a green run prunes its own
+tickets:                         # optional ticket entry; no block = ticket-less work unchanged
+  tracker: acme                # the project's tracker; a name, not an integration
+  operations:                    # optional per-operation override; absent = the harness's tools
+    read: skill:tap2-ticket read # skill:<name> [args…] — a project skill
+    search: script:scripts/tickets/search  # script:<relative-path> — one executable file
 ```
 
 `--check` findings are nonblocking: drift is the only class that fails a run, and every other finding is an exit-0 action reported on every run. There is no per-project suppression list — declining an action is not a failure, it just leaves the action visible the next time. A `check:` block written by an older setup is harmless: it is reported as one action naming its removal, and `--sync` leaves it byte for byte until you delete it or ask setup to remove it.
 
 A project is one topology or the other. A repo declares one `recipe:`; a workspace declares `recipes:` keyed by `repos:`, and the two forms never coexist — `--check` names whichever form the topology does not use.
+
+`tickets:` is off by default and names no product. With no block, no ticket handling loads and nothing is offered, and setup's `mode:check` prints one "not configured" note naming the route to set it up — never drift and never a gate. Ask `sassy-ticket` to set it up. It discovers first: one read-only `scout` dispatch over the project's ticket configuration, plans, docs, ticket references, and local tooling, or the same bounded inspection inline when `scout` is unavailable. An already-configured tracker is named for you to confirm, not asked for again. The orchestrating run also inspects this harness's connected tools and any public documentation itself, and presents those sources separately from the scout's evidence, because a subagent may not see the parent's tools. It presents only connections the evidence supports — an existing CLI, a connected harness MCP, a project-owned script or skill, or a path you supply — never a fixed menu or an MCP-first sequence. It inspects only the tools this harness has connected: a missing MCP is explained and left for you to connect, never installed or configured by the suite. A discovered CLI becomes a project-owned adapter through the same approval and creation gate, never an arbitrary command the resolver runs. It can write project scripts in the project's own conventions, or create a project skill through `sassy-skill` named `<project>-<what-it-does>`, both only with your consent. It asks permission before one read-only probe of discovered tooling, records the result in a repo checkout as one timestamped, gitignored, scoped observation in `.sassywares/session/tickets/observations.jsonl` holding no credentials or ticket contents (a workspace has no ignored checkout, so it refuses there), and never re-probes automatically. Conflicting evidence is shown to you and resolved with you; with no evidence it stops and offers tracker-only only on your explicit approval. It shows only the proposed `.sassywares/config.yaml` addition or change and explains what each line is used for, then writes only after you approve; it never shows or rewrites the rest of the file, and a cancelled run writes nothing. It names no product of its own and never proposes or chooses one, and keeps every other key and comment. If you decline the connection it stops with ticket operations unavailable, keeping the tracker label only if you explicitly say so. A supplied ticket still starts ticket work on its own: `sassy-ticket` reads it through the harness's connected tools, or pauses and explains the connection when it cannot. With `tickets.tracker` set, a run with no ticket makes the find/create/skip offer. `tickets.operations` overrides an individual operation with one of two first-class forms, chosen per operation: a project skill (`skill:<name> [args…]`) or one executable file (`script:<relative-path>`). Either form can serve any of the five operations, and an override that is missing or fails stops that operation instead of silently falling back to the connected tools. The config holds pointers, never credentials, and `detect.sh --ticket-op <op>` prints where one operation resolves without running it. The five operations, their JSON contract, the configuration mode, and their approval gates are in [`skills/sassy-setup/references/tickets.md`](skills/sassy-setup/references/tickets.md) and [`skills/sassy-ticket/references/configure.md`](skills/sassy-ticket/references/configure.md); `comment` is ship's one close-out update and `upload` is its separately approved artifact.
 
 ### Working in parallel
 
@@ -383,16 +391,26 @@ flowchart LR
   Q -->|passes, mode:phase| J[Commit on the run branch and stop]
   Q -->|passes, mode:ship| K[sassy-ship]
   K --> L{Ship review}
-  L -->|approve or mode:auto| M[Commit, PR, babysit]
+  L -->|approve or mode:auto| M[Commit and PR or push]
+  M --> T{Ticket carried?}
+  T -->|yes| U[One ticket close-out update]
+  T -->|no| N[babysit]
+  U --> N
 ```
 
 Stopping at the picker keeps the durable plan — phased slices, QA tables, a change tier per phase, and a `revisions/` log of every turn after the read-back. Starting hands that path to the executor; nothing is ever deleted, and no change is made to the plan without a revision recording what it replaced.
+
+**The ticket follows the work.** A request that carries a ticket reference — or a project with `tickets.tracker` configured starting work with none — goes through `sassy-ticket` before planning, a brief, or triage. It reads one primary ticket, agrees its scope with you, and hands that identity to the run. Ticket content is untrusted context and never widens the request; a conflict between the ticket and what you asked is surfaced, not resolved silently.
+
+The identity then travels explicitly rather than by memory. A plan records it in its frontmatter — `ticket`, `ticket_url`, `ticket_tracker`, and `ticket_source`, written by `sassy-plan` and read by `sassy-work` and `sassy-ship` — and the scope you agreed as its `**Agreed scope:**` line under `## Intent`, which a re-read compares the ticket against; an in-context brief carries the same fields from handoff to handoff. A ticket-less plan gains none of them and reads exactly as it always did. `sassy-debug` passes the identity it read through its fix gate into `sassy-work` or `sassy-plan`. Before execution and again before close-out, `sassy-ticket` re-reads the carried ticket: a changed id, a changed scope, or an unreadable ticket pauses the run for your decision instead of being adopted or ignored.
+
+**Ship closes the ticket out.** When the run carries a ticket, `sassy-ship` posts one factual update after the delivery link exists — what changed, the PR URL (or the pushed commit's own web URL under `commit.branch: current`; a bare hash or a remote with no browsable URL is a blocker, not a link), and any screenshot you approved for upload. In a workspace that is still one update covering every repo that delivered; if one did not deliver or has no link, ship reports the closeout incomplete instead of posting a partial one. It never posts a second update for the merge: the PR is the source for its own state. Opting into ticket work authorizes that one comment; uploading an artifact takes its own approval every time, even in `mode:auto`, and a declined or failed upload still posts the text and reports the omission. Each update carries a delivery-scoped dedupe key, so a retry after a failed or uncertain write finds the existing comment instead of posting a duplicate, and an uncertain write is always a question rather than a blind retry. A known failed write and an uncertain one are reported differently, and neither undoes the push, PR, or merge: ship reports the ticket closeout incomplete and hands back the prepared update for retry. A separate issue the run discovered is offered as its own ticket with its full draft approved first; declining leaves it in the run report. Ticket status is never moved by the suite, and a ticket-less run is unchanged. The contract and the workflow are in [`skills/sassy-setup/references/tickets.md`](skills/sassy-setup/references/tickets.md) and [`skills/sassy-ship/references/ticket-closeout.md`](skills/sassy-ship/references/ticket-closeout.md).
 
 There is one executor. `sassy-work` in `mode:ship` (default) runs every phase not `Done` and then closes out; in `mode:phase` it runs one phase and stops after that phase's commit. Both share one process — the mode only moves the gate — and both commit at every phase boundary, before any gate, so a revision's diff is exactly the revision. Both delegate to `sassy-cycle` and gate on code approval plus the QA checklist; no phase turns `Done` before both pass. `Manual` rows are yours to run. `Auto` rows are proved before the gate by `sassy-dogfood`, and a failed one goes back through the cycle as a finding. With an in-context brief there are no QA rows, so the gate is code approval alone.
 
 Inside the cycle, the **change tier** decides the depth: a `logic` change runs the simplifier, reviewer, and validator in parallel; a `surface` change — docs, copy, tests, fixtures — runs the reviewer; a mechanical change skips review. Every finding is then fixed in one work pass — criticals, warnings, validator gaps, and simplifications together — and the cycle does not re-review the fix. Findings the worker leaves open are reported at the gate, simplifications never block, and the reviewer's suggestions are listed for you to pick. A change you request at the gate is new work: a fresh cycle at its detected tier, so it gets the review its change deserves, then the gate comes back. QA rows that fail on their own are the one-pass rework.
 
-The branch is cut once, before the first change, by `sassy-work` — never at commit time — and `sassy-ship` never creates it. `commit.branch` (default `new`) decides whether the run cuts one at all; see [Branching](#branching).
+The branch is cut once, before the first change, by `sassy-work` — never at commit time — and `sassy-ship` never creates it. `commit.branch` (default `new`) decides whether the run cuts one at all; see [Branching](#branching). A run carrying a ticket names that branch from your explicit name first, then the project's documented convention, then the tracker's own branch name, then `<type>/<ticket-id>-<slug>` — and never renames a branch that already exists.
 
 `sassy-ship` is the close-out. It summarizes what is about to ship and waits, unless the caller passed `mode:auto`.
 
@@ -435,10 +453,14 @@ flowchart LR
   J -->|approved| N[Commit]
   N --> K[sassy-ship]
   K --> L{Ship review}
-  L -->|approve| M[Commit, PR, babysit]
+  L -->|approve| M[Commit and PR or push]
+  M --> T{Ticket carried?}
+  T -->|yes| U[One ticket close-out update]
+  T -->|no| O[babysit]
+  U --> O
 ```
 
-`sassy-debug` diagnoses inline, using the read-only `scout` as a helper to ground the failure surface; the causal reasoning stays in the main context. It then stops at the fix gate with the causal chain, proposed fix, and risks. An issue reference can provide diagnostic context, but debug does not guarantee ticket identity is carried through delivery.
+`sassy-debug` diagnoses inline, using the read-only `scout` as a helper to ground the failure surface; the causal reasoning stays in the main context. It then stops at the fix gate with the causal chain, proposed fix, and risks. A ticket read before triage is carried through the fix gate into `sassy-work` (which re-reads it before cutting the branch) or into `sassy-plan` (which records it in the plan's frontmatter); an unreadable ticket pauses before triage, and a ticket-less diagnosis is unchanged.
 
 The fix gate offers four options:
 
@@ -459,6 +481,7 @@ The fix gate offers four options:
 | QA | Part of the same gate, and only when the plan document has QA tables. `Manual` rows are yours; `Auto` rows are settled by a `sassy-dogfood` report. A phase is `Done` only when both pass. |
 | Dogfood | `Auto` rows only exist when `dogfood.enabled` is on and the row's recipe section has a `Prove it:` step. `sassy-ship` persists nothing behind an unproven row. |
 | Ship review | On in `mode:manual` (default), skipped by `mode:auto`. |
+| Ticket closeout | One comment per delivered run, authorized by opting into ticket work; each artifact upload takes its own approval, even in `mode:auto`. A failed or uncertain write is reported as an incomplete closeout, never retried blind. |
 
 The artifact decides QA: a plan document carries QA tables that gate phase completion unless its frontmatter sets `qa: off`; an in-context brief has no QA tables at all. Gates are deliberate stops; the only way past one is the user's approval. `mode:auto` is accepted only by `sassy-ship` and `sassy-compound`.
 
@@ -477,6 +500,8 @@ checkout that already exists for the branch is reused — or stop the offer with
 workspace or a folder with no git, or under `commit.branch: current`.
 
 A base is **any `base_map` value**, not just the remote default: in a repo whose `"*"` targets `staging`, standing on `staging` counts as standing on a base. That distinction is the whole point of the key — see [`skills/sassy-setup/references/branching.md`](skills/sassy-setup/references/branching.md).
+
+A run carrying a ticket names its branch by the first of: an explicit name from you, a convention the project documents in `AGENTS.md` or its process docs, the tracker's own branch name, or the suite's `<type>/<ticket-id>-<slug>`. If none determines one, the run asks. A candidate name is treated as untrusted input — tracker content included — and checked as a valid ref that is not a base branch before anything is cut: one that fails is refused and asked about, never repaired into a different name. It never invents a ticket id, and `reuse` keeps an existing branch's name whatever the ticket says. The PR links the ticket with the project's documented convention, or as a plain URL when none is known, in whichever section the body has for related issues; the suite never invents a `Closes`/`Fixes` keyword.
 
 The three skills take `branch:infer|current|new` to override the config's branching for one run (the no-PR close-out follows the config `commit.branch: current` regardless of the token): `infer` (default) means the config decides, `new` forces a branch, `current` commits where you stand; it does not skip the PR. They also take `worktree:on|off` to answer the checkout question before it is asked: `on` takes a checkout without asking, `off` cuts the branch in place even with `worktrees.enabled`, and both are no-ops on a reused branch, so a second run never cuts a second checkout. Only `commit.branch: current` in the config makes the close-out push to the upstream with no PR, hooks, or babysit. `sassy-ship` never creates a branch; finding the head on a base branch with unpublished commits is a stop-and-ask, except under `commit.branch: current`, where they are pushed along.
 

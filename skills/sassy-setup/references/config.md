@@ -105,6 +105,11 @@ dogfood:
   reports: .sassywares/dogfood/reports       # run output, never committed
   timeout: 900                # whole procedure, seconds
   keep: 10                    # runs kept per repo; a green run prunes the oldest
+tickets:                     # optional ticket entry; no block = ticket-less work unchanged
+  tracker: acme             # the tracker this project uses; a label, not an integration
+  operations:                 # optional per-operation override: read, search, create, comment, upload
+    read: skill:acme-ticket read      # skill:<project-skill> [args…]
+    search: script:scripts/tickets/search   # script:<relative-path>
 ```
 
 | Key | Default | Meaning |
@@ -135,12 +140,43 @@ dogfood:
 | `dogfood.reports` | `.sassywares/dogfood/reports` | Where a run writes its summary, step logs, and artifacts. `--check` judges an explicit key in a `repo` topology once `enabled` is `true` or that path exists; an omitted key is not judged, and a custom path needs its own ignore line |
 | `dogfood.timeout` | `900` | Wall-clock for one run. A timeout is a failure, never a hang |
 | `dogfood.keep` | `10` | How many run directories one repo keeps. An integer `>= 1`, counted in invocations, not sections. A legacy `<id>-<label>` directory counts as one run. The next completed green run prunes oldest-first; an over-quota set is a `--check` note, never drift |
+| `tickets.tracker` | absent | The project's tracker, as a name or short label. Its presence means a run may offer existing/create/skip when no ticket was supplied; without it, only a supplied ticket starts ticket work. It selects no provider and stores no credential |
+| `tickets.operations.<op>` | absent | One override for `read`, `search`, `create`, `comment`, or `upload`. `skill:<project-skill> [args…]` loads a project skill; `script:<relative-path>` executes one project file. A configured override is authoritative: if it is missing or unusable that operation stops, and a run never falls back to the connected tools. `tickets.tracker` is required when any operation is declared. [`tickets.md`](tickets.md) owns the operation contract |
 | `worktrees.enabled` | `false` | `true` lets a run *offer* its own checkout; it asks, or takes one on a `worktree:on` token, and works in this checkout on `worktree:off`. Needs `commit.branch: new` |
 | `worktrees.dir` | `~/.sassywares/worktrees` | Parent of the per-repo worktree folder. The one path here that may be absolute or `~/` |
 | `worktrees.create` | absent | The project's own prepare step: one executable path, no arguments. Absent uses the built-in `.sassywares/worktree/create` silently; a declared file that is missing or not executable falls back to it and is an `--check` action naming the key and the file |
 | `worktrees.remove` | absent | The project's own teardown step: one executable path, no arguments. Same silent built-in for an absent key, same action for a declared file that is missing or not executable |
 
 Paths are relative to the project root — the folder holding `.sassywares/` — never to the cwd. `worktrees.dir` is the one exception: it may be absolute or start with `~/`, because it names machine-local state, not something a teammate clones. `worktrees.create` and `worktrees.remove` are relative paths and must name executable files.
+
+## `tickets` — optional ticket entry
+
+Ticket work is opt-in and tracker-agnostic. `tickets.tracker` names the project's
+tracker; `tickets.operations` points individual operations at a project skill or
+script. With neither, nothing changes: no ticket handling loads and no tracker
+product is offered.
+
+One entry per operation, and an operation without an entry uses whatever tracker
+tools the harness has connected. Both override forms are first-class, and either
+can serve any of the five operations — they are not interchangeable in syntax:
+`skill:<project-skill> [args…]` loads a project skill, and
+`script:<relative-path>` executes one executable file inside the project. There
+is no shell evaluation of the value, no credential belongs here, and an
+unusable override is drift — never a silent fallback.
+
+[`tickets.md`](tickets.md) owns the five operations, the JSON request/result
+contract, the approval gates, and the fail-closed rules. Setting the block up
+for a tracker the user has already chosen is `sassy-ticket mode:config`: it
+discovers first — one read-only `scout` dispatch, or the same bounded inspection
+inline when `scout` is unavailable — confirms a tracker the project already
+records, presents only connections the evidence supports, asks permission
+before one read-only probe and stores the result in the local session history,
+previews only the proposed addition or change with what it is used for, keeps
+every other key, and writes only after approval. In a repo topology, setup's
+init ensures `/session/` is ignored; a workspace or non-repo root has no ignored
+store, so the observation writer refuses there rather than writing. It never
+proposes or selects a tracker, and a project that leaves the block out keeps
+ticket-less work unchanged.
 
 ## `check.accept` — removed
 

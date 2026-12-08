@@ -212,6 +212,13 @@ mode_check() {
         case "$kvalue" in
           \[*|\{*) bad "$key is a list or block — write one path: $key: scripts/worktrees/${key##*.}" ;;
         esac ;;
+      tickets.tracker) ;;                      # shape validated below
+      tickets.operations) ;;                   # a map, validated below
+      tickets.operations.*) ;;                 # entries validated below
+      tickets)
+        bad "tickets must be a block with tracker: and operations: — a scalar here configures nothing" ;;
+      tickets.*)
+        bad "unknown key '$key' under tickets — use tracker or operations.<$(ticket_operations | tr ' ' '|')>" ;;
       up|down)
         # Removed with the project-script lifecycle (D3/D11): a run stops and
         # starts through the project's own create/remove, not a key. A soft
@@ -687,6 +694,57 @@ mode_check() {
   if [[ "$wt_on" != "true" && -f "$wt_lib" ]]; then
     verify_worktree_set
   fi
+
+  # Tickets: one optional tracker and per-operation overrides. A tracker without
+  # operations uses the harness's connected tools; operations without a tracker
+  # would never be offered, so the pair is required. Unlike worktrees.* there is
+  # no built-in to fall back to (D18), so an unusable override is drift.
+  tk_tracker="$(block_value tickets tracker || true)"
+  tk_flat="$(yaml_flat "$CONFIG")"
+  tk_ops=0
+  printf '%s\n' "$tk_flat" | grep -q "^tickets${US}operations${US}" && tk_ops=1
+  if printf '%s\n' "$tk_flat" | ticket_operations_scalar; then
+    bad "tickets.operations must be a map of per-operation overrides, not a scalar"
+    tk_ops=1
+  fi
+  if [[ -n "$tk_tracker" ]]; then
+    case "$tk_tracker" in
+      \[*|\{*) bad "tickets.tracker '$tk_tracker' must be the tracker's name, not a list or block" ;;
+      *) note "  tickets.tracker: $tk_tracker" ;;
+    esac
+  else
+    # Discovery, never a gate: ticket work is optional, so an unconfigured
+    # project gets the route to set up the tracker it already uses and no
+    # finding. It prints with drift and actions too — a note is not conditional
+    # on a clean run — and it names no product (D5, D30, D36).
+    note "  ticket/issue tracking: not configured — optional, and ticket-less work is unchanged; sassy-ticket sets it up for the tracker you already use, after showing the config change"
+    if (( tk_ops )); then
+      bad "tickets.operations is configured but tickets.tracker is missing — name the tracker so a run knows it can offer existing/create/skip"
+    fi
+  fi
+  if (( tk_ops )) && [[ -n "$tk_tracker" ]]; then
+    while IFS=$'\t' read -r tk_path tk_entry; do
+      [[ -n "$tk_path" ]] || continue
+      tk_op="${tk_path##*$US}"
+      if ! ticket_operation_known "$tk_op"; then
+        bad "tickets.operations.$tk_op is not one of: $(ticket_operations)"; continue
+      fi
+      if tk_reason="$(ticket_override_reason "$tk_entry")" && [[ -n "$tk_reason" ]]; then
+        bad "tickets.operations.$tk_op: $tk_reason — fix the override or remove the key; a run never falls back to generic tools"
+      else
+        case "$tk_entry" in
+          skill:*) note "  tickets.operations.$tk_op: skill ${tk_entry#skill:}" ;;
+          script:*) note "  tickets.operations.$tk_op: script ${tk_entry#script:}" ;;
+        esac
+      fi
+    done < <(printf '%s\n' "$tk_flat" | awk -F'\t' -v us="$US" '{n=split($1,a,us); if (n==3 && a[1]=="tickets" && a[2]=="operations") print $1 "\t" $2}')
+  fi
+  # A nested override is not a value the merge can keep, and the resolver must
+  # stop rather than read the empty path as "no override" and use generic tools.
+  while IFS=$'\t' read -r tk_path tk_entry; do
+    [[ -n "$tk_path" ]] || continue
+    bad "tickets.operations is malformed at '${tk_path//$US/.}' — each operation is one flat override (skill:<name> [args] or script:<path>), not a nested block; a run never falls back to generic tools"
+  done < <(printf '%s\n' "$tk_flat" | ticket_operations_nested_paths)
 
   # Dogfood is a pointer and a switch, never commands: the recipe holds the
   # procedure and its `Prove it:` step is the verdict. Everything below is

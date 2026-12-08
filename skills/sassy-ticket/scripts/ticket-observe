@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+# ticket-observe — append one local, gitignored probe observation.
+#
+# `sassy-ticket mode:config` runs this after the user approves exactly one
+# read-only probe of discovered tooling. It records the result as one
+# timestamped line in the project's session store; it never runs the probe,
+# talks to a tracker, edits history, or writes outside the project.
+#
+#   ticket-observe --root <project> --tracker <name> --harness <name>
+#                  [--account <id>] [--workspace <name>] [--tool <label>]
+#                  --result ok|failed [--detail "<one line>"]
+#   ticket-observe --root <project> --show
+#
+# The store is `.sassywares/session/tickets/observations.jsonl` — inside the
+# suite's existing local, gitignored session folder. The script refuses to write
+# unless git already ignores that path, so an observation can never be
+# committed by accident. A workspace or other non-repo root has no checkout
+# whose ignore rules cover it: there the script fails closed rather than write
+# private scope data beside the project. Exit 2 is a usage error; exit 3 is an
+# unsafe value or a store without an ignored checkout.
+
+set -u
+
+usage() {
+  cat <<'EOF'
+usage: ticket-observe --root <project> --tracker <name> --harness <name>
+                      [--account <id>] [--workspace <name>] [--tool <label>]
+                      --result ok|failed [--detail "<one line>"]
+       ticket-observe --root <project> --show
+
+  --root <project>      the project whose session store receives the line
+  --tracker <name>      the tracker the observation is scoped to
+  --harness <name>      the harness the probe ran in
+  --account <id>        the account the probe was scoped to, when identifiable
+  --workspace <name>    the workspace the probe was scoped to, when identifiable
+  --tool <label>        the discovered tool the probe checked
+  --result ok|failed    what the one read-only probe found
+  --detail "<line>"     one short result description; no credentials, no ticket
+                        contents, no line break
+  --show                print the stored history and write nothing
+EOF
+}
+
+die_usage() { printf 'ticket-observe: %s\n' "$*" >&2; exit 2; }
+die_value() { printf 'ticket-observe: %s\n' "$*" >&2; exit 3; }
+
+ROOT=""
+TRACKER=""
+HARNESS=""
+ACCOUNT=""
+WORKSPACE=""
+TOOL=""
+RESULT=""
+DETAIL=""
+SHOW=0
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --root)      [ $# -ge 2 ] || die_usage "--root needs a value"; ROOT="$2"; shift 2 ;;
+    --tracker)   [ $# -ge 2 ] || die_usage "--tracker needs a value"; TRACKER="$2"; shift 2 ;;
+    --harness)   [ $# -ge 2 ] || die_usage "--harness needs a value"; HARNESS="$2"; shift 2 ;;
+    --account)   [ $# -ge 2 ] || die_usage "--account needs a value"; ACCOUNT="$2"; shift 2 ;;
+    --workspace) [ $# -ge 2 ] || die_usage "--workspace needs a value"; WORKSPACE="$2"; shift 2 ;;
+    --tool)      [ $# -ge 2 ] || die_usage "--tool needs a value"; TOOL="$2"; shift 2 ;;
+    --result)    [ $# -ge 2 ] || die_usage "--result needs a value"; RESULT="$2"; shift 2 ;;
+    --detail)
+      [ $# -ge 2 ] || die_usage "--detail needs a value"
+      case "$2" in *$'\n'*|*$'\r'*) die_usage "--detail cannot contain a line break" ;; esac
+      DETAIL="$2"; shift 2 ;;
+    --show)      SHOW=1; shift ;;
+    -h|--help)   usage; exit 0 ;;
+    *)           die_usage "unknown argument '$1'" ;;
+  esac
+done
+
+[ -n "$ROOT" ] || die_usage "--root is required"
+[ -d "$ROOT" ] || die_value "'$ROOT' is not a directory"
+ROOT="$(cd "$ROOT" && pwd -P)" || die_value "'$ROOT' cannot be resolved"
+
+TOP="$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null || true)"
+[ -n "$TOP" ] || die_value "no git checkout at '$ROOT' — a workspace or other non-repo root has no ignore rules to keep an observation out of commits; record from a repository checkout that ignores '.sassywares/session', or add that ignore rule first"
+TOP="$(cd "$TOP" && pwd -P)" || die_value "'$TOP' cannot be resolved"
+[ "$TOP" = "$ROOT" ] || die_value "'$ROOT' is not the checkout root at '$TOP' — an observation is written only at a checkout root whose ignore rules cover '.sassywares/session'"
+
+DIR="$ROOT/.sassywares/session/tickets"
+FILE="$DIR/observations.jsonl"
+REL=".sassywares/session/tickets/observations.jsonl"
+
+# No path component may be a symlink out of the project, for a read or a write.
+for part in ".sassywares" ".sassywares/session" ".sassywares/session/tickets"; do
+  [ -L "$ROOT/$part" ] && die_value "'$part' is a symlink — an observation stays inside the project"
+done
+[ -L "$FILE" ] && die_value "'$REL' is a symlink — an observation stays inside the project"
+
+if [ "$SHOW" = "1" ]; then
+  [ -e "$FILE" ] || exit 0
+  [ -f "$FILE" ] || die_value "'$FILE' is not a regular file"
+  cat "$FILE"
+  exit 0
+fi
+
+[ -n "$TRACKER" ] || die_usage "--tracker is required to record an observation"
+[ -n "$HARNESS" ] || die_usage "--harness is required to record an observation"
+[ -n "$RESULT" ] || die_usage "--result is required to record an observation"
+
+valid_tracker() { # <name>
+  [ -n "$1" ] || return 1
+  case "$1" in
+    \[*|\{*|*'#'*|*:*|*$'\t'*|*$'\r'*|*$'\n'*) return 1 ;;
+  esac
+  printf '%s\n' "$1" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*( +[A-Za-z0-9._-]+)*$'
+}
+valid_label() { # <value>  — harness, tool; a canonical harness label may be spaced
+  [ -n "$1" ] || return 1
+  printf '%s\n' "$1" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._:/@-]*( +[A-Za-z0-9._:/@-]+)*$'
+}
+valid_scope() { # <value>  — account or workspace
+  [ -n "$1" ] || return 1
+  case "$1" in *$'\t'*|*$'\r'*|*$'\n'*|*'"'*|*'\'*) return 1 ;; esac
+  printf '%s\n' "$1" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._@/+ -]*$'
+}
+# A result string, not a transcript: the observation holds no credentials and no
+# ticket contents. Reject the words that mean a secret ended up in the detail,
+# and any character that would need JSON escaping.
+valid_detail() { # <value>
+  local value="$1"
+  [ "${#value}" -le 240 ] || return 1
+  case "$value" in
+    *'"'*|*'\'*|*$'\t'*|*$'\r'*|*$'\n'*) return 1 ;;
+  esac
+  printf '%s\n' "$value" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9 .,:;()/_-]*$' || return 1
+  printf '%s\n' "$value" | grep -Eiq '(token|secret|passw(or)?d|api[ _-]?key|bearer|authori[sz]ation|credential|ghp_|github_pat_|glpat-|xox[baprs]-|sk-[A-Za-z0-9]|-----begin)' && return 1
+  # No ticket identity or link either: the store holds the probe result, not a
+  # copy of what the tracker contains.
+  printf '%s\n' "$value" | grep -Eq '([A-Z][A-Z0-9]+-[0-9]+|https?://)' && return 1
+  return 0
+}
+
+valid_tracker "$TRACKER" || die_value "tracker '$TRACKER' is not a plain label"
+valid_label "$HARNESS" || die_value "harness '$HARNESS' is not a plain label"
+[ -z "$ACCOUNT" ] || valid_scope "$ACCOUNT" || die_value "account '$ACCOUNT' is not a plain identity"
+[ -z "$WORKSPACE" ] || valid_scope "$WORKSPACE" || die_value "workspace '$WORKSPACE' is not a plain name"
+[ -z "$TOOL" ] || valid_label "$TOOL" || die_value "tool '$TOOL' is not a plain label"
+case "$RESULT" in
+  ok|failed) ;;
+  *) die_value "result '$RESULT' must be ok or failed" ;;
+esac
+[ -z "$DETAIL" ] || valid_detail "$DETAIL" \
+  || die_value "detail must be one short result line with no credentials, ticket contents, quotes, or backslashes"
+
+# The store must already be ignored by the project's own rules. In a repo
+# topology setup writes `.sassywares/.gitignore` with `/session/`; in a
+# workspace or other non-repo root there is no such checkout, so the refusal
+# above stands and this script never writes the ignore file itself.
+if ! git -C "$ROOT" check-ignore -q -- "$REL" 2>/dev/null; then
+  die_value "'$REL' is not gitignored in this checkout — add '/session/' to .sassywares/.gitignore (sassy-setup writes that line in a repo topology) or the checkout's ignore rules; an observation is never written to an unignored path"
+fi
+
+[ -e "$FILE" ] && [ ! -f "$FILE" ] && die_value "'$REL' is not a regular file"
+
+TIMESTAMP="$(date -u +%Y-%m-%dT%H:%M:%SZ)" || die_value "cannot read the clock"
+
+scope=""
+[ -z "$ACCOUNT" ] || scope="$scope,\"account\":\"$ACCOUNT\""
+[ -z "$WORKSPACE" ] || scope="$scope,\"workspace\":\"$WORKSPACE\""
+tool_json=""
+[ -z "$TOOL" ] || tool_json=",\"tool\":\"$TOOL\""
+detail_json=""
+[ -z "$DETAIL" ] || detail_json=",\"detail\":\"$DETAIL\""
+LINE="{\"timestamp\":\"$TIMESTAMP\",\"tracker\":\"$TRACKER\",\"harness\":\"$HARNESS\"$scope$tool_json,\"result\":\"$RESULT\"$detail_json}"
+
+(umask 077; mkdir -p "$DIR" && printf '%s\n' "$LINE" >> "$FILE") \
+  || die_value "cannot append to '$FILE'"
+printf 'recorded %s\n' "$REL"
