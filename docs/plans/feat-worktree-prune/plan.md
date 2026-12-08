@@ -1,8 +1,8 @@
 ---
 type: feat
-status: active
+status: done
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # Worktree prune: remove this run's checkout after a merged PR

@@ -675,7 +675,7 @@ over-quota note are [`dogfood.md`](dogfood.md)'s *Reports* section.
 - A `check:` block from an older setup is gone too, with no replacement. It is
   a nonblocking cleanup action, never drift, and `--sync` keeps it as written;
   setup deletes it only when the user asks.
-- `worktrees.enabled` is `true` or `false`. A checkout must resolve outside the
+- `worktrees.enabled` and `worktrees.prune` are `true` or `false`. A checkout must resolve outside the
   working tree and must not hold a branch `base_map` names as a base. An
   `enabled: true` with no tooling installed is drift, and so is an older tooling
   set than the one this skill ships: a stale set lacks the flags and helpers the
