@@ -23,6 +23,10 @@ Print every worktree with its branch, path, dirty state, upstream, and state
 EOF
 }
 
+# A no-match is not a failure to diagnose, so it gets its own status: a caller
+# can tell "nothing here" (3) from an ambiguous or broken lookup (1).
+not_found() { printf '  ✗ %s\n' "$*" >&2; exit 3; }
+
 want=""
 env_target=""
 while [ $# -gt 0 ]; do
@@ -67,7 +71,7 @@ if [ -n "$env_target" ]; then
     found="$p"$'\t'"$b"
     names="${names:+$names, }$b"
   done < <(wt_all)
-  [ "$count" -gt 0 ] || die "no worktree for '$env_target' (try: list)"
+  [ "$count" -gt 0 ] || not_found "no worktree for '$env_target' (try: list)"
   [ "$count" -eq 1 ] || die "'$env_target' matches $count worktrees ($names) — pass the branch name of exactly one"
   p="${found%%$'\t'*}"
   b="${found##*$'\t'}"

@@ -257,6 +257,37 @@ if printf '%s' "$out" | grep -q "drift: worktrees.ports is gone — delete the '
   pass "(o) worktrees.ports is reported removed with its fix line"
 else fail "(o) worktrees.ports is reported removed with its fix line" "$out"; fi
 
+# (o2) worktrees.remove_after_merge is a boolean the check reads, not an unknown
+# key: true is noted and clean, an invalid value is drift naming the key.
+O2="$TMP/o2"; mkworktree "$O2" "$(printf '%s\n  remove_after_merge: true' "$CFG_WT")"
+out="$(bash "$O2/.agents/skills/sassy-setup/scripts/detect.sh" --root "$O2" --check 2>&1)"; rc=$?
+if [[ "$rc" -eq 0 ]] \
+   && printf '%s' "$out" | grep -q 'worktrees.remove_after_merge: true' \
+   && ! printf '%s' "$out" | grep -q 'drift:'; then
+  pass "(o2) remove_after_merge: true is a valid, noted value"
+else fail "(o2) remove_after_merge: true is a valid, noted value" "exit $rc
+$out"; fi
+
+O3="$TMP/o3"; mkworktree "$O3" "$(printf '%s\n  remove_after_merge: maybe' "$CFG_WT")"
+out="$(bash "$O3/.agents/skills/sassy-setup/scripts/detect.sh" --root "$O3" --check 2>&1)"; rc=$?
+if [[ "$rc" -ne 0 ]] \
+   && printf '%s' "$out" | grep -q "drift: worktrees.remove_after_merge 'maybe' must be true|false" \
+   && ! printf '%s' "$out" | grep -q "unknown key 'worktrees.remove_after_merge'"; then
+  pass "(o3) remove_after_merge: maybe is drift naming the key"
+else fail "(o3) remove_after_merge: maybe is drift naming the key" "exit $rc
+$out"; fi
+
+# (o4) the key is meaningless without a checkout: enabled false gets one note,
+# not drift, because the value is legal and the combination is a prompt.
+O4="$TMP/o4"; mkproject "$O4" "$(printf '%s\n  remove_after_merge: true' "$(printf '%s' "$CFG_WT" | sed 's/enabled: true/enabled: false/')")"
+out="$(bash "$O4/.agents/skills/sassy-setup/scripts/detect.sh" --root "$O4" --check 2>&1)"; rc=$?
+if [[ "$rc" -eq 0 ]] \
+   && printf '%s' "$out" | grep -q 'remove_after_merge with worktrees.enabled: false' \
+   && ! printf '%s' "$out" | grep -q 'drift:'; then
+  pass "(o4) remove_after_merge without an enabled switch is one note"
+else fail "(o4) remove_after_merge without an enabled switch is one note" "exit $rc
+$out"; fi
+
 # (p) the identify substitution: a named-scripts manifest with only some of the
 # four aliases gets one optional note, never drift, (q) a project without
 # the sassy-overview skill says the aliases went unchecked instead of guessing,
@@ -345,6 +376,7 @@ if [[ "$before_ok" -eq 1 ]] \
    && grep -qxF 'dogfood:' "$S/.sassywares/config.yaml" \
    && grep -qxF '# --- Worktrees ------------------------------------------------------------' "$S/.sassywares/config.yaml" \
    && grep -qxF '  dir: ~/.sassywares/worktrees    # parent of the per-repo folder; ~ is allowed' "$S/.sassywares/config.yaml" \
+   && grep -qE '^  remove_after_merge: false' "$S/.sassywares/config.yaml" \
    && [[ "$rc" -eq 0 ]] && ! printf '%s' "$out" | grep -q 'action: template' \
    && ! printf '%s' "$out" | grep -q 'drift:'; then
   pass "(s) a missing block is added with its comments, and the note clears"
@@ -358,6 +390,15 @@ if grep -qxF '    "*": staging           # confirmed: staging is the integration
    && grep -qxF '  branch: current            # confirmed: main is the only release line' "$T/.sassywares/config.yaml"; then
   pass "(t) a confirmed non-default value and its comment survive byte for byte"
 else fail "(t) a confirmed non-default value and its comment survive byte for byte" "$(sed -n '1,40p' "$T/.sassywares/config.yaml")"; fi
+
+# (t2) remove_after_merge is in the sync's accepted leaf set: an explicit value
+# and its same-line comment survive a merge that adds the rest of the block.
+T3="$TMP/t3"; mksync "$T3" "$(printf '%s\nworktrees:\n  remove_after_merge: true   # confirmed: remove after hooks' "$CFG_SYNC")"
+bash "$T3/.agents/skills/sassy-setup/scripts/detect.sh" --root "$T3" --sync --write >/dev/null 2>&1
+if grep -qxF '  remove_after_merge: true   # confirmed: remove after hooks' "$T3/.sassywares/config.yaml" \
+   && grep -qE '^  enabled: false' "$T3/.sassywares/config.yaml"; then
+  pass "(t2) remove_after_merge and its comment survive a sync byte for byte"
+else fail "(t2) remove_after_merge and its comment survive a sync byte for byte" "$(sed -n '1,70p' "$T3/.sassywares/config.yaml")"; fi
 
 # (u) the second --sync is a no-op that says so and exits 0.
 T2="$TMP/t2"; mksync "$T2" "$CFG_SYNC"

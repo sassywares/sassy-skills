@@ -222,7 +222,7 @@ leaf_ok() { # PATH VALUE — PATH joined with US, value comment- and quote-strip
         escapes_root "$entry" && return 1
       done < <(list_items "$v")
       return 0 ;;
-    knowledge.write|pr.babysit|pr.merge|pr.delete_branch|dogfood.enabled|worktrees.enabled)
+    knowledge.write|pr.babysit|pr.merge|pr.delete_branch|dogfood.enabled|worktrees.enabled|worktrees.remove_after_merge)
       [[ "$v" == "true" || "$v" == "false" ]] ;;
     git.repo)
       if [[ "$TOPOLOGY" == "repo" ]]; then

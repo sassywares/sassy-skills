@@ -136,10 +136,10 @@ expect "list shows an upstream-less checkout as gone" "gone" "$(state_of feat/go
 git_q worktree add -q --no-track -b feat/x "$TMP/extra/x" origin/main
 git_q worktree add -q --no-track -b feat-x "$TMP/extra/xx" origin/main
 "$LIST" --env feat-x >/dev/null 2>"$TMP/amb.err"; rc=$?
-[ "$rc" -ne 0 ] && pass "an ambiguous list --env exits non-zero" || fail "an ambiguous list --env exits non-zero"
+expect_rc "an ambiguous list --env exits 1" 1 "$rc"
 expect_contains "the ambiguity names both matches" "matches 2 worktrees" "$(cat "$TMP/amb.err")"
 "$LIST" --env no-such-checkout >/dev/null 2>&1; rc=$?
-[ "$rc" -ne 0 ] && pass "an unknown list --env exits non-zero" || fail "an unknown list --env exits non-zero"
+expect_rc "an unknown list --env is a no-match, exit 3" 3 "$rc"
 
 # 7. `remove` takes the checkout, keeps the branch, and guards what would be lost.
 "$REMOVE" feat/thing >"$TMP/rm.out" 2>"$TMP/rm.err"; rc=$?
