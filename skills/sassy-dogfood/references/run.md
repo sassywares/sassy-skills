@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-dogfood@0.17.4
+generated_by: sassy-dogfood@0.18.0
 ---
 
 # Mode: run — execute the procedure, return a verdict per section

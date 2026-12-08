@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-skill@0.17.0
+generated_by: sassy-skill@0.18.0
 ---
 
 # Mode: verify — read, judge, report, change nothing

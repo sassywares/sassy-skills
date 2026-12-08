@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-simplify@0.17.0
+generated_by: sassy-simplify@0.18.0
 name: sassy-simplify
 description: >-
   Find behavior-preserving simplifications in changed code — reuse, quality,

@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-setup@0.17.6
+generated_by: sassy-setup@0.18.0
 ---
 
 # Branching

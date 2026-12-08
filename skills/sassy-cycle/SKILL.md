@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-cycle@0.17.0
+generated_by: sassy-cycle@0.18.0
 name: sassy-cycle
 description: >-
   Run one unit of work through a tiered quality loop using subagents: implement,

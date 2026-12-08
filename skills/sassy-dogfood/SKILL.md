@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-dogfood@0.17.4
+generated_by: sassy-dogfood@0.18.0
 name: sassy-dogfood
 description: >-
   Use the product the way a user does, to prove a change actually works at
