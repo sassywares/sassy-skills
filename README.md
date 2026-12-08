@@ -196,7 +196,7 @@ hooks:
       after_push: []             # right after the push succeeds
 worktrees:                       # parallel checkouts of this repo
   enabled: false                 # true = a run may offer its own checkout
-  remove_after_merge: false      # true = remove this run's checkout after a merged PR and its hooks
+  prune: false                   # true = remove this run's checkout after a merged PR and its hooks
   dir: ~/.sassywares/worktrees   # parent of the per-repo folder
   create: scripts/worktrees/create  # this project's prepare step; absent = built-in
   remove: scripts/worktrees/remove  # this project's teardown; absent = built-in
@@ -291,7 +291,7 @@ commits, or the main checkout, deletes the checkout, and leaves the branch so th
 work stays reachable. There is no bulk sweep: removing several is `list`, one
 confirmation, then one `remove <slug>` per checkout, sequentially.
 
-`remove_after_merge: true` is the one automatic removal. After `sassy-babysit`
+`worktrees.prune: true` is the one automatic removal. After `sassy-babysit`
 observes a PR `MERGED` — whether this run merged it or it was already merged —
 and every `after_merge` hook has succeeded, it removes the managed checkout the
 run is standing in. It runs the project's configured `remove` script with no

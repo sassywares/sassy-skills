@@ -77,7 +77,7 @@ EOF
 
   {
     printf 'git:\n  repo: origin\n  base_map:\n    "*": main\ncommit:\n  branch: new\nworktrees:\n  enabled: true\n'
-    [ "$key" = absent ] || printf '  remove_after_merge: %s\n' "$key"
+    [ "$key" = absent ] || printf '  prune: %s\n' "$key"
     printf '  dir: %s/worktrees\n' "$d"
     [ "$mode" = none ] || printf '  remove: scripts/worktrees/remove\n'
   } > "$F_MAIN/.sassywares/config.yaml"
@@ -123,14 +123,14 @@ run_cleanup "$F_WT" "$F_BRANCH"
 expect_rc "a false key is a no-op" 0 "$RC"
 [ -d "$F_WT" ] && pass "a false key leaves the checkout" || fail "a false key leaves the checkout"
 [ ! -f "$F_MAIN/removed-args" ] && pass "a false key runs no project script" || fail "a false key runs no project script"
-expect_contains "a false key says it is off" "remove_after_merge is off" "$OUT"
+expect_contains "a false key says it is off" "prune is off" "$OUT"
 
 # 3. An absent key is the same default, not an invalid value.
 mkfixture absent absent declared
 run_cleanup "$F_WT" "$F_BRANCH"
 expect_rc "an absent key is a no-op" 0 "$RC"
 [ -d "$F_WT" ] && pass "an absent key leaves the checkout" || fail "an absent key leaves the checkout"
-expect_contains "an absent key says it is off" "remove_after_merge is off" "$OUT"
+expect_contains "an absent key says it is off" "prune is off" "$OUT"
 
 # 4. The checkout is this run's, not merely the branch's: standing in the main
 #    checkout must never delete the managed checkout the branch resolves to.
@@ -213,7 +213,7 @@ expect_contains "the ambiguity names the other match" "feat-ambiguous" "$OUT$ERR
 # 12. The main checkout's config is the one the toolbox reads. A stale copy in
 #     the run's checkout cannot turn the opt-in off.
 mkfixture configmain true declared
-sed 's/^  remove_after_merge: true$/  remove_after_merge: false/' "$F_MAIN/.sassywares/config.yaml" > "$F_WT/.sassywares/config.yaml"
+sed 's/^  prune: true$/  prune: false/' "$F_MAIN/.sassywares/config.yaml" > "$F_WT/.sassywares/config.yaml"
 git_q -C "$F_WT" add .sassywares/config.yaml
 git_q -C "$F_WT" commit -qm "stale run config"
 git_q -C "$F_WT" push -q -u origin "$F_BRANCH"
@@ -225,14 +225,14 @@ expect_not_contains "a differing run copy never causes --force" "--force" "$(rem
 # 13. The same source in the other direction: a run checkout cannot enable a
 #     removal the main checkout has not opted into.
 mkfixture configrun false declared
-sed 's/^  remove_after_merge: false$/  remove_after_merge: true/' "$F_MAIN/.sassywares/config.yaml" > "$F_WT/.sassywares/config.yaml"
+sed 's/^  prune: false$/  prune: true/' "$F_MAIN/.sassywares/config.yaml" > "$F_WT/.sassywares/config.yaml"
 git_q -C "$F_WT" add .sassywares/config.yaml
 git_q -C "$F_WT" commit -qm "branch opt-in"
 run_cleanup "$F_WT" "$F_BRANCH"
 expect_rc "a run checkout cannot turn on removal by itself" 0 "$RC"
 [ -d "$F_WT" ] && pass "the main checkout's off value leaves the checkout" || fail "the main checkout's off value leaves the checkout"
 [ ! -f "$F_MAIN/removed-args" ] && pass "the main checkout's off value runs no remove script" || fail "the main checkout's off value runs no remove script"
-expect_contains "the result says the main config is off" "remove_after_merge is off" "$OUT"
+expect_contains "the result says the main config is off" "prune is off" "$OUT"
 
 # 14. delete-branch:on runs at merge time, before this cleanup. gh deletes the
 #     remote ref; from a linked worktree it skips deleting the local branch. If a

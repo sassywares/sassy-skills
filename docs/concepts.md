@@ -112,7 +112,7 @@ owns the workflow; the scripts in `.sassywares/worktree/` own the git.
 - **State** — each managed checkout's `merged`, `gone`, or `unmerged`
   classification, from the branch's upstream. The `sassy-setup` skill's
   `references/worktree.md` owns the definitions; `list` is where it prints.
-- **Post-merge cleanup** — the opt-in `worktrees.remove_after_merge: true`, off
+- **Post-merge cleanup** — the opt-in `worktrees.prune: true`, off
   by default: after `sassy-babysit` observes its PR merged and every
   `after_merge` hook has succeeded, it removes the managed checkout the run is
   standing in, through the project's configured `remove` script and never

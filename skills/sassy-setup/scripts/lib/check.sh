@@ -205,7 +205,7 @@ mode_check() {
       pr.babysit|pr.merge|pr.delete_branch) ;;
       dogfood.enabled|dogfood.recipe|dogfood.reports|dogfood.timeout|dogfood.keep) ;;
       dogfood.recipes|dogfood.recipes.*) ;;      # the map's shape is checked below
-      worktrees.enabled|worktrees.remove_after_merge|worktrees.dir) ;;
+      worktrees.enabled|worktrees.prune|worktrees.dir) ;;
       worktrees.create|worktrees.remove)
         # A single path, no arguments: the script is the lifecycle, so a command
         # line here would define a second place it lives.
@@ -595,14 +595,14 @@ mode_check() {
     *) bad "worktrees.enabled '$wt_on' must be true|false" ;;
   esac
 
-  wt_cleanup="$(block_value worktrees remove_after_merge || true)"
+  wt_cleanup="$(block_value worktrees prune || true)"
   case "$wt_cleanup" in
     "") ;;
-    true|false) note "  worktrees.remove_after_merge: $wt_cleanup" ;;
-    *) bad "worktrees.remove_after_merge '$wt_cleanup' must be true|false" ;;
+    true|false) note "  worktrees.prune: $wt_cleanup" ;;
+    *) bad "worktrees.prune '$wt_cleanup' must be true|false" ;;
   esac
   if [[ "$wt_cleanup" == "true" && "$wt_on" != "true" ]]; then
-    note "  worktrees.remove_after_merge with worktrees.enabled: false — no run takes a checkout, so nothing is cleaned up"
+    note "  worktrees.prune with worktrees.enabled: false — no run takes a checkout, so nothing is cleaned up"
   fi
 
   # worktrees.create/remove name the project's own lifecycle scripts. A declared

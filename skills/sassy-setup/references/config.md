@@ -94,7 +94,7 @@ hooks:
       after_push: []          # commit.branch: current only
 worktrees:
   enabled: false              # true = a run may offer its own checkout
-  remove_after_merge: false   # true = remove this run's checkout after a merged PR and its hooks
+  prune: false                # true = remove this run's checkout after a merged PR and its hooks
   dir: ~/.sassywares/worktrees     # parent of the per-repo folder; ~ is allowed here
   create: scripts/worktrees/create  # this project's prepare step; absent = built-in
   remove: scripts/worktrees/remove  # this project's teardown; absent = built-in
@@ -137,7 +137,7 @@ dogfood:
 | `dogfood.timeout` | `900` | Wall-clock for one run. A timeout is a failure, never a hang |
 | `dogfood.keep` | `10` | How many run directories one repo keeps. An integer `>= 1`, counted in invocations, not sections. A legacy `<id>-<label>` directory counts as one run. The next completed green run prunes oldest-first; an over-quota set is a `--check` note, never drift |
 | `worktrees.enabled` | `false` | `true` lets a run *offer* its own checkout; it asks, or takes one on a `worktree:on` token, and works in this checkout on `worktree:off`. Needs `commit.branch: new` |
-| `worktrees.remove_after_merge` | `false` | `true` lets `sassy-babysit` remove the managed checkout the run is standing in after it observes the PR merged — including one already merged — but only after every `after_merge` hook succeeded. It never forces, never removes another checkout, and leaves the checkout and branch in place on a refusal or failure. Needs `worktrees.enabled: true` to have a checkout at all |
+| `worktrees.prune` | `false` | `true` lets `sassy-babysit` remove the managed checkout the run is standing in after it observes the PR merged — including one already merged — but only after every `after_merge` hook succeeded. It never forces, never removes another checkout, and leaves the checkout and branch in place on a refusal or failure. It is not the retired toolbox `prune` and not `git worktree prune`: nothing is classified or swept, only the one checkout this run took. Needs `worktrees.enabled: true` to have a checkout at all |
 | `worktrees.dir` | `~/.sassywares/worktrees` | Parent of the per-repo worktree folder. The one path here that may be absolute or `~/` |
 | `worktrees.create` | absent | The project's own prepare step: one executable path, no arguments. Absent uses the built-in `.sassywares/worktree/create` silently; a declared file that is missing or not executable falls back to it and is an `--check` action naming the key and the file |
 | `worktrees.remove` | absent | The project's own teardown step: one executable path, no arguments. Same silent built-in for an absent key, same action for a declared file that is missing or not executable |
@@ -539,7 +539,7 @@ namespace, so two runs never fight over a working tree.
 ```yaml
 worktrees:
   enabled: true
-  remove_after_merge: false
+  prune: false
   dir: ~/.sassywares/worktrees
   create: scripts/worktrees/create
   remove: scripts/worktrees/remove
@@ -548,7 +548,7 @@ worktrees:
 The scripts in `.sassywares/worktree/` own the git mechanics, the project's pair
 owns everything else, and `sassy-worktree` runs the pair (see Lifecycle).
 
-**`remove_after_merge` is the only automatic removal.** With `true`,
+**`prune` is the only automatic removal.** With `true`,
 `sassy-babysit` removes the run's own managed checkout after it observes the PR
 merged and every `after_merge` hook has succeeded. It resolves the checkout by
 the PR head, requires the run to be standing in it, runs the project's configured

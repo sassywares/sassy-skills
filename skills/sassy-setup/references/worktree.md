@@ -210,13 +210,18 @@ claiming success.
 
 ## Removing this run's checkout after a merge
 
-`worktrees.remove_after_merge: false` is the default. With `true`,
+`worktrees.prune: false` is the default. With `true`,
 `sassy-babysit` removes the managed checkout the run is standing in once it
 observes its PR `MERGED` — whether this run merged it or it was already merged —
 and **only after every `after_merge` hook has succeeded**. A hook that fails or
 blocks means no removal. The cleanup is the run's last filesystem action, because
 the checkout it removes is the one it was working in; report from the main
 checkout afterwards.
+
+The key name reuses the toolbox's retired `prune`, but this is neither that
+command nor `git worktree prune`: nothing is classified, listed, or swept, and
+the only checkout removed is the one this run took. A merged checkout the run
+never stood in stays where it is.
 
 The skill runs `<sassy-babysit skill>/scripts/cleanup-worktree <head>`, which is
 the identity and refusal boundary:

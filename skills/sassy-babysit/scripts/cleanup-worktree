@@ -16,7 +16,7 @@ usage() {
 Usage: cleanup-worktree <head-branch>
 
 Remove the managed checkout this run is standing in after its PR merged. Reads
-worktrees.remove_after_merge (default false); runs the project's configured
+worktrees.prune (default false); runs the project's configured
 remove script, never --force, and leaves the checkout on any refusal or failure.
 EOF
 }
@@ -58,7 +58,7 @@ main="$(cd "$common/.." && pwd -P)"
 config="$main/.sassywares/config.yaml"
 
 lib="$main/.sassywares/worktree/_lib.sh"
-[ -f "$lib" ] || { printf 'cleanup: .sassywares/worktree/_lib.sh is missing — cannot read worktrees.remove_after_merge; leaving the checkout in place\n'; exit 1; }
+[ -f "$lib" ] || { printf 'cleanup: .sassywares/worktree/_lib.sh is missing — cannot read worktrees.prune; leaving the checkout in place\n'; exit 1; }
 [ -f "$config" ] || { printf 'cleanup: %s has no .sassywares/config.yaml — no opt-in to read; leaving any checkout in place\n' "$main"; exit 0; }
 # shellcheck source=/dev/null
 . "$lib"
@@ -66,14 +66,14 @@ lib="$main/.sassywares/worktree/_lib.sh"
 # opt-in, the identity, and the remove script can never come from different
 # branches; a checkout's own copy may be stale.
 CONFIG="$config"
-value="$(wt_cfg remove_after_merge "")"
+value="$(wt_cfg prune "")"
 case "$value" in
   ""|false)
-    printf 'cleanup: worktrees.remove_after_merge is off — no checkout removed\n'
+    printf 'cleanup: worktrees.prune is off — no checkout removed\n'
     exit 0 ;;
   true) ;;
   *)
-    printf 'cleanup: worktrees.remove_after_merge is %q, not true|false — leaving the checkout in place\n' "$value"
+    printf 'cleanup: worktrees.prune is %q, not true|false — leaving the checkout in place\n' "$value"
     exit 1 ;;
 esac
 
