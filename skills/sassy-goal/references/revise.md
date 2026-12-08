@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-goal@0.17.5
+generated_by: sassy-goal@0.18.0
 ---
 
 # Mode: revise — one turn of feedback on a settled goal

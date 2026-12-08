@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# generated_by: sassy-setup@0.17.6
+# generated_by: sassy-setup@0.18.0
 # Detect project topology and emit a proposed .sassywares/config.yaml.
 #
 # Read-only. Writes nothing. sassy-setup runs this, asks the few questions the
@@ -15,6 +15,9 @@
 #   detect.sh [--root DIR] --worktree-script MODE
 #                                    print the absolute path of the create or
 #                                    remove script a run executes
+#   detect.sh [--root DIR] --ticket-op OPERATION
+#                                    resolve one ticket operation: none,
+#                                    generic, a project skill, or a script
 #   detect.sh [--root DIR] --sync [--write] [--agents|--no-agents]
 #                                    merge the existing config onto the template
 #                                    and print it (or write it with --write)
@@ -33,6 +36,10 @@
 # built-in .sassywares/worktree/<mode>. A declared path that is gone warns on
 # stderr and falls back; an absent key falls back silently. It never writes and
 # never creates a directory, so it answers even before setup has installed one.
+# --ticket-op OPERATION resolves the tickets block the same way, but never
+# falls back: none means no tracker is configured, generic means the harness's
+# connected tools, and a configured skill|script override must be usable or the
+# command exits 3 naming the key. It never executes the target.
 # --sync is the one mode that writes. It starts from the same proposal the
 # default mode prints, then keeps every line the current file declares and
 # --check accepts — value and same-line trailing comment, byte for byte — and
@@ -52,6 +59,7 @@ GOAL_ARG=""
 POLICY_ARG=""
 NAME_ARG=""
 WT_SCRIPT=""
+TICKET_OP=""
 CHECK=0
 BRANCH=0
 SYNC=0
@@ -73,6 +81,8 @@ while (( $# )); do
     --name=*) NAME_ARG="${1#*=}" ;;
     --worktree-script)   shift; [[ $# -ge 1 ]] || { echo "missing MODE after --worktree-script" >&2; exit 2; }; WT_SCRIPT="$1" ;;
     --worktree-script=*) WT_SCRIPT="${1#*=}" ;;
+    --ticket-op)   shift; [[ $# -ge 1 ]] || { echo "missing OPERATION after --ticket-op" >&2; exit 2; }; TICKET_OP="$1" ;;
+    --ticket-op=*) TICKET_OP="${1#*=}" ;;
     --branch) BRANCH=1 ;;
     --check)  CHECK=1 ;;
     --sync)   SYNC=1 ;;
@@ -113,6 +123,9 @@ START="${ROOT_ARG:-$PWD}"
 # this guard `--check --worktree-script create` would silently skip the check.
 [[ -z "$WT_SCRIPT" ]] || (( ! CHECK && ! BRANCH && ! SYNC )) \
   || { echo "--worktree-script is a mode of its own; run it apart from --check, --branch, and --sync" >&2; exit 2; }
+# --ticket-op is the same shape: it answers one question and returns.
+[[ -z "$TICKET_OP" ]] || { (( ! CHECK && ! BRANCH && ! SYNC )) && [[ -z "$WT_SCRIPT" ]]; } \
+  || { echo "--ticket-op is a mode of its own; run it apart from --check, --branch, --sync, and --worktree-script" >&2; exit 2; }
 # Absolute, or the walk-up loop below re-reads "." forever.
 START="$(cd "$START" && pwd -P)"
 
@@ -206,6 +219,7 @@ load() {
 load common.sh is_suite_skill
 load yaml.sh yaml_flat
 load worktree.sh mode_worktree_script
+load ticket.sh mode_ticket_op
 load agents-md.sh merged_config
 load proposal.sh emit_proposal
 load check.sh mode_check
@@ -217,6 +231,7 @@ load sync.sh mode_sync
 # before any mode, then exactly one of --check, --branch, --sync runs, and the
 # proposal is the fall-through default.
 if [[ -n "$WT_SCRIPT" ]]; then mode_worktree_script; fi
+if [[ -n "$TICKET_OP" ]]; then mode_ticket_op "$TICKET_OP"; fi
 
 resolve_artifacts
 resolve_git_defaults

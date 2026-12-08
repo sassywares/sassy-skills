@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-setup@0.17.6
+generated_by: sassy-setup@0.18.0
 ---
 
 # Mode: check — verify an existing setup, write nothing
@@ -115,6 +115,23 @@ A config can match the tree and still be behind the shipped template: a block, a
 The fix is `bash scripts/detect.sh --root <path> --sync --write`, which merges the template onto the file; a project that declined the block takes the same merge with `--no-agents` (config only, `AGENTS.md` untouched), and `--agents` syncs only the block. It keeps the line of every leaf whose value the check treats as valid — value and same-line trailing comment, byte for byte — so a project's `"*": main  # confirmed: …` stays exactly as written, and takes every block, key, comment, and example the file lacks from the proposal. A malformed value is not accepted, so it is replaced, the same judgement the check makes. Without `--write` it is a dry run that prints the merged file and writes nothing; a second run reports `already current` and touches nothing.
 
 Report the action and the offer in plain words — "your config is behind the shipped template — want me to bring it up to date?" — and a check run never runs the sync itself. When the person says yes, a setup run shows the merge and writes that one change, then reports it.
+
+## What the ticket configuration note means
+
+With no `tickets.tracker`, the check prints one note naming the route to set it
+up. The note reads `ticket/issue tracking: not configured` and names
+`sassy-ticket` for the tracker the project already uses. Nothing else is said.
+It is never an action, never drift, and never a gate: ticket work is optional,
+so an unconfigured project is complete. The note prints with drift and actions
+too, because a note is not conditional on a clean run, and it names no product.
+It names no mode or flag either: the report is written for the person, and the
+route is a skill they can ask for, not a token they type. When the person asks
+to set ticket tracking up, run `sassy-ticket`'s `mode:config`; the note itself
+never says so. A configured tracker is the `tickets.tracker: <name>` note the
+tickets pass already prints, and the note is absent. The mode's discovery,
+tracker confirmation, evidenced connections, permission-gated probe, and
+preview/approval/preservation rules are in `sassy-ticket`'s
+`references/configure.md`.
 
 ## What the strategy finding means
 

@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.17.6
+# generated_by: sassy-setup@0.18.0
 # lib/worktree.sh — the --worktree-script mode and its value predicate.
 # Sourced by detect.sh. Never sets shell options; reads the paths it set.
 

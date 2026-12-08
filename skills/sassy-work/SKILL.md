@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-work@0.17.5
+generated_by: sassy-work@0.18.0
 name: sassy-work
 description: >-
   Run a sassy plan — every phase then ship by default, or one phase at a time
@@ -29,6 +29,10 @@ Both modes run **one process**; only the gate's position differs. `phase:<n>` is
 
 **Config.** Resolve `.sassywares/config.yaml` (nearest, walking up) per the `sassy-setup` skill's `references/config.md`. Precedence: explicit token > session instruction > config > skill default. `git.repo` decides what a phase commit does, `artifacts.plans` decides where the plan lives, `commit.branch` decides whether this run needs its own branch, and a `worktree:on|off` token answers the checkout question `branching.md` asks at step 6. The token outranks config but never widens what `worktrees.enabled` allows.
 
+**Ticket identity.** A run may carry one ticket, from a plan's `ticket`, `ticket_url`, `ticket_tracker`, and `ticket_source` frontmatter keys or from the five fields `sassy-ticket` returned for a brief. Before the branch is resolved, load the `sassy-ticket` skill's `references/reread.md` with that identity: it re-reads the ticket, compares its id and scope with what the run carries, and pauses on a changed or unreadable ticket. Its optional `branch` field — the tracker's own name — goes straight to `branching.md`, which validates it and any ticket id as a non-base ref before either can name a branch. Then name the branch per `branching.md`; a ticket can decide the name, never an existing branch's name. With no ticket identity, do nothing different.
+
+The identity follows the run to the close-out: pass it, with the agreed scope, to `sassy-ship`. Posting a ticket update is not this skill's step and is not implied by carrying the identity.
+
 **Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
 
 ## Input
@@ -36,6 +40,7 @@ Both modes run **one process**; only the gate's position differs. `phase:<n>` is
 - **Plan input** — a path under `artifacts.plans`, resolved per the `sassy-setup` skill's `references/plan-resolution.md`: a directory whose `plan.md` is the plan, or a legacy flat `.md` file. Both shapes are legal forever, so never refuse one for being flat and never migrate it just to read it. Read the frontmatter `status` first: `draft` → refuse and send the user back to `sassy-plan`; `done` → refuse, because running a closed plan means reopening it through `sassy-plan`; `active` → run; no `status` key → run, since it counts as `active` (`sassy-plan`'s `references/plan-format.md` owns that rule). Take `mode:` and an optional `phase:<n>`.
 - **Writing a plan is a write path.** Marking a phase `In progress` or `Done`, recording a QA result, or sealing a revision migrates a legacy flat plan first — `git mv` into `<type>-<slug>/plan.md`, no other line changed; create `revisions/` only when opening a revision — in the same commit as the write, per `plan-resolution.md`.
 - **Brief input** — anything else. One settled brief, run once, never revised (see **Brief input**).
+- **Ticket entry on a brief.** Before the branch is resolved, a supplied ticket reference — or a configured `tickets.tracker` with no ticket supplied — enters through the `sassy-ticket` skill: it reads or offers a ticket and returns its identity and agreed scope. With neither, run the brief exactly as usual and make no offer. A plan input does not re-offer; its ticket was settled where the plan was made, and its frontmatter is the record.
 
 If a plan path is given but does not resolve to a plan, run `sassy-plan` first and stop.
 
@@ -50,7 +55,7 @@ A **revision's** cycle is the one exception: it inherits no tier from the phase 
 **A commit lands at every phase boundary, before any gate.** That is what makes a revision's diff exactly the revision: feedback always arrives on a clean tree.
 
 1. **Load.** Read the plan and its Phase tracking table; read only the current phase's section. Resolve `mode`. If the selected phase is already `Done`, skip to the next (or stop, in `mode:phase`). If it is `In progress`, an earlier run was interrupted — ask once whether to resume at the gate or re-run its cycle, and take the answer.
-2. **Resolve the branch, before touching code.** Follow the `sassy-setup` skill's `references/branching.md` with this run's `branch:` and `worktree:` tokens. Cut it now, not at commit time. In `mode:ship` the branch is cut once and every phase commits onto it. `stop-and-ask` stops the run here. When the decision took a checkout, every brief dispatched from here names its absolute `WT_PATH` and every dogfood run uses `WT_PATH` and `WT_NAMESPACE`.
+2. **Re-read the ticket, then resolve the branch — before touching code.** If the run carries a ticket identity, follow `sassy-ticket`'s `references/reread.md` now: an unchanged ticket continues, and a conflict or unreadable ticket pauses here rather than mid-phase. Then follow the `sassy-setup` skill's `references/branching.md` with this run's `branch:` and `worktree:` tokens. Cut it now, not at commit time. In `mode:ship` the branch is cut once and every phase commits onto it. `stop-and-ask` stops the run here. When the decision took a checkout, every brief dispatched from here names its absolute `WT_PATH` and every dogfood run uses `WT_PATH` and `WT_NAMESPACE`.
 3. **Run the cycle.** Set the phase `In progress`, then load `sassy-cycle` with: work brief = the phase's goal, work items, and `Done when`; intent reference = the plan path and phase; review tier as above. On `blocked`, set the phase `Blocked` and stop.
 4. **Commit the boundary.** The cycle's `done` is the boundary: commit the phase's code and the plan's status edit via `sassy-commit` (`branch:current`), naming the phase in the subject (`feat(auth): sign-in pages (P2)`), per `git.repo`:
    - **A remote** — dispatch a `worker`: *load the `sassy-commit` skill and follow it with `branch:current`*, naming the phase's code and the plan update. It returns the hash and subject.
@@ -82,13 +87,13 @@ Change requests have no cap — each one is the user's call. A revision that cha
 
 ## Close-out
 
-In `mode:ship`, on both gates passing, load the `sassy-ship` skill and follow it. Do only the close-out steps the user approves. Babysit options (`merge:on|off`, `delete-branch:on|off`) are forwarded to `sassy-babysit` through `sassy-ship`. The branch from step 2 already carries the work, so ship commits and opens the PR on it and never creates one. Under `commit.branch: current`, ship pushes the checked-out branch to its upstream and skips the PR, `hooks.pr.*`, babysit, and merge.
+In `mode:ship`, on both gates passing, load the `sassy-ship` skill and follow it. Do only the close-out steps the user approves. Babysit options (`merge:on|off`, `delete-branch:on|off`) are forwarded to `sassy-babysit` through `sassy-ship`. The branch from step 2 already carries the work, so ship commits and opens the PR on it and never creates one. Under `commit.branch: current`, ship pushes the checked-out branch to its upstream and skips the PR, `hooks.pr.*`, babysit, and merge. Pass the run's five ticket fields — id, URL, source, tracker, and agreed scope — so ship re-reads it before its gate and links it in the PR.
 
 ## Brief input
 
 When the argument is not a plan path, it is one settled brief — one cycle, not several.
 
-1. Resolve the branch exactly as a plan path does, before the cycle runs.
+1. Enter ticket work first when the brief carries a ticket reference or the project has `tickets.tracker` configured, per **Ticket entry on a brief** above, and keep the five returned fields as the run's identity. Re-read it per **Ticket identity**, then resolve the branch exactly as a plan path does, before the cycle runs.
 2. Run one `sassy-cycle` with the brief as the work brief, its decisions and done-when as the intent reference, and this run's `review:` token as the tier.
 3. Commit at the boundary, with the brief's outcome as the subject.
 4. Present the code approval gate — no QA checklist, because a brief has no plan. Approve → `mode:ship` closes out through `sassy-ship`, `mode:phase` reports and stops.
@@ -99,6 +104,8 @@ When the argument is not a plan path, it is one settled brief — one cycle, not
 | Rule | Requirement |
 |------|-------------|
 | Orchestrator only | Delegate all implementation and quality work to `sassy-cycle`. |
+| Ticket identity is explicit | Carry all five fields — id, URL, source, tracker, and agreed scope — in run context, or as the plan's frontmatter keys plus its `**Agreed scope:**` line; re-read at execution and hand it to ship. Never reconstruct it from a branch or a pasted body. |
+| Ticket-less is unchanged | With no identity, no re-read, no branch rule, and no PR line load: the run behaves exactly as before. |
 | Branch before code | Resolve the branch per the `sassy-setup` skill's `references/branching.md` before the cycle runs, so no change ever lands on a base branch. |
 | Checkout from the branch decision | When the decision took a checkout, every brief names the absolute `WT_PATH` and the main checkout stays read-only; `branching.md` owns that contract. |
 | Commit at every boundary | Commit each phase before any gate. A checkpoint is never an acceptance. |

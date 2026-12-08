@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-ship@0.17.3
+generated_by: sassy-ship@0.18.0
 ---
 
 # Target: brief
@@ -23,4 +23,4 @@ Ordinary: the caller's `merge:on|off` and `delete-branch:on|off`, else `pr.merge
 
 ## Closing report
 
-The topic, commit hash, the docs step 3 wrote, the PR URL or the pushed hash with "no PR — hooks.pr.* skipped", and the babysit status. Say **no plan — brief close-out** in one line, so the reader knows why no status moved rather than assuming one was forgotten.
+The topic, commit hash, the docs step 3 wrote, the PR URL or the pushed hash with "no PR — hooks.pr.* skipped", the babysit status, and — when the run carried a ticket — the one-line closeout result, with the prepared update only when it is incomplete. Say **no plan — brief close-out** in one line, so the reader knows why no status moved rather than assuming one was forgotten.

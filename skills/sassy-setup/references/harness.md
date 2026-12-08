@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-setup@0.17.6
+generated_by: sassy-setup@0.18.0
 ---
 
 # Harness conventions
@@ -20,7 +20,7 @@ A missing sibling means the suite is incomplete: stop and point at `sassy-setup`
 
 "Dispatch a `worker`" (or `scout`, `reviewer`, `simplifier`, `validator`) means: start that [sassy-agents](https://github.com/sassywares/sassy-agents) subagent by name through the harness's own mechanism — the `subagent` tool in pi, the Agent tool with that agent type in Claude Code, `delegate_task` in Hermes Agent with `~/.hermes/agents/<name>.md`'s body, frontmatter stripped, as the child's context. "In parallel" means several dispatches in one turn.
 
-- **Agent not installed** — stop and point at `sassy-setup`, which installs the roster for the running harness. Never substitute a generic agent silently.
+- **Agent not installed** — stop and point at `sassy-setup`, which installs the roster for the running harness. Never substitute a generic agent silently. The one exception is a bounded inline fallback that the calling skill itself names for a read-only step — ticket setup's `scout` evidence is that case, defined in its `references/configure.md`. It is not a general licence: without that explicit fallback in the calling skill, an uninstalled agent is still a stop.
 - **Cannot dispatch** — you are yourself a subagent and the harness does not let subagents dispatch (Claude Code; in Hermes Agent a child cannot call `delegate_task`), or the harness has no subagents at all. Do that step inline with the same brief and constraints, and say in your result that it ran inline. Never skip it.
 
 ## Commands the user types

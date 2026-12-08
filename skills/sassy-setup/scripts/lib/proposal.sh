@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.17.6
+# generated_by: sassy-setup@0.18.0
 # lib/proposal.sh — the proposed config, printed by the default mode and merged
 # onto by --check and --sync.
 # Sourced by detect.sh. Never sets shell options; reads the paths it set.
@@ -246,4 +246,29 @@ fi
 kv reports .sassywares/dogfood/reports 42 '# run output; must stay gitignored'
 kv timeout 900 42 '# seconds for the whole procedure'
 kv keep 10 42 '# runs kept per repo; a green run prunes the oldest'
+cat <<'EOF'
+
+# --- Tickets --------------------------------------------------------------
+# Optional: this project's tracker and per-operation overrides. A tracker name
+# lets a run offer existing/create/skip when no ticket is supplied; without one,
+# only a ticket the user brings starts ticket work. Operations are read, search,
+# create, comment, and upload.
+#
+# An operation override is one of two first-class forms, chosen per operation:
+#   skill:<project-skill> [args…]   a skill in the project's .agents/skills/
+#   script:<relative-path>          one executable file inside the project
+#
+# A configured override is authoritative: a missing or unusable one stops that
+# operation instead of falling back to generic tools. Never put a credential
+# here. To set this block up for the tracker you already use, run the
+# sassy-ticket skill with mode:config — it shows the change before writing.
+# See references/tickets.md for the operation contract.
+# tickets:
+#   tracker: <the tracker this project uses>
+#   operations:
+#     read: skill:<project-ticket-skill> read       # project skill: name + args
+#     search: script:<path/to/tickets> search       # or one executable file
+#     create: skill:<project-ticket-skill> create   # either form, per operation
+
+EOF
 }

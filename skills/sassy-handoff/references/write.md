@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-handoff@0.17.0
+generated_by: sassy-handoff@0.18.0
 ---
 
 # Mode: write — capture the session for a fresh one

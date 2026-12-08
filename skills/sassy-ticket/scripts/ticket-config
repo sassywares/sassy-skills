@@ -1,0 +1,688 @@
+#!/usr/bin/env bash
+# generated_by: sassy-ticket@0.18.0
+# ticket-config — preview or write the project's ticket configuration.
+#
+# `sassy-ticket mode:config` runs this twice: once without --write to show only
+# the addition or change being proposed to .sassywares/config.yaml, and once
+# with --write after the user approves it. Nothing here talks to a tracker,
+# chooses a tracker, or touches a line outside the changed `tickets:` lines.
+#
+#   ticket-config --root <project> [--tracker <name>]
+#                 [--op <operation>=<entry>]... [--unset-op <operation>]...
+#                 [--write]
+#
+# Without --write it prints the proposed config addition or change on stdout and
+# writes nothing; the rest of the file is never shown. With --write it writes
+# the merged config and prints one summary line. Exit 2 is a usage error; exit 3
+# is a value or an existing config this cannot safely write.
+
+set -u
+
+usage() {
+  cat <<'EOF'
+usage: ticket-config --root <project> [--tracker <name>]
+                     [--op <operation>=<entry>]... [--unset-op <operation>]...
+                     [--write]
+
+  --root <project>      the project holding .sassywares/config.yaml
+  --tracker <name>      the tracker the user has already chosen (a label)
+  --op <op>=<entry>     set one operation: skill:<project-skill> [args…]
+                        or script:<relative-path>
+  --unset-op <op>       remove one operation override
+  --write               write the merged config; without it, preview the
+                        proposed addition or change only
+EOF
+}
+
+die_usage() { printf 'ticket-config: %s\n' "$*" >&2; exit 2; }
+die_value() { printf 'ticket-config: %s\n' "$*" >&2; exit 3; }
+
+ROOT=""
+TRACKER=""
+TRACKER_SET=0
+WRITE=0
+OP_DEFS=""
+UNSET_DEFS=""
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --root)      [ $# -ge 2 ] || die_usage "--root needs a value"; ROOT="$2"; shift 2 ;;
+    --tracker)   [ $# -ge 2 ] || die_usage "--tracker needs a value"; TRACKER="$2"; TRACKER_SET=1; shift 2 ;;
+    --op)
+      [ $# -ge 2 ] || die_usage "--op needs an operation=entry value"
+      case "$2" in *$'\n'*|*$'\r'*) die_usage "--op value cannot contain a line break" ;; esac
+      OP_DEFS="${OP_DEFS}${OP_DEFS:+$'\n'}$2"; shift 2 ;;
+    --unset-op)
+      [ $# -ge 2 ] || die_usage "--unset-op needs an operation"
+      case "$2" in *$'\n'*|*$'\r'*) die_usage "--unset-op value cannot contain a line break" ;; esac
+      UNSET_DEFS="${UNSET_DEFS}${UNSET_DEFS:+$'\n'}$2"; shift 2 ;;
+    --write)     WRITE=1; shift ;;
+    -h|--help)   usage; exit 0 ;;
+    *)           die_usage "unknown argument '$1'" ;;
+  esac
+done
+
+[ -n "$ROOT" ] || die_usage "--root is required"
+[ -d "$ROOT" ] || die_value "'$ROOT' is not a directory"
+ROOT="$(cd "$ROOT" && pwd -P)" || die_value "'$ROOT' cannot be resolved"
+CONFIG="$ROOT/.sassywares/config.yaml"
+[ -f "$CONFIG" ] || die_value "no .sassywares/config.yaml at $ROOT — run sassy-setup first"
+
+OPERATIONS="read search create comment upload"
+
+operation_known() { # <operation>
+  case " $OPERATIONS " in *" $1 "*) return 0 ;; esac
+  return 1
+}
+
+trim() { # <value>
+  printf '%s' "$1" | awk '{ sub(/^[ \t]+/, ""); sub(/[ \t]+$/, ""); print }'
+}
+
+# The value of one YAML line, excluding a trailing comment. One line only.
+line_value() { # <line>
+  printf '%s\n' "$1" | awk '{ sub(/[ \t]+#.*$/, ""); sub(/^[^:]*:[ \t]*/, ""); sub(/[ \t]+$/, ""); print }'
+}
+
+valid_tracker() { # <name>
+  local name="$1"
+  [ -n "$name" ] || return 1
+  case "$name" in
+    \[*|\{*|*'#'*|*:*|*$'\t'*|*$'\r'*|*$'\n'*) return 1 ;;
+  esac
+  printf '%s\n' "$name" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*( +[A-Za-z0-9._-]+)*$'
+}
+
+# The reason an override cannot be configured, or empty when it can. It checks
+# the syntax and the target the same way a run reads the entry: a skill in the
+# project (.agents/skills/<name>/SKILL.md) or one executable file inside the
+# project. A suite skill is never an override — the project owns its policy.
+entry_reason() { # <entry>
+  local entry="$1" rest name path target link real_dir
+  # The entry is written verbatim into one line of YAML, so anything that would
+  # start a comment, break the line, or split the value is refused before the
+  # parse — the same rule setup's check and the resolver apply.
+  case "$entry" in
+    *'#'*) printf 'entry cannot contain a comment marker (#)'; return 0 ;;
+    *$'\t'*) printf 'entry cannot contain a tab'; return 0 ;;
+    *$'\n'*|*$'\r'*) printf 'entry cannot contain a line break'; return 0 ;;
+  esac
+  case "$entry" in
+    skill:*)
+      rest="${entry#skill:}"
+      name="${rest%% *}"
+      [ -n "$name" ] || { printf 'names no skill after skill:'; return 0; }
+      printf '%s\n' "$name" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$' \
+        || { printf "skill name '%s' is not lowercase letters, numbers, and hyphens" "$name"; return 0; }
+      case "$name" in
+        sassy-*) printf "'%s' is a suite skill — an override names a project skill" "$name"; return 0 ;;
+      esac
+      [ -f "$ROOT/.agents/skills/$name/SKILL.md" ] \
+        || { printf "project skill '%s' not found at .agents/skills/%s/SKILL.md" "$name" "$name"; return 0; }
+      return 0 ;;
+    script:*)
+      path="${entry#script:}"
+      [ -n "$path" ] || { printf 'names no path after script:'; return 0; }
+      case "$path" in
+        *' '*) printf 'script entry is one path with no arguments'; return 0 ;;
+        /*|~*|.|./) printf "script path '%s' must be relative to the project" "$path"; return 0 ;;
+      esac
+      case "/$path/" in
+        */../*) printf "script path '%s' walks outside the project" "$path"; return 0 ;;
+      esac
+      [ -f "$ROOT/${path#./}" ] \
+        || { printf "script '%s' is missing" "${path#./}"; return 0; }
+      [ -x "$ROOT/${path#./}" ] \
+        || { printf "script '%s' is not executable" "${path#./}"; return 0; }
+      # A symlink inside the project can still point outside it. Resolve both
+      # sides, as the setup check and the resolver do.
+      target="$ROOT/${path#./}"
+      while [ -L "$target" ]; do
+        link="$(readlink "$target")"
+        case "$link" in
+          /*) target="$link" ;;
+          *) target="$(dirname "$target")/$link" ;;
+        esac
+      done
+      real_dir="$(cd "$(dirname "$target")" 2>/dev/null && pwd -P)" \
+        || { printf "script '%s' has no readable parent folder" "${path#./}"; return 0; }
+      case "$real_dir/" in
+        "$ROOT"/*) ;;
+        *) printf "script '%s' resolves outside the project" "${path#./}"; return 0 ;;
+      esac
+      return 0 ;;
+    *) printf "entry '%s' must start with skill: or script:" "$entry"; return 0 ;;
+  esac
+}
+
+NEW_KEYS=()
+NEW_VALS=()
+UNSET_KEYS=()
+
+set_new_op() { # <operation> <entry>
+  local key="$1" val="$2" i=0
+  while [ $i -lt "${#NEW_KEYS[@]}" ]; do
+    if [ "${NEW_KEYS[$i]}" = "$key" ]; then NEW_VALS[$i]="$val"; return 0; fi
+    i=$((i + 1))
+  done
+  NEW_KEYS[${#NEW_KEYS[@]}]="$key"
+  NEW_VALS[${#NEW_VALS[@]}]="$val"
+}
+
+add_unset_op() { # <operation>
+  local key="$1" i=0
+  while [ $i -lt "${#UNSET_KEYS[@]}" ]; do
+    [ "${UNSET_KEYS[$i]}" = "$key" ] && return 0
+    i=$((i + 1))
+  done
+  UNSET_KEYS[${#UNSET_KEYS[@]}]="$key"
+}
+
+if [ -n "$OP_DEFS" ]; then
+  while IFS= read -r def; do
+    [ -n "$def" ] || continue
+    case "$def" in
+      *=*) op="${def%%=*}"; entry="${def#*=}" ;;
+      *) die_usage "--op needs <operation>=<entry>, got '$def'" ;;
+    esac
+    operation_known "$op" || die_value "unknown ticket operation '$op' — use one of: $OPERATIONS"
+    reason="$(entry_reason "$entry")"
+    [ -z "$reason" ] || die_value "tickets.operations.$op: $reason"
+    set_new_op "$op" "$entry"
+  done <<EOF
+$OP_DEFS
+EOF
+fi
+
+if [ -n "$UNSET_DEFS" ]; then
+  while IFS= read -r op; do
+    [ -n "$op" ] || continue
+    operation_known "$op" || die_value "unknown ticket operation '$op' — use one of: $OPERATIONS"
+    add_unset_op "$op"
+  done <<EOF
+$UNSET_DEFS
+EOF
+fi
+
+i=0
+while [ $i -lt "${#UNSET_KEYS[@]}" ]; do
+  j=0
+  while [ $j -lt "${#NEW_KEYS[@]}" ]; do
+    [ "${UNSET_KEYS[$i]}" = "${NEW_KEYS[$j]}" ] \
+      && die_usage "cannot both set and unset tickets.operations.${UNSET_KEYS[$i]}"
+    j=$((j + 1))
+  done
+  i=$((i + 1))
+done
+
+# Read the file as lines; bash 3.2 has no mapfile.
+LINES=()
+while IFS= read -r line || [ -n "$line" ]; do
+  LINES[${#LINES[@]}]="$line"
+done < "$CONFIG"
+N=${#LINES[@]}
+
+indent_of() { # <line> -> number of leading spaces
+  local leading="${1%%[! ]*}"
+  printf '%s' "${#leading}"
+}
+
+block_start=-1
+block_end=$N
+i=0
+while [ $i -lt $N ]; do
+  line="${LINES[$i]}"
+  if [ $block_start -lt 0 ]; then
+    case "$line" in
+      tickets:*) block_start=$i ;;
+    esac
+  elif printf '%s\n' "$line" | grep -Eq '^[^[:space:]#]'; then
+    block_end=$i
+    break
+  fi
+  i=$((i + 1))
+done
+
+has_tracker=0
+tracker_idx=-1
+tracker_indent=0
+tracker_val=""
+has_ops=0
+ops_idx=-1
+ops_indent=0
+OPL_IDX=()
+OPL_KEY=()
+OPL_INDENT=()
+
+if [ $block_start -ge 0 ]; then
+  header="${LINES[$block_start]}"
+  printf '%s\n' "$header" | grep -Eq '^tickets:[[:space:]]*(#.*)?$' \
+    || die_value "tickets must be a block of tracker: and operations:, not a scalar — fix it in .sassywares/config.yaml, then rerun setup's check"
+
+  j=$((block_start + 1))
+  while [ $j -lt $block_end ]; do
+    line="${LINES[$j]}"
+    if [ -z "$line" ] || printf '%s\n' "$line" | grep -Eq '^[[:space:]]*#'; then
+      j=$((j + 1)); continue
+    fi
+    if [[ "$line" =~ ^([[:space:]]+)tracker:[[:space:]]*(.*)$ ]]; then
+      [ $has_tracker -eq 0 ] || die_value "tickets.tracker appears more than once — fix the duplicate before configuring"
+      has_tracker=1
+      tracker_idx=$j
+      tracker_indent="$(indent_of "$line")"
+      tracker_val="$(line_value "$line")"
+    elif [[ "$line" =~ ^([[:space:]]+)operations:[[:space:]]*(#.*)?$ ]]; then
+      [ $has_ops -eq 0 ] || die_value "tickets.operations appears more than once — fix the duplicate before configuring"
+      has_ops=1
+      ops_idx=$j
+      ops_indent="$(indent_of "$line")"
+    elif [[ "$line" =~ ^([[:space:]]+)([A-Za-z_][A-Za-z0-9_]*):[[:space:]]*(.*)$ ]]; then
+      opl_key="${BASH_REMATCH[2]}"
+      operation_known "$opl_key" \
+        || die_value "tickets.operations.$opl_key is not one of: $OPERATIONS — fix it before configuring"
+      OPL_IDX[${#OPL_IDX[@]}]="$j"
+      OPL_KEY[${#OPL_KEY[@]}]="$opl_key"
+      OPL_INDENT[${#OPL_INDENT[@]}]="$(indent_of "$line")"
+    else
+      die_value "unrecognized line in the tickets block: '$line' — keep it to tracker: and one flat operation per line, or fix it in .sassywares/config.yaml"
+    fi
+    j=$((j + 1))
+  done
+
+  if [ $has_tracker -eq 1 ] && [ $has_ops -eq 1 ] && [ "$tracker_indent" != "$ops_indent" ]; then
+    die_value "tickets.tracker and tickets.operations are not at the same indentation — fix the block before configuring"
+  fi
+  if [ $has_ops -eq 1 ]; then
+    i=0
+    while [ $i -lt "${#OPL_IDX[@]}" ]; do
+      [ "${OPL_INDENT[$i]}" -gt "$ops_indent" ] \
+        || die_value "tickets.operations.${OPL_KEY[$i]} is not indented under tickets.operations — fix the block before configuring"
+      i=$((i + 1))
+    done
+  elif [ "${#OPL_IDX[@]}" -gt 0 ]; then
+    die_value "operation overrides are present without tickets.operations: — fix the block before configuring"
+  fi
+fi
+
+# The tracker: the user's new choice, the existing one, or nothing.
+if [ $TRACKER_SET -eq 1 ]; then
+  valid_tracker "$TRACKER" \
+    || die_value "tracker '$TRACKER' is not a plain name or short label — use letters, numbers, dots, hyphens, underscores, and single spaces, with no ':', '#', or brackets"
+  FINAL_TRACKER="$TRACKER"
+elif [ $has_tracker -eq 1 ]; then
+  FINAL_TRACKER="$tracker_val"
+else
+  FINAL_TRACKER=""
+fi
+
+# Count the operation map after the change, so operations without a tracker are
+# refused before anything is written. Existing entries are the project's and are
+# preserved unless this run names them.
+final_ops=0
+i=0
+while [ $i -lt "${#OPL_KEY[@]}" ]; do
+  key="${OPL_KEY[$i]}"
+  dropped=0
+  k=0
+  while [ $k -lt "${#UNSET_KEYS[@]}" ]; do
+    [ "${UNSET_KEYS[$k]}" = "$key" ] && dropped=1
+    k=$((k + 1))
+  done
+  [ $dropped -eq 0 ] && final_ops=$((final_ops + 1))
+  i=$((i + 1))
+done
+i=0
+while [ $i -lt "${#NEW_KEYS[@]}" ]; do
+  key="${NEW_KEYS[$i]}"
+  exists=0
+  k=0
+  while [ $k -lt "${#OPL_KEY[@]}" ]; do
+    if [ "${OPL_KEY[$k]}" = "$key" ]; then exists=1; fi
+    k=$((k + 1))
+  done
+  [ $exists -eq 0 ] && final_ops=$((final_ops + 1))
+  i=$((i + 1))
+done
+
+# A named operation must exist to be unset, and nothing may be written without
+# the user's tracker.
+i=0
+while [ $i -lt "${#UNSET_KEYS[@]}" ]; do
+  key="${UNSET_KEYS[$i]}"
+  exists=0
+  k=0
+  while [ $k -lt "${#OPL_KEY[@]}" ]; do
+    [ "${OPL_KEY[$k]}" = "$key" ] && exists=1
+    k=$((k + 1))
+  done
+  [ $exists -eq 1 ] || die_value "tickets.operations.$key is not configured — nothing to remove"
+  i=$((i + 1))
+done
+
+if [ -z "$FINAL_TRACKER" ] && [ $final_ops -gt 0 ]; then
+  die_value "tickets.operations needs tickets.tracker — name the tracker this project already uses with --tracker"
+fi
+if [ $block_start -lt 0 ] && [ -z "$FINAL_TRACKER" ]; then
+  die_usage "nothing to configure — name the tracker this project already uses with --tracker"
+fi
+if [ $block_start -ge 0 ] && [ -z "$FINAL_TRACKER" ] && [ "${#NEW_KEYS[@]}" -eq 0 ] && [ "${#UNSET_KEYS[@]}" -eq 0 ]; then
+  die_usage "nothing to configure — name the tracker this project already uses with --tracker"
+fi
+
+# Which new operations are additions, in the order the user gave them.
+ADDED_KEYS=()
+i=0
+while [ $i -lt "${#NEW_KEYS[@]}" ]; do
+  key="${NEW_KEYS[$i]}"
+  exists=0
+  k=0
+  while [ $k -lt "${#OPL_KEY[@]}" ]; do
+    [ "${OPL_KEY[$k]}" = "$key" ] && exists=1
+    k=$((k + 1))
+  done
+  [ $exists -eq 0 ] && ADDED_KEYS[${#ADDED_KEYS[@]}]="$key"
+  i=$((i + 1))
+done
+
+new_val_for() { # <operation> -> value in NEW_VALS, or fails
+  local key="$1" i=0
+  while [ $i -lt "${#NEW_KEYS[@]}" ]; do
+    if [ "${NEW_KEYS[$i]}" = "$key" ]; then printf '%s' "${NEW_VALS[$i]}"; return 0; fi
+    i=$((i + 1))
+  done
+  return 1
+}
+
+old_op_val() { # <operation> -> its current value in the file, or fails
+  local key="$1" i=0
+  while [ $i -lt "${#OPL_KEY[@]}" ]; do
+    if [ "${OPL_KEY[$i]}" = "$key" ]; then
+      line_value "${LINES[${OPL_IDX[$i]}]}"
+      return 0
+    fi
+    i=$((i + 1))
+  done
+  return 1
+}
+
+op_index() { # <operation> -> its index in OPL_KEY, or fails
+  local key="$1" i=0
+  while [ $i -lt "${#OPL_KEY[@]}" ]; do
+    if [ "${OPL_KEY[$i]}" = "$key" ]; then printf '%s' "$i"; return 0; fi
+    i=$((i + 1))
+  done
+  return 1
+}
+
+line_comment() { # <line> -> its trailing comment, spacing included, or empty
+  printf '%s\n' "$1" | awk '
+    { p = index($0, "#"); if (p == 0) next
+      q = p
+      while (q > 1 && substr($0, q - 1, 1) ~ /[ \t]/) q--
+      print substr($0, q) }'
+}
+
+op_is_noop() { # <operation> — the requested value is already in the file
+  local old
+  old="$(old_op_val "$1")" || return 1
+  [ "$old" = "$(new_val_for "$1")" ]
+}
+
+ops_header_dropped() { # the change removes the last operation, so the map goes
+  [ $has_ops -eq 1 ] && [ $final_ops -eq 0 ] && [ "${#UNSET_KEYS[@]}" -gt 0 ]
+}
+
+is_unset() { # <operation>
+  local key="$1" i=0
+  while [ $i -lt "${#UNSET_KEYS[@]}" ]; do
+    [ "${UNSET_KEYS[$i]}" = "$key" ] && return 0
+    i=$((i + 1))
+  done
+  return 1
+}
+
+TMPOUT="$(mktemp "${TMPDIR:-/tmp}/sassy-ticket-config.XXXXXX")" \
+  || die_value "cannot create a temporary file"
+TMPCFG=""
+trap 'rm -f "$TMPOUT" "$TMPCFG"' EXIT
+
+emit_ops_header_and_added() { # <header-indent> <op-indent> — operations plus added entries
+  printf '%soperations:\n' "$1"
+  local i=0
+  while [ $i -lt "${#ADDED_KEYS[@]}" ]; do
+    printf '%s%s: %s\n' "$2" "${ADDED_KEYS[$i]}" "$(new_val_for "${ADDED_KEYS[$i]}")"
+    i=$((i + 1))
+  done
+}
+
+# The indentation the file already uses, so a write changes lines rather than
+# reflowing the block. A new block uses the suite's two-space shape.
+if [ $has_tracker -eq 1 ]; then
+  child_indent="$tracker_indent"
+elif [ $has_ops -eq 1 ]; then
+  child_indent="$ops_indent"
+else
+  child_indent=2
+fi
+if [ $has_ops -eq 1 ]; then
+  if [ "${#OPL_IDX[@]}" -gt 0 ]; then
+    new_op_indent="${OPL_INDENT[$((${#OPL_INDENT[@]} - 1))]}"
+  else
+    new_op_indent=$((ops_indent + 2))
+  fi
+else
+  new_op_indent=$((child_indent + 2))
+fi
+
+: > "$TMPOUT"
+if [ $block_start -lt 0 ]; then
+  i=0
+  while [ $i -lt $N ]; do
+    printf '%s\n' "${LINES[$i]}" >> "$TMPOUT"
+    i=$((i + 1))
+  done
+  # Keep the existing file byte for byte; only a separator is new.
+  if [ $N -gt 0 ] && [ -n "${LINES[$((N - 1))]}" ]; then
+    printf '\n' >> "$TMPOUT"
+  fi
+  printf 'tickets:\n' >> "$TMPOUT"
+  printf '  tracker: %s\n' "$FINAL_TRACKER" >> "$TMPOUT"
+  if [ $final_ops -gt 0 ]; then
+    printf '  operations:\n' >> "$TMPOUT"
+    i=0
+    while [ $i -lt "${#NEW_KEYS[@]}" ]; do
+      printf '    %s: %s\n' "${NEW_KEYS[$i]}" "${NEW_VALS[$i]}" >> "$TMPOUT"
+      i=$((i + 1))
+    done
+  fi
+else
+  # Everything before the block, untouched.
+  i=0
+  while [ $i -lt $block_start ]; do
+    printf '%s\n' "${LINES[$i]}" >> "$TMPOUT"
+    i=$((i + 1))
+  done
+
+  inserted_ops=0
+  last_op_idx=-1
+  [ "${#OPL_IDX[@]}" -gt 0 ] && last_op_idx="${OPL_IDX[$((${#OPL_IDX[@]} - 1))]}"
+
+  j=$block_start
+  while [ $j -lt $block_end ]; do
+    line="${LINES[$j]}"
+    if [ $j -eq $block_start ]; then
+      printf '%s\n' "$line" >> "$TMPOUT"
+      if [ $has_tracker -eq 0 ] && [ -n "$FINAL_TRACKER" ]; then
+        printf '%*s%s: %s\n' "$child_indent" "" "tracker" "$FINAL_TRACKER" >> "$TMPOUT"
+        if [ $has_ops -eq 0 ] && [ $final_ops -gt 0 ]; then
+          emit_ops_header_and_added "$(printf '%*s' "$child_indent" '')" "$(printf '%*s' "$new_op_indent" '')" >> "$TMPOUT"
+          inserted_ops=1
+        fi
+      fi
+      j=$((j + 1)); continue
+    fi
+
+    if [ $j -eq $tracker_idx ]; then
+      if [ $TRACKER_SET -eq 1 ] && [ "$FINAL_TRACKER" != "$tracker_val" ]; then
+        printf '%s%s: %s%s\n' "$(printf '%*s' "$tracker_indent" '')" "tracker" "$FINAL_TRACKER" "$(line_comment "$line")" >> "$TMPOUT"
+      else
+        printf '%s\n' "$line" >> "$TMPOUT"
+      fi
+      if [ $has_ops -eq 0 ] && [ $final_ops -gt 0 ] && [ $inserted_ops -eq 0 ]; then
+        emit_ops_header_and_added "$(printf '%*s' "$child_indent" '')" "$(printf '%*s' "$new_op_indent" '')" >> "$TMPOUT"
+        inserted_ops=1
+      fi
+      j=$((j + 1)); continue
+    fi
+
+    if [ $j -eq $ops_idx ]; then
+      if ops_header_dropped; then
+        : # the last operation is gone, so the empty map goes too
+      else
+        printf '%s\n' "$line" >> "$TMPOUT"
+      fi
+      if [ "${#OPL_IDX[@]}" -eq 0 ] && [ "${#ADDED_KEYS[@]}" -gt 0 ]; then
+        k=0
+        while [ $k -lt "${#ADDED_KEYS[@]}" ]; do
+          printf '%s%s: %s\n' "$(printf '%*s' "$new_op_indent" '')" "${ADDED_KEYS[$k]}" "$(new_val_for "${ADDED_KEYS[$k]}")" >> "$TMPOUT"
+          k=$((k + 1))
+        done
+        inserted_ops=1
+      fi
+      j=$((j + 1)); continue
+    fi
+
+    # An operation line: keep, replace, or drop it.
+    match_i=-1
+    k=0
+    while [ $k -lt "${#OPL_IDX[@]}" ]; do
+      [ "${OPL_IDX[$k]}" -eq $j ] && match_i=$k
+      k=$((k + 1))
+    done
+    if [ $match_i -ge 0 ]; then
+      key="${OPL_KEY[$match_i]}"
+      if is_unset "$key"; then
+        : # dropped
+      elif new_val_for "$key" > /dev/null && ! op_is_noop "$key"; then
+        printf '%s%s: %s%s\n' "$(printf '%*s' "${OPL_INDENT[$match_i]}" '')" "$key" "$(new_val_for "$key")" "$(line_comment "$line")" >> "$TMPOUT"
+      else
+        printf '%s\n' "$line" >> "$TMPOUT"
+      fi
+      if [ $j -eq $last_op_idx ] && [ "${#ADDED_KEYS[@]}" -gt 0 ] && [ $inserted_ops -eq 0 ]; then
+        k=0
+        while [ $k -lt "${#ADDED_KEYS[@]}" ]; do
+          printf '%s%s: %s\n' "$(printf '%*s' "$new_op_indent" '')" "${ADDED_KEYS[$k]}" "$(new_val_for "${ADDED_KEYS[$k]}")" >> "$TMPOUT"
+          k=$((k + 1))
+        done
+        inserted_ops=1
+      fi
+      j=$((j + 1)); continue
+    fi
+
+    printf '%s\n' "$line" >> "$TMPOUT"
+    j=$((j + 1))
+  done
+
+  # Everything after the block, untouched.
+  i=$block_end
+  while [ $i -lt $N ]; do
+    printf '%s\n' "${LINES[$i]}" >> "$TMPOUT"
+    i=$((i + 1))
+  done
+fi
+
+if [ $WRITE -eq 1 ]; then
+  # Write beside the real config and rename over it: one atomic replace, no
+  # half-written file, and no cross-filesystem copy from $TMPDIR. The new file
+  # starts as a -p copy of the old one, so its mode and flags survive.
+  TARGET="$CONFIG"
+  while [ -L "$TARGET" ]; do
+    link="$(readlink "$TARGET")" || die_value "cannot resolve the config symlink"
+    case "$link" in
+      /*) TARGET="$link" ;;
+      *) TARGET="$(dirname "$TARGET")/$link" ;;
+    esac
+  done
+  TMPCFG="$(mktemp "$(dirname "$TARGET")/.ticket-config.XXXXXX")" \
+    || die_value "cannot create a temporary file beside $TARGET"
+  cp -p "$TARGET" "$TMPCFG" || die_value "cannot copy $TARGET"
+  cat "$TMPOUT" > "$TMPCFG" || die_value "cannot write $TMPCFG"
+  mv -f "$TMPCFG" "$TARGET" || die_value "cannot replace $TARGET"
+  TMPCFG=""
+  printf 'wrote %s\n' "${CONFIG#"$ROOT"/}"
+else
+  # The preview is the change, not the file: only the tracker and operation
+  # lines this run adds or changes, plus what it removes. Every other key and
+  # comment is untouched and stays out of the person's view (D40). A requested
+  # value already in the file is a no-op, not a change to re-propose.
+  tracker_changed=0
+  if [ $TRACKER_SET -eq 1 ] && { [ $has_tracker -eq 0 ] || [ "$FINAL_TRACKER" != "$tracker_val" ]; }; then
+    tracker_changed=1
+  fi
+  shown_keys=0
+  i=0
+  while [ $i -lt "${#NEW_KEYS[@]}" ]; do
+    key="${NEW_KEYS[$i]}"
+    if ! old_op_val "$key" > /dev/null; then
+      shown_keys=$((shown_keys + 1))
+    elif ! op_is_noop "$key"; then
+      shown_keys=$((shown_keys + 1))
+    fi
+    i=$((i + 1))
+  done
+  if [ $tracker_changed -eq 0 ] && [ $shown_keys -eq 0 ] && [ "${#UNSET_KEYS[@]}" -eq 0 ]; then
+    printf '# proposed change — .sassywares/config.yaml (nothing written)\n'
+    printf '# no change — the tickets block already matches; nothing will be written\n'
+  else
+    printf '# proposed change — .sassywares/config.yaml (nothing written)\n'
+    printf 'tickets:\n'
+    if [ $tracker_changed -eq 1 ]; then
+      if [ $has_tracker -eq 1 ]; then
+        suffix="$(line_comment "${LINES[$tracker_idx]}")"
+      else
+        suffix=""
+      fi
+      printf '%*s%s: %s%s\n' "$child_indent" "" "tracker" "$FINAL_TRACKER" "$suffix"
+    fi
+    if [ $shown_keys -gt 0 ]; then
+      if [ $has_ops -eq 1 ]; then
+        header_indent="$ops_indent"
+      else
+        header_indent="$child_indent"
+      fi
+      printf '%*s%s:\n' "$header_indent" "" "operations"
+      i=0
+      while [ $i -lt "${#NEW_KEYS[@]}" ]; do
+        key="${NEW_KEYS[$i]}"
+        if ! old_op_val "$key" > /dev/null; then
+          printf '%*s%s: %s\n' "$new_op_indent" "" "$key" "$(new_val_for "$key")"
+        elif ! op_is_noop "$key"; then
+          idx="$(op_index "$key")"
+          suffix="$(line_comment "${LINES[${OPL_IDX[$idx]}]}")"
+          printf '%*s%s: %s%s\n' "${OPL_INDENT[$idx]}" "" "$key" "$(new_val_for "$key")" "$suffix"
+        fi
+        i=$((i + 1))
+      done
+    fi
+    if [ $has_tracker -eq 1 ] && [ $tracker_changed -eq 1 ]; then
+      printf '# was: tickets.tracker = %s\n' "$tracker_val"
+    fi
+    i=0
+    while [ $i -lt "${#NEW_KEYS[@]}" ]; do
+      key="${NEW_KEYS[$i]}"
+      if old_val="$(old_op_val "$key")" && ! op_is_noop "$key"; then
+        printf '# was: tickets.operations.%s = %s\n' "$key" "$old_val"
+      fi
+      i=$((i + 1))
+    done
+    i=0
+    while [ $i -lt "${#UNSET_KEYS[@]}" ]; do
+      printf '# remove: tickets.operations.%s\n' "${UNSET_KEYS[$i]}"
+      i=$((i + 1))
+    done
+    if ops_header_dropped; then
+      printf '# remove: tickets.operations (now empty)\n'
+    fi
+  fi
+  printf 'preview: %s unchanged — re-run with --write after the user approves\n' "${CONFIG#"$ROOT"/}" >&2
+fi

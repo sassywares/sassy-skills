@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-skill@0.17.0
+generated_by: sassy-skill@0.18.0
 name: sassy-skill
 description: >-
   Create, retune, or improve an Agent Skill for the user. Places it in the
