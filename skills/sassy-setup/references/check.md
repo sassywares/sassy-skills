@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-setup@0.17.5
+generated_by: sassy-setup@0.17.6
 ---
 
 # Mode: check — verify an existing setup, write nothing
@@ -25,16 +25,17 @@ A check run never edits the config, never installs a skill or an agent, never re
 
 ## The three classes
 
-Each finding is one line, and the indented lines under an action are its two closings. `drift:` and `action:` carry a class prefix; a note is a plain indented line with no prefix, because there is no command to attach:
+Each finding is one line. An action carries its fix in the same line, because there is not a second closing to attach. `drift:` and `action:` carry a class prefix; a note is a plain indented line with no prefix, because there is no command to attach:
 
 ```text
   drift: <what breaks a rule, and the entry to edit>          exit 1, blocks step 8
   action: <label> — <what to do>                              exit 0, never blocks
-    accept: add '<label>' to check.accept in .sassywares/config.yaml
   <plain indented context line>                               note, exit 0
 ```
 
 `drift:` is frozen: no action was ever drift, and no note became drift. A node checker that reports a finding without a label still gets an action — named `node` — so a printed action and the verdict that counts it always agree.
+
+Labels are the fixed set the findings raise: `template`, `agents-md`, `concepts path`, `strategy`, `lock`, `hooks`, `worktree-script`, `dogfood.recipe path`, `check.accept` (a legacy block being cleaned up), and `node`. The label is the verdict line's vocabulary, never a config key: no label can be accepted or silenced.
 
 ## The report a person reads
 
@@ -43,17 +44,17 @@ The check's own output is for the run, not for the person: its class prefixes an
 | Heading | What belongs under it |
 |---|---|
 | **Broken** | Every drift. What is wrong in their files or configuration, where, and what fixing it changes. One bullet each, ending in an offer to fix it. |
-| **Needs your call** | Every action. What the project could do next, in their words, with an offer that closes it: the move or edit, the interview that finishes the strategy, the routing block their `AGENTS.md` is missing or has fallen behind, the template the config is behind, the dogfood recipe still at its old path. |
-| **Just so you know** | Every note, plus every accepted entry. Their own choices and harmless context — a scope a skill was found in, agent QA off, a missing folder they do not read. One short line each, with no offer and no suggestion attached. An accepted label is the one finding that belongs here: it is decided already, so it is named as accepted, not as a fix. |
+| **Needs your call** | Every action. What the project could do next, in their words, with an offer that closes it: the move or edit, the interview that finishes the strategy, the routing block their `AGENTS.md` is missing or has fallen behind, the template the config is behind, the dogfood recipe still at its old path, the leftover `check:` block an older setup wrote. An action that records a decision already made — a repo that keeps no routing block, a block its owner means to keep — is named as their choice, without an offer; a declined decision is not reopened on every run. |
+| **Just so you know** | Every note. Their own choices and harmless context — a scope a skill was found in, agent QA off, a missing folder they do not read. One short line each, with no offer and no suggestion attached. |
 
 Two hard rules, for every run:
 
-- **Never file a finding under a heading that says nothing needs doing.** An action under *Just so you know* is the flattening this report exists to prevent; a note under *Broken* is the same lie in reverse. The one exception is an accepted label: it is decided, not outstanding, so *Just so you know* is exactly where it belongs.
+- **Never file a finding under a heading that says nothing needs doing.** An action under *Just so you know* is the flattening this report exists to prevent; a note under *Broken* is the same lie in reverse.
 - **Never re-rank the class the check assigned.** The report chooses their words, never a different class. If a finding reads like drift, it is drift; if it has a fix to offer, it is an action; if it is their own choice, it is a note.
 
-**The offer convention.** A finding is a sentence about their project followed by an offer — "your glossary is still at `CONCEPTS.md`, the old path — want me to move it?" The agent offers, the user says yes, and then — because a check run never writes — the agent opens a setup run that shows exactly that one change, writes only it, and reports the outcome. It never hands the person a flag to type or a script path to run. The only commands written out are a harness's own reload step (`/reload` in pi) and a public command the user may choose themselves (`npx skills add … -g`).
+**The offer convention.** A finding is a sentence about their project followed by an offer — "your glossary is still at `CONCEPTS.md`, the old path — want me to move it?" — unless it is a decision already made, which is named without one. The agent offers, the user says yes, and then — because a check run never writes — the agent opens a setup run that shows exactly that one change, writes only it, and reports the outcome. It never hands the person a flag to type or a script path to run. The only commands written out are a harness's own reload step (`/reload` in pi) and a public command the user may choose themselves (`npx skills add … -g`).
 
-**Reconciliation.** The report's last sentence says in plain words what was found and what was left alone. It reconciles against the findings and the accepted entries, never against notes: notes are not counted by the verdict line at all, so a clean run that printed them does not mean nothing was found. Where there is a verdict line, the count and names must match it exactly — a mismatch means the report is wrong, not the check — and the line itself is never shown. A drift run prints no verdict line, so its **Broken** bullets reconcile against the `drift:` lines the run did print.
+**Reconciliation.** The report's last sentence says in plain words what was found and what was left alone. It reconciles against the findings, never against notes: notes are not counted by the verdict line at all, so a clean run that printed them does not mean nothing was found. Where there is a verdict line, the count and names must match it exactly — a mismatch means the report is wrong, not the check — and the line itself is never shown. A drift run prints no verdict line, so its **Broken** bullets reconcile against the `drift:` lines the run did print.
 
 ## The verdict line
 
@@ -61,30 +62,26 @@ Every run with no drift ends on exactly one `verdict:` line, and it is the last 
 
 ```text
 verdict: clean — config matches the tree
-verdict: clean — config matches the tree, 1 accepted: agents-md
 verdict: 2 actions, not drift — config matches the tree: template, strategy
-verdict: 1 action, not drift — config matches the tree: hooks — 1 accepted: agents-md
+verdict: 1 action, not drift — config matches the tree: hooks
 ```
 
-The count is emitted actions, not distinct labels: one label raised twice is two actions. The accepted clause trails the label list after an em dash when there are actions, and follows the clean phrase directly when there are none. A run with drift prints no verdict line at all.
+The count is emitted actions, not distinct labels: one label raised twice is two actions. A run with drift prints no verdict line at all.
 
-## `check.accept` — a declined finding
+## `check.accept` — removed
 
-`check.accept` is an inline list of labels in `.sassywares/config.yaml`:
+The key is gone, and there is no replacement. Every finding is reported on
+every run as a nonblocking action; declining one is never a failure, and no
+config value records the decision or suppresses the line.
 
-```yaml
-check:
-  accept: [agents-md]
-```
-
-The eight labels the check's own findings raise are `template`, `agents-md`, `concepts path`, `strategy`, `lock`, `hooks`, `worktree-script`, and `dogfood.recipe path`. Two more can appear in the output without being members of that set: a finding from a node checker with no label is reported as `node` (an empty label matches nothing, so it can never be accepted), and a stale `check.accept` entry is reported as an action labelled with that entry. `strategy path` is in none of these, deliberately: a strategy's location is a note, so accepting it could only ever be a stale accept.
-
-An accepted label is not printed as a finding and is not counted as an action; the run records that the accept was used and names it as *accepted* in the verdict line. Two hard rules:
-
-- **It can never silence a `drift:` line.** Accept covers actions only; drift still prints, still exits `1`, and still blocks.
-- **A label no finding raised is itself an action.** The check judges `check.accept` after every finding has had its chance, so a stale entry cannot lie about the tree: it is reported with the label named and exit `0`, and the fix is to clear the finding and drop the label, or remove the label.
-
-The list survives `--sync --write` byte for byte, like every other value the check accepts. An invalid value — a block list, or anything that is not an inline list — is drift, reported with the shape to write.
+An older config may still carry the block. That is compatible, never drift: the
+check reports one action labelled `check.accept` naming the deletion, and
+`--sync --write` leaves the block byte for byte, in whatever shape it was
+written — inline list, block list, or a header with a trailing comment. Deleting
+the `check:` block is the whole cleanup. Setup deletes it only when the user
+asks, never as part of a sync or template merge; no check block is ever
+generated. Once it is gone, a config written by that older setup still passes —
+the key was the only difference.
 
 ## The one legacy row
 
@@ -115,7 +112,7 @@ line, never an edit by the check. Ownership and the two-line file are in
 
 A config can match the tree and still be behind the shipped template: a block, a key, a comment layer, or a commented example that a later version added is missing, so the next reader gets a thinner file than [`config.md`](config.md) documents. `--check` prints it as an action — `action: template — --sync --write would add worktrees, dogfood and refresh the comments (values the check accepts stay)` — and still exits `0`. It is never drift: every value the file declares is valid.
 
-The fix is `bash scripts/detect.sh --root <path> --sync --write`, which merges the template onto the file; a project that declined the block takes the same merge with `--no-agents` (config only, `AGENTS.md` untouched), and `--agents` syncs only the block. It keeps the line of every leaf the check accepts — value and same-line trailing comment, byte for byte — so a project's `"*": main  # confirmed: …` stays exactly as written, and takes every block, key, comment, and example the file lacks from the proposal. A malformed value is not accepted, so it is replaced, the same judgement the check makes. Without `--write` it is a dry run that prints the merged file and writes nothing; a second run reports `already current` and touches nothing.
+The fix is `bash scripts/detect.sh --root <path> --sync --write`, which merges the template onto the file; a project that declined the block takes the same merge with `--no-agents` (config only, `AGENTS.md` untouched), and `--agents` syncs only the block. It keeps the line of every leaf whose value the check treats as valid — value and same-line trailing comment, byte for byte — so a project's `"*": main  # confirmed: …` stays exactly as written, and takes every block, key, comment, and example the file lacks from the proposal. A malformed value is not accepted, so it is replaced, the same judgement the check makes. Without `--write` it is a dry run that prints the merged file and writes nothing; a second run reports `already current` and touches nothing.
 
 Report the action and the offer in plain words — "your config is behind the shipped template — want me to bring it up to date?" — and a check run never runs the sync itself. When the person says yes, a setup run shows the merge and writes that one change, then reports it.
 

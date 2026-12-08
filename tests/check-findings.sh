@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # The third finding class and the verdict line in sassy-setup's
-# `detect.sh --check`, and `check.accept` in a project's config.
+# `detect.sh --check`, and the removed `check.accept` key in a project's config.
 #
-# P1 opened with the stale-accept vehicle (`check.accept: [hooks]` with no
-# declared hook); P2 promotes the real findings and proves each label, its
-# closing command, the three-finding fixture, and the note fence that stays a
-# note. Self-contained, offline, bash 3.2.
+# A config from an older setup may still carry `check.accept`. It is compatible,
+# never drift, reported once as a cleanup action, and preserved by --sync; the
+# key no longer suppresses any finding. The rest proves each label, its closing,
+# the three-finding fixture, and the note fence that stays a note. Self-contained,
+# offline, bash 3.2.
 set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -101,19 +102,32 @@ CFG_OK='git:
 commit:
   branch: current'
 
-CFG_ACCEPT="$CFG_OK
+CFG_LEGACY_INLINE="$CFG_OK
 check:
   accept: [hooks]"
 
-CFG_INVALID="$CFG_OK
+CFG_LEGACY_SCALAR="$CFG_OK
 check:
   accept: hooks"
 
-CFG_DRIFT_ACCEPT="${CFG_OK/repo: origin/repo: missing-remote}
+# The two shapes the old README documented that a value reader alone misses:
+# the block header carrying its explanation as a trailing comment, and the list
+# written as a block sequence instead of an inline one.
+CFG_LEGACY_HEADER="$CFG_OK
+check:                           # findings this project has declined to act on
+  accept: []                     # e.g. [agents-md, concepts path]"
+
+CFG_LEGACY_BLOCK="$CFG_OK
+check:
+  accept:
+    - hooks
+    - agents-md"
+
+CFG_LEGACY_DRIFT="${CFG_OK/repo: origin/repo: missing-remote}
 check:
   accept: [hooks]"
 
-# (a) clean, nothing accepted: exactly one verdict line, last, exit 0.
+# (a) clean, no removed key: exactly one verdict line, last, exit 0.
 A="$TMP/clean"; mkready "$A" "$CFG_OK"
 out="$(bash "$DETECT" --root "$A" --check 2>&1)"; rc=$?
 expect_rc "(a) a clean check exits 0" 0 "$rc"
@@ -122,62 +136,117 @@ expect_line "(a) the clean verdict line is verbatim" \
 expect "(a) the verdict line is the last line" \
   "verdict: clean — config matches the tree" "$(printf '%s\n' "$out" | tail -n 1)"
 expect "(a) there is exactly one verdict line" "1" "$(printf '%s\n' "$out" | grep -c '^verdict:')"
-expect_not_contains "(a) nothing is accepted" "accepted" "$out"
+expect_not_contains "(a) a clean run prints no accept action" "action: check.accept" "$out"
+expect_not_contains "(a) a fresh config carries no generated Check section" "# --- Check" "$(cat "$A/.sassywares/config.yaml")"
+if grep -qxF 'check:' "$A/.sassywares/config.yaml"; then
+  fail "(a) a fresh config carries no generated check block" "$(cat "$A/.sassywares/config.yaml")"
+else
+  pass "(a) a fresh config carries no generated check block"
+fi
 
-# (b) a stale accept is an action, never silence: the label is accepted and no
-# finding raised it, so the run names it, still exits 0, and the verdict counts
-# one action without listing that same label as accepted.
-B="$TMP/stale"; mkready "$B" "$CFG_ACCEPT"
+# (b) A check.accept block from an older setup is compatible, never drift: the
+# run reports one cleanup action naming the deletion, still exits 0, and the
+# verdict counts it like any other action.
+B="$TMP/legacy"; mkready "$B" "$CFG_LEGACY_INLINE"
 out="$(bash "$DETECT" --root "$B" --check 2>&1)"; rc=$?
-expect_rc "(b) a stale accept still exits 0" 0 "$rc"
-expect_contains "(b) the stale accept is one action naming its label" \
-  "action: hooks — check.accept accepts 'hooks', but no finding raised it this run" "$out"
-expect_line "(b) the verdict counts the action and lists the label once" \
-  "verdict: 1 action, not drift — config matches the tree: hooks" "$out"
-expect "(b) the verdict line is verbatim and last, with no accept clause" \
-  "verdict: 1 action, not drift — config matches the tree: hooks" \
+expect_rc "(b) a legacy check.accept still exits 0" 0 "$rc"
+expect_contains "(b) the legacy key is one cleanup action naming the deletion" \
+  "action: check.accept — check.accept is gone" "$out"
+expect_contains "(b) the cleanup action names the block to delete" \
+  "Delete the 'check:' block from .sassywares/config.yaml" "$out"
+expect_line "(b) the verdict counts the cleanup action" \
+  "verdict: 1 action, not drift — config matches the tree: check.accept" "$out"
+expect "(b) the verdict line is verbatim and last" \
+  "verdict: 1 action, not drift — config matches the tree: check.accept" \
   "$(printf '%s\n' "$out" | tail -n 1)"
-expect_contains "(b) the stale accept is not drift" "config matches the tree" "$out"
-expect_not_contains "(b) the stale accept is not drift" "  drift:" "$out"
+expect_not_contains "(b) the legacy key is never drift" "  drift:" "$out"
+expect_not_contains "(b) no accept closing is printed" "accept: add" "$out"
+# Deleting the block is the whole cleanup: a sync adds the shipped comments
+# like any other template lag, and then the run is clean — no follow-up action
+# and no leftover key.
+sed -i.bak '/^check:$/,/^  accept:/d' "$B/.sassywares/config.yaml"
+bash "$DETECT" --root "$B" --sync --write >/dev/null 2>&1
+out="$(bash "$DETECT" --root "$B" --check 2>&1)"; rc=$?
+expect_rc "(b) deleting the block leaves a clean run" 0 "$rc"
+expect_not_contains "(b) the cleanup action is gone" "action: check.accept" "$out"
+expect_line "(b) the clean verdict is back" "verdict: clean — config matches the tree" "$out"
 
-# (c) accept never silences drift, and a drift run prints no verdict line.
-C="$TMP/invalid"; mkproject "$C" "$CFG_INVALID"
+# (c) The removed key's value is no longer validated: even the shape the old
+# schema rejected is compatible, still exits 0, and is reported once.
+C="$TMP/legacy-shape"; mkready "$C" "$CFG_LEGACY_SCALAR"
 out="$(bash "$DETECT" --root "$C" --check 2>&1)"; rc=$?
-expect_rc "(c) an invalid accept exits 1" 1 "$rc"
-expect_contains "(c) an invalid accept is drift in the existing style" \
-  "drift: check.accept must be an inline list of finding labels" "$out"
-expect_not_contains "(c) a drift run prints no verdict line" "verdict:" "$out"
-expect_not_contains "(c) a drift run prints no clean phrase" "config matches the tree" "$out"
+expect_rc "(c) a legacy invalid shape exits 0" 0 "$rc"
+expect_contains "(c) the legacy shape is still one cleanup action" "action: check.accept — check.accept is gone" "$out"
+expect_not_contains "(c) the removed shape is never drift" "  drift:" "$out"
+expect_line "(c) the verdict counts only the cleanup action" \
+  "verdict: 1 action, not drift — config matches the tree: check.accept" "$out"
 
-# (c2) a valid accept never silences a real drift: the label is valid, but the
-# repo names a remote that does not exist, so the run is drift, exits 1, and
-# still prints no verdict line.
-C2="$TMP/accept-drift"; mkproject "$C2" "$CFG_DRIFT_ACCEPT"
+# (c1) The two documented legacy shapes are compatible too: a block header with
+# its trailing comment, and an accept list written as a block sequence. Both are
+# one cleanup action, never drift, and --sync keeps the block as written.
+for _case in header block; do
+  case "$_case" in
+    header) _cfg="$CFG_LEGACY_HEADER" ;;
+    block)  _cfg="$CFG_LEGACY_BLOCK" ;;
+  esac
+  L="$TMP/legacy-$_case"; mkready "$L" "$_cfg"
+  out="$(bash "$DETECT" --root "$L" --check 2>&1)"; rc=$?
+  expect_rc "($_case) a documented legacy shape exits 0" 0 "$rc"
+  expect_contains "($_case) the documented legacy shape is one cleanup action" \
+    "action: check.accept — check.accept is gone" "$out"
+  expect_not_contains "($_case) the documented legacy shape is never drift" "  drift:" "$out"
+  expect_line "($_case) the verdict counts only the cleanup action" \
+    "verdict: 1 action, not drift — config matches the tree: check.accept" "$out"
+  bash "$DETECT" --root "$L" --sync --write >/dev/null 2>&1
+  if [[ "$_case" == block ]]; then
+    _kept="$(grep -c '^    - hooks$' "$L/.sassywares/config.yaml")"
+    if [[ "$_kept" == 1 ]]; then
+      pass "($_case) --sync --write keeps the block-list value byte for byte"
+    else fail "($_case) --sync --write keeps the block-list value byte for byte" "$(cat "$L/.sassywares/config.yaml")"; fi
+  else
+    if grep -qxF 'check:                           # findings this project has declined to act on' "$L/.sassywares/config.yaml" \
+       && grep -qxF '  accept: []                     # e.g. [agents-md, concepts path]' "$L/.sassywares/config.yaml"; then
+      pass "($_case) --sync --write keeps the inline comments byte for byte"
+    else fail "($_case) --sync --write keeps the inline comments byte for byte" "$(cat "$L/.sassywares/config.yaml")"; fi
+  fi
+  if grep -q '^# --- Check' "$L/.sassywares/config.yaml"; then
+    fail "($_case) --sync --write generates no Check comment section" "$(cat "$L/.sassywares/config.yaml")"
+  else pass "($_case) --sync --write generates no Check comment section"; fi
+done
+
+# (c2) The legacy key never silences real drift: the repo names a remote that
+# does not exist, so the run is drift, exits 1, prints the cleanup action, and
+# prints no verdict line.
+C2="$TMP/legacy-drift"; mkproject "$C2" "$CFG_LEGACY_DRIFT"
 out="$(bash "$DETECT" --root "$C2" --check 2>&1)"; rc=$?
-expect_rc "(c2) a valid accept with real drift exits 1" 1 "$rc"
+expect_rc "(c2) a legacy key with real drift exits 1" 1 "$rc"
 expect_contains "(c2) the real drift is reported" \
   "drift: git.repo 'missing-remote' is not a remote of this repo" "$out"
-expect_not_contains "(c2) a valid accept never silences drift" "verdict:" "$out"
+expect_contains "(c2) the cleanup action still prints beside drift" "action: check.accept" "$out"
+expect_not_contains "(c2) a drift run prints no verdict line" "verdict:" "$out"
 
-# (d) --sync --write keeps the accepted list byte for byte and adds the missing
-# template blocks, so the record survives the one mode that writes.
-D="$TMP/sync"; mkproject "$D" "$CFG_ACCEPT"
+# (d) --sync --write keeps the legacy block byte for byte and adds the missing
+# template blocks, so an old config is never rewritten behind its owner.
+D="$TMP/sync"; mkproject "$D" "$CFG_LEGACY_INLINE"
 bash "$DETECT" --root "$D" --sync --write >/dev/null 2>&1
 if grep -qxF '  accept: [hooks]' "$D/.sassywares/config.yaml"; then
   pass "(d) --sync --write keeps check.accept byte for byte"
-else fail "(d) --sync --write keeps check.accept byte for byte" "$(sed -n '1,60p' "$D/.sassywares/config.yaml")"; fi
+else fail "(d) --sync --write keeps check.accept byte for byte" "$(sed -n '1,80p' "$D/.sassywares/config.yaml")"; fi
 if grep -qxF 'worktrees:' "$D/.sassywares/config.yaml" \
    && grep -qxF 'dogfood:' "$D/.sassywares/config.yaml" \
-   && grep -qxF 'check:' "$D/.sassywares/config.yaml"; then
-  pass "(d) --sync --write adds the missing template blocks"
-else fail "(d) --sync --write adds the missing template blocks" "$(sed -n '1,80p' "$D/.sassywares/config.yaml")"; fi
-# A second write is a no-op: the accepted value is accepted, not replaced.
+   && grep -qxF '  accept: [hooks]' "$D/.sassywares/config.yaml"; then
+  pass "(d) --sync --write adds the missing template blocks and keeps the legacy one"
+else fail "(d) --sync --write adds the missing template blocks and keeps the legacy one" "$(sed -n '1,80p' "$D/.sassywares/config.yaml")"; fi
+if grep -q '^# --- Check' "$D/.sassywares/config.yaml"; then
+  fail "(d) --sync --write generates no Check comment section" "$(cat "$D/.sassywares/config.yaml")"
+else pass "(d) --sync --write generates no Check comment section"; fi
+# A second write is a no-op: the legacy block is preserved, not replaced.
 sum_before="$(shasum "$D/.sassywares/config.yaml")"
 bash "$DETECT" --root "$D" --sync --write >/dev/null 2>&1
 sum_after="$(shasum "$D/.sassywares/config.yaml")"
 if [[ "$sum_before" == "$sum_after" ]]; then
   pass "(d) a second --sync --write changes nothing"
-else fail "(d) a second --sync --write changes nothing" "the accepted list was rewritten"; fi
+else fail "(d) a second --sync --write changes nothing" "the legacy block was rewritten"; fi
 
 # (e) a node checker's action is admitted, not dropped as an unknown kind. The
 # protocol is `<action>\t<label>\t<message>`; a fake node on PATH proves the
@@ -197,8 +266,7 @@ expect_contains "(e) a node action is admitted with its label" \
 expect_line "(e) a node action reaches the verdict line" \
   "verdict: 1 action, not drift — config matches the tree: lock" "$out"
 
-# (f) an action line with no label is still an action: it can never match an
-# accept (the empty label is not a member of any list), and it is reported and
+# (f) an action line with no label is still an action: it is reported and
 # counted under `node`, so the printed action and the verdict reconcile.
 F="$TMP/node-empty-label"; mkready "$F" "$CFG_OK"
 mkdir -p "$TMP/bin-empty"
@@ -237,44 +305,46 @@ expect "(g) two action lines are printed" "2" "$(printf '%s\n' "$out" | grep -c 
 expect_line "(g) the verdict counts occurrences and lists the label once" \
   "verdict: 2 actions, not drift — config matches the tree: lock" "$out"
 
-# (h) clean plus accepted: an accepted label a finding really raises is reported
-# as accepted, not as an action.
-H="$TMP/node-accepted"; mkready "$H" "$CFG_ACCEPT"
-mkdir -p "$TMP/bin-accepted"
-cat > "$TMP/bin-accepted/node" <<'EOF'
+# (h) The removed key suppresses nothing: a finding really raised under a label
+# the old accept named is still printed as an action, beside the cleanup action.
+H="$TMP/node-legacy"; mkready "$H" "$CFG_LEGACY_INLINE"
+mkdir -p "$TMP/bin-legacy"
+cat > "$TMP/bin-legacy/node" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
-  *lockcheck.mjs*) printf 'action\thooks\ta genuine finding the project accepted\n' ;;
+  *lockcheck.mjs*) printf 'action\thooks\ta genuine finding the project used to accept\n' ;;
 esac
 exit 0
 EOF
-chmod +x "$TMP/bin-accepted/node"
-out="$(PATH="$TMP/bin-accepted:$PATH" bash "$DETECT" --root "$H" --check 2>&1)"; rc=$?
-expect_rc "(h) a used accept still exits 0" 0 "$rc"
-expect_not_contains "(h) an accepted finding prints no action line" "action: hooks" "$out"
-expect_line "(h) the clean verdict names what was accepted" \
-  "verdict: clean — config matches the tree, 1 accepted: hooks" "$out"
+chmod +x "$TMP/bin-legacy/node"
+out="$(PATH="$TMP/bin-legacy:$PATH" bash "$DETECT" --root "$H" --check 2>&1)"; rc=$?
+expect_rc "(h) a legacy key with a raised label exits 0" 0 "$rc"
+expect_contains "(h) the raised finding is still printed" "action: hooks — a genuine finding" "$out"
+expect_not_contains "(h) the raised finding is not named accepted" "accepted" "$out"
+expect "(h) both the cleanup and the raised finding are actions" "2" \
+  "$(printf '%s\n' "$out" | grep -c '^  action:')"
+expect_line "(h) the verdict lists the cleanup then the raised label" \
+  "verdict: 2 actions, not drift — config matches the tree: check.accept, hooks" "$out"
 
-# (i) actions plus accepted: the accepted clause trails the label list, after a
-# ` — `, so a reader can split the verdict on that separator.
-I="$TMP/node-actions-accepted"; mkready "$I" "$CFG_ACCEPT"
-mkdir -p "$TMP/bin-actions-accepted"
-cat > "$TMP/bin-actions-accepted/node" <<'EOF'
+# (i) Actions plus the cleanup action: the verdict is a plain label list; there
+# is no accepted clause to trail it.
+I="$TMP/node-actions-legacy"; mkready "$I" "$CFG_LEGACY_INLINE"
+mkdir -p "$TMP/bin-actions-legacy"
+cat > "$TMP/bin-actions-legacy/node" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
   *lockcheck.mjs*)
     printf 'action\tagents-md\tthe routing block is missing\n'
-    printf 'action\tstrategy\tthe strategy is a draft\n'
-    printf 'action\thooks\ta genuine finding the project accepted\n' ;;
+    printf 'action\tstrategy\tthe strategy is a draft\n' ;;
 esac
 exit 0
 EOF
-chmod +x "$TMP/bin-actions-accepted/node"
-out="$(PATH="$TMP/bin-actions-accepted:$PATH" bash "$DETECT" --root "$I" --check 2>&1)"; rc=$?
-expect_rc "(i) actions plus accepted still exits 0" 0 "$rc"
-expect "(i) two action lines are printed, the accepted one is not" "2" "$(printf '%s\n' "$out" | grep -c '^  action:')"
-expect_line "(i) the accepted clause trails the action label list" \
-  "verdict: 2 actions, not drift — config matches the tree: agents-md, strategy — 1 accepted: hooks" "$out"
+chmod +x "$TMP/bin-actions-legacy/node"
+out="$(PATH="$TMP/bin-actions-legacy:$PATH" bash "$DETECT" --root "$I" --check 2>&1)"; rc=$?
+expect_rc "(i) actions plus the cleanup action still exit 0" 0 "$rc"
+expect "(i) three action lines are printed" "3" "$(printf '%s\n' "$out" | grep -c '^  action:')"
+expect_line "(i) the verdict is the cleanup and both labels, no accepted clause" \
+  "verdict: 3 actions, not drift — config matches the tree: check.accept, agents-md, strategy" "$out"
 
 
 # --- P2: the promoted findings --------------------------------------------
@@ -441,7 +511,7 @@ expect_contains "(l7) a BOM and leading blank lines still open the fence" \
 
 # (m) Template lag is an action naming the sync.
 N="$TMP/template"; mkready "$N" "$CFG_OK"
-sed -i.bak '/^check:/,$d' "$N/.sassywares/config.yaml"
+sed -i.bak '/^worktrees:/,$d' "$N/.sassywares/config.yaml"
 out="$(bash "$DETECT" --root "$N" --check 2>&1)"; rc=$?
 expect_rc "(m) template lag exits 0" 0 "$rc"
 expect_contains "(m) template lag is an action" "action: template — --sync --write would add" "$out"
@@ -458,8 +528,7 @@ expect_contains "(n) an untracked lock is an action" \
   "action: lock — skills-lock.json is not tracked yet — the setup commit carries it" "$out"
 expect_contains "(n) the lock action names its fix" \
   "Fix: git add skills-lock.json" "$out"
-expect_contains "(n) the lock action names its accept closing" \
-  "accept: add 'lock' to check.accept in .sassywares/config.yaml" "$out"
+expect_not_contains "(n) the lock action carries no accept closing" "accept: add" "$out"
 expect_line "(n) the lock action reaches the verdict" \
   "verdict: 1 action, not drift — config matches the tree: lock" "$out"
 
@@ -479,8 +548,7 @@ expect_contains "(o) a dead hook is an action" \
   "action: hooks — hooks.pr entries are declared but commit.branch is current — no PR, so they never run" "$out"
 expect_contains "(o) the hooks action names its fix" \
   "Fix: install the skill each dead hooks.pr.<pattern>.<point> entry names, or remove the entry" "$out"
-expect_contains "(o) the hooks action names its accept closing" \
-  "accept: add 'hooks' to check.accept in .sassywares/config.yaml" "$out"
+expect_not_contains "(o) the hooks action carries no accept closing" "accept: add" "$out"
 expect_line "(o) the hooks action reaches the verdict" \
   "verdict: 1 action, not drift — config matches the tree: hooks" "$out"
 
@@ -498,8 +566,7 @@ expect_contains "(p) the create script is named" "worktrees.create 'scripts/work
 expect_contains "(p) the remove script is named" "worktrees.remove 'scripts/worktrees/remove' is missing or not executable" "$out"
 expect_contains "(p) the create script action names its fix" \
   "Fix: recreate 'scripts/worktrees/create', or remove the 'worktrees.create' key" "$out"
-expect_contains "(p) the worktree action names its accept closing" \
-  "accept: add 'worktree-script' to check.accept in .sassywares/config.yaml" "$out"
+expect_not_contains "(p) the worktree action carries no accept closing" "accept: add" "$out"
 expect_line "(p) the verdict counts two actions and names the label once" \
   "verdict: 2 actions, not drift — config matches the tree: worktree-script" "$out"
 
@@ -588,31 +655,29 @@ expect_contains "(s) an over-quota reports folder is a note" \
 expect "(s) no note became an action" "0" "$(printf '%s\n' "$out" | grep -c '^  action:')"
 expect_line "(s) the note fixture still ends clean" "verdict: clean — config matches the tree" "$out"
 
-# (v) A real finding accepted by label: the routing block the real check raises
-# is gone from the report and named as accepted in the verdict, so a project
-# that deliberately carries no routing block can be genuinely clean. The
-# control — the same fixture without the accept — is the action this one hides,
-# so the case cannot pass on a project that never had the finding.
-CFG_ACCEPT_MD="$CFG_OK
+# (v) The old key never hides the routing block: with check.accept naming
+# `agents-md`, the action is still printed, beside the cleanup action. The
+# control — the same fixture without the key — has the same finding and no
+# cleanup action, so the case cannot pass on a project that never had it.
+CFG_LEGACY_AGENTS_MD="$CFG_OK
 check:
   accept: [agents-md]"
-V="$TMP/accept-agents-md"; mksynced "$V" "$CFG_ACCEPT_MD"
+V="$TMP/legacy-agents-md"; mksynced "$V" "$CFG_LEGACY_AGENTS_MD"
 out="$(bash "$DETECT" --root "$V" --check 2>&1)"; rc=$?
-expect_rc "(v) an accepted agents-md finding exits 0" 0 "$rc"
+expect_rc "(v) a legacy accept with a real finding exits 0" 0 "$rc"
 expect_not_contains "(v) the fixture really has no routing block" "sassywares:skills" "$(cat "$V/AGENTS.md" 2>/dev/null)"
-expect_not_contains "(v) an accepted agents-md finding prints no action" \
-  "action: agents-md" "$out"
-expect_line "(v) the clean verdict counts it accepted" \
-  "verdict: clean — config matches the tree, 1 accepted: agents-md" "$out"
-expect "(v) the verdict line is the last line" \
-  "verdict: clean — config matches the tree, 1 accepted: agents-md" "$(printf '%s\n' "$out" | tail -n 1)"
-# The control: without the accept the same fixture reports the action.
-W="$TMP/accept-agents-md-control"; mksynced "$W" "$CFG_OK"
+expect_contains "(v) the routing block is still an action" "action: agents-md" "$out"
+expect_contains "(v) the cleanup action is reported too" "action: check.accept" "$out"
+expect_line "(v) the verdict names both labels" \
+  "verdict: 2 actions, not drift — config matches the tree: check.accept, agents-md" "$out"
+# The control: without the removed key the same fixture reports only the action.
+W="$TMP/legacy-agents-md-control"; mksynced "$W" "$CFG_OK"
 out="$(bash "$DETECT" --root "$W" --check 2>&1)"; rc=$?
 expect_rc "(v) the control still exits 0" 0 "$rc"
 expect_contains "(v) the control reports the routing block as an action" \
   "action: agents-md" "$out"
-expect_line "(v) the control's verdict names the label" \
+expect_not_contains "(v) the control has no cleanup action" "action: check.accept" "$out"
+expect_line "(v) the control's verdict names only the label" \
   "verdict: 1 action, not drift — config matches the tree: agents-md" "$out"
 
 # (w) An explicit reports key with dogfood off and no reports directory is

@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.17.5
+# generated_by: sassy-setup@0.17.6
 # lib/proposal.sh — the proposed config, printed by the default mode and merged
 # onto by --check and --sync.
 # Sourced by detect.sh. Never sets shell options; reads the paths it set.
@@ -269,13 +269,5 @@ cat <<'EOF'
 #     search: script:<path/to/tickets> search       # or one executable file
 #     create: skill:<project-ticket-skill> create   # either form, per operation
 
-# --- Check ----------------------------------------------------------------
-# Findings a check run would otherwise report as pending, keyed by their label:
-# template, agents-md, concepts path, strategy, lock, hooks, worktree-script,
-# dogfood.recipe path. An accepted finding is still named in the closing verdict,
-# never hidden. Drift is never accepted, and a label no finding raises is itself
-# reported, so a stale accept cannot lie about the tree.
-check:
 EOF
-kv accept '[]' 34 '# e.g. [agents-md, concepts path]'
 }

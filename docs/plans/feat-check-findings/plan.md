@@ -39,6 +39,8 @@ presented as nothing, without a single new block, gate, or write.
 - D15: The report's three headings are plain words — **Broken**, **Needs your call**, **Just so you know** — mapping one to one onto drift, action and note so a class still cannot be merged into another, and the report's last sentence is a plain sentence whose count and names must match the `verdict:` line exactly, with a mismatch meaning the report is wrong. The verbatim-quote device becomes that reconciliation rule instead of a quoted machine line (user-approved: option 1 of three, over keeping `Drift/Actions/Notes` and over a flat list: headings are what stop the flattening, and they need no vocabulary to do it).
 - D16: This is a fifth phase, not part of the prose docs phase. P4 documents the mechanism (the classes as the script emits them, `check.accept`, the legacy row); P5 rewrites what a person reads — step 9's twelve-item sentence, `check.md`'s report section, `init.md`'s twelve question bullets, and `harness.md`'s command rule. README keeps its commands: it is documentation for an operator, not a report to a user (user-approved: option 1 of three, over folding it into P4).
 
+**Superseded by R03:** the accept half of D7, D8, D10 and D16 is historical. `check.accept` was removed after the plan shipped; the third class, the verdict line, the label set and the prose report stand. R03 records the removal, the compatible nonblocking cleanup, and the explicit user-approved deletion. The decisions above are left as written.
+
 ## Constraints
 
 - Severity only: `action:` changes what a check run *says*, never what it does. No new gate, no new write, no new prompt, and no new blocking of the close-out (D2).
@@ -174,3 +176,4 @@ Status values: `Pending` | `In progress` | `Blocked` | `Done`
 |---|------|-------|--------|---------|--------|
 | R01 | 2026-12-06 | scope | P1–P5, P6 | Drop every QA table (`qa: off`) and judge the whole plan once, on a cloned repo, by the user | applied |
 | R02 | 2026-12-07 | gap | P2, P4, P5, P6 | P6 found the reports ignore fired before a run could write; judge an explicit key only once `enabled` or its path exists, keep an omitted key unjudged, and reconcile the prose | applied |
+| R03 | 2026-12-07 | scope | P1, P3, P4, P5, P6 | Remove `check.accept` and the generated check block; keep every finding visible, make an older block a nonblocking cleanup deleted only on request, and prove the documented legacy shapes survive a sync | applied |

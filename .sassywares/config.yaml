@@ -128,12 +128,3 @@ dogfood:
 #     read: skill:<project-ticket-skill> read
 #     search: script:<path/to/tickets> search
 #     create: script:<path/to/tickets> create
-
-# --- Check ----------------------------------------------------------------
-# Findings a check run would otherwise report as pending, keyed by their label:
-# template, agents-md, concepts path, strategy, lock, hooks, worktree-script,
-# dogfood.recipe path. An accepted finding is still named in the closing verdict,
-# never hidden. Drift is never accepted, and a label no finding raises is itself
-# reported, so a stale accept cannot lie about the tree.
-check:
-  accept: [agents-md]              # this repo's AGENTS.md deliberately carries no routing block: accepted, not fixed

@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.17.5
+# generated_by: sassy-setup@0.17.6
 # lib/check.sh — the --check mode: validate the config against the tree.
 # Sourced by detect.sh. Never sets shell options; reads the paths it set.
 
@@ -7,14 +7,12 @@ mode_check() {
   note() { printf '%s\n' "$*"; }
   bad()  { printf '  drift: %s\n' "$*"; drift=1; }
 
-  # The third class (D1): a finding one command closes, or a config accepts. It
-  # is never drift — an action never touches the exit status (D6) — it only ends
-  # up in the verdict line (D5). Labels are the closed set in references/config.md
-  # and are held pipe-joined, so a label may contain a space (`concepts path`).
+  # The third class (D1): a finding one command closes. It is never drift — an
+  # action never touches the exit status (D6) — it only ends up in the verdict
+  # line (D5). Labels are the closed set in references/check.md and are held
+  # pipe-joined, so a label may contain a space (`concepts path`).
   action_labels=""   # emitted, unique, order first raised
   action_count=0     # emitted occurrences, so one label twice is two actions
-  accept_labels=""   # validated check.accept, in list order
-  accept_used=""     # accepted labels an action actually raised
   _list_has() { # <pipe-list> <label> — an empty label is never a member
     [[ -n "$2" ]] || return 1
     case "|$1|" in *"|$2|"*) return 0 ;; esac
@@ -26,35 +24,16 @@ mode_check() {
     if [[ -n "$_list" ]]; then printf -v "$1" '%s|%s' "$_list" "$_lbl"
     else printf -v "$1" '%s' "$_lbl"; fi
   }
-  _emit_action() { # <label> <message>
-    local _lbl="$1"
-    # An unlabelled finding is still an action: it is counted and named under
-    # `node`, so a printed action and the verdict that counts it always agree
-    # (D15). The accept path is unaffected — an empty label is judged before
-    # this point and can never match check.accept.
-    [[ -n "$_lbl" ]] || _lbl="node"
-    note "  action: $_lbl — $2"
-    note "    accept: add '$_lbl' to check.accept in .sassywares/config.yaml"
-    _label_add action_labels "$_lbl"
-    action_count=$((action_count + 1))
-  }
-  # The one helper a finding calls. An accepted label is not printed, and is not
-  # counted as an action, but the run records that the accept was used. An empty
-  # label can never be accepted; _emit_action still reports it, as `node`.
+  # The one helper a finding calls. An unlabelled finding is still an action:
+  # it is counted and named under `node`, so a printed action and the verdict
+  # that counts it always agree (D15). Every finding is reported on every run:
+  # there is no per-project suppression, and declining one is never a failure.
   act() { # <label> <message>
     local _lbl="$1"
-    shift
-    if [[ -n "$_lbl" ]] && _list_has "$accept_labels" "$_lbl"; then
-      _label_add accept_used "$_lbl"
-      return 0
-    fi
-    _emit_action "$_lbl" "$*"
-  }
-  _label_count() { # <pipe-list> -> number of labels
-    local _list="$1" _n=0
-    [[ -n "$_list" ]] || { printf '0'; return 0; }
-    while [[ "$_list" == *'|'* ]]; do _list="${_list#*|}"; _n=$((_n + 1)); done
-    printf '%s' "$((_n + 1))"
+    [[ -n "$_lbl" ]] || _lbl="node"
+    note "  action: $_lbl — $2"
+    _label_add action_labels "$_lbl"
+    action_count=$((action_count + 1))
   }
   _labels_display() { printf '%s' "${1//|/, }"; }
   # The one command every finding that closes through a sync names, so the text
@@ -178,23 +157,13 @@ mode_check() {
     exit 1
   fi
 
-  # check.accept (D7): the finding labels this project has declined to act on.
-  # Validated here, before any finding can raise a label, and as one predicate
-  # with --sync's leaf_ok so the two never disagree about what is a value. An
-  # invalid shape is drift, never a crash, and a label no finding raises is
-  # emitted as a stale action after every finding has had its chance.
-  accept_ok=1
-  if sed -n '/^check:/,/^[a-z]/p' "$CONFIG" | grep -Eq '^[[:space:]]+accept:'; then
-    accept_raw="$(block_value check accept || true)"
-    if leaf_ok "check${US}accept" "$accept_raw"; then
-      while IFS= read -r _accepted_label; do
-        [[ -n "$_accepted_label" ]] || continue
-        _label_add accept_labels "$_accepted_label"
-      done < <(list_items "$accept_raw")
-    else
-      bad "check.accept must be an inline list of finding labels — write accept: [agents-md]"
-      accept_ok=0
-    fi
+  # check.accept was removed. An older config may still carry it, and that must
+  # not break the run: it is never drift, it is reported as one action that
+  # names the deletion, and --sync leaves it byte for byte until its owner does
+  # it. There is no suppression left to replace it — every finding is reported
+  # on every run.
+  if [[ -n "$(legacy_check_block "$CONFIG")" ]]; then
+    act "check.accept" "check.accept is gone — findings are reported on every run as nonblocking actions, and nothing accepts one. Delete the 'check:' block from .sassywares/config.yaml"
   fi
 
   configured_repo="$(config_value repo 2>/dev/null || true)"
@@ -232,7 +201,7 @@ mode_check() {
       git.base_map.*) ;;
       repos.*) ;;
       commit.branch) ;;
-      check.accept) ;;                           # shape validated above
+      check.accept) ;;                           # removed key, reported above
       pr.babysit|pr.merge|pr.delete_branch) ;;
       dogfood.enabled|dogfood.recipe|dogfood.reports|dogfood.timeout|dogfood.keep) ;;
       dogfood.recipes|dogfood.recipes.*) ;;      # the map's shape is checked below
@@ -1181,20 +1150,6 @@ mode_check() {
       note "  agents-md: routing-block asset not found — AGENTS.md unchecked" ;;
   esac
 
-  # A label accepted but never raised is an accept that lies about the tree, so
-  # it is itself an action — never silence (D7). Emitted after every finding, so
-  # a label raised anywhere above is never called stale. An invalid accept list
-  # already reported drift, so there are no labels to judge.
-  if (( accept_ok )) && [[ -n "$accept_labels" ]]; then
-    _saved_ifs="$IFS"; IFS='|'
-    read -r -a _accept_list <<< "$accept_labels"
-    for _stale in "${_accept_list[@]}"; do
-      _list_has "$accept_used" "$_stale" \
-        || _emit_action "$_stale" "check.accept accepts '$_stale', but no finding raised it this run — the accept is stale; clear the finding and drop the label, or remove '$_stale' from check.accept"
-    done
-    IFS="$_saved_ifs"
-  fi
-
   if (( drift )); then exit 1; fi
 
   # One verdict line ends every non-drift run (D5): the class first, so a caller
@@ -1206,15 +1161,6 @@ mode_check() {
   if (( _n > 0 )); then
     _word="actions"; (( _n == 1 )) && _word="action"
     _verdict="verdict: ${_n} ${_word}, not drift — config matches the tree: $(_labels_display "$action_labels")"
-  fi
-  if [[ -n "$accept_used" ]]; then
-    _an="$(_label_count "$accept_used")"
-    _accepted="${_an} accepted: $(_labels_display "$accept_used")"
-    if (( _n == 0 )); then
-      _verdict="${_verdict}, ${_accepted}"
-    else
-      _verdict="${_verdict} — ${_accepted}"
-    fi
   fi
   note "$_verdict"
   exit 0

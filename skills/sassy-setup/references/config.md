@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-setup@0.17.5
+generated_by: sassy-setup@0.17.6
 ---
 
 # Project config
@@ -73,8 +73,6 @@ repos:                      # workspace only: sibling dir -> PR base
   fe: dev
 commit:
   branch: new               # current | new
-check:
-  accept: []                # declined labels: template, agents-md, concepts path, strategy, lock, hooks, worktree-script, dogfood.recipe path; a label no finding raises is an action
 pr:
   babysit: true
   merge: false
@@ -180,43 +178,25 @@ store, so the observation writer refuses there rather than writing. It never
 proposes or selects a tracker, and a project that leaves the block out keeps
 ticket-less work unchanged.
 
-## `check.accept` — declined findings
+## `check.accept` — removed
 
-The findings this project has looked at and declined to act on: an inline list of
-labels under `check:`.
+The key is gone. A finding is reported on every run as a nonblocking action,
+and no config value suppresses one: declining a finding is not a failure, and
+there is no way to record the decline.
+
+An older config may still carry the block. That is compatible, never drift: the
+check reports one action labelled `check.accept` naming the deletion, and
+`--sync --write` leaves the block byte for byte, in whatever shape it was
+written — inline list, block list, or a header with a trailing comment. Deleting
+the `check:` block is the whole cleanup. Setup deletes it only when the user asks,
+never as part of a sync or template merge, and no check block is ever generated;
+there is no replacement key and no migration to run.
 
 ```yaml
+# check.accept is gone — delete this block if it is still in the file
 check:
   accept: [agents-md]
 ```
-
-The eight labels the check's own findings raise are `template`, `agents-md`,
-`concepts path`, `strategy`, `lock`, `hooks`, `worktree-script`, and
-`dogfood.recipe path`. Two more can appear in the output without being members
-of that set: a finding from a node checker with no label is reported as `node`,
-and a stale entry is reported as an action labelled with the accepted entry
-itself. There is no `strategy path` label: a strategy's location is a note, not
-an action, so accepting it could only ever be a stale accept.
-
-An accepted label is **counted, never silenced**. The finding is not printed,
-and the run's verdict line names it as accepted instead —
-`verdict: clean — config matches the tree, 1 accepted: agents-md` — so a reader
-can always see what was waived. It stays out of the action count, and it is
-never reported as drift. The list survives `--sync --write` byte for byte, like
-every other value the check accepts; an invalid value — a block list, or
-anything that is not an inline list — is drift, reported with the shape to
-write.
-
-Two hard rules:
-
-- **It can never silence a `drift:` line.** Accept covers actions only. Drift
-  still prints, still exits `1`, and still blocks, whatever the list says.
-- **A label no finding raised is itself an action.** A stale accept cannot lie
-  about the tree: the check judges the list after every finding, and an entry
-  nothing raised is reported as an action naming the label and the fix — clear
-  the finding and drop the label, or remove the label. A project that fixes an
-  action must therefore also drop its accept, or the next run reports the stale
-  label instead.
 
 ## `git.repo` — the three topologies
 
@@ -580,7 +560,8 @@ contract, the slots, and the scaffold are [`worktree.md`](worktree.md)'s and
 holds each step, are in [`worktree.md`](worktree.md).
 
 **Legacy keys.** [`check.md`](check.md) reports them, and [`init.md`](init.md)
-migrates them only when the user asks.
+migrates them only when the user asks — including a leftover `check:` block,
+which is removed on an explicit request and shown before it is written.
 
 ## Worktrees
 
@@ -659,7 +640,7 @@ key above. With `enabled: true` that is **drift**, a hard stop: a run would keep
 appending to a file the rule no longer calls the recipe. With `enabled: false` it
 is an **action** and the check still exits 0 — nothing reads the file, and a
 project that never dogfoods must not fail a close-out over it; the action prints
-the move and the accept closing. The suite never moves the file itself; it names
+the move and the `recipe:` line. The suite never moves the file itself; it names
 the command. In a `workspace` that command is never
 printed: the finding names the per-repo split, and a leftover file beside a
 written `recipes:` map is a note, not a stop — see
@@ -707,6 +688,9 @@ over-quota note are [`dogfood.md`](dogfood.md)'s *Reports* section.
   [`check.md`](check.md).
 - `up`, `down`, and `hooks.worktree` are gone. `--check` reports each with the
   exact line to delete, and the lifecycle now lives in the two script keys.
+- A `check:` block from an older setup is gone too, with no replacement. It is
+  a nonblocking cleanup action, never drift, and `--sync` keeps it as written;
+  setup deletes it only when the user asks.
 - `worktrees.enabled` is `true` or `false`. A checkout must resolve outside the
   working tree and must not hold a branch `base_map` names as a base. An
   `enabled: true` with no tooling installed is drift, and so is an older tooling

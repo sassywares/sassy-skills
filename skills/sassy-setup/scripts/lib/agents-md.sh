@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.17.5
+# generated_by: sassy-setup@0.17.6
 # lib/agents-md.sh — the AGENTS.md routing block and the template merge.
 # Sourced by detect.sh. Never sets shell options; reads the paths it set. The
 # merge starts from emit_proposal (lib/proposal.sh) from inside a function body,
@@ -263,16 +263,10 @@ leaf_ok() { # PATH VALUE — PATH joined with US, value comment- and quote-strip
     worktrees.dir)
       [[ -n "$v" ]] ;;
     check.accept)
-      # A list of finding labels. Shape only: a label that names no finding is a
-      # valid value that the check reports as a stale action, never drift, so
-      # --sync keeps it rather than silently rewriting a deliberate record.
-      case "$v" in \[*\]) ;; *) return 1 ;; esac
-      while IFS= read -r entry; do
-        [[ -n "$entry" ]] || continue
-        case "$entry" in
-          *"["*|*"]"*|*"{"*|*"}"*|*:*|*'"'*) return 1 ;;
-        esac
-      done < <(list_items "$v")
+      # Removed from the schema. A value that was valid when the key existed, or
+      # any shape that somehow reached the file, is kept byte for byte by the
+      # merge: --check reports the key as a nonblocking cleanup action and never
+      # as drift, so the sync must not silently delete the owner's line for them.
       return 0 ;;
     worktrees.create|worktrees.remove)
       ! wt_script_reason "$v" >/dev/null ;;
@@ -529,10 +523,15 @@ accepted_table() { # -> `path<TAB>raw line` for every leaf --check accepts today
 }
 
 merged_config() { # the current file merged onto the proposal, on stdout
-  local prop acc
+  local prop acc legacy
   prop="$(mktemp "${TMPDIR:-/tmp}/sassy-sync-proposal.XXXXXX")"
   acc="$(mktemp "${TMPDIR:-/tmp}/sassy-sync-accepted.XXXXXX")"
   emit_proposal > "$prop"
+  # The template no longer carries a check: block, so the merge would drop one
+  # an older setup wrote. Carry it over verbatim: the proposal gets the block
+  # the file already has, never one of its own, and the owner deletes it.
+  legacy="$(legacy_check_block "$CONFIG")"
+  if [[ -n "$legacy" ]]; then printf '\n%s' "$legacy" >> "$prop"; fi
   accepted_table > "$acc"
   awk -F'\t' -v us="$US" -v accf="$acc" -v curf="$CONFIG" -v propf="$prop" \
     "$MERGE_AWK" "$acc" "$CONFIG" "$prop"
