@@ -2,10 +2,10 @@
 artifact: revision
 r: 6
 date: 2026-12-08
-status: open
+status: applied
 supersedes: []
 phases: [P1]
-commit: null
+commit: 24f6bd6
 ---
 
 # R06 — Scout the project's ticket evidence instead of guessing
@@ -43,3 +43,4 @@ commit: null
 - A constraint is appended for the scouting/discovery mechanism.
 - P1's QA appends P1-Q8 and P1-Q9; R05's P1-Q4–P1-Q7 stay readable and unchanged, and every R05 rule (no provider menu, evidenced options, probe permission and storage, conflict and missing-evidence stops, the project-owned CLI adapter, and the addition-only preview) still stands.
 - Nothing is deleted and nothing is replaced: this revision is additive to the R05 text, so no superseded plan text is quoted.
+- Sealed in `24f6bd6`, the commit that implemented it.

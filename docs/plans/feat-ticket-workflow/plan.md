@@ -93,9 +93,9 @@ Support an opt-in ticket workflow that carries a provided ticket end to end whil
 
 | Phase | Goal | Status |
 |-------|------|--------|
-| P1 | Ticket entry and project integration | In progress |
-| P2 | Carry ticket identity through delivery | In progress |
-| P3 | Ship-owned ticket closeout | In progress |
+| P1 | Ticket entry and project integration | Done |
+| P2 | Carry ticket identity through delivery | Done |
+| P3 | Ship-owned ticket closeout | Done |
 
 ## Phases
 
@@ -124,15 +124,15 @@ Support an opt-in ticket workflow that carries a provided ticket end to end whil
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P1-Q1 | In a disposable fixture, provide a ticket and verify it is read; remove access and verify the run pauses and offers connection or explicit ticket-less continuation. | Manual | Pending | |
-| P1-Q2 | With a configured custom tracker, try existing, create, and skip; confirm selection and draft approvals, and verify a missing configured override stops instead of falling back. | Manual | Pending | |
-| P1-Q3 | Without a ticket or configured tracker, run the ordinary workflow and confirm no tracker or product offer appears. | Manual | Pending | |
-| P1-Q4 | In a fixture whose project already records a tracker, start ticket setup and confirm read-only discovery runs before any tracker question and the question is skipped. With no evidence, name a tracker and confirm setup presents only evidence-backed options (an existing CLI, harness MCP, project skill/script, or a supplied path), never a fixed provider menu or a hardcoded MCP-first sequence, and installs no harness MCP. Introduce conflicting evidence and confirm setup shows it, asks the intended tracker, and requires approval before any config change. Remove all evidence and confirm setup stops and offers tracker-only only after explicit approval. | Manual | Pending | |
-| P1-Q5 | Choose scripts and then a project skill; confirm the scripts follow project conventions and the skill is created through `sassy-skill` as `<project>-<what-it-does>`, and that the preview shows only the proposed config addition/change with its use and nothing is written before approval. | Manual | Pending | |
-| P1-Q6 | Approve one read-only probe and confirm exactly one runs; refuse permission and confirm none runs. Inspect the stored observation: timestamped, in a local gitignored history scoped to the tracker, harness, and account or workspace where identifiable, with no credentials or ticket contents. Confirm it is not treated as proof and that no automatic re-probe occurs; request a re-probe and confirm it happens only then. | Manual | Pending | |
-| P1-Q7 | Choose a CLI connection and confirm the integration is created as a project-owned, approved adapter through the existing creation gate; confirm the existing generic resolver runs only configured operations and never executes an arbitrary discovered CLI, and that no harness MCP is installed. | Manual | Pending | |
-| P1-Q8 | In a fixture whose project already records a tracker (for example `tickets.tracker`), start ticket setup and confirm it dispatches one read-only `scout` before any tracker question, reads the returned brief, and names that configured tracker for confirmation instead of asking which tracker the user wants. In a harness with no `scout` subagent available, repeat the run and confirm setup performs the same bounded inspection itself and still finds the configured tracker rather than asking. | Manual | Pending | |
-| P1-Q9 | With connected tools present in the calling harness, start ticket setup and confirm the orchestrating run inspects those tools and any public documentation separately from the scout's project evidence, presents them as distinct sources, and never assumes the scout saw the parent run's tools. Confirm a read-only probe of a discovered tool still asks permission before it runs. | Manual | Pending | |
+| P1-Q1 | In a disposable fixture, provide a ticket and verify it is read; remove access and verify the run pauses and offers connection or explicit ticket-less continuation. | Manual | Done | User reported All pass at the gate; not separately re-run by the agent. |
+| P1-Q2 | With a configured custom tracker, try existing, create, and skip; confirm selection and draft approvals, and verify a missing configured override stops instead of falling back. | Manual | Done | User reported All pass at the gate; not separately re-run by the agent. |
+| P1-Q3 | Without a ticket or configured tracker, run the ordinary workflow and confirm no tracker or product offer appears. | Manual | Done | User reported All pass at the gate; not separately re-run by the agent. |
+| P1-Q4 | In a fixture whose project already records a tracker, start ticket setup and confirm read-only discovery runs before any tracker question and the question is skipped. With no evidence, name a tracker and confirm setup presents only evidence-backed options (an existing CLI, harness MCP, project skill/script, or a supplied path), never a fixed provider menu or a hardcoded MCP-first sequence, and installs no harness MCP. Introduce conflicting evidence and confirm setup shows it, asks the intended tracker, and requires approval before any config change. Remove all evidence and confirm setup stops and offers tracker-only only after explicit approval. | Manual | Done | User reported All pass at the gate; not separately re-run by the agent. |
+| P1-Q5 | Choose scripts and then a project skill; confirm the scripts follow project conventions and the skill is created through `sassy-skill` as `<project>-<what-it-does>`, and that the preview shows only the proposed config addition/change with its use and nothing is written before approval. | Manual | Done | User reported All pass at the gate; not separately re-run by the agent. |
+| P1-Q6 | Approve one read-only probe and confirm exactly one runs; refuse permission and confirm none runs. Inspect the stored observation: timestamped, in a local gitignored history scoped to the tracker, harness, and account or workspace where identifiable, with no credentials or ticket contents. Confirm it is not treated as proof and that no automatic re-probe occurs; request a re-probe and confirm it happens only then. | Manual | Done | User reported All pass at the gate; not separately re-run by the agent. |
+| P1-Q7 | Choose a CLI connection and confirm the integration is created as a project-owned, approved adapter through the existing creation gate; confirm the existing generic resolver runs only configured operations and never executes an arbitrary discovered CLI, and that no harness MCP is installed. | Manual | Done | User reported All pass at the gate; not separately re-run by the agent. |
+| P1-Q8 | In a fixture whose project already records a tracker (for example `tickets.tracker`), start ticket setup and confirm it dispatches one read-only `scout` before any tracker question, reads the returned brief, and names that configured tracker for confirmation instead of asking which tracker the user wants. In a harness with no `scout` subagent available, repeat the run and confirm setup performs the same bounded inspection itself and still finds the configured tracker rather than asking. | Manual | Done | User reported All pass at the gate; not separately re-run by the agent. |
+| P1-Q9 | With connected tools present in the calling harness, start ticket setup and confirm the orchestrating run inspects those tools and any public documentation separately from the scout's project evidence, presents them as distinct sources, and never assumes the scout saw the parent run's tools. Confirm a read-only probe of a discovered tool still asks permission before it runs. | Manual | Done | User reported All pass at the gate; not separately re-run by the agent. |
 
 ### P2 — Carry ticket identity through delivery
 
@@ -155,9 +155,9 @@ Support an opt-in ticket workflow that carries a provided ticket end to end whil
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P2-Q1 | Run a fixture ticket from planning or a direct brief through execution and ship; confirm the same ticket identity is passed across each handoff and is present in the plan if one exists. | Manual | Pending | |
-| P2-Q2 | Change ticket scope between handoffs and verify the run asks for resolution and pauses if the necessary edit is declined; verify an unreadable ticket also pauses. | Manual | Pending | |
-| P2-Q3 | Check new and existing branches and a PR fixture against project naming and linking conventions; confirm no invented closing keyword or branch rename. | Manual | Pending | |
+| P2-Q1 | Run a fixture ticket from planning or a direct brief through execution and ship; confirm the same ticket identity is passed across each handoff and is present in the plan if one exists. | Manual | Done | User reported All pass at the gate; not separately re-run by the agent. |
+| P2-Q2 | Change ticket scope between handoffs and verify the run asks for resolution and pauses if the necessary edit is declined; verify an unreadable ticket also pauses. | Manual | Done | User reported All pass at the gate; not separately re-run by the agent. |
+| P2-Q3 | Check new and existing branches and a PR fixture against project naming and linking conventions; confirm no invented closing keyword or branch rename. | Manual | Done | User reported All pass at the gate; not separately re-run by the agent. |
 
 ### P3 — Ship-owned ticket closeout
 
@@ -179,17 +179,17 @@ Support an opt-in ticket workflow that carries a provided ticket end to end whil
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P3-Q1 | Ship fixture work to an open PR and to direct push; confirm the single comment contains the correct link and summary and does not claim a merge or move the ticket. | Manual | Pending | |
-| P3-Q2 | Retry after a successful or uncertain comment and simulate a failed post or unavailable ticket; confirm duplicate prevention and an honest incomplete-closeout report without undoing delivery. | Manual | Pending | |
-| P3-Q3 | Supply a relevant screenshot and a discovered follow-up; confirm upload and ticket creation require their respective approvals and declining either leaves delivery intact. | Manual | Pending | |
+| P3-Q1 | Ship fixture work to an open PR and to direct push; confirm the single comment contains the correct link and summary and does not claim a merge or move the ticket. | Manual | Done | User reported All pass at the gate; not separately re-run by the agent. |
+| P3-Q2 | Retry after a successful or uncertain comment and simulate a failed post or unavailable ticket; confirm duplicate prevention and an honest incomplete-closeout report without undoing delivery. | Manual | Done | User reported All pass at the gate; not separately re-run by the agent. |
+| P3-Q3 | Supply a relevant screenshot and a discovered follow-up; confirm upload and ticket creation require their respective approvals and declining either leaves delivery intact. | Manual | Done | User reported All pass at the gate; not separately re-run by the agent. |
 
 ## Revisions
 
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
-| R01 | 2026-12-07 | amend | P1, P2 | Remove the premature debug foothold and capture setup and plan-format integration | open |
-| R02 | 2026-12-07 | amend | P1 | Keep both override forms — project skill and script — visible in the generated config and docs | open |
-| R03 | 2026-12-07 | amend | P1 | Surface ticket configuration in `sassy-setup --check` and add an explicit, approval-gated `sassy-ticket` configuration mode for the user's chosen tracker | open |
-| R04 | 2026-12-07 | amend | P1 | Make ticket setup connection-first and preview only the config addition | open |
-| R05 | 2026-12-07 | amend | P1 | Make ticket setup evidence-first: discovery, evidenced options, probe permission and storage, conflict and missing-evidence stops, project-owned CLI adapter | open |
-| R06 | 2026-12-08 | amend | P1 | Scout the project's ticket evidence instead of guessing: one read-only `scout` dispatch, confirm an already-configured tracker, inline fallback, separate harness-tool and docs inspection | open |
+| R01 | 2026-12-07 | amend | P1, P2 | Remove the premature debug foothold and capture setup and plan-format integration | applied |
+| R02 | 2026-12-07 | amend | P1 | Keep both override forms — project skill and script — visible in the generated config and docs | applied |
+| R03 | 2026-12-07 | amend | P1 | Surface ticket configuration in `sassy-setup --check` and add an explicit, approval-gated `sassy-ticket` configuration mode for the user's chosen tracker | applied |
+| R04 | 2026-12-07 | amend | P1 | Make ticket setup connection-first and preview only the config addition | applied |
+| R05 | 2026-12-07 | amend | P1 | Make ticket setup evidence-first: discovery, evidenced options, probe permission and storage, conflict and missing-evidence stops, project-owned CLI adapter | applied |
+| R06 | 2026-12-08 | amend | P1 | Scout the project's ticket evidence instead of guessing: one read-only `scout` dispatch, confirm an already-configured tracker, inline fallback, separate harness-tool and docs inspection | applied |

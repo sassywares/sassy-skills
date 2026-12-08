@@ -2,10 +2,10 @@
 artifact: revision
 r: 5
 date: 2026-12-07
-status: open
+status: applied
 supersedes: [R04.1, R04.2]
 phases: [P1]
-commit: null
+commit: 24f6bd6
 ---
 
 # R05 — Ground ticket setup in evidence, not a fixed connection menu
@@ -93,4 +93,5 @@ The exact plan text these items replace, kept here so the prior plan remains rea
 - P1's Work replaces the R04 line with a narrowed R04 and appends R05; P1's Done-when replaces its final sentence with the evidence-first behavior; the connection-setup constraint is replaced and a discovery constraint is appended.
 - P1's QA replaces P1-Q4 and appends P1-Q6 and P1-Q7; P1-Q5 is retained, so creation and the addition-only preview remain covered. R04.4's preview is retained unchanged, and R04.3's creation gate is preserved.
 - Attribution: Turn 1 asked for the rethink and the discovery-first, evidenced-options direction; Turn 2 approved public docs and one verifying probe with storage; Turns 3–7 each answered `yes` to, in order, permission before one read-only probe, local gitignored timestamped scoped nonsecret storage, history only with no automatic re-probe (ask on user request or diagnosis), a project-owned CLI adapter under user approval without generic-resolver arbitrary execution, and an unknown custom tracker stopping with tracker-only offered after approval; Turn 8 answered `yes` to showing conflicting evidence, asking the intended tracker, and approving config changes.
-- Nothing is deleted: R04.1 and R04.2 remain readable in R04, the superseded plan lines are quoted above, and the revision stays `open` until implementation and its commit.
+- Nothing is deleted: R04.1 and R04.2 remain readable in R04, the superseded plan lines are quoted above.
+- Sealed in `24f6bd6`, the commit that implemented it.

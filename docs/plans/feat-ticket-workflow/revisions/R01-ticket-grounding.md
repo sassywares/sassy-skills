@@ -2,10 +2,10 @@
 artifact: revision
 r: 1
 date: 2026-12-07
-status: open
+status: applied
 supersedes: []
 phases: [P1, P2]
-commit: null
+commit: 9f60609
 ---
 
 # R01 — Ticket grounding
@@ -31,4 +31,5 @@ The user confirmed removing the existing debug instruction now, updating the pla
 
 ## Recorded
 
-- P1 and P2 carry the integration details; the empty assumptions heading is removed. The debug instruction is removed pending P2. This revision remains open until the change is committed.
+- P1 and P2 carry the integration details; the empty assumptions heading is removed. The debug instruction is removed pending P2.
+- Sealed in `9f60609`, the P2 commit that completed the plan-format contract and the debugging ticket handoff (R01.1, R01.3); R01.2's setup integration and R01.4's heading removal landed with P1 in `800d5f4`.

@@ -2,10 +2,10 @@
 artifact: revision
 r: 2
 date: 2026-12-07
-status: open
+status: applied
 supersedes: []
 phases: [P1]
-commit: null
+commit: 5bc86aa
 ---
 
 # R02 — Keep both override forms visible
@@ -23,3 +23,4 @@ commit: null
 
 - P1's work gains an R02 line and its Done-when gains the visibility requirement: whichever surface a project reads — the generated `.sassywares/config.yaml` or the docs — must show that an operation can point at a project skill as well as a script, so the capability cannot be missed.
 - Nothing about the override contract, its fail-closed rule, or its approval gates changes; this is discoverability only.
+- Sealed in `5bc86aa`, the commit that applied it.

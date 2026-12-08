@@ -2,10 +2,10 @@
 artifact: revision
 r: 4
 date: 2026-12-07
-status: open
+status: applied
 supersedes: []
 phases: [P1]
-commit: null
+commit: 3379d4d
 ---
 
 # R04 — Make ticket setup connection-first and preview only the config addition
@@ -38,3 +38,4 @@ commit: null
 - P1's Work gains R04 and its Done-when gains the connection-first, harness-MCP, stop-retention, script/skill-creation, and config-addition-preview requirements.
 - P1's QA gains P1-Q4 (connection choice, harness MCP absence, explicit stop retention) and P1-Q5 (script or `<project>-<what-it-does>` skill creation, addition-only preview, approval before write).
 - No existing decision is deleted or replaced: D1–D36 remain in force. D37–D40 append the new setup behavior, and D17 (per-operation overrides), D30 (no tracker recommendations), and D36 (explicit approval and chosen tracker) are preserved.
+- Sealed in `3379d4d`, the commit that applied R04.3–R04.5. R04.1 and R04.2 were applied there and later superseded by R05, which stays readable.

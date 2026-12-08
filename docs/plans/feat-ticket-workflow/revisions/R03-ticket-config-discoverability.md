@@ -2,10 +2,10 @@
 artifact: revision
 r: 3
 date: 2026-12-07
-status: open
+status: applied
 supersedes: []
 phases: [P1]
-commit: null
+commit: aff21f5
 ---
 
 # R03 — Make ticket configuration discoverable and explicitly configurable
@@ -64,3 +64,4 @@ commit: null
 
 - P1's Work gains R03's lines and its Done-when gains the discoverability and explicit-configuration requirements: the setup check surfaces ticket configuration as a note (never drift), `sassy-ticket` has a mode that writes the user's chosen tracker setup only after a preview-and-approval gate, and an unconfigured ticket-less run is unchanged.
 - The tracker-agnostic rule is unchanged and reinforced: the suite works with the tracker the user already chose and never helps choose one (D9, D10, D30).
+- Sealed in `aff21f5`, the commit that applied it.
