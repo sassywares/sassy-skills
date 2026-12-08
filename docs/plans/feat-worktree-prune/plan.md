@@ -80,4 +80,4 @@ Every turn of feedback after the read-back opens one file under `revisions/`. Th
 
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
-| R01 | 2026-12-08 | amend | P1 | the opt-in is named `worktrees.prune`; scope unchanged | open |
+| R01 | 2026-12-08 | amend | P1 | the opt-in is named `worktrees.prune`; scope unchanged | applied |

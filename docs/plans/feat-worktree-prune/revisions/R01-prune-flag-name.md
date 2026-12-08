@@ -3,10 +3,10 @@ artifact: revision
 r: 1
 date: 2026-12-08
 generated_by: sassy-plan
-status: open
+status: applied
 supersedes: []
 phases: [P1]
-commit: null
+commit: f1417d2
 ---
 
 # R01 — the opt-in should be named `worktrees.prune`
@@ -27,4 +27,5 @@ The user's point is the shape of the switch, not the behavior it turns on: one b
 ## Recorded
 
 - Every line of `plan.md` that named the key now names `worktrees.prune`. The trigger (an observed merge, including an already-merged PR, after every `after_merge` hook succeeds), the identity guard (only the managed checkout the run is standing in), the project's `remove` script with the slug and no `--force`, the main checkout as the single config source, the fail-closed reporting, and the absence of any background sweep or bulk path are all unchanged.
-- Plan-only: nothing in `plan.md`'s scope moved, so no phase was added or withdrawn. The rename reaches code at P1 — the checkpoint commit `74f07a8` still ships `worktrees.remove_after_merge` in `.sassywares/config.yaml`, the `--check` accepted-leaf set, `cleanup-worktree`, `sassy-babysit/SKILL.md`, `README.md`, `docs/concepts.md`, `AGENTS.md`, the worktree references, and both tests — so this revision stays `open` and its `commit` stays `null` until that rename is committed.
+- Plan-only in `plan.md`: nothing in its scope moved, so no phase was added or withdrawn.
+- The rename reached code at P1 in `f1417d2`: `.sassywares/config.yaml`, the `--check` accepted-leaf set, `cleanup-worktree`, `sassy-babysit/SKILL.md`, `README.md`, `docs/concepts.md`, `AGENTS.md`, the worktree references, and both tests now ship `worktrees.prune`; the checkpoint `74f07a8`'s `worktrees.remove_after_merge` survives only as the superseded name quoted in this file.
