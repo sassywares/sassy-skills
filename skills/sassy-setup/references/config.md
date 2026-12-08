@@ -174,9 +174,9 @@ inline when `scout` is unavailable — confirms a tracker the project already
 records, presents only connections the evidence supports, asks permission
 before one read-only probe and stores the result in the local session history,
 previews only the proposed addition or change with what it is used for, keeps
-every other key, and writes only after approval. In a repo topology it also
-ensures `/session/` is ignored; a workspace or non-repo root has no ignored
-store, so an observation is refused there rather than written. It never
+every other key, and writes only after approval. In a repo topology, setup's
+init ensures `/session/` is ignored; a workspace or non-repo root has no ignored
+store, so the observation writer refuses there rather than writing. It never
 proposes or selects a tracker, and a project that leaves the block out keeps
 ticket-less work unchanged.
 

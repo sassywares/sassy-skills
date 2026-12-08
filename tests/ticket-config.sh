@@ -459,7 +459,7 @@ contains "(h) the check reference owns the note" 'ticket/issue tracking: not con
 contains "(h) the config reference names the mode" 'sassy-ticket mode:config' "$CONFIG_REF"
 contains "(h) the config reference names discovery first" 'discovers first' "$CONFIG_REF"
 not_contains "(h) the config reference drops the connection-first question" 'asks how the project should connect' "$CONFIG_REF"
-contains "(h) the config reference bounds the ignore claim to a repo topology" 'In a repo topology it also' "$CONFIG_REF"
+contains "(h) the config reference bounds the ignore claim to a repo topology" 'init ensures `/session/` is ignored' "$CONFIG_REF"
 contains "(h) the ticket contract names the mode as writer" 'sassy-ticket mode:config' "$TICKETS_REF"
 contains "(h) the README names the route" 'Ask `sassy-ticket` to set it up' "$README"
 not_contains "(h) the README does not hand the person a mode" 'sassy-ticket mode:config' "$README"
