@@ -36,7 +36,7 @@ A merged PR used to leave the run's managed checkout behind, because nothing act
 
 | Phase | Goal | Status |
 |-------|------|--------|
-| P1 | The opt-in key, its cleanup script, the babysit ordering, the docs, and the proof land together | In progress |
+| P1 | The opt-in key, its cleanup script, the babysit ordering, the docs, and the proof land together | Done |
 
 Status values: `Pending` | `In progress` | `Blocked` | `Done`
 
@@ -66,13 +66,13 @@ Status values: `Pending` | `In progress` | `Blocked` | `Done`
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P1-Q1 | With `worktrees.prune: false` (and with the key absent) (R01), babysit a PR to merge from a managed worktree: the checkout still exists and the report says the key is off | Manual | Pending | Set up: a throwaway repo with `worktrees.enabled: true`, its own `origin`, and one open PR from a run worktree. Passing looks like: after the merge, `git worktree list` still shows the run's checkout. |
-| P1-Q2 | With the key `true`, a run that merges its PR has its own checkout removed after the `after_merge` hook, the branch still resolves, and the report names the main checkout | Manual | Pending | Same fixture plus an `after_merge` hook that succeeds. Passing looks like: the run's path is gone from `git worktree list`, `git branch --list <head>` still lists it, and the report says where to continue. |
-| P1-Q3 | With the key `true` but a failing (or blocking) `after_merge` hook, the checkout is left and the failure is reported as the reason | Manual | Pending | Point the hook at a command that exits non-zero. Passing looks like: the checkout is still listed and no removal is claimed. |
-| P1-Q4 | A dirty checkout, or a project `remove` that refuses, leaves the checkout in place and is reported without a forced retry | Manual | Pending | Dirty the run's checkout with one uncommitted file. Passing looks like: the checkout survives, the report names the refusal, and no `--force` appears anywhere in the output. |
-| P1-Q5 | A second managed checkout of the same repo, on another branch, is untouched by a run that merges its own PR | Manual | Pending | Create two checkouts; merge only the first PR. Passing looks like: the other checkout is still listed and unmodified. |
-| P1-Q6 | The key's effect is read from the main checkout: flipping it only in the run's own copy changes nothing | Manual | Pending | Set the run copy to `false` while the main copy says `true` (and the reverse). Passing looks like: the outcome follows the main checkout every time. |
-| P1-Q7 | An invalid `worktrees.prune` value (`maybe`) (R01) leaves the checkout in place and reports the value; `detect.sh --check` names the key as drift | Manual | Pending | Passing looks like: no removal, a diagnostic quoting the value, and one drift line from `--check`. |
+| P1-Q1 | With `worktrees.prune: false` (and with the key absent) (R01), babysit a PR to merge from a managed worktree: the checkout still exists and the report says the key is off | Manual | Done | passed — user confirmed "all approved, all good" at the gate, 2026-12-08. Set up: a throwaway repo with `worktrees.enabled: true`, its own `origin`, and one open PR from a run worktree. Passing looks like: after the merge, `git worktree list` still shows the run's checkout. |
+| P1-Q2 | With the key `true`, a run that merges its PR has its own checkout removed after the `after_merge` hook, the branch still resolves, and the report names the main checkout | Manual | Done | passed — user confirmed "all approved, all good" at the gate, 2026-12-08. Same fixture plus an `after_merge` hook that succeeds. Passing looks like: the run's path is gone from `git worktree list`, `git branch --list <head>` still lists it, and the report says where to continue. |
+| P1-Q3 | With the key `true` but a failing (or blocking) `after_merge` hook, the checkout is left and the failure is reported as the reason | Manual | Done | passed — user confirmed "all approved, all good" at the gate, 2026-12-08. Point the hook at a command that exits non-zero. Passing looks like: the checkout is still listed and no removal is claimed. |
+| P1-Q4 | A dirty checkout, or a project `remove` that refuses, leaves the checkout in place and is reported without a forced retry | Manual | Done | passed — user confirmed "all approved, all good" at the gate, 2026-12-08. Dirty the run's checkout with one uncommitted file. Passing looks like: the checkout survives, the report names the refusal, and no `--force` appears anywhere in the output. |
+| P1-Q5 | A second managed checkout of the same repo, on another branch, is untouched by a run that merges its own PR | Manual | Done | passed — user confirmed "all approved, all good" at the gate, 2026-12-08. Create two checkouts; merge only the first PR. Passing looks like: the other checkout is still listed and unmodified. |
+| P1-Q6 | The key's effect is read from the main checkout: flipping it only in the run's own copy changes nothing | Manual | Done | passed — user confirmed "all approved, all good" at the gate, 2026-12-08. Set the run copy to `false` while the main copy says `true` (and the reverse). Passing looks like: the outcome follows the main checkout every time. |
+| P1-Q7 | An invalid `worktrees.prune` value (`maybe`) (R01) leaves the checkout in place and reports the value; `detect.sh --check` names the key as drift | Manual | Done | passed — user confirmed "all approved, all good" at the gate, 2026-12-08. Passing looks like: no removal, a diagnostic quoting the value, and one drift line from `--check`. |
 
 ## Revisions
 
