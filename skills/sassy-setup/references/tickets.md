@@ -89,14 +89,26 @@ spaces: arguments belong to the operation contract, not the config line.
 ## Configuring it
 
 `sassy-ticket mode:config` writes this block for a tracker the user has already
-chosen. It asks for the tracker label, then asks how the project should connect
-to it — a harness MCP, project-owned scripts, a project skill, or a path the
-user supplies — without asking the person to enumerate tools or operations. For
-an MCP it checks only what this harness has connected: absent tools are
-explained and left for the user to connect, never installed by the suite. A
+chosen. It discovers first, read-only: one `scout` dispatch scoped to the
+project's ticket configuration, plans, docs, ticket references, and local
+tooling, or the same bounded inspection inline when `scout` is unavailable. An
+already-configured tracker is named for confirmation, not asked for again. The
+orchestrating run also inspects this harness's connected tools and any public
+documentation itself, and presents that evidence separately from the scout's,
+because a subagent may not see the parent's tools. Only then does it present the
+connections the evidence supports — an existing CLI, a connected harness MCP, a
+project-owned script or skill, or a path the user supplies — never a fixed menu
+and never a hardcoded MCP-first sequence. It asks the person for no enumeration
+of tools or operations. For an MCP it checks only what this harness has
+connected: absent tools are explained and left for the user to connect, never
+installed by the suite. A discovered CLI becomes a project-owned adapter through
+the creation gate, never an arbitrary command the generic resolver runs. A
 scripts connection is written as project-owned scripts in the project's own
 conventions, and a skill connection is created through `sassy-skill` as
-`<project>-<what-it-does>`; both only with the user's consent. It shows only the
+`<project>-<what-it-does>`; both only with the user's consent. One read-only
+probe runs only after the user approves it, never twice without a new approval.
+Conflicting evidence is shown and resolved with the user; missing evidence stops
+setup, with tracker-only offered only on an explicit yes. It shows only the
 proposed config addition or change and what it is used for — never the project's
 whole config — and writes only after an explicit approval. If the user declines
 the connection, setup stops with ticket operations unavailable, keeping the
@@ -105,6 +117,25 @@ selects a tracker, and it keeps every key and comment outside the changed lines.
 Without the mode, nothing writes this config: entry reads it, and setup only
 offers the commented template. A project that leaves it unset keeps ticket-less
 work unchanged.
+
+## Probe observations
+
+A probe's result is stored as one timestamped line in
+`.sassywares/session/tickets/observations.jsonl`, inside the suite's existing
+local, gitignored session folder. `sassy-ticket`'s `scripts/ticket-observe`
+appends it; nothing else writes there. Each line is scoped to the tracker, the
+harness, and the account or workspace where identifiable, and holds a result
+(`ok` or `failed`), an optional tool label, and one short description. It holds
+no credentials and no ticket contents, and the script refuses a description that
+looks like either. The history is append-only: never edited, never deleted, and
+never re-probed automatically — a re-probe needs the user's request or a
+failure being diagnosed, and a new approval. A stored observation is evidence
+for the conversation, never proof that the tooling still works. The script
+refuses to write when git does not ignore the session path, so an observation
+cannot be committed by accident. In a repo topology setup owns the `/session/`
+line in `.sassywares/.gitignore`; a workspace or other non-repo root has no
+checkout whose ignore rules cover the store, so recording is refused there
+rather than moved to an unignored path.
 
 ## Project conventions
 
@@ -276,6 +307,7 @@ back unchanged except for the re-agreed scope, and the read result's optional
 |-------|--------|--------|
 | `tickets.tracker` | `sassy-ticket mode:config` (the user's chosen tracker, after a preview of the proposed change and approval), `sassy-setup` proposal, or the project's hand edit | `sassy-ticket` entry, `detect.sh --ticket-op`, `detect.sh --check` |
 | `tickets.operations.<op>` | `sassy-ticket mode:config` (one named override at a time), or the project's hand edit; setup only offers the commented template | `detect.sh --check`, `detect.sh --ticket-op` |
+| probe observations (`.sassywares/session/tickets/observations.jsonl`) | `sassy-ticket mode:config`, through `scripts/ticket-observe`, after one approved read-only probe | the user when they ask for the history; setup when the user asks for a re-probe or reports a failure — never automatically |
 | the closeout body, its dedupe key, and its marker | `sassy-ship`'s `scripts/closeout-comment` | the `comment` operation, and any retry of it |
 | `ticket`, `ticket_url`, `ticket_tracker`, `ticket_source` (plan frontmatter) | `sassy-plan`, when entry settled a ticket before the read-back | `sassy-work` for the execution re-read and branch naming; `sassy-ship` for the close-out re-read; `sassy-commit-push-pr` for the PR link. `sassy-plan`'s `references/plan-format.md` owns the keys and their exact values |
 | ticket identity and agreed scope (run context) | `sassy-ticket` entry, then a re-read | the current run, and the handoffs between `sassy-debug`, `sassy-plan`, `sassy-work`, and `sassy-ship` |

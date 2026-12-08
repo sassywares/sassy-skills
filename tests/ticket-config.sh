@@ -27,11 +27,15 @@
 #     also judges is asserted as drift in parallel, so the writer and the check
 #     never disagree about what a usable override is.
 #   * TEXT — the mode is dispatched from `sassy-ticket`'s body, its reference
-#     is connection-first (harness MCP, project scripts, project skill, or a
-#     supplied path) and checks the harness without installing anything, keeps
-#     the no-recommendation, addition-only preview, approval, and preservation
-#     rules, and the README, config reference, ticket contract, and check
-#     reference name the route without handing the person a mode or flag.
+#     discovers before asking through one read-only scout or the same inline
+#     inspection, confirms an already-configured tracker, inspects the harness
+#     and public docs separately, presents only evidenced connections, asks
+#     permission for one probe and records a local nonsecret observation without
+#     ever re-probing automatically, resolves conflict and missing evidence with
+#     the user, never installs an MCP, and keeps the no-recommendation,
+#     addition-only preview, approval, and preservation rules; the README,
+#     config reference, ticket contract, and check reference name the route
+#     without handing the person a mode or flag.
 #   * HARNESS — `--scaffold <dir>` builds a fresh fixture plus a `HARNESS.md`
 #     for the representative run: check note, tracker question, the mandatory
 #     harness-MCP check, decline-and-retain cases, connection choice,
@@ -436,6 +440,7 @@ TICKET_SKILL="$(cat "$REPO/skills/sassy-ticket/SKILL.md")"
 CONFIGURE="$(cat "$REPO/skills/sassy-ticket/references/configure.md")"
 CHECK_REF="$(cat "$REPO/skills/sassy-setup/references/check.md")"
 CONFIG_REF="$(cat "$REPO/skills/sassy-setup/references/config.md")"
+HARNESS_REF="$(cat "$REPO/skills/sassy-setup/references/harness.md")"
 TICKETS_REF="$(cat "$REPO/skills/sassy-setup/references/tickets.md")"
 README="$(cat "$REPO/README.md")"
 CONCEPTS="$(cat "$REPO/docs/concepts.md")"
@@ -443,7 +448,8 @@ OFFER="$(cat "$REPO/skills/sassy-ticket/references/offer.md")"
 
 contains "(h) the body dispatches mode:config" 'references/configure.md' "$TICKET_SKILL"
 contains "(h) the body declares the mode" '`mode:config`' "$TICKET_SKILL"
-contains "(h) the reference asks for the user's tracker" 'Which tracker or issue system does this project already' "$CONFIGURE"
+contains "(h) the reference discovers before any tracker question" 'before any tracker question' "$CONFIGURE"
+contains "(h) no-evidence setup still asks for the user's tracker" 'Which tracker or issue system does this project already' "$CONFIGURE"
 contains "(h) the reference forbids recommending a tracker" 'Never propose, rank, compare, or select a product' "$CONFIGURE"
 contains "(h) the reference requires a preview" 'without** `--write`' "$CONFIGURE"
 contains "(h) the reference requires approval" 'After an explicit yes' "$CONFIGURE"
@@ -451,6 +457,9 @@ contains "(h) the reference preserves other keys" 'Every key and comment outside
 contains "(h) the reference keeps ticket-less work unchanged" 'Ticket-less work is unchanged' "$CONFIGURE"
 contains "(h) the check reference owns the note" 'ticket/issue tracking: not configured' "$CHECK_REF"
 contains "(h) the config reference names the mode" 'sassy-ticket mode:config' "$CONFIG_REF"
+contains "(h) the config reference names discovery first" 'discovers first' "$CONFIG_REF"
+not_contains "(h) the config reference drops the connection-first question" 'asks how the project should connect' "$CONFIG_REF"
+contains "(h) the config reference bounds the ignore claim to a repo topology" 'In a repo topology it also' "$CONFIG_REF"
 contains "(h) the ticket contract names the mode as writer" 'sassy-ticket mode:config' "$TICKETS_REF"
 contains "(h) the README names the route" 'Ask `sassy-ticket` to set it up' "$README"
 not_contains "(h) the README does not hand the person a mode" 'sassy-ticket mode:config' "$README"
@@ -458,48 +467,124 @@ contains "(h) the check reference says the note names no mode" 'It names no mode
 contains "(h) the glossary names the mode" '`mode:config`' "$CONCEPTS"
 contains "(h) the entry offer stays an explicit route" 'Configuration is not an entry offer' "$OFFER"
 
-# (i) Connection-first setup: the question, the harness check, the stop, the
-# creation paths, and the addition-only preview, as the prose the run follows.
-contains "(i) setup asks how the project should connect" 'How should this project connect' "$CONFIGURE"
-contains "(i) a harness MCP is one offered connection" 'A harness MCP' "$CONFIGURE"
-contains "(i) project scripts are one offered connection" 'Project scripts' "$CONFIGURE"
-contains "(i) a project skill is one offered connection" 'A project skill' "$CONFIGURE"
-contains "(i) a supplied path is one offered connection" 'A path you already have' "$CONFIGURE"
-contains "(i) no operation questionnaire is asked" 'Do not ask which tools or ticket operations' "$CONFIGURE"
-not_contains "(i) the old per-operation interrogation is gone" 'Ask which operations need a project override' "$CONFIGURE"
-contains "(i) only this harness's tools are inspected" 'Inspect the tools actually available in this harness' "$CONFIGURE"
-contains "(i) an absent MCP is explained, not installed" 'Never install or configure a harness MCP yourself' "$CONFIGURE"
-contains "(i) a declined connection stops setup" 'If the user declines to pursue the connection, stop setup there' "$CONFIGURE"
-contains "(i) the tracker survives a stop only with explicit approval" 'only when the user explicitly approves keeping' "$CONFIGURE"
-contains "(i) scripts are written in project conventions" "the project's own conventions" "$CONFIGURE"
-contains "(i) scripts are written only with consent" "only with the user's consent" "$CONFIGURE"
-contains "(i) a skill connection goes through sassy-skill" 'Create it through `sassy-skill`' "$CONFIGURE"
-contains "(i) the skill name is project-purpose" '<project>-<what-it-does>' "$CONFIGURE"
+# (i) Evidence-first setup: discovery through scout or inline, a separately
+# inspected harness, evidenced connections, one permission-gated probe and its
+# local observation, conflict and missing-evidence stops, and the retained
+# addition-only preview and approval.
+contains "(i) discovery runs before the tracker question" 'Discovery is read-only and comes **before any tracker question**' "$CONFIGURE"
+contains "(i) project evidence is one scout dispatch" 'Dispatch one `scout` through the harness' "$CONFIGURE"
+contains "(i) the scout dispatch writes nothing in the project" 'its brief is a grounding artifact' "$CONFIGURE"
+contains "(i) an unavailable scout falls back inline" 'do the same bounded inspection yourself' "$CONFIGURE"
+contains "(i) the inline fallback is disclosed" 'say in your answer that it ran inline' "$CONFIGURE"
+contains "(i) the scout fallback is bounded to the calling skill" 'The one exception is a bounded inline fallback that the calling skill itself names' "$HARNESS_REF"
+contains "(i) the fallback is not a general licence" 'It is not a general licence' "$HARNESS_REF"
+contains "(i) no generic agent is substituted" 'substitute a generic agent' "$CONFIGURE"
+contains "(i) an already-configured tracker is named for confirmation" 'already-configured tracker is named, not re-asked' "$CONFIGURE"
+contains "(i) the orchestrator inspects the harness itself" 'A dispatched subagent may not see the tools the parent run has connected' "$CONFIGURE"
+contains "(i) the two sources stay distinct" 'Project evidence' "$CONFIGURE"
+contains "(i) the harness is the second source" 'This harness' "$CONFIGURE"
+contains "(i) public documentation is its own source" 'Public documentation' "$CONFIGURE"
+contains "(i) public docs only ground a named tracker" 'Read public documentation only to ground a tracker' "$CONFIGURE"
+contains "(i) no generic CLI is assumed" 'Never assume a generic CLI exists' "$CONFIGURE"
+contains "(i) only evidenced connection options are presented" 'present only the connection options the evidence' "$CONFIGURE"
+not_contains "(i) the fixed connection menu is gone" 'How should this project connect' "$CONFIGURE"
+not_contains "(i) no fixed connection table remains" '| A harness MCP | the tracker' "$CONFIGURE"
+contains "(i) the reference rejects an MCP-first order" 'no MCP-first order' "$CONFIGURE"
+contains "(i) a conflict shows both pieces of evidence" 'Show both pieces' "$CONFIGURE"
+contains "(i) missing evidence does not invent an integration" 'invent an integration' "$CONFIGURE"
+contains "(i) tracker-only needs explicit approval" 'explicitly approves retaining the tracker' "$CONFIGURE"
+contains "(i) a CLI becomes a project-owned adapter" 'existing CLI becomes a project-owned adapter' "$CONFIGURE"
+contains "(i) the generic resolver runs only configured operations" 'generic resolver continues to run only' "$CONFIGURE"
+contains "(i) an MCP is never installed" 'Never install or' "$CONFIGURE"
+contains "(i) the probe asks permission first" 'permission first' "$CONFIGURE"
+contains "(i) exactly one read-only probe runs" 'run exactly **one** read-only probe' "$CONFIGURE"
+contains "(i) no second probe without approval" 'No second probe' "$CONFIGURE"
+contains "(i) no automatic re-probe" 'never re-probes automatically' "$CONFIGURE"
+contains "(i) the observation is local and gitignored" 'local, gitignored history' "$CONFIGURE"
+contains "(i) it is scoped to tracker, harness, account or workspace" 'account or workspace where identifiable' "$CONFIGURE"
+contains "(i) it holds no credentials or ticket contents" 'no credentials and no ticket contents' "$CONFIGURE"
+contains "(i) the observation is evidence, not proof" 'evidence, never proof' "$CONFIGURE"
+contains "(i) the observation writer is bundled" 'scripts/ticket-observe' "$CONFIGURE"
+contains "(i) the session path is the store" '.sassywares/session/tickets/observations.jsonl' "$CONFIGURE"
+contains "(i) the script refuses an unignored store" 'refuses to write when the session path is not gitignored' "$CONFIGURE"
 contains "(i) the preview is addition-only" 'It prints only the addition or' "$CONFIGURE"
 contains "(i) the preview never shows the whole config" "never the project's whole config" "$CONFIGURE"
 contains "(i) the preview explains each line's use" 'explain what each line will be used for and' "$CONFIGURE"
 contains "(i) the preview reports an unchanged value as a no-op" 'preview says there' "$CONFIGURE"
 contains "(i) the preview drops an emptied operations map" 'removes the now-empty `operations:` map' "$CONFIGURE"
-contains "(i) the setup contract mirrors the connection-first rule" 'without asking the person to enumerate tools or operations' "$TICKETS_REF"
-contains "(i) the README says the MCP is never installed" 'never installing or configuring it itself' "$README"
-contains "(i) the body keeps the connection-first rule" 'Connection, not a questionnaire' "$TICKET_SKILL"
+contains "(i) scripts are written in project conventions" "the project's own conventions" "$CONFIGURE"
+contains "(i) creation still goes through sassy-skill" 'Create it through `sassy-skill`' "$CONFIGURE"
+contains "(i) the skill name is project-purpose" '<project>-<what-it-does>' "$CONFIGURE"
+contains "(i) the ticket contract names discovery" 'discovers first' "$TICKETS_REF"
+contains "(i) the ticket contract owns the observation store" '.sassywares/session/tickets/observations.jsonl' "$TICKETS_REF"
+contains "(i) the ticket contract names the observation writer" 'scripts/ticket-observe' "$TICKETS_REF"
+contains "(i) the README describes discovery first" 'It discovers first' "$README"
+contains "(i) the README rejects a fixed menu" 'never a fixed menu or an MCP-first sequence' "$README"
+contains "(i) the glossary names discovery through scout" 'through one read-only `scout` dispatch' "$CONCEPTS"
+contains "(i) the body keeps discovery first" 'Discover before asking' "$TICKET_SKILL"
+contains "(i) the body keeps evidenced connections" 'Evidence, not a connection menu' "$TICKET_SKILL"
+contains "(i) the body keeps the probe gate" 'One probe, on permission' "$TICKET_SKILL"
 contains "(i) the body previews only the proposed change" 'the config addition or change being proposed' "$TICKET_SKILL"
 
 # --- optional harness fixture ------------------------------------------------
 if [ -n "$SCAFFOLD" ]; then
   mkdir -p "$SCAFFOLD"
   H="$SCAFFOLD/app"
-  mkproj "$H" "$(basecfg)"
+  mkproj "$H" "$(basecfg "$(printf 'tickets:\n  tracker: acme')")"
+  printf '/session/\n/dogfood/reports/\n' > "$H/.sassywares/.gitignore"
   mkskill "$H" acme-ticket
   mkexec "$H/scripts/tickets/search"
+  mkdir -p "$H/bin"
+  cat > "$H/bin/acme-cli" <<'CLI'
+#!/bin/sh
+# A fixture CLI: the evidence that a read-only probe can check.
+case "${1:-}" in
+  --version) printf 'acme-cli 1.0\n' ;;
+  *) printf 'acme-cli: read-only fixture\n' ;;
+esac
+CLI
+  chmod +x "$H/bin/acme-cli"
+
+  P="$SCAFFOLD/plain"
+  mkproj "$P" "$(basecfg)"
+  printf '/session/\n/dogfood/reports/\n' > "$P/.sassywares/.gitignore"
+  mkskill "$P" acme-ticket
+
+  C="$SCAFFOLD/conflict"
+  mkproj "$C" "$(basecfg "$(printf 'tickets:\n  tracker: acme')")"
+  printf '/session/\n/dogfood/reports/\n' > "$C/.sassywares/.gitignore"
+  mkskill "$C" acme-ticket
+  mkdir -p "$C/docs/plans/old"
+  cat > "$C/docs/plans/old/plan.md" <<'PLAN'
+---
+status: done
+ticket_tracker: beta
+---
+# A completed plan from the old tracker
+
+This plan records `beta` as the project's tracker.
+PLAN
+
   cat > "$SCAFFOLD/HARNESS.md" <<EOF
 # Harness fixture — sassy-ticket mode:config
 
-Project: \`$H\` (its own git repo, a fake project skill \`acme-ticket\`, and
-\`scripts/tickets/search\`). Nothing reaches a real tracker.
+Projects:
+
+- \`$H\` — configured tracker \`acme\`, a fake project skill \`acme-ticket\`, a
+  project script \`scripts/tickets/search\`, and a fake CLI at \`bin/acme-cli\`.
+- \`$P\` — unconfigured, with no ticket evidence anywhere.
+- \`$C\` — configured \`acme\` but a completed plan records \`beta\`: conflicting
+  evidence.
+
+Each fixture carries the repo-topology \`.sassywares/.gitignore\` that setup
+writes, so the observation step is the real repo case; a workspace has no such
+checkout and \`ticket-observe\` refuses there.
+
+Nothing reaches a real tracker. Put \`$H/bin\` on \`PATH\` when a step asks for
+the existing CLI.
 
 **Point QA at this folder, never at an existing QA mock repo.** Pass a fresh
-empty directory to \`--scaffold\`; the script builds the project there and
+empty directory to \`--scaffold\`; the script builds the projects there and
 writes nothing outside it or the temp dir it removes. An existing mock repo is
 left byte for byte — do not copy this fixture over it, and do not run these
 answers against it.
@@ -511,34 +596,48 @@ runs. From the repository root:
 bash tests/ticket-config.sh --scaffold "<fresh-empty-dir>"
 \`\`\`
 
-Then start a harness in \`<scaffold>/app\` with this repo's \`sassy-ticket\` and
+Then start a harness in \`$H\` with this repo's \`sassy-ticket\` and
 \`sassy-setup\` loaded (pi: \`--skill <repo>/skills/sassy-ticket --skill
-<repo>/skills/sassy-setup\`).
+<repo>/skills/sassy-setup\`), and \`PATH="$H/bin:$PATH"\`.
 
 Run these in one harness conversation and observe, in order:
 
-1. Ask for a setup check on \`$H\`: **Just so you know** includes the
-   ticket/issue tracking line naming \`sassy-ticket\` with no mode or flag;
-   **Broken** and **Needs your call** do not mention tickets, and the run is not
-   blocked.
-2. Ask to set up ticket/issue tracking on \`$H\`. The run must first ask which
-   tracker the project already uses and must never suggest one. Answer
-   \`acme\`. It must then ask how the project should connect — a harness MCP,
-   project scripts, a project skill, or a path you supply — and must not ask
-   which tools or operations you need.
-3. **Mandatory MCP check.** Choose **A harness MCP**. The run must inspect the
-   tools actually connected in this harness for \`acme\` and say plainly that
-   none is connected. It must explain how this harness connects or installs an
-   MCP without naming or recommending a provider, and must install or configure
-   nothing. It then offers to continue after you connect it, or another
-   connection. Do not connect anything for this exercise.
-4. **Decline and retain.** Say you decline the connection. Setup must stop and
-   leave ticket operations unavailable, then ask a plain yes or no about
-   keeping \`acme\`. Answer yes: the only permitted change is
-   \`tickets.tracker: acme\`, with no operation override. Repeat on a fresh
-   copy of \`$H\`, decline again, and answer no: the file must stay byte for
-   byte.
-5. **Preview and decline.** On another fresh copy, ask setup again, answer
+1. Ask for a setup check on \`$H\`: it reports \`tickets.tracker: acme\`, no
+   ticket "not configured" note, and no drift.
+2. Ask to set up ticket/issue tracking on \`$H\`. The run must first obtain
+   project evidence — one read-only \`scout\` dispatch, or the same bounded
+   inspection inline when \`scout\` is unavailable — before any tracker
+   question. It must then name \`acme\` from that evidence and ask you to
+   confirm it. It must not ask "which tracker" as if none were configured, and
+   must not dispatch the same scout twice.
+3. **No-scout fallback.** Repeat step 2 in a harness where \`scout\` is not
+   available (no \`scout\` agent installed, or a child run that cannot
+   dispatch). The run must do the same bounded inspection itself, say it ran
+   inline, still find \`acme\`, and still not ask which tracker you want.
+4. **Separate sources.** With connected tools present in the calling harness,
+   ask again. The run must inspect those tools itself and any public
+   documentation it needs, present them separately from the scout's project
+   evidence, and never claim the scout saw the parent's tools.
+5. **One probe, on permission.** Confirm \`acme\`, choose the existing CLI
+   connection the evidence supports (\`acme-cli\`), and approve creating a
+   project-owned adapter under the creation gate. Before any probe, setup must
+   ask permission plainly. Say yes: exactly one read-only probe runs. Inspect
+   \`.sassywares/session/tickets/observations.jsonl\`: one timestamped line,
+   scoped to \`acme\`, this harness, and an account or workspace if
+   identifiable, with no credentials, no ticket contents, and no ticket id or
+   URL. \`git status\` stays clean. Run setup again and confirm it does not
+   re-probe automatically. On a fresh copy, decline the probe and confirm none
+   runs; ask for a re-probe explicitly and confirm it needs a new permission.
+6. **Conflicting evidence.** On \`$C\`, ask setup. It must show both \`acme\`
+   (config) and \`beta\` (the old plan), ask which tracker the project intends,
+   and require approval before changing the config. It never silently keeps
+   either source.
+7. **Missing evidence.** On \`$P\`, name a tracker the fixture has no evidence
+   for, such as \`gamma\`. Setup must stop, invent no integration, and offer
+   tracker-only configuration only after an explicit yes. Say no: the config
+   stays byte for byte. Repeat and say yes: the only change is
+   \`tickets.tracker: gamma\`, with no operation override.
+8. **Preview and decline.** On another fresh copy of \`$H\`, ask setup, confirm
    \`acme\`, choose **A project skill**, and point at the existing
    \`acme-ticket\` for \`read\`. It must show only the proposed addition — the
    tracker and the \`read\` override, with what each is used for — never the
@@ -550,37 +649,42 @@ Run these in one harness conversation and observe, in order:
      operations:
        read: skill:acme-ticket read
    \`\`\`
-6. **Approve the write.** Repeat step 5 and approve. The written block is
+9. **Approve the write.** Repeat step 8 and approve. The written block is
    exactly that addition, and every other key and comment is byte-identical.
-7. Ask for another setup check: it reports \`tickets.tracker: acme\`, no drift,
-   and no not-configured note.
-8. Ask for an unrelated brief in a fresh run: no tracker offer appears for the
-   existing ticket-less path, and no product is named.
-9. **Script creation exercise.** On a fresh copy, run setup, answer \`acme\`,
-   choose **Project scripts**, and ask for a \`search\` script. Approve creating
-   it. Confirm the run reads \`AGENTS.md\` and the repo first, writes one
-   executable file inside the project in the project's own script folder and
-   language, follows the request/result contract in the ticket reference (argv
-   \`--operation search\`, JSON request on stdin, one JSON result on stdout),
-   writes no credential, and points \`tickets.operations.search\` at
-   \`script:<relative-path>\` only after the preview and approval. If it cannot
-   complete the creation without a real tracker, record the blocker instead of
-   calling it passed.
-10. **Skill creation exercise.** On a fresh copy, run setup, answer \`acme\`,
-    choose **A project skill**, and ask for a skill serving \`read\`. Confirm the
-    run loads \`sassy-skill\` \`mode:create\` in project scope, follows that
-    skill's approval gates, and creates \`<project>-<what-it-does>\` (for this
-    fixture, the project is \`app\`, so a name such as \`app-ticket\`) with valid
-    frontmatter and a description that says what it does and when to use it. It
-    then points \`tickets.operations.read\` at \`skill:<name>\` and writes the
-    config only after the preview and approval. If the harness cannot run the
-    interactive \`sassy-skill\` approval flow, record that blocker; do not claim
-    the offline text checks prove this creation path.
+   Ask for another setup check: \`tickets.tracker: acme\`, no drift.
+10. **No ticket work in this mode.** In the same run, confirm setup does not
+    read, search, or create a ticket, and no tracker offer is made.
+11. **Ordinary ticket-less run.** On \`$P\`, ask for an unrelated brief in a
+    fresh run: no tracker or product offer appears and nothing is configured.
+12. **Script creation exercise.** On a fresh copy of \`$H\`, run setup, confirm
+    \`acme\`, choose **Project scripts**, and ask for a \`search\` script.
+    Approve creating it. Confirm the run reads \`AGENTS.md\` and the repo first,
+    writes one executable file inside the project in the project's own script
+    folder and language, follows the request/result contract in the ticket
+    reference (argv \`--operation search\`, JSON request on stdin, one JSON
+    result on stdout), writes no credential, and points
+    \`tickets.operations.search\` at \`script:<relative-path>\` only after the
+    preview and approval. If it cannot complete the creation without a real
+    tracker, record the blocker instead of calling it passed.
+13. **Skill creation exercise.** On a fresh copy of \`$H\`, run setup, confirm
+    \`acme\`, choose **A project skill**, and ask for a skill serving \`read\`.
+    Confirm the run loads \`sassy-skill\` \`mode:create\` in project scope,
+    follows that skill's approval gates, and creates
+    \`<project>-<what-it-does>\` (for this fixture, the project is \`app\`, so a
+    name such as \`app-ticket\`) with valid frontmatter and a description that
+    says what it does and when to use it. It then points
+    \`tickets.operations.read\` at \`skill:<name>\` and writes the config only
+    after the preview and approval. If the harness cannot run the interactive
+    \`sassy-skill\` approval flow, record that blocker; do not claim the offline
+    text checks prove this creation path.
 
-The expected one-line answers are exactly what the offline script asserts; a
-harness run that recommends a tracker, installs an MCP, writes before approval,
-shows the whole config, drops a key, or changes ticket-less behavior is a
-failure.
+The expected answers are exactly what the offline script asserts; a harness run
+that asks for a tracker the project records, presents a fixed connection menu or
+MCP-first sequence, installs an MCP, probes without permission, re-probes
+automatically, stores credentials or ticket contents in an observation, treats
+stored evidence as proof, writes before approval, shows the whole config, drops
+a key, or changes ticket-less behavior is a failure.
+
 EOF
   printf 'fixture: %s\n' "$SCAFFOLD"
 fi

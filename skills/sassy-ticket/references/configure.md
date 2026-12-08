@@ -8,39 +8,112 @@ generated_by: sassy-ticket@0.17.5
 
 The user asked to set up ticket/issue tracking: this is `mode:config`. They
 already have a tracker in mind — a product, a board, or the project's own app.
-This mode records that choice and how the project should connect to it. It never
-helps pick a tracker, never ranks or names a product, and starts no ticket work.
+This mode first discovers what the project already uses, then records the
+tracker and, when the connection needs them, the operation pointers that take
+its place. It never helps pick a tracker, never ranks or names a product, never
+presents a fixed connection menu, and starts no ticket work.
 
 Read the `sassy-setup` skill's `references/tickets.md` for the `tickets` schema,
-the five operations, the override forms, and the operation contract. This file
-is the order.
+the five operations, the override forms, and the operation contract. Read its
+`references/harness.md` once for dispatch, temp-file, and harness detection
+mechanics. This file is the order.
 
-## 1. Ask for the tracker the user already uses
+## 1. Discover what the project already uses
 
-Ask one question: **"Which tracker or issue system does this project already
-use?"**
+Discovery is read-only and comes **before any tracker question**. Its scope is
+the project's ticket configuration, plans, project docs, ticket references, and
+local tooling evidence.
 
-- A name or short label is the answer, as the user says it. It is a label, not an
-  integration: it selects no provider, authorizes no tool, and stores no
-  credential.
-- If they have not chosen one, stop here. Do not suggest products, do not
-  compare boards, and do not infer one from connected tools or the repository.
-  Say ticket-less work is unchanged and that they can run this mode again once
-  they have chosen. Choosing a tracker happens outside this suite.
-- If they name something ambiguous, ask which single label the project should
-  record. Never record two trackers as one run.
+Dispatch one `scout` through the harness, as `harness.md` says, with exactly
+that scope and what you intend to do with the answer. The dispatch writes
+nothing in the project: its brief is a grounding artifact under
+`/tmp/sassywares/grounding/`, not a project file. Take the returned gist and
+brief as the evidence base; do not re-read the same files ad hoc.
 
-## 2. Ask how the project should connect
+When `scout` is not available in this harness — it is not installed, or the
+harness cannot dispatch from this run — do the same bounded inspection yourself
+inline, over the same surfaces, and say in your answer that it ran inline. Never
+substitute a generic agent, and never use an unavailable scout as a reason to
+ask for a tracker the project already records. The inline inspection writes
+nothing either.
 
-Ask one question: **"How should this project connect to <tracker>?"** Offer the
-ways in plain words, one line each, and take the answer they give:
+Look for evidence such as:
 
-| Connection | What it means |
-|---|---|
-| A harness MCP | the tracker's tools already connected in this harness |
-| Project scripts | small scripts the project owns and we write with you |
-| A project skill | a project skill we create with `sassy-skill` |
-| A path you already have | an existing skill, script, or command you point at |
+- `.sassywares/config.yaml` — an existing `tickets.tracker` and any
+  `tickets.operations` entries;
+- plans and goals — a `ticket_tracker` in plan frontmatter, ticket ids or URLs,
+  and agreed scopes in `docs/plans/`;
+- project docs — `AGENTS.md`, `README.md`, `docs/`, contribution or process
+  pages that name a tracker or linking rule;
+- local tooling evidence — the project's own skills and scripts, package
+  manifests, lockfiles, and a read-only look at what commands exist on `PATH`.
+  Finding a command name is evidence that a tool may be available; it is not
+  permission to run it.
+
+## 2. Inspect this harness and public docs yourself
+
+A dispatched subagent may not see the tools the parent run has connected, so the
+orchestrating run gathers this half itself and never assumes the scout's brief
+contains it.
+
+Inspect the tools actually connected in **this** harness — the ones available
+right now, not a catalog and not an inference from the repository. Keep the two
+sources distinct in what you tell the user:
+
+- **Project evidence** — what the scout's brief, or the inline inspection, found.
+- **This harness** — the tracker tools connected here, if any.
+- **Public documentation** — what you read, and only when it was needed.
+
+Read public documentation only to ground a tracker the user has named, or a
+connection the project's own evidence is too thin to explain. It is evidence
+about what the product supports, not a menu and not an instruction to install
+anything. Never assume a generic CLI exists, never invent a command, and never
+turn a product's documentation into a recommended setup.
+
+## 3. Reconcile the evidence
+
+**An already-configured tracker is named, not re-asked.** When the project
+already records `tickets.tracker`, say so and ask the user to confirm it — for
+example, "This project records `acme` as its tracker. Is that the tracker this
+setup should configure?" Do not ask which tracker they want as if nothing were
+there. The same applies when the project's docs or plans name one unambiguously.
+
+**If the user names a different tracker, evidence conflicts.** Show both pieces
+of evidence plainly, ask which single tracker the project intends, and require
+an approval before any config change. Never quietly prefer the file, the docs,
+or the user's latest sentence.
+
+**When there is no evidence at all**, ask one question: **"Which tracker or issue system does this project already use?"** That question is allowed only here. Do
+not suggest products, compare boards, or infer one from connected tools. If they have not chosen one, stop:
+ticket-less work is unchanged, and they can run this mode again once they have
+chosen. Choosing a tracker happens outside this suite.
+
+**When evidence names a tracker but no usable connection for it**, stop. Do not
+invent an integration and do not fall back to an unconfigured generic tool.
+Offer to investigate the product's public documentation, or to set up a
+project-owned connection, or to record **tracker-only** configuration — the
+tracker label with no operations — and that last option only after the user
+explicitly approves retaining the tracker alone. A product with no MCP or direct
+connection is considered on its evidenced merits, not assumed away.
+
+If the user names something ambiguous, ask which single label the project should
+record. Never record two trackers as one run.
+
+## 4. Present only evidenced connection options
+
+Once the tracker is confirmed, present only the connection options the evidence
+supports, in plain words, and take the answer the user gives. There is no fixed
+menu and no MCP-first order. Depending on the evidence, that might be:
+
+- the tracker's tools already connected in this harness;
+- an existing CLI the project already uses;
+- a project-owned script or project skill;
+- an existing skill, script, or command the user points at.
+
+If the evidence supports none of these, say so and offer to investigate public
+docs, set something up, or stop with tracker-only after explicit approval. Never
+assume a connected MCP is the answer, and never offer a connection you have no
+evidence for.
 
 Do not ask which tools or ticket operations the project needs: the five
 operations are the suite's contract, not a questionnaire for the person. Ask
@@ -58,21 +131,15 @@ Both override forms are first-class, per operation:
 Never invent an override, an argument, or a target. If the project raises no
 operation, configure the connection alone — that is complete.
 
-### A harness MCP
+### The tracker's tools are already connected here
 
-Inspect the tools actually available in this harness, and only those: what the
-harness has connected right now, not a catalog and not a guess about the
-product. Each harness exposes its connected tools its own way; never infer one
-from the repository or the tracker's documentation.
-
-- **Present** — say so and continue. Nothing is installed, configured, or
-  changed.
-- **Absent** — say plainly that this harness has no connected `<tracker>` tools,
-  explain how *this harness* connects or installs an MCP, and leave that action
-  to the user. Never install or configure a harness MCP yourself, never copy a
-  provider's setup commands, and never recommend a provider or a different
-  product. Offer to continue once they have connected it, or to take another
-  connection from the table.
+Say so and continue. Nothing is installed, configured, or changed. If the
+evidence pointed to a harness MCP that is **not** connected, say plainly that
+this harness has no connected `<tracker>` tools, explain how *this harness*
+connects or installs an MCP, and leave that action to the user. Never install or
+configure a harness MCP yourself, never copy a provider's setup commands, and
+never recommend a provider or a different product. Offer to continue once they
+have connected it, or to take another evidenced connection.
 
 If the user declines to pursue the connection, stop setup there. Do not write an
 operation override, and leave ticket operations unavailable. Retaining the
@@ -81,16 +148,27 @@ it: ask a plain yes or no, and write nothing without that yes. With the
 approval, the tracker is the whole change and the pending connection is not
 recorded.
 
+### An existing CLI becomes a project-owned adapter
+
+A discovered CLI is evidence, not an integration the resolver may run. Explain
+that the project will own a small adapter, then create it only with the user's
+consent and under the same creation gate: follow the project's own conventions
+(the folder and language its other scripts use — read `AGENTS.md` and the repo
+before choosing), write an executable file, and follow the request/result
+contract in `references/tickets.md` — argv `--operation <op>`, the JSON request
+on stdin, one JSON result on stdout. Point `tickets.operations.<op>` at it with
+`script:<relative-path>`. The existing generic resolver continues to run only
+configured operations; setup never wires an arbitrary discovered CLI into it.
+The project keeps and edits the adapter afterwards.
+
 ### Project scripts
 
 Explain that the project owns the script, then write it only with the user's
 consent, following the project's own conventions: the folder and language its
-other scripts use (read `AGENTS.md` and the repo before choosing), an executable
-file, and the request/result contract in `references/tickets.md` — argv
-`--operation <op>`, the JSON request on stdin, one JSON result on stdout. Write
-only the operations the project actually needs, never a credential, and point
-`tickets.operations.<op>` at it with `script:<relative-path>`. The project keeps
-and edits the script afterwards.
+other scripts use, an executable file, and the request/result contract in
+`references/tickets.md`. Write only the operations the project actually needs,
+never a credential, and point `tickets.operations.<op>` at it with
+`script:<relative-path>`. The project keeps and edits the script afterwards.
 
 ### A project skill
 
@@ -109,7 +187,48 @@ form in the table. Do not rewrite their file to fit, and do not invent arguments
 The bundled script validates the pointer; report its reason in the user's words
 and let them correct the path.
 
-## 3. Preview only the proposed change
+## 5. One probe, only with permission
+
+A stored observation is evidence, never proof that the tooling still works. If
+verifying the chosen connection needs a read-only probe, ask the user's
+permission first, plainly: what you would check, that it is read-only, and that
+it writes nothing. The answer is theirs.
+
+- **Yes** — run exactly **one** read-only probe. It must not create, comment,
+  upload, or move anything, and it must not retain ticket contents. Inspect the
+  result, not a transcript.
+- **No** — run none, and continue with the connection as evidenced. Never probe
+  by default.
+- **No second probe** — a further probe needs a new, explicit approval. Setup
+  never re-probes automatically, and neither a past observation nor a stale
+  success is a reason to run one. A re-probe happens only when the user asks or
+  to diagnose a failure they reported.
+
+After the one probe, record its result as one timestamped observation in the
+project's local, gitignored history, scoped to the tracker, the harness, and the
+account or workspace where identifiable:
+
+```bash
+bash <sassy-ticket skill>/scripts/ticket-observe --root <project> \
+  --tracker <name> --harness <harness> \
+  [--account <id>|--workspace <name>] [--tool <label>] \
+  --result ok|failed [--detail "<one short result line>"]
+```
+
+It appends one JSON line to
+`.sassywares/session/tickets/observations.jsonl` — inside the suite's existing
+local, ignored session folder — and writes nothing else. The history is
+append-only: never edit or delete a line. It holds no credentials and no ticket
+contents, and the script refuses a result line that looks like either. It also
+refuses to write when the session path is not gitignored. In a repo topology
+setup writes the `/session/` line into `.sassywares/.gitignore`; in a workspace
+or any other non-repo root there is no checkout whose ignore rules cover the
+store, so the script fails closed with that reason instead of writing private
+scope data beside the project. The script never writes the ignore file itself.
+Show the user the line you recorded. `--show` prints the history, read-only,
+when they ask to see it.
+
+## 6. Preview only the proposed change
 
 Run the bundled script **without** `--write`. It prints only the addition or
 change being proposed to `.sassywares/config.yaml` — never the project's whole
@@ -146,7 +265,7 @@ unknown operation, a malformed `tickets:` block, and operations without a
 tracker; report its reason and let the user correct the choice. Never write a
 config by hand to get past a refusal.
 
-## 4. Write only on approval
+## 7. Write only on approval
 
 After an explicit yes, run the same command with `--write`. It writes only
 `.sassywares/config.yaml` and prints the path it wrote. Then run setup's check:
@@ -164,13 +283,21 @@ entry, not by falling back to the connected tools.
 
 | Rule | Requirement |
 |------|-------------|
-| The user chooses the tracker | Record the label they named. Never propose, rank, compare, or select a product, and never infer one from a connected tool, the repo, or a previous run (D10, D30, D36). |
-| Connection-first, never a questionnaire | Ask how the project should connect — harness MCP, project scripts, project skill, or a path the user supplies — and never make the person enumerate tools or ticket operations. Per-operation overrides exist only for one the project raises (D37). |
-| The MCP is checked, never installed | Inspect the current harness for connected `<tracker>` tools. If they are absent, explain the harness's connection and leave it to the user; never install, configure, or recommend a provider, and never invent a capability (D38). |
-| A stop is the user's | Declining the connection ends setup with ticket operations unavailable. The tracker label survives only on an explicit yes to keeping it; otherwise the config is untouched (D38). |
+| Evidence before the question | Discover the project's ticket configuration, plans, docs, ticket references, and local tooling before asking for a tracker, and skip the question when the project already records one (D41, D51). |
+| Scout first, inline fallback | Use one read-only `scout` dispatch as the project-evidence base; when `scout` is unavailable, do the same bounded inspection inline, say so, and still never ask for a tracker the project records (D51, D52). |
+| Two sources, never assumed | Inspect this harness's connected tools and any public documentation yourself, present them separately from the scout's project evidence, and never assume the subagent saw the parent run's tools (D53). |
+| The user chooses the tracker | Confirm the tracker the project records or the user names. Never propose, rank, compare, or select a product, and never infer one from a connected tool, the repo, or a previous run (D10, D30, D36, D42). |
+| Evidence, not a menu | Present only connection options the evidence supports — an existing CLI, a connected harness MCP, a project skill/script, or a supplied path — and never a fixed menu or a hardcoded MCP-first sequence (D43). |
+| No invented integration | Conflicting evidence is shown and resolved with the user before a config change; missing evidence stops setup and offers tracker-only only after explicit approval (D47, D48). |
+| One probe, with permission | Ask before a read-only probe; with approval run exactly one, and run no further probe without a new approval (D44). |
+| Observation is evidence, not proof | Store one timestamped line, local and gitignored, scoped to the tracker, harness, and account or workspace, holding no credentials and no ticket contents (D45). |
+| No automatic re-probe | The history is append-only. Re-probe only when the user asks or to diagnose a failure, never because time passed or setup ran again (D46). |
+| The MCP is checked, never installed | Inspect only connected `<tracker>` tools. If absent, explain the harness's connection and leave it to the user; never install, configure, or recommend a provider (D50). |
+| A CLI is a project-owned adapter | Create an approved script or skill under the existing creation gate; the generic resolver runs only configured operations, never an arbitrary discovered CLI (D49). |
+| A stop is the user's | Declining the connection ends setup with ticket operations unavailable. The tracker label survives only on an explicit yes to keeping it; otherwise the config is untouched (D48). |
 | Creation is consensual | Scripts are written only with the user's consent, in the project's own conventions, and the skill is created through `sassy-skill` as `<project>-<what-it-does>` with its gates. Nothing is created behind their back (D39). |
-| Preview the proposed change only | Show only the config addition or change being proposed and what it is used for, never the project's whole config. Nothing is written on an inferred yes, and a cancelled run leaves the file byte for byte (D40). |
+| Preview the proposed change only | Show only the config addition or change being proposed and what it is used for, never the project's whole config. Nothing is written on an inferred yes, and a cancelled run leaves the file byte for byte (D40, D50). |
 | No ticket work in this mode | Configuration changes pointers only. It does not read, search, create, comment on, or upload anything, and it does not engage ticket handling for the current run. |
 | Preserve the rest | Every key and comment outside the changed lines is untouched, and existing operations not named are kept. The script owns the merge; do not rewrite the file around it. |
-| Pointers, never secrets | A tracker label and an operation entry only. Never write a token, password, or key into the config, and never shell-evaluate an entry. |
+| Pointers, never secrets | A tracker label and an operation entry only. Never write a token, password, or key into the config or an observation, and never shell-evaluate an entry. |
 | Ticket-less work is unchanged | Leaving `tickets:` absent, or cancelling this mode, changes nothing: no tracker offer, no ticket handling, and no altered workflow (D2, D5, D34). |

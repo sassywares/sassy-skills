@@ -131,8 +131,9 @@ It names no mode or flag either: the report is written for the person, and the
 route is a skill they can ask for, not a token they type. When the person asks
 to set ticket tracking up, run `sassy-ticket`'s `mode:config`; the note itself
 never says so. A configured tracker is the `tickets.tracker: <name>` note the
-tickets pass already prints, and the note is absent. The mode's connection,
-preview, approval, and preservation rules are in `sassy-ticket`'s
+tickets pass already prints, and the note is absent. The mode's discovery,
+tracker confirmation, evidenced connections, permission-gated probe, and
+preview/approval/preservation rules are in `sassy-ticket`'s
 `references/configure.md`.
 
 ## What the strategy finding means
