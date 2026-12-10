@@ -35,11 +35,13 @@ argument-hint: "<plan path or topic> [steps:compound,docs,commit,pr,babysit] [ba
 
 ## Target — resolve it once
 
+A staged plan is not a delivery target. Resolve it as a plan, never a brief: send a `draft` back to `sassy-plan` and an `active` plan to `sassy-work` to land it in the selected checkout.
+
 What is being closed out is decided once, at the start, and every later step takes the answer from here instead of re-deriving it: the gate's summary, the commit's file list, the babysit overrides, and the closing report all differ by target, and deciding them separately is how they drift apart.
 
 | Target | Detected by | Read | Writes back |
 |---|---|---|---|
-| Brief or topic | the argument resolves to no plan under `artifacts.plans`, per the `sassy-setup` skill's `references/plan-resolution.md` | `references/brief.md` | nothing |
+| Brief or topic | the argument is a brief or topic, not a plan path or a staged plan, per the `sassy-setup` skill's `references/plan-resolution.md` | `references/brief.md` | nothing |
 | Plan | a resolved plan with no `slice`/`goal` frontmatter keys | `references/plan.md` | the plan's `status: done` |
 | Slice | a plan whose frontmatter carries `slice` and `goal` | `references/slice.md` | `status: done`, and that slice → `Shipped` in the parent `goal.md` |
 

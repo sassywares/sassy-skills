@@ -12,7 +12,7 @@ it and leaves every byte outside the markers alone.
 `{{artifacts.*}}` placeholders are rendered by detect.sh from the resolved
 config, so nothing in the block may hardcode a configured path.
 -->
-<!-- sassywares:skills v2 -->
+<!-- sassywares:skills v3 -->
 # Sassy Skills — how this project works
 
 This project is wired for the Sassy Skills suite. Load a skill when a request
@@ -30,7 +30,10 @@ build, not while writing the build:
   exist yet, and that absence is not a blocker.
 - **Glossary** — `{{artifacts.concepts}}`: the shared vocabulary, maintained by
   `/sassy-compound`.
-- **Plans** — `{{artifacts.plans}}`: one file per planned piece of work.
+- **Plans** — a plan or goal is staged privately under
+  `~/.sassywares/plans/<project>/` as `<type>-<slug>/plan.md` or
+  `<type>-<slug>/goal.md`, and lands under `{{artifacts.plans}}` when work
+  starts. Both locations are part of the ledger's life, not two kinds of plan.
 - **Learnings** — `{{artifacts.solutions}}`: durable notes from solved problems.
 - **Handbooks** — `{{artifacts.handbooks}}`: team-facing references written by
   `/sassy-docs`.
@@ -69,4 +72,4 @@ build, not while writing the build:
   decide where work lands and what runs around it. Read them before branching.
 - This block is the only part of this file the suite maintains. Every other
   line is the project's and is never rewritten.
-<!-- /sassywares:skills v2 -->
+<!-- /sassywares:skills v3 -->

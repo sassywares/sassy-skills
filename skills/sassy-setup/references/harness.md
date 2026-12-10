@@ -39,7 +39,7 @@ Everything else is the agent's work. When a fix needs a command, offer it in pla
 
 ## Temp files
 
-Every file a skill or agent writes outside the repo goes under **`/tmp/sassywares/<purpose>/`** — never loose in `/tmp`, never inside the working tree. One folder per purpose, shared by every harness: a handoff written in one harness has to be findable from another, which is the whole point of the file.
+Every temporary file a skill or agent writes goes under **`/tmp/sassywares/<purpose>/`** — never loose in `/tmp`, never inside the working tree. For files that need to survive a reboot, see Durable state below. One folder per purpose, shared by every harness: a handoff written in one harness has to be findable from another, which is the whole point of the file.
 
 ```bash
 SW=/tmp/sassywares
@@ -73,4 +73,4 @@ HARNESS="${SASSY_HARNESS:-$(if [ -n "${CLAUDECODE:-}" ]; then echo claude; elif 
 
 ## Durable state
 
-`/tmp` is for files a run produces and forgets. Anything that must survive a reboot lives under **`~/.sassywares/<purpose>/`**: today that is `worktrees/`, whose checkouts carry uncommitted work (see `worktree.md`). Never put working state under `/tmp`, and never bury durable state inside a checkout — `/tmp` clearing is harmless for a handoff and fatal for a worktree.
+`/tmp` is for files a run produces and forgets. Anything that must survive a reboot lives under **`~/.sassywares/<purpose>/`**: `worktrees/` holds checkouts that carry uncommitted work (see `worktree.md`), and `plans/<project>/` holds staged plans and goals until execution lands them (see `plan-staging.md`). Never put working state under `/tmp`, and never bury durable state inside a checkout — `/tmp` clearing is harmless for a handoff and fatal for a worktree.

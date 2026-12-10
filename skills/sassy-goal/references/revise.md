@@ -10,7 +10,7 @@ generated_by: sassy-goal@0.18.0
 
 ## Steps
 
-1. **Precondition.** Read `goal.md`. A `draft` goal is not revisable — it is still being grilled, so send the user back to `mode:write`. If any slice is `Planned` or `Shipped`, say which and stop: a goal's shape is settled between slices, not under one.
+1. **Precondition.** Read `goal.md`. A `draft` goal is not revisable — it is still being grilled, so send the user back to `mode:write`. Check both staged and landed work per `plan-staging.md`. If a slice is being grilled or is `Planned` or `Shipped`, say which and stop: a goal's shape is settled between slices, not under one.
 2. **Open the file.** `revisions/R<nn>-<slug>.md`, `nn` the next free number in the goal's own folder, `status: open`, with the user's words verbatim under `## Asked`. Slice plans keep their own `revisions/` and are never touched from here: a revision belongs to the artifact whose line it changes, so a change to a slice's plan is that plan's revision, not the goal's.
 3. **Split it into items**, each `amend`, `gap`, or `scope`, and each naming what it targets in `goal.md` — a cross-slice decision, the landscape, the coexistence rules, the done-when, the non-goals, or the slice table.
 4. **Apply it to `goal.md`.** Append a decision or a carry-forward entry; amend the done-when; add a slice to the table; mark a slice `Withdrawn — R<nn>` with its reason, never deleting a row. If `status` is `done`, set it to `active` in this same edit — a revised goal is no longer verified as a whole.

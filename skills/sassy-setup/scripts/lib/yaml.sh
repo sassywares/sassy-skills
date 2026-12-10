@@ -220,7 +220,7 @@ map_match() {
 base_for_head() { map_match base_map "$1"; }
 
 # hook_patterns [KIND] — the keys declared under hooks.<kind> (pr by default): a
-# head branch, or a goal slug for hooks.goal.
+# head branch, or the goal folder's full name for hooks.goal.
 hook_patterns() {
   yaml_flat | awk -F'\t' -v us="$US" -v k="${1:-pr}" '{n=split($1,a,us); if (n==4 && a[1]=="hooks" && a[2]==k) print a[3]}' | sort -u
 }

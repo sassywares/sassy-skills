@@ -174,8 +174,9 @@ else
 legacy  $got_legacy (want $want_legacy)"
 fi
 
-# (k) goal hooks resolve per slug: the exact slug wins, the rest falls back to "*"
-# (an explicit [] is a value, and an absent entry inherits the "*" entry's args)
+# (k) goal hooks resolve per full folder name: the exact `<type>-<slug>` key wins,
+# the rest falls back to "*" (an explicit [] is a value, and an absent entry
+# inherits the "*" entry's args). A slug alone does not match.
 CFG_GOAL='git:
   repo: origin
   base_map:
@@ -187,20 +188,22 @@ hooks:
     "*":
       before_slice: [proj-goal-hook mode:auto]
       after_close: []
-    one-goal:
+    feat-one-goal:
       before_slice: [proj-goal-hook]'
 K="$TMP/k"; mkproject "$K" "$CFG_GOAL"
-out="$(bash "$K/.agents/skills/sassy-setup/scripts/detect.sh" --root "$K" --check --goal one-goal 2>&1)"
-out2="$(bash "$K/.agents/skills/sassy-setup/scripts/detect.sh" --root "$K" --check --goal other-goal 2>&1)"
-if printf '%s\n' "$out" | grep -q "goal 'one-goal' → before_slice: \[proj-goal-hook\]" \
-   && printf '%s\n' "$out" | grep -q "goal 'one-goal' → after_close: \[\]" \
+out="$(bash "$K/.agents/skills/sassy-setup/scripts/detect.sh" --root "$K" --check --goal feat-one-goal 2>&1)"
+out2="$(bash "$K/.agents/skills/sassy-setup/scripts/detect.sh" --root "$K" --check --goal feat-other-goal 2>&1)"
+out3="$(bash "$K/.agents/skills/sassy-setup/scripts/detect.sh" --root "$K" --check --goal one-goal 2>&1)"
+if printf '%s\n' "$out" | grep -q "goal 'feat-one-goal' → before_slice: \[proj-goal-hook\]" \
+   && printf '%s\n' "$out" | grep -q "goal 'feat-one-goal' → after_close: \[\]" \
    && ! printf '%s' "$out" | grep -q 'drift:' \
-   && printf '%s\n' "$out2" | grep -q "goal 'other-goal' → before_slice: \[proj-goal-hook mode:auto\]" \
-   && printf '%s\n' "$out2" | grep -q "goal 'other-goal' → after_close: \[\]"; then
-  pass "(k) goal hooks resolve per slug with no drift"
-else fail "(k) goal hooks resolve per slug with no drift" "$out
----
-$out2"; fi
+   && printf '%s\n' "$out2" | grep -q "goal 'feat-other-goal' → before_slice: \[proj-goal-hook mode:auto\]" \
+   && printf '%s\n' "$out2" | grep -q "goal 'feat-other-goal' → after_close: \[\]" \
+   && printf '%s\n' "$out3" | grep -q "goal 'one-goal' → before_slice: \[proj-goal-hook mode:auto\]"; then
+  pass "(k) goal hooks resolve per full folder name with no drift"
+else fail "(k) goal hooks resolve per full folder name with no drift" "$out
+$out2
+$out3"; fi
 
 # (l) a point name that is not one of hooks.goal's two points is drift
 L="$TMP/l"; mkproject "$L" "$(printf '%s' "$CFG_GOAL" | sed 's/after_close: \[\]/after_check: [proj-goal-hook]/')"

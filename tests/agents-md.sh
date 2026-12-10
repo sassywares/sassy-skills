@@ -107,14 +107,14 @@ expect_not_contains "(a) a missing block is never drift" "drift:" "$out"
 sync "$A"; rc=$?
 expect_rc "(a) --sync --write creates it" 0 "$rc"
 if [[ -f "$A/AGENTS.md" ]]; then pass "(a) AGENTS.md exists"; else fail "(a) AGENTS.md exists"; fi
-expect "  (a) the file opens with the shipped marker" "<!-- sassywares:skills v2 -->" "$(head -n 1 "$A/AGENTS.md")"
+expect "  (a) the file opens with the shipped marker" "<!-- sassywares:skills v3 -->" "$(head -n 1 "$A/AGENTS.md")"
 expect_not_contains "(a) no placeholder is left unrendered" "{{" "$(cat "$A/AGENTS.md")"
 for needle in 'DIRECTION.md' 'GLOSSARY.md' 'docs/roadmap' 'docs/learnings' 'docs/guides' 'Sassy Skills'; do
   expect_contains "(a) names $needle" "$needle" "$(cat "$A/AGENTS.md")"
 done
 expect_contains "(a) the strategy names its writer" "/sassy-strategy" "$(cat "$A/AGENTS.md")"
 expect_not_contains "(a) the default strategy path is not hardcoded" "docs/strategy.md" "$(cat "$A/AGENTS.md")"
-expect_contains "(a) --check reports the current block" "agents-md: routing block v2" "$(check "$A")"
+expect_contains "(a) --check reports the current block" "agents-md: routing block v3" "$(check "$A")"
 
 # --- (b) append: an existing file keeps every byte it had -------------------
 B="$TMP/append"; mkproj "$B"
@@ -122,12 +122,12 @@ printf '# Existing rules\n\nKeep these lines exactly.\n' > "$B/AGENTS.md"
 cp "$B/AGENTS.md" "$TMP/b-original"
 sync "$B"; rc=$?
 expect_rc "(b) --sync --write appends" 0 "$rc"
-expect_contains "(b) the append says what it did" "routing block v2 appended" "$(cat "$TMP/err")"
+expect_contains "(b) the append says what it did" "routing block v3 appended" "$(cat "$TMP/err")"
 # The original file is a prefix of the result: nothing was edited to make room.
 bytes="$(wc -c < "$TMP/b-original" | tr -d ' ')"
 head -c "$bytes" "$B/AGENTS.md" > "$TMP/b-prefix"
 expect_same_file "(b) the original bytes are untouched" "$TMP/b-original" "$TMP/b-prefix"
-expect_contains "(b) the block is present" "<!-- sassywares:skills v2 -->" "$(cat "$B/AGENTS.md")"
+expect_contains "(b) the block is present" "<!-- sassywares:skills v3 -->" "$(cat "$B/AGENTS.md")"
 expect_contains "(b) the block is rendered" "DIRECTION.md" "$(cat "$B/AGENTS.md")"
 expect_not_contains "(b) no placeholder survives the append" "{{" "$(cat "$B/AGENTS.md")"
 
@@ -160,12 +160,12 @@ outside_after "$D/AGENTS.md" > "$TMP/d-after"
 
 out="$(check "$D")"; rc=$?
 expect_rc "(d) --check passes on a stale block" 0 "$rc"
-expect_contains "(d) --check names the stale version" "routing block is v0, this skill ships v2" "$out"
+expect_contains "(d) --check names the stale version" "routing block is v0, this skill ships v3" "$out"
 expect_not_contains "(d) a stale block is never drift" "drift:" "$out"
 
 sync "$D"; rc=$?
 expect_rc "(d) --sync --write replaces the stale block" 0 "$rc"
-expect_contains "(d) the replacement is the shipped version" "<!-- sassywares:skills v2 -->" "$(cat "$D/AGENTS.md")"
+expect_contains "(d) the replacement is the shipped version" "<!-- sassywares:skills v3 -->" "$(cat "$D/AGENTS.md")"
 expect_not_contains "(d) the old block body is gone" "OLD-BLOCK-BODY" "$(cat "$D/AGENTS.md")"
 expect_not_contains "(d) no old marker survives" "v0" "$(cat "$D/AGENTS.md")"
 expect_contains "(d) the replacement is rendered" "GLOSSARY.md" "$(cat "$D/AGENTS.md")"
@@ -281,7 +281,7 @@ cp "$I/.sassywares/config.yaml" "$TMP/i-config-mid"
 sync_with "$I" --agents; rc=$?
 expect_rc "(i) --sync --write --agents exits 0" 0 "$rc"
 expect_same_file "(i) --agents leaves the config byte-identical" "$TMP/i-config-mid" "$I/.sassywares/config.yaml"
-expect_contains "(i) --agents fixes the stale block" "<!-- sassywares:skills v2 -->" "$(cat "$I/AGENTS.md")"
+expect_contains "(i) --agents fixes the stale block" "<!-- sassywares:skills v3 -->" "$(cat "$I/AGENTS.md")"
 expect_not_contains "(i) --agents removes the stale body" "OLD-BLOCK-BODY" "$(cat "$I/AGENTS.md")"
 
 bash "$DETECT" --root "$I" --sync --agents --no-agents >/dev/null 2>&1; rc=$?

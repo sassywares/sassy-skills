@@ -52,23 +52,23 @@ That discussion settles the work, then offers a pick:
 
 ```text
 Settled. Pick one:
-1. Done for now — docs/plans/<type>-<slug>/plan.md
+1. Done for now — ~/.sassywares/plans/<project>/<type>-<slug>/plan.md
 2. Start working via /sassy-work
 ```
 
-The plan is written **while** you talk, not after: `/sassy-plan` opens `docs/plans/<type>-<slug>/plan.md` as `status: draft` with every section heading in place, and appends each decision as its branch settles, so a compaction or a dead session costs the conversation, not the ledger. `status` flips to `active` at the confirmed read-back, before the picker ever appears, and it never moves: the path you were handed at the start is the path it stays at. Frontmatter is `type`, `status`, `created`, and `updated` (plus `qa: off` when you ask for a plan with no QA gates); the body carries intent, decisions, and per-phase QA tables. **No pick deletes the plan** — pick 2 hands its path to the executor, so what happens next is recorded in `revisions/`, created with the first revision, instead of in a conversation that ends. Stopping there leaves an honest `active` plan you can run whenever you like: the whole plan and then the close-out,
+The plan is written **while** you talk, not after: `/sassy-plan` opens `plan.md` in the private `~/.sassywares/plans/<project>/` store (for example, `~/.sassywares/plans/shop/fix-checkout-total/plan.md`) as `status: draft` with every section heading in place, and appends each decision as its branch settles, so a compaction or a dead session costs the conversation, not the ledger. `status` flips to `active` at the confirmed read-back, before the picker ever appears, but the plan stays outside the repo until `sassy-work` starts it. Once a branch and checkout are chosen, the full plan directory moves into that checkout's `artifacts.plans` (default `docs/plans`) and the run reports its new path. This works on the current branch, including `main`, without cutting a new one. Existing in-repo plans and goals are left where they are. Frontmatter is `type`, `status`, `created`, and `updated` (plus `qa: off` when you ask for a plan with no QA gates); the body carries intent, decisions, and per-phase QA tables. **No pick deletes the plan** — pick 2 hands its path to the executor, so what happens next is recorded in `revisions/`, created with the first revision, instead of in a conversation that ends. Stopping there leaves an honest `active` plan you can run whenever you like: the whole plan and then the close-out,
 
 ```text
-/sassy-work docs/plans/feat-add-workspace-invitations/plan.md
+/sassy-work ~/.sassywares/plans/shop/feat-add-workspace-invitations/plan.md
 ```
 
 or one phase at a time,
 
 ```text
-/sassy-work docs/plans/feat-add-workspace-invitations/plan.md mode:phase
+/sassy-work ~/.sassywares/plans/shop/feat-add-workspace-invitations/plan.md mode:phase
 ```
 
-or a single phase by number, or a plan cut short and resumed later:
+or resume a specific phase using the landed path `sassy-work` reported for the selected checkout:
 
 ```text
 /sassy-work docs/plans/feat-add-workspace-invitations/plan.md phase:2
@@ -188,7 +188,7 @@ hooks:
       after_merge: []            # this run observed the merge
     staging:                     # a per-point override for one head
       before_create: []
-  goal:                          # keyed by the goal slug, not a branch
+  goal:                          # keyed by the goal folder's name (staged or landed), not a branch
     "*":
       before_slice: []           # sassy-goal next: after the previous slice merges
       after_close: []            # sassy-goal close: after the status is persisted
@@ -315,7 +315,7 @@ default is `false`, and there is no background pass or sweep.
 
 ### Extending the pipeline
 
-A project adds its own steps by naming a skill that lives in its own `.agents/skills/`. Nothing declared means nothing runs. Keys are the **head** branch — the one a PR comes from (for `hooks.push`, the pushed branch) — and every point can be overridden per head, except `hooks.goal`, which is keyed by the goal slug, the goal's folder under `artifacts.plans`; entries may carry args (`<skill> <args…>`).
+A project adds its own steps by naming a skill that lives in its own `.agents/skills/`. Nothing declared means nothing runs. Keys are the **head** branch — the one a PR comes from (for `hooks.push`, the pushed branch) — and every point can be overridden per head, except `hooks.goal`, which is keyed by the goal folder's name, including its `<type>-` prefix, whether staged or landed; entries may carry args (`<skill> <args…>`).
 
 | Hook | Runs | Typical use |
 |---|---|---|
@@ -380,7 +380,7 @@ In a `workspace` there is exactly one ignore file, and it is not at the root:
 
 ### The routing block
 
-Setup also writes `AGENTS.md` — the file an agent reads before anyone tells it a suite exists — with a routing block between `<!-- sassywares:skills v1 -->` markers: what the suite is, where each anchor lives, and which gates a run keeps. A project with no `AGENTS.md` gets the whole file from the shipped template; a project that already has one gets the block appended, and no other line of that file changes. Every path in it comes from the resolved `artifacts.*` values, so a project that moved its plans, its glossary, or its strategy is described correctly, and the strategy route is named whether or not the file has been written yet, with `/sassy-strategy` beside it. It is `AGENTS.md` only: no per-harness copy, and a `CLAUDE.md` is never touched.
+Setup also writes `AGENTS.md` — the file an agent reads before anyone tells it a suite exists — with a routing block between `<!-- sassywares:skills v3 -->` markers: what the suite is, where each anchor lives, and which gates a run keeps. A project with no `AGENTS.md` gets the whole file from the shipped template; a project that already has one gets the block appended, and no other line of that file changes. Every path in it comes from the resolved `artifacts.*` values, so a project that moved its plans, its glossary, or its strategy is described correctly, and the strategy route is named whether or not the file has been written yet, with `/sassy-strategy` beside it. It is `AGENTS.md` only: no per-harness copy, and a `CLAUDE.md` is never touched.
 
 The write is idempotent — a second run that finds the same block leaves the file alone — and any difference, a hand-edited row or an older marker version, is shown as a diff and asked about, never replaced blind. The version in the marker is what makes a stale block reportable: `mode:check` reports a missing or out-of-date block as an exit-0 action — never drift, and never a block — and `--sync --write` is what replaces it in place, byte for byte outside the markers. `--no-agents` scopes that run to the config and `--agents` to the block alone, so a project that declines one half can still fix the other. A project that has decided to keep its own file simply leaves the block out: `mode:check` reports it as an exit-0 action on every run — never drift, never a gate — and nothing records the decision for it.
 
@@ -395,7 +395,7 @@ flowchart LR
   A[Idea] --> B[sassy-plan]
   B --> C[Discussion]
   C --> D{2-option picker}
-  D -->|1. done for now| E["docs/plans/<type>-<slug>/plan.md"]
+  D -->|1. done for now| E["~/.sassywares/plans/<project>/<type>-<slug>/plan.md"]
   D -->|2. start working| F[sassy-work]
   E -->|then: start working| F
   F --> H[sassy-cycle]
@@ -447,7 +447,7 @@ flowchart LR
   I --> J[Goal done, rides the last PR]
 ```
 
-A goal is a folder under `artifacts.plans` — `<type>-<slug>/` — holding `goal.md` and one plan per started slice (`01-<slice>/plan.md`, `02-<slice>/plan.md`, each with its own `revisions/` once revised). `mode:write` grounds every affected domain once, grills only goal-level branches — slice boundaries and order, coexistence, the goal's done-when, non-goals — and pushes back on any slice that would leave a half-built layer. Each slice's plan is grilled only when `mode:next` starts it, with the goal's decisions and every carry-forward entry already settled; before that grill, and once the previous slice's merge is confirmed, `mode:next` runs the project's `before_slice` steps. The slice then runs the usual work → ship path on its own branch (`feat/<goal>/<NN-slice>`, with `<goal>` the goal folder minus its `<type>-` prefix — `feat-offline-reads/` → `feat/offline-reads/02-cached-list`); ship marks the slice plan `done` and the slice `Shipped`, and babysits the PR without merging, so the check can still land in it. Ship never closes the goal itself — `goal.md`'s `status: done` is `mode:close`'s to write, after every slice has been checked.
+A goal is a `<type>-<slug>/` folder holding `goal.md` and one plan per started slice (`01-<slice>/plan.md`, `02-<slice>/plan.md`, each with its own `revisions/` once revised). `mode:write` grounds every affected domain once, grills only goal-level branches — slice boundaries and order, coexistence, the goal's done-when, non-goals — and pushes back on any slice that would leave a half-built layer. Each slice's plan is grilled only when `mode:next` starts it, with the goal's decisions and every carry-forward entry already settled; before that grill, and once the previous slice's merge is confirmed, `mode:next` runs the project's `before_slice` steps. New goals stay in the private store even after confirmation and land with their first slice when work starts. Later slices use the goal from the merged base, keep their new plan and planning updates private, and land those changes only in the chosen checkout. The slice then runs the usual work → ship path, normally on its own branch (`feat/<goal>/<NN-slice>`, with `<goal>` the goal folder minus its `<type>-` prefix — `feat-offline-reads/` → `feat/offline-reads/02-cached-list`); ship marks the slice plan `done` and the slice `Shipped`, and babysits the PR without merging, so the check can still land in it. Ship never closes the goal itself — `goal.md`'s `status: done` is `mode:close`'s to write, after every slice has been checked.
 
 `mode:check` runs on the slice branch before the PR merges: it validates the whole slice plan against the branch's commits, and every gap is fixed now, deferred to a named later slice, or accepted with a reason. It appends the slice's carry-forward entry, marks it `Done` with its PR link, and pushes `goal.md` into the same PR. After the last slice, `mode:close` checks the goal's done-when against the whole tree and marks the goal `done` in the last PR, then runs the project's `after_close` steps once the status is persisted. One slice is in flight at a time, and nothing chains on its own. `mode:write` reads the strategy at the start, and `mode:close` asks once whether the goal changed what the product is for — a yes is an offer to revise a section through `sassy-strategy`, never an edit by the goal run.
 

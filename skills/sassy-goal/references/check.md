@@ -8,7 +8,7 @@ generated_by: sassy-goal@0.18.0
 
 Runs on the slice branch after `sassy-ship`, before the PR merges, so whatever it changes rides in the same PR.
 
-1. **Precondition.** Read `goal.md`. If its status is `draft`, stop: a goal still being written has no shipped slice to check, and it goes back to `/sassy-goal <goal path> mode:write`. Then find the slice (`slice:<ID>`, else the one `Shipped`). It must be `Shipped`, its plan must not be `draft` — a shipped slice always has a finished plan — and every phase in its plan's Phase tracking table must be `Done`. Otherwise stop and say what is due — unfinished phases need `sassy-work`, an unshipped slice needs `sassy-ship`.
+1. **Precondition.** Read `goal.md`. If its status is `draft`, stop: a goal still being written has no shipped slice to check, and it goes back to `/sassy-goal <goal path> mode:write`. If the goal is still in the project store, stop: only a landed goal has a shipped slice to check, so point at work on its planned slice rather than validating or editing the staged goal. Then find the slice (`slice:<ID>`, else the one `Shipped`). It must be `Shipped`, its plan must not be `draft` — a shipped slice always has a finished plan — and every phase in its plan's Phase tracking table must be `Done`. Otherwise stop and say what is due — unfinished phases need `sassy-work`, an unshipped slice needs `sassy-ship`.
 
    Then dispatch a probe `worker` to run the `sassy-setup` skill's `scripts/detect.sh --branch` (no `--policy`), returning `state` and `head`, and `gh pr view <head> --json state,url,baseRefName`. Outside `commit.branch: current`:
    - `state` must be `on-branch` — the slice branch. Anything else → stop and tell the user to check out the slice branch.
