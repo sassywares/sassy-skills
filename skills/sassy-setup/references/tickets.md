@@ -121,8 +121,8 @@ work unchanged.
 ## Probe observations
 
 A probe's result is stored as one timestamped line in
-`.sassywares/session/tickets/observations.jsonl`, inside the suite's existing
-local, gitignored session folder. `sassy-ticket`'s `scripts/ticket-observe`
+`.sassywares/tickets/sessions/observations.jsonl`, inside a local,
+gitignored ticket session folder. `sassy-ticket`'s `scripts/ticket-observe`
 appends it; nothing else writes there. Each line is scoped to the tracker, the
 harness, and the account or workspace where identifiable, and holds a result
 (`ok` or `failed`), an optional tool label, and one short description. It holds
@@ -132,7 +132,7 @@ never re-probed automatically — a re-probe needs the user's request or a
 failure being diagnosed, and a new approval. A stored observation is evidence
 for the conversation, never proof that the tooling still works. The script
 refuses to write when git does not ignore the session path, so an observation
-cannot be committed by accident. In a repo topology setup owns the `/session/`
+cannot be committed by accident. In a repo topology setup owns the `/tickets/sessions/`
 line in `.sassywares/.gitignore`; a workspace or other non-repo root has no
 checkout whose ignore rules cover the store, so recording is refused there
 rather than moved to an unignored path.
@@ -307,7 +307,7 @@ back unchanged except for the re-agreed scope, and the read result's optional
 |-------|--------|--------|
 | `tickets.tracker` | `sassy-ticket mode:config` (the user's chosen tracker, after a preview of the proposed change and approval), `sassy-setup` proposal, or the project's hand edit | `sassy-ticket` entry, `detect.sh --ticket-op`, `detect.sh --check` |
 | `tickets.operations.<op>` | `sassy-ticket mode:config` (one named override at a time), or the project's hand edit; setup only offers the commented template | `detect.sh --check`, `detect.sh --ticket-op` |
-| probe observations (`.sassywares/session/tickets/observations.jsonl`) | `sassy-ticket mode:config`, through `scripts/ticket-observe`, after one approved read-only probe | the user when they ask for the history; setup when the user asks for a re-probe or reports a failure — never automatically |
+| probe observations (`.sassywares/tickets/sessions/observations.jsonl`) | `sassy-ticket mode:config`, through `scripts/ticket-observe`, after one approved read-only probe | the user when they ask for the history; setup when the user asks for a re-probe or reports a failure — never automatically |
 | the closeout body, its dedupe key, and its marker | `sassy-ship`'s `scripts/closeout-comment` | the `comment` operation, and any retry of it |
 | `ticket`, `ticket_url`, `ticket_tracker`, `ticket_source` (plan frontmatter) | `sassy-plan`, when entry settled a ticket before the read-back | `sassy-work` for the execution re-read and branch naming; `sassy-ship` for the close-out re-read; `sassy-commit-push-pr` for the PR link. `sassy-plan`'s `references/plan-format.md` owns the keys and their exact values |
 | ticket identity and agreed scope (run context) | `sassy-ticket` entry, then a re-read | the current run, and the handoffs between `sassy-debug`, `sassy-plan`, `sassy-work`, and `sassy-ship` |

@@ -5,8 +5,8 @@
 # an observation is refused before a write when the session path is not
 # gitignored, when the root is not a checkout (a workspace or other non-repo
 # root, or a nested directory), or when a value is not a plain scoped label or
-# result; with `/session/` ignored it appends exactly one JSON line under
-# `.sassywares/session/tickets/observations.jsonl`, leaves the tree clean,
+# result; with `/tickets/sessions/` ignored it appends exactly one JSON line under
+# `.sassywares/tickets/sessions/observations.jsonl`, leaves the tree clean,
 # creates the store mode 600 inside a mode 700 folder, records canonical spaced
 # harness labels verbatim, and a second append keeps the first byte for byte.
 # `--show` prints the history and writes nothing.
@@ -57,7 +57,7 @@ mkrepo() { # mkrepo <dir> [ignore-lines]
   git -C "$1" add .sassywares
   git -C "$1" commit -qm fixture 2>/dev/null
 }
-rel() { printf '.sassywares/session/tickets/observations.jsonl'; }
+rel() { printf '.sassywares/tickets/sessions/observations.jsonl'; }
 show_hist() { # show_hist <dir> ; sets HOUT, HRC
   HOUT="$(bash "$TOOL" --root "$1" --show 2>"$TMP/herr")"; HRC=$?
 }
@@ -81,11 +81,11 @@ run_obs --root "$W" --tracker acme --harness pi --result ok
 expect_rc "(a) a workspace/non-repo root is refused" 3 "$RC"
 contains "(a) the workspace refusal says there is no ignored store" 'workspace or other non-repo root has no ignore rules' "$ERR"
 contains "(a) it offers a truthful next step" 'record from a repository checkout' "$ERR"
-[ ! -e "$W/.sassywares/session" ] && pass "(a) a workspace root is never given an unignored store" || fail "(a) a workspace root was written"
+[ ! -e "$W/.sassywares/tickets" ] && pass "(a) a workspace root is never given an unignored store" || fail "(a) a workspace root was written"
 
 # A nested directory is not the checkout whose ignore rules apply.
 N="$TMP/nested"
-mkrepo "$N" "/session/"
+mkrepo "$N" $'/session/\n/tickets/sessions/'
 mkdir -p "$N/sub/dir"
 run_obs --root "$N/sub/dir" --tracker acme --harness pi --result ok
 expect_rc "(a) a nested non-root path is refused" 3 "$RC"
@@ -94,21 +94,22 @@ contains "(a) the nested refusal names the checkout root" 'not the checkout root
 
 # --- the store must already be ignored -------------------------------------
 G="$TMP/app"
-mkrepo "$G"
+mkrepo "$G" '/session/'
 run_obs --root "$G" --tracker acme --harness pi --result ok
-expect_rc "(b) an unignored session path is refused" 3 "$RC"
+expect_rc "(b) the old /session/ ignore alone does not cover the new path" 3 "$RC"
 contains "(b) the refusal says it would be committed" 'not gitignored' "$ERR"
 [ ! -e "$G/$(rel)" ] && pass "(b) an unignored path writes nothing" || fail "(b) an unignored path was written"
 
-mkrepo "$TMP/ignored" "/session/
+mkrepo "$TMP/ignored" "/tickets/sessions/
+/session/
 /dogfood/reports/"
 run_obs --root "$TMP/ignored" --tracker acme --harness pi --result ok
-expect_rc "(b) setup's /session/ line makes the store writable" 0 "$RC"
-[ -f "$TMP/ignored/$(rel)" ] && pass "(b) the observation file exists under session/tickets" || fail "(b) no observation file"
-contains "(b) the write names the project-relative path" '.sassywares/session/tickets/observations.jsonl' "$OUT"
+expect_rc "(b) setup's /tickets/sessions/ line makes the store writable" 0 "$RC"
+[ -f "$TMP/ignored/$(rel)" ] && pass "(b) the observation file exists under tickets/sessions" || fail "(b) no observation file"
+contains "(b) the write names the project-relative path" '.sassywares/tickets/sessions/observations.jsonl' "$OUT"
 [ -z "$(git -C "$TMP/ignored" status --porcelain)" ] && pass "(b) the ignored observation leaves the tree clean" || fail "(b) the observation dirtied git status"
 [ "$(mode_of "$TMP/ignored/$(rel)")" = "600" ] && pass "(b) the observation file is private (mode 600)" || fail "(b) the observation file mode is $(mode_of "$TMP/ignored/$(rel)"), not 600"
-[ "$(mode_of "$TMP/ignored/.sassywares/session")" = "700" ] && pass "(b) the session folder is private (mode 700)" || fail "(b) the session folder mode is $(mode_of "$TMP/ignored/.sassywares/session"), not 700"
+[ "$(mode_of "$TMP/ignored/.sassywares/tickets/sessions")" = "700" ] && pass "(b) the session folder is private (mode 700)" || fail "(b) the session folder mode is $(mode_of "$TMP/ignored/.sassywares/tickets/sessions"), not 700"
 
 # --- one line, scoped, nonsecret, append-only ------------------------------
 G="$TMP/ignored"
@@ -146,7 +147,7 @@ contains "(e) --show prints the first line" "$FIRST" "$HOUT"
 
 # --- canonical harness labels may be spaced ---------------------------------
 H="$TMP/harness-label"
-mkrepo "$H" "/session/"
+mkrepo "$H" $'/session/\n/tickets/sessions/'
 run_obs --root "$H" --tracker acme --harness 'Claude Code' --result ok
 expect_rc "(d2) a canonical spaced harness label is accepted" 0 "$RC"
 run_obs --root "$H" --tracker acme --harness 'Hermes Agent' --result ok
@@ -186,8 +187,8 @@ expect_rc "(f) there is no probe command to execute" 2 "$RC"
 
 # --- a symlinked store stays inside the project ----------------------------
 S="$TMP/symlink"
-mkrepo "$S" "/session/"
-mkdir -p "$S/.sassywares/session/tickets" "$TMP/outside"
+mkrepo "$S" $'/session/\n/tickets/sessions/'
+mkdir -p "$S/.sassywares/tickets/sessions" "$TMP/outside"
 printf 'keep\n' > "$TMP/outside/observations.jsonl"
 ln -s "$TMP/outside/observations.jsonl" "$S/$(rel)"
 run_obs --root "$S" --tracker acme --harness pi --result ok
@@ -200,16 +201,16 @@ contains "(g) the read refusal names the symlink" 'is a symlink' "$ERR"
 # A dangling symlink is still a symlink: -e alone would miss it and mkdir or the
 # append could follow it outside the project.
 D="$TMP/dangling-dir"
-mkrepo "$D" "/session/"
-ln -s "$TMP/nowhere/session" "$D/.sassywares/session"
+mkrepo "$D" $'/session/\n/tickets/sessions/'
+mkdir -p "$D/.sassywares/tickets"; ln -s "$TMP/nowhere/session" "$D/.sassywares/tickets/sessions"
 run_obs --root "$D" --tracker acme --harness pi --result ok
 expect_rc "(g) a dangling session symlink is refused" 3 "$RC"
 contains "(g) the dangling refusal names the symlink" 'is a symlink' "$ERR"
 [ ! -e "$TMP/nowhere" ] && pass "(g) a dangling session symlink created no target" || fail "(g) a dangling session symlink was followed"
 
 F="$TMP/dangling-file"
-mkrepo "$F" "/session/"
-mkdir -p "$F/.sassywares/session/tickets"
+mkrepo "$F" $'/session/\n/tickets/sessions/'
+mkdir -p "$F/.sassywares/tickets/sessions"
 ln -s "$TMP/nowhere-file.jsonl" "$F/$(rel)"
 run_obs --root "$F" --tracker acme --harness pi --result ok
 expect_rc "(g) a dangling observation-file symlink is refused" 3 "$RC"
@@ -220,7 +221,13 @@ expect_rc "(g) a dangling history is refused on read too" 3 "$RC"
 # --- setup's check judges the already-ignored store ------------------------
 COUT="$(bash "$DETECT" --root "$G" --check 2>&1)"; CRC=$?
 expect_rc "(h) a project with observations has no check drift" 0 "$CRC"
-contains "(h) the check reports the session store is ignored" '.sassywares/session is gitignored' "$COUT"
+contains "(h) the check reports the session store is ignored" '.sassywares/tickets/sessions is gitignored' "$COUT"
+# Existing stores that lose their ignore rule are drift.
+mkdir -p "$G/.sassywares/tickets/sessions"
+printf '/session/\n/dogfood/reports/\n' > "$G/.sassywares/.gitignore"
+COUT="$(bash "$DETECT" --root "$G" --check 2>&1)"; CRC=$?
+expect_rc "(h) an existing unignored ticket store is drift" 1 "$CRC"
+contains "(h) drift names the ticket store" '.sassywares/tickets/sessions is not gitignored' "$COUT"
 contains "(h) the ticket route stays a note" 'ticket/issue tracking: not configured' "$COUT"
 
 # --- the prose keeps the store's contract -----------------------------------
@@ -233,16 +240,16 @@ contains "(i) the observation is local and gitignored" 'local, gitignored histor
 contains "(i) it is scoped to tracker, harness, account or workspace" 'account or workspace where identifiable' "$CONFIGURE"
 contains "(i) it holds no credentials or ticket contents" 'no credentials and no ticket contents' "$CONFIGURE"
 contains "(i) it is evidence, not proof" 'evidence, never proof' "$CONFIGURE"
-contains "(i) the session path is the store" '.sassywares/session/tickets/observations.jsonl' "$CONFIGURE"
+contains "(i) the session path is the store" '.sassywares/tickets/sessions/observations.jsonl' "$CONFIGURE"
 contains "(i) the script refuses an unignored store" 'refuses to write when the session path is not gitignored' "$CONFIGURE"
 contains "(i) the setup ignore-line claim is bounded to a repo topology" 'In a repo topology' "$CONFIGURE"
 contains "(i) a workspace fails closed instead of storing beside it" 'no checkout whose ignore rules cover the' "$CONFIGURE"
 contains "(i) the ticket contract bounds the setup claim too" 'a workspace or other non-repo root has no' "$TICKETS_REF"
 contains "(i) a canonical spaced harness label is part of the contract" 'canonical harness label may be spaced' "$(cat "$TOOL")"
-contains "(i) the ticket contract owns the store" '.sassywares/session/tickets/observations.jsonl' "$TICKETS_REF"
+contains "(i) the ticket contract owns the store" '.sassywares/tickets/sessions/observations.jsonl' "$TICKETS_REF"
 contains "(i) the ticket contract names the writer" 'scripts/ticket-observe' "$TICKETS_REF"
 contains "(i) the ticket contract forbids auto re-probe" 'never re-probed automatically' "$TICKETS_REF"
-contains "(i) the README names the local observation" '.sassywares/session/tickets/observations.jsonl' "$README"
+contains "(i) the README names the local observation" '.sassywares/tickets/sessions/observations.jsonl' "$README"
 contains "(i) the repo testing notes own the fixture" 'ticket-observe.sh' "$AGENTS"
 
 if [ "$fails" -eq 0 ]; then

@@ -1071,6 +1071,14 @@ mode_check() {
     fi
   fi
 
+  if [[ "$TOPOLOGY" == "repo" && -d "$ROOT/.sassywares/tickets/sessions" ]]; then
+    if git -C "$ROOT" check-ignore -q -- ".sassywares/tickets/sessions/observations.jsonl" 2>/dev/null; then
+      note "  .sassywares/tickets/sessions is gitignored"
+    else
+      bad ".sassywares/tickets/sessions is not gitignored — ticket observations must never be committed"
+    fi
+  fi
+
   if [[ -n "$dg_recipe" ]]; then
     if [[ ! -f "$ROOT/$dg_recipe" ]]; then
       if [[ "$dg_enabled" == "true" ]]; then

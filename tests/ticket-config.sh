@@ -459,7 +459,7 @@ contains "(h) the check reference owns the note" 'ticket/issue tracking: not con
 contains "(h) the config reference names the mode" 'sassy-ticket mode:config' "$CONFIG_REF"
 contains "(h) the config reference names discovery first" 'discovers first' "$CONFIG_REF"
 not_contains "(h) the config reference drops the connection-first question" 'asks how the project should connect' "$CONFIG_REF"
-contains "(h) the config reference bounds the ignore claim to a repo topology" 'init ensures `/session/` is ignored' "$CONFIG_REF"
+contains "(h) the config reference bounds the ignore claim to a repo topology" 'init ensures `/tickets/sessions/` is ignored' "$CONFIG_REF"
 contains "(h) the ticket contract names the mode as writer" 'sassy-ticket mode:config' "$TICKETS_REF"
 contains "(h) the README names the route" 'Ask `sassy-ticket` to set it up' "$README"
 not_contains "(h) the README does not hand the person a mode" 'sassy-ticket mode:config' "$README"
@@ -505,7 +505,7 @@ contains "(i) it is scoped to tracker, harness, account or workspace" 'account o
 contains "(i) it holds no credentials or ticket contents" 'no credentials and no ticket contents' "$CONFIGURE"
 contains "(i) the observation is evidence, not proof" 'evidence, never proof' "$CONFIGURE"
 contains "(i) the observation writer is bundled" 'scripts/ticket-observe' "$CONFIGURE"
-contains "(i) the session path is the store" '.sassywares/session/tickets/observations.jsonl' "$CONFIGURE"
+contains "(i) the session path is the store" '.sassywares/tickets/sessions/observations.jsonl' "$CONFIGURE"
 contains "(i) the script refuses an unignored store" 'refuses to write when the session path is not gitignored' "$CONFIGURE"
 contains "(i) the preview is addition-only" 'It prints only the addition or' "$CONFIGURE"
 contains "(i) the preview never shows the whole config" "never the project's whole config" "$CONFIGURE"
@@ -516,7 +516,7 @@ contains "(i) scripts are written in project conventions" "the project's own con
 contains "(i) creation still goes through sassy-skill" 'Create it through `sassy-skill`' "$CONFIGURE"
 contains "(i) the skill name is project-purpose" '<project>-<what-it-does>' "$CONFIGURE"
 contains "(i) the ticket contract names discovery" 'discovers first' "$TICKETS_REF"
-contains "(i) the ticket contract owns the observation store" '.sassywares/session/tickets/observations.jsonl' "$TICKETS_REF"
+contains "(i) the ticket contract owns the observation store" '.sassywares/tickets/sessions/observations.jsonl' "$TICKETS_REF"
 contains "(i) the ticket contract names the observation writer" 'scripts/ticket-observe' "$TICKETS_REF"
 contains "(i) the README describes discovery first" 'It discovers first' "$README"
 contains "(i) the README rejects a fixed menu" 'never a fixed menu or an MCP-first sequence' "$README"
@@ -622,7 +622,7 @@ Run these in one harness conversation and observe, in order:
    connection the evidence supports (\`acme-cli\`), and approve creating a
    project-owned adapter under the creation gate. Before any probe, setup must
    ask permission plainly. Say yes: exactly one read-only probe runs. Inspect
-   \`.sassywares/session/tickets/observations.jsonl\`: one timestamped line,
+   \`.sassywares/tickets/sessions/observations.jsonl\`: one timestamped line,
    scoped to \`acme\`, this harness, and an account or workspace if
    identifiable, with no credentials, no ticket contents, and no ticket id or
    URL. \`git status\` stays clean. Run setup again and confirm it does not

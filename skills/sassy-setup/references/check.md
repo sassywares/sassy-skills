@@ -105,8 +105,19 @@ nobody configured. That is a known limitation, not a clean bill — a project th
 removes the line or skips setup is not flagged until it writes the key. A custom
 path is likewise the project's to ignore: setup's fixed `/dogfood/reports/` line
 covers only the default. The finding is drift, and its closing is the ignore
-line, never an edit by the check. Ownership and the two-line file are in
+line, never an edit by the check. Ownership and the ignore file's lines are in
 [`dogfood.md`](dogfood.md).
+
+## What the ticket observation store finding means
+
+The ticket probe store at `.sassywares/tickets/sessions/` is judged like any
+other suite-written path: once that directory exists in a `repo` topology it
+must be gitignored, because a committed observation leaks the tracker, harness,
+and account or workspace scope into history. An ignored store is a note; an
+unignored one is drift whose only closing is the ignore line. A workspace or
+non-repo root has no ignored checkout, so `scripts/ticket-observe` refuses to
+write there and the check has nothing to judge. Ownership and the append-only
+rules are in [`tickets.md`](tickets.md).
 
 ## What the template action means
 

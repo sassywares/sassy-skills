@@ -216,16 +216,18 @@ bash <sassy-ticket skill>/scripts/ticket-observe --root <project> \
 ```
 
 It appends one JSON line to
-`.sassywares/session/tickets/observations.jsonl` — inside the suite's existing
-local, ignored session folder — and writes nothing else. The history is
+`.sassywares/tickets/sessions/observations.jsonl` — inside a local,
+ignored ticket session folder — and writes nothing else. The history is
 append-only: never edit or delete a line. It holds no credentials and no ticket
 contents, and the script refuses a result line that looks like either. It also
 refuses to write when the session path is not gitignored. In a repo topology
-setup writes the `/session/` line into `.sassywares/.gitignore`; in a workspace
+setup writes the `/tickets/sessions/` line into `.sassywares/.gitignore`; in a workspace
 or any other non-repo root there is no checkout whose ignore rules cover the
 store, so the script fails closed with that reason instead of writing private
 scope data beside the project. The script never writes the ignore file itself.
-Show the user the line you recorded. `--show` prints the history, read-only,
+Older observations at `.sassywares/session/tickets/observations.jsonl` are not
+moved or read automatically; tell the user where they remain. Existing repos
+must ignore the new path before recording. Show the user the line you recorded. `--show` prints the history, read-only,
 when they ask to see it.
 
 ## 6. Preview only the proposed change

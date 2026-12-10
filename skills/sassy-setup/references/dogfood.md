@@ -61,7 +61,7 @@ docs/
 └── dogfood.md         the procedure — the project's, committed and reviewed like code
 .sassywares/
 ├── config.yaml
-├── .gitignore         /session/ and /dogfood/reports/ — setup-owned
+├── .gitignore         /session/, /tickets/sessions/, and /dogfood/reports/ — setup-owned
 ├── session/           cookie jar, storage state, token — shared, never committed
 └── dogfood/
     └── reports/       run output — never committed
@@ -106,7 +106,7 @@ restore one combined recipe. Once that map is written the leftover file is a
 **note** either way: the split is under way, so keep it until every section is
 distributed and delete it yourself.
 
-The two ignore lines are setup-owned, and setup adds both on every `repo`
+The ignore lines are setup-owned, and setup adds them on every `repo`
 run so turning dogfood on later does not begin with drift. `--check` requires
 the reports line once a run could actually write there — an explicit
 `reports:` key with `enabled: true` or that directory already present — and
@@ -123,7 +123,7 @@ removes the line or skips setup is therefore not flagged until it writes the
 key. A custom `reports:` path is the project's to ignore: setup's fixed
 `/dogfood/reports/` line does not cover it, and `--check` judges it only once
 the explicit key is paired with `enabled: true` or an existing directory. The
-session line is checked once `.sassywares/session` exists.
+`.sassywares/session` line is checked once that directory exists.
 
 ## Recipe format
 

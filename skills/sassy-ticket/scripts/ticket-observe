@@ -12,8 +12,8 @@
 #                  --result ok|failed [--detail "<one line>"]
 #   ticket-observe --root <project> --show
 #
-# The store is `.sassywares/session/tickets/observations.jsonl` — inside the
-# suite's existing local, gitignored session folder. The script refuses to write
+# The store is `.sassywares/tickets/sessions/observations.jsonl` — inside a
+# local, gitignored ticket session folder. The script refuses to write
 # unless git already ignores that path, so an observation can never be
 # committed by accident. A workspace or other non-repo root has no checkout
 # whose ignore rules cover it: there the script fails closed rather than write
@@ -79,16 +79,16 @@ done
 ROOT="$(cd "$ROOT" && pwd -P)" || die_value "'$ROOT' cannot be resolved"
 
 TOP="$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null || true)"
-[ -n "$TOP" ] || die_value "no git checkout at '$ROOT' — a workspace or other non-repo root has no ignore rules to keep an observation out of commits; record from a repository checkout that ignores '.sassywares/session', or add that ignore rule first"
+[ -n "$TOP" ] || die_value "no git checkout at '$ROOT' — a workspace or other non-repo root has no ignore rules to keep an observation out of commits; record from a repository checkout that ignores '.sassywares/tickets/sessions', or add that ignore rule first"
 TOP="$(cd "$TOP" && pwd -P)" || die_value "'$TOP' cannot be resolved"
-[ "$TOP" = "$ROOT" ] || die_value "'$ROOT' is not the checkout root at '$TOP' — an observation is written only at a checkout root whose ignore rules cover '.sassywares/session'"
+[ "$TOP" = "$ROOT" ] || die_value "'$ROOT' is not the checkout root at '$TOP' — an observation is written only at a checkout root whose ignore rules cover '.sassywares/tickets/sessions'"
 
-DIR="$ROOT/.sassywares/session/tickets"
+DIR="$ROOT/.sassywares/tickets/sessions"
 FILE="$DIR/observations.jsonl"
-REL=".sassywares/session/tickets/observations.jsonl"
+REL=".sassywares/tickets/sessions/observations.jsonl"
 
 # No path component may be a symlink out of the project, for a read or a write.
-for part in ".sassywares" ".sassywares/session" ".sassywares/session/tickets"; do
+for part in ".sassywares" ".sassywares/tickets" ".sassywares/tickets/sessions"; do
   [ -L "$ROOT/$part" ] && die_value "'$part' is a symlink — an observation stays inside the project"
 done
 [ -L "$FILE" ] && die_value "'$REL' is a symlink — an observation stays inside the project"
@@ -150,11 +150,11 @@ esac
   || die_value "detail must be one short result line with no credentials, ticket contents, quotes, or backslashes"
 
 # The store must already be ignored by the project's own rules. In a repo
-# topology setup writes `.sassywares/.gitignore` with `/session/`; in a
+# topology setup writes `.sassywares/.gitignore` with `/tickets/sessions/`; in a
 # workspace or other non-repo root there is no such checkout, so the refusal
 # above stands and this script never writes the ignore file itself.
 if ! git -C "$ROOT" check-ignore -q -- "$REL" 2>/dev/null; then
-  die_value "'$REL' is not gitignored in this checkout — add '/session/' to .sassywares/.gitignore (sassy-setup writes that line in a repo topology) or the checkout's ignore rules; an observation is never written to an unignored path"
+  die_value "'$REL' is not gitignored in this checkout — add '/tickets/sessions/' to .sassywares/.gitignore (sassy-setup writes that line in a repo topology) or the checkout's ignore rules; an observation is never written to an unignored path"
 fi
 
 [ -e "$FILE" ] && [ ! -f "$FILE" ] && die_value "'$REL' is not a regular file"
