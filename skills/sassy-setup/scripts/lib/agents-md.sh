@@ -284,7 +284,7 @@ leaf_ok() { # PATH VALUE — PATH joined with US, value comment- and quote-strip
       return 1 ;;
     hooks.*)
       kind="${key#hooks.}"; kind="${kind%%.*}"
-      case "$kind" in pr|push|goal) ;; *) return 1 ;; esac
+      case "$kind" in pr|push|work|goal) ;; *) return 1 ;; esac
       rest="${key#hooks.}"; rest="${rest#*.}"
       point="${rest##*.}"
       pat="${rest%.*}"

@@ -205,6 +205,64 @@ else fail "(k) goal hooks resolve per full folder name with no drift" "$out
 $out2
 $out3"; fi
 
+# Work hooks use branch precedence, reject points that never fire, and fail
+# closed on a missing project skill.
+CFG_WORK='git:
+  repo: origin
+  base_map:
+    "*": main
+hooks:
+  work:
+    "*":
+      before_start: [proj-goal-hook mode:auto]
+    feat/*:
+      before_start: []
+    feat/one:
+      before_start: [proj-goal-hook exact]'
+W="$TMP/work-hooks"; mkproject "$W" "$CFG_WORK"
+wout="$(bash "$W/.agents/skills/sassy-setup/scripts/detect.sh" --root "$W" --check --head feat/one 2>&1)"
+wout2="$(bash "$W/.agents/skills/sassy-setup/scripts/detect.sh" --root "$W" --check --head feat/example 2>&1)"
+wout3="$(bash "$W/.agents/skills/sassy-setup/scripts/detect.sh" --root "$W" --check --head fix/example 2>&1)"
+if printf '%s\n' "$wout" | grep -Fq "head 'feat/one' → before_start: [proj-goal-hook exact]" \
+   && printf '%s\n' "$wout2" | grep -Fq "head 'feat/example' → before_start: []" \
+   && printf '%s\n' "$wout3" | grep -Fq "head 'fix/example' → before_start: [proj-goal-hook mode:auto]" \
+   && ! printf '%s\n%s\n%s\n' "$wout" "$wout2" "$wout3" | grep -q 'drift:'; then
+  pass "work hooks resolve by exact head, family, then wildcard"
+else fail "work hooks resolve by exact head, family, then wildcard" "$wout
+$wout2
+$wout3"; fi
+WB="$TMP/work-hooks-bad"; mkproject "$WB" "$(printf '%s' "$CFG_WORK" | sed 's/before_start:/after_start:/g')"
+wbad="$(bash "$WB/.agents/skills/sassy-setup/scripts/detect.sh" --root "$WB" --check 2>&1)"
+if printf '%s' "$wbad" | grep -Fq "hooks.work point 'after_start' is not one of before_start"; then
+  pass "unknown work hook point is drift"
+else fail "unknown work hook point is drift" "$wbad"; fi
+WM="$TMP/work-hooks-missing"; mkproject "$WM" "$(printf '%s' "$CFG_WORK" | sed 's/\[proj-goal-hook mode:auto\]/[missing-work-hook]/')"
+wmiss="$(bash "$WM/.agents/skills/sassy-setup/scripts/detect.sh" --root "$WM" --check 2>&1)"
+if printf '%s' "$wmiss" | grep -Fq "hooks.work.*.before_start: 'missing-work-hook' not found at .agents/skills/missing-work-hook/SKILL.md"; then
+  pass "a missing work hook skill is drift"
+else fail "a missing work hook skill is drift" "$wmiss"; fi
+
+# A declared work hook survives --sync --write byte for byte, and the sync is
+# otherwise complete enough that no template action remains. Without leaf_ok
+# accepting hooks.work, the merge treated the entry as invalid and replaced it
+# with the proposal's empty list.
+CFG_WORK_SYNC='git:
+  repo: origin
+  base_map:
+    "*": main
+hooks:
+  work:
+    "*":
+      before_start: [proj-goal-hook mode:auto]'
+WS="$TMP/work-hooks-sync"; mkproject "$WS" "$CFG_WORK_SYNC"
+bash "$WS/.agents/skills/sassy-setup/scripts/detect.sh" --root "$WS" --sync --write --no-agents >/dev/null 2>&1
+wsout="$(bash "$WS/.agents/skills/sassy-setup/scripts/detect.sh" --root "$WS" --check 2>&1)"
+if grep -Fqx '      before_start: [proj-goal-hook mode:auto]' "$WS/.sassywares/config.yaml" \
+   && ! printf '%s' "$wsout" | grep -Fq 'action: template'; then
+  pass "work hooks survive --sync --write with no template action"
+else fail "work hooks survive --sync --write with no template action" "$(cat "$WS/.sassywares/config.yaml")
+$wsout"; fi
+
 # (l) a point name that is not one of hooks.goal's two points is drift
 L="$TMP/l"; mkproject "$L" "$(printf '%s' "$CFG_GOAL" | sed 's/after_close: \[\]/after_check: [proj-goal-hook]/')"
 out="$(bash "$L/.agents/skills/sassy-setup/scripts/detect.sh" --root "$L" --check 2>&1)"

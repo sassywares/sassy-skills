@@ -147,8 +147,8 @@ kv delete_branch false 24 '# true | false — delete the head branch once merged
 cat <<'EOF'
 
 # --- Hooks ----------------------------------------------------------------
-# Project steps injected into the PR pipeline, after a push under
-# commit.branch: current, across a worktree's life, or around a goal. Keyed by
+# Project steps injected before work, into the PR pipeline, after a push under
+# commit.branch: current, or around a goal. Keyed by
 # the branch — the branch the PR comes from, never the one it targets — or by the
 # goal folder's full name (staged or landed) for hooks.goal. `"*"` is the default; a name overrides per point, and
 # `release/*` matches a family. Each entry is `<skill> <args…>`, resolved at
@@ -167,6 +167,11 @@ cat <<'EOF'
     #   before_create: []
     # release/*:          # a family of heads
     #   after_merge: [notify mode:auto]
+  work:                 # keyed by the resolved branch
+    "*":
+EOF
+kv before_start '[]' 30 '# sassy-work: after branch resolution, before the first cycle' '      '
+cat <<'EOF'
   goal:                 # keyed by the goal folder's name (staged or landed)
     "*":
 EOF

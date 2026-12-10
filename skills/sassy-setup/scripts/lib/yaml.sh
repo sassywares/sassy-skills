@@ -236,6 +236,7 @@ hook_points() {
   case "$1" in
     pr) printf '%s' "before_create after_create before_merge after_merge" ;;
     push) printf '%s' "after_push" ;;
+    work) printf '%s' "before_start" ;;
     goal) printf '%s' "before_slice after_close" ;;
   esac
 }

@@ -188,6 +188,9 @@ hooks:
       after_merge: []            # this run observed the merge
     staging:                     # a per-point override for one head
       before_create: []
+  work:                          # keyed by the branch the run resolves, under either policy
+    "*":
+      before_start: []           # sassy-work: after resolving the branch, before the first cycle
   goal:                          # keyed by the goal folder's name (staged or landed), not a branch
     "*":
       before_slice: []           # sassy-goal next: after the previous slice merges
@@ -315,7 +318,7 @@ default is `false`, and there is no background pass or sweep.
 
 ### Extending the pipeline
 
-A project adds its own steps by naming a skill that lives in its own `.agents/skills/`. Nothing declared means nothing runs. Keys are the **head** branch — the one a PR comes from (for `hooks.push`, the pushed branch) — and every point can be overridden per head, except `hooks.goal`, which is keyed by the goal folder's name, including its `<type>-` prefix, whether staged or landed; entries may carry args (`<skill> <args…>`).
+A project adds its own steps by naming a skill that lives in its own `.agents/skills/`. Nothing declared means nothing runs. Keys are the **head** branch — the one a PR comes from (for `hooks.push`, the pushed branch, and for `hooks.work`, the branch the run resolves) — and every point can be overridden per head, except `hooks.goal`, which is keyed by the goal folder's name, including its `<type>-` prefix, whether staged or landed; entries may carry args (`<skill> <args…>`).
 
 | Hook | Runs | Typical use |
 |---|---|---|
@@ -323,11 +326,12 @@ A project adds its own steps by naming a skill that lives in its own `.agents/sk
 | `after_create` | the PR was just created | labels, deploy-target comment |
 | `before_merge` | this run is about to merge | a final approval gate |
 | `after_merge` | this run observed the merge | sync a back-merge branch, tag, notify |
+| `hooks.work` `before_start` | `sassy-work`: once per invocation, after branch resolution and plan landing, before the first cycle | verify the environment, inspect the ticket, prepare an external service |
 | `hooks.push` `after_push` | `commit.branch: current` only: after ship's push | notify, trigger a follow-up step |
 | `hooks.goal` `before_slice` | `sassy-goal mode:next`: after the previous slice's merge is confirmed, before the slice is grilled | switch to the bases, pull, migrate, seed |
 | `hooks.goal` `after_close` | `sassy-goal mode:close`: after the goal's status is persisted | post the goal summary, notify, tear down per-slice environments |
 
-Hooks run in declared order, one subagent each, and fail closed: a declared skill that is missing or returns `blocked` stops the run. Which points may write, and how, is stated once in `sassy-setup`'s `references/config.md` (the hook contract). `before_merge` and `after_merge` never fire unless this run merges. Goal hooks may do anything except touch the goal itself, as long as every base ends level with its remote; `before_slice` fires before `mode:next` checks the base, and neither is suppressed by `commit.branch: current`.
+Hooks run in declared order, one subagent each, and fail closed: a declared skill that is missing or returns `blocked` stops the run. Which points may write, and how, is stated once in `sassy-setup`'s `references/config.md` (the hook contract). `hooks.work` is keyed by the resolved branch and runs under either branch policy, including a reused branch; its brief carries the branch, base, checkout, plan or brief, and any ticket identity, but no commit or PR exists yet, and it never changes the checkout. `sassy-work` names the resolved entries, or says none is declared, before it dispatches them. `before_merge` and `after_merge` never fire unless this run merges. Goal hooks may do anything except touch the goal itself, as long as every base ends level with its remote; `before_slice` fires before `mode:next` checks the base, and neither is suppressed by `commit.branch: current`.
 
 This is deliberately not a fork mechanism. A project skill that *adds* a step is a hook; one that *restates* our steps is a copy, and copies rot. Rules are not hooks either — those belong in `AGENTS.md`.
 

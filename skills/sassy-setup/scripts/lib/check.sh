@@ -402,7 +402,7 @@ mode_check() {
   if [[ -n "$(yflat "hooks${US}pr${US}before_create")" ]]; then
     bad "hooks.pr.<point> is now nested by head branch — write hooks.pr.\"*\".<point>"
   fi
-  for kind in pr push goal; do
+  for kind in pr push work goal; do
     while IFS= read -r pat; do
       [[ -n "$pat" ]] || continue
       case "$pat" in
@@ -427,15 +427,15 @@ mode_check() {
   done
 
   # `hooks.<kind>.<head-or-slug>.<point>` is the only shape. hooks.pr has four
-  # points, hooks.push one, hooks.goal two; any other point name is a step that
+  # points, hooks.push and hooks.work one each, hooks.goal two; any other point name is a step that
   # never fires. hooks.worktree is reported where the accepted keys are, once.
   while IFS=$'\t' read -r depth hpath; do
     [[ -n "$depth" ]] || continue
     kind="${hpath#hooks$US}"; kind="${kind%%$US*}"
     case "$kind" in
-      pr|push|goal) ;;
+      pr|push|work|goal) ;;
       worktree) continue ;;
-      *) bad "hooks kind '$kind' is not one of pr|push|goal"; continue ;;
+      *) bad "hooks kind '$kind' is not one of pr|push|work|goal"; continue ;;
     esac
     if [[ "$depth" != "4" ]]; then
       bad "hooks entry '${hpath//$US/.}' is not key -> point -> list"
@@ -455,7 +455,7 @@ mode_check() {
     if [[ "$TOPOLOGY" == "repo" ]]; then
       note "  base for '$HEAD_ARG': $(base_for_head "$HEAD_ARG")"
     fi
-    for kind in pr push; do
+    for kind in pr push work; do
       for point in $(hook_points "$kind"); do
         resolved="$(hooks_for_head_point "$HEAD_ARG" "$point" "$kind")"
         note "  head '$HEAD_ARG' → $point: $( [[ -n "$resolved" ]] && printf '%s' "$resolved" || printf 'none' )"

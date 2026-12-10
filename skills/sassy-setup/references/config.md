@@ -83,6 +83,9 @@ hooks:
       before_create: [tap2-version mode:auto]
     staging:
       before_create: []
+  work:
+    "*":
+      before_start: []        # sassy-work: after resolving the branch
   goal:
     "*":                       # keyed by the goal folder's name (staged or landed)
       before_slice: []         # sassy-goal mode:next: after the previous slice merges, before the grill
@@ -134,6 +137,7 @@ tickets:                     # optional ticket entry; no block = ticket-less wor
 | `hooks.pr.<pattern>.<point>` | `[]` | Project steps, keyed by the PR's head branch |
 | `hooks.goal.<goal-folder>.before_slice` | `[]` | Project steps as `sassy-goal mode:next` picks a slice, keyed by the goal folder's full name, `<type>-<slug>`, staged or landed (see Goal hooks) |
 | `hooks.goal.<goal-folder>.after_close` | `[]` | Project steps as `sassy-goal mode:close` persists the status, keyed by the same full folder name |
+| `hooks.work.<pattern>.before_start` | `[]` | Project steps after branch resolution and before work starts, keyed by the resolved branch (see Hooks) |
 | `hooks.push.<pattern>.after_push` | `[]` | Project steps after a push, keyed by the pushed branch (see Hooks) |
 | `dogfood.enabled` | `false` | `true` lets a plan write automated QA rows. Absent means `false` — manual QA, today's behavior |
 | `dogfood.recipe` | `docs/dogfood.md` | A `repo` topology's one procedure, which `sassy-dogfood` executes — the project's own document, next to its plans and concepts. Its `Prove it:` step is the verdict. Point it at an existing runbook only if that runbook is already in this format. In a `workspace` it is drift: the map below replaces it |
@@ -376,7 +380,7 @@ matches is a fact worth stating, never evidence that no similar problem exists.
 
 ## Hooks
 
-A project injects its own steps into the PR pipeline. They run by the skill that
+A project injects its own steps into the work and PR lifecycles. They run by the skill that
 owns the moment, so they fire whichever pipeline the user started. Nothing
 declared means nothing runs.
 
@@ -397,11 +401,14 @@ landed (see Goal hooks below).
 | `after_create` | `sassy-commit-push-pr` | the PR was just created — not on an update |
 | `before_merge` | `sassy-babysit` | the PR looks ready **and** this run will merge it |
 | `after_merge` | `sassy-babysit` | this run observed the PR merged |
+| `hooks.work.before_start` | `sassy-work` | once per invocation, after branch resolution and plan landing, before the first cycle |
 | `hooks.push.after_push` | `sassy-ship` | right after a successful push under `commit.branch: current` |
 | `hooks.goal.before_slice` | `sassy-goal` | mode:next, once the slice is picked and the previous one's merge is confirmed, before the base check |
 | `hooks.goal.after_close` | `sassy-goal` | mode:close, once the goal status is persisted |
 
 **The worktree points are gone.** `hooks.worktree` is a named error in `--check`: what a checkout prepares and disposes now lives in `worktrees.create`/`worktrees.remove` (see Lifecycle), so a shell script no longer dispatches a skill and there is no handshake to solve. Move an `after_create` step into the create script's after-the-checkout slot and a `before_remove` step into the remove script's stop slot.
+
+`hooks.work` has the same shape and branch-pattern resolution as `hooks.pr`, and runs under either branch policy, including reused branches. It runs once per `sassy-work` invocation, including brief and resumed runs, not once per phase. In a workspace it runs once at the workspace root. `sassy-work` resolves the entries and names them in order, with their args, before it dispatches any — or says none is declared — so the run's steps are visible before they execute. Its brief carries the resolved branch, base, checkout path, and plan path or brief, plus the five ticket fields when present; absent values are explicit. It has no changed files, commit hash, or PR URL, because none exists yet — they are absent rather than empty, and a brief run supplies the brief where a plan run supplies the plan path. A hook decides what to do with that context, including when no ticket exists. Entries must be idempotent. The final report names the entries that ran, none, or the point where it stopped.
 
 `hooks.push` has the same shape and resolution as `hooks.pr`, but its key is the
 pushed head branch and its only point is `after_push`. It runs only under
@@ -442,7 +449,7 @@ in review, and commented when it is deliberate.
 - **Result**: `done`, `blocked`, or `needs-decision`; a decision comes back to the
   orchestrator, which holds the gate.
 - **Fail closed**: a missing skill or a `blocked` result stops the pipeline.
-- **Writes**: `before_create` may also commit, because it runs after the
+- **Writes**: `before_start` is non-mutating by design — it may inspect and report, but never creates, switches, moves, or removes a checkout, stashes, stages, or commits, and it leaves existing uncommitted work unchanged. External effects are the project hook's responsibility. `before_create` may also commit, because it runs after the
   pipeline's commit. `after_push` may commit and push the checked-out head and
   push tags, never forcing, opening or merging a PR, or touching another branch.
   `after_merge` may act **in a checkout of the base** — fast-forward it to
