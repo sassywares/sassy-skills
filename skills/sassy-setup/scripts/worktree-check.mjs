@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// generated_by: sassy-setup@0.18.2
+// generated_by: sassy-setup@0.18.3
 // Verify an installed `.sassywares/worktree/` set against the copy this skill
 // ships.
 //
