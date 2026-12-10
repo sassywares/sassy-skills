@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.18.1
+# generated_by: sassy-setup@0.18.2
 # lib/yaml.sh — the flattened-config readers and the map match both nested
 # maps share (git.base_map, hooks.<kind>).
 # Sourced by detect.sh. Never sets shell options; reads CONFIG.

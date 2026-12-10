@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.18.1
+# generated_by: sassy-setup@0.18.2
 # lib/agents-md.sh — the AGENTS.md routing block and the template merge.
 # Sourced by detect.sh. Never sets shell options; reads the paths it set. The
 # merge starts from emit_proposal (lib/proposal.sh) from inside a function body,

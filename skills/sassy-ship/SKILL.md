@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-ship@0.18.0
+generated_by: sassy-ship@0.18.2
 name: sassy-ship
 description: >-
   Close out approved work: capture learnings, bring the docs in line with the

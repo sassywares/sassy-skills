@@ -1,5 +1,5 @@
 ---
-generated_by: sassy-ticket@0.18.0
+generated_by: sassy-ticket@0.18.2
 suite: sassy-skills
 artifact: reference
 ---

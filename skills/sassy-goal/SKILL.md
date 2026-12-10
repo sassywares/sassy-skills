@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-goal@0.18.0
+generated_by: sassy-goal@0.18.2
 name: sassy-goal
 description: >-
   Run a large project or major feature that one plan cannot hold — a migration,

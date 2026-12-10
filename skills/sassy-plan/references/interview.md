@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-plan@0.18.0
+generated_by: sassy-plan@0.18.2
 ---
 
 # Interview protocol
