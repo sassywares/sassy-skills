@@ -55,7 +55,7 @@ pr:
 # Project steps injected into the PR pipeline, after a push under
 # commit.branch: current, across a worktree's life, or around a goal. Keyed by
 # the branch — the branch the PR comes from, never the one it targets — or by the
-# goal folder's full name for hooks.goal. `"*"` is the default; a name overrides per point, and
+# goal folder's full name (staged or landed) for hooks.goal. `"*"` is the default; a name overrides per point, and
 # `release/*` matches a family. Each entry is `<skill> <args…>`, resolved at
 # .agents/skills/<name>/SKILL.md; args are passed to the skill verbatim. Declared
 # order, one worker each, missing skill fails closed.
