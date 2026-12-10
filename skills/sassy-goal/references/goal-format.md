@@ -10,10 +10,10 @@ Read this before writing or revising `goal.md`.
 
 ## Layout
 
-A goal is a folder under `artifacts.plans`:
+A goal is a folder under the project store until first-slice execution lands it under `artifacts.plans`:
 
 ```text
-<artifacts.plans>/<type>-<slug>/
+<project store or artifacts.plans>/<type>-<slug>/
 ├── goal.md                 # this format
 ├── revisions/              # append-only: one file per turn of feedback
 ├── 01-<slice-slug>/        # S1's plan, written by sassy-plan when S1 starts
@@ -126,7 +126,7 @@ How the app runs mid-goal: what old and new run side by side, which flags gate w
 | S1 | … | … | — | — | Pending |
 | S2 | … | … | S1 | — | Pending |
 
-The Plan cell holds the plan link once written, and the PR link once `mode:check` records it: `[plan](01-slug.md) · [PR](<url>)`.
+The Plan cell holds the plan link once written, and the PR link once `mode:check` records it: `[plan](01-slug/plan.md) · [PR](<url>)`.
 
 ## Slices
 

@@ -114,7 +114,8 @@ ask at step 6, never a token of its own. There is no `worktree:ask`.
    through to the suite convention with an unsafe id.
 
    Without a ticket identity the name is `<type>/<slug>` from the plan path or
-   the topic. The slug is the plan's name relative to `artifacts.plans` — the
+   the topic. The slug is the plan's name relative to `artifacts.plans` (or its mirrored
+   path in the project store, per `plan-staging.md`) — the
    directory for a v2 plan, the filename without `.md` for a legacy flat one —
    with a standalone plan's `<type>-` prefix dropped:
    `feat-worktree-cut/plan.md` and `feat-worktree-cut.md` both name

@@ -13,14 +13,14 @@ Read this before writing the plan file. Reading one never writes it — the `sas
 A plan is a directory from the moment it is created, never a file that becomes one later:
 
 ```text
-<artifacts.plans>/<type>-<slug>/
+<project store or artifacts.plans>/<type>-<slug>/
 ├── plan.md          # this format
 └── revisions/       # append-only revision log, created with the first revision
 ```
 
 A plan without revisions needs no `revisions/` directory; create it when opening the first revision. An existing empty directory is also valid.
 
-The directory name is the plan's identity and it never changes. `status` flips `draft` to `active` in place, so the path the user was handed at the framing step still points at the plan after the read-back, and a revision never moves it: a rename breaks every reference to the plan (`sassy-work <plan>`, hook briefs, `goal.md`'s slice links).
+The directory name is the plan's identity and it never changes. `status` flips `draft` to `active` in place, so the path the user was handed at the framing step still points at the plan after the read-back, and a revision never moves it. At execution `sassy-work` transfers the directory without renaming it and reports the new absolute path.
 
 - **`type`** is one of `feat fix chore refactor docs test perf ci build` — the Conventional Commit type the work will ship as — and a standalone plan's directory prefix must equal the frontmatter `type`.
 - **`slug`** is lowercase ASCII kebab, 2–3 words (ceiling 5), naming the thing that changes, never the activity: `worktree-cut`, not `cutting-the-worktree-half`.
@@ -79,7 +79,7 @@ A line in the body carries no revision number until a revision is what put it th
 
 ## Written while the interview runs
 
-The plan is written at its final path while the grill is still running, as `status: draft`: the frontmatter and every section heading first — plus the `**Agreed scope:**` line and the four ticket keys when entry already settled a ticket — then each section appended as its branch settles. The file grows in the section order above, which is the interview's own order.
+The plan is written while the grill is still running, as `status: draft`: at its staged path, or at its existing path for an existing delivered v2 or v1 plan, with a v1 plan following the explicit migration in `plan-resolution.md` before the first write. The frontmatter and every section heading come first — plus the `**Agreed scope:**` line and the four ticket keys when entry already settled a ticket — then each section is appended as its branch settles. The file grows in the section order above, which is the interview's own order.
 
 Once it exists, the only permitted operations are: append a section, a row, or a decision; replace a single superseded decision in the same turn the user reopens it; set `updated`; and flip `status` on the confirmed read-back. After the read-back, a line is only replaced through a revision that quotes the text it replaced (`references/revision-format.md`); before it, a reopened branch replaces its own line in the same turn. A full-file rewrite is forbidden — it costs the run quadratically, and it swaps the text the user confirmed for a fresh paraphrase, which is the one thing the draft exists to prevent. When the user reopens a branch, the old bullet goes in the same edit as the new one.
 

@@ -84,10 +84,10 @@ hooks:
     staging:
       before_create: []
   goal:
-    "*":                       # keyed by the goal slug (the folder under artifacts.plans)
+    "*":                       # keyed by the goal folder's name (staged or landed)
       before_slice: []         # sassy-goal mode:next: after the previous slice merges, before the grill
       after_close: []          # sassy-goal mode:close: after the status is persisted
-    # migration-v2:            # one goal, by slug
+    # migration-v2:            # one goal folder, by full name
     #   before_slice: [db-migrate mode:auto]
   push:
     "*":
@@ -115,7 +115,7 @@ tickets:                     # optional ticket entry; no block = ticket-less wor
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `artifacts.plans` | `docs/plans` | Where `sassy-plan` writes plans, and where `sassy-goal` keeps goal folders (`<type>-<slug>/goal.md` plus slice plans) |
+| `artifacts.plans` | `docs/plans` | Where `sassy-work` lands staged plans and goal folders after branch selection (`<type>-<slug>/goal.md` plus slice plans) |
 | `artifacts.solutions` | `docs/solutions` | Where `sassy-compound` writes learnings |
 | `artifacts.handbooks` | `docs/handbooks` | Where `sassy-docs` writes handbooks, and one of the document sets its review walks |
 | `artifacts.concepts` | `docs/concepts.md` | The glossary file compound maintains. When the config is silent and a root `CONCEPTS.md` exists, that root file is the glossary |
@@ -132,8 +132,8 @@ tickets:                     # optional ticket entry; no block = ticket-less wor
 | `pr.merge` | `false` | `true` authorizes merging a single babysat PR |
 | `pr.delete_branch` | `false` | Delete the head branch once merged |
 | `hooks.pr.<pattern>.<point>` | `[]` | Project steps, keyed by the PR's head branch |
-| `hooks.goal.<slug>.before_slice` | `[]` | Project steps as `sassy-goal mode:next` picks a slice, keyed by goal slug (see Goal hooks) |
-| `hooks.goal.<slug>.after_close` | `[]` | Project steps as `sassy-goal mode:close` persists the status, keyed by goal slug |
+| `hooks.goal.<goal-folder>.before_slice` | `[]` | Project steps as `sassy-goal mode:next` picks a slice, keyed by the goal folder's full name, `<type>-<slug>`, staged or landed (see Goal hooks) |
+| `hooks.goal.<goal-folder>.after_close` | `[]` | Project steps as `sassy-goal mode:close` persists the status, keyed by the same full folder name |
 | `hooks.push.<pattern>.after_push` | `[]` | Project steps after a push, keyed by the pushed branch (see Hooks) |
 | `dogfood.enabled` | `false` | `true` lets a plan write automated QA rows. Absent means `false` — manual QA, today's behavior |
 | `dogfood.recipe` | `docs/dogfood.md` | A `repo` topology's one procedure, which `sassy-dogfood` executes — the project's own document, next to its plans and concepts. Its `Prove it:` step is the verdict. Point it at an existing runbook only if that runbook is already in this format. In a `workspace` it is drift: the map below replaces it |
@@ -327,8 +327,9 @@ before writing.
 
 `--head <branch>` prints the resolution for one head: the base (repo topology)
 and the PR, push, and worktree hook points; it is read under `--check`, or under
-`--branch`, where it names the branch to classify. `--goal <slug>` prints the two
-goal points the same way, under `--check`. Use them instead of merging maps by
+`--branch`, where it names the branch to classify. `--goal <goal-folder>` prints the two
+goal points the same way, under `--check`; it takes the goal folder's full name,
+`<type>-<slug>`, because that is the `hooks.goal` key — a bare slug does not match. Use them instead of merging maps by
 hand.
 
 In a `workspace`, `base_map` does not apply — there are no branches at the
@@ -381,7 +382,8 @@ declared means nothing runs.
 
 **Keys are the head branch** — the branch the PR comes from, never the one it
 targets. `hooks.pr.staging` means *PRs whose source is staging*. The exception is
-`hooks.goal`, keyed by the goal slug (see Goal hooks below).
+`hooks.goal`, keyed by the goal folder's full name, `<type>-<slug>`, staged or
+landed (see Goal hooks below).
 
 | Key form | Matches |
 |----------|---------|
@@ -457,7 +459,7 @@ in review, and commented when it is deliberate.
 
 ### Goal hooks
 
-`hooks.goal` keys on the **goal folder's name**, the `<type>-<slug>` folder under `artifacts.plans`, prefix included (`hooks.goal.feat-powersync`; the slug alone is the part after the `<type>-`), and resolves exactly like `hooks.pr`: exact slug, the longest matching family, then `"*"`. Its two points are in the table above; `sassy-goal` owns both.
+`hooks.goal` keys on the **goal folder's name**, the `<type>-<slug>` folder, staged or landed, prefix included (`hooks.goal.feat-powersync`; the slug alone is the part after the `<type>-`), and resolves exactly like `hooks.pr`: exact folder name, the longest matching family, then `"*"`. Its two points are in the table above; `sassy-goal` owns both. The `before_slice` brief supplies the current goal path (which may be staged) and the future staged slice-plan path, not an `artifacts.plans` write path.
 
 A goal folder renamed to the `<type>-<slug>/` shape takes its `hooks.goal` keys with it: existing folders keep working under their old key until renamed.
 

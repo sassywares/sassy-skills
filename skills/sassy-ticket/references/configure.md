@@ -42,7 +42,7 @@ Look for evidence such as:
 - `.sassywares/config.yaml` — an existing `tickets.tracker` and any
   `tickets.operations` entries;
 - plans and goals — a `ticket_tracker` in plan frontmatter, ticket ids or URLs,
-  and agreed scopes in `docs/plans/`;
+  and agreed scopes in landed plans under `artifacts.plans` or the current project's private store (see the `sassy-setup` skill's `references/plan-staging.md`);
 - project docs — `AGENTS.md`, `README.md`, `docs/`, contribution or process
   pages that name a tracker or linking rule;
 - local tooling evidence — the project's own skills and scripts, package

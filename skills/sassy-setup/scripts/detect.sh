@@ -8,7 +8,7 @@
 # Usage:
 #   detect.sh [--root DIR]            print a proposed config to stdout
 #   detect.sh [--head BRANCH]         resolve the base and hooks for one head
-#   detect.sh --check [--goal SLUG]   resolve the goal hooks for one goal slug
+#   detect.sh --check [--goal FOLDER] resolve the goal hooks for one goal folder
 #   detect.sh --branch [--policy P]   resolve the branch decision for this run
 #   detect.sh [--root DIR] --check    compare the existing config, and the
 #                                    vendored pin, to reality
@@ -29,8 +29,9 @@
 # is silent. --branch is read-only; it prints the decision, it never cuts.
 # --name BRANCH resolves pr-base for the name a run is about to pick, because a
 # new name can match a base_map family (release/*) and retarget the PR.
-# --goal SLUG resolves the goal hooks for one goal slug, the same way --head does
-# for a branch; the slug keys hooks.goal, not a branch.
+# --goal FOLDER resolves the goal hooks for one goal folder, the same way --head
+# does for a branch; the folder's full name (`<type>-<slug>`) keys hooks.goal,
+# not a branch, and a bare slug does not match.
 # --worktree-script MODE asks one question: which path does a run execute? The
 # config's worktrees.create|remove when it names an executable file, else the
 # built-in .sassywares/worktree/<mode>. A declared path that is gone warns on
@@ -73,7 +74,7 @@ while (( $# )); do
     --root=*) ROOT_ARG="${1#*=}" ;;
     --head)   shift; [[ $# -ge 1 ]] || { echo "missing BRANCH after --head" >&2; exit 2; }; HEAD_ARG="$1" ;;
     --head=*) HEAD_ARG="${1#*=}" ;;
-    --goal)   shift; [[ $# -ge 1 ]] || { echo "missing SLUG after --goal" >&2; exit 2; }; GOAL_ARG="$1" ;;
+    --goal)   shift; [[ $# -ge 1 ]] || { echo "missing FOLDER after --goal" >&2; exit 2; }; GOAL_ARG="$1" ;;
     --goal=*) GOAL_ARG="${1#*=}" ;;
     --policy) shift; [[ $# -ge 1 ]] || { echo "missing POLICY after --policy" >&2; exit 2; }; POLICY_ARG="$1" ;;
     --policy=*) POLICY_ARG="${1#*=}" ;;

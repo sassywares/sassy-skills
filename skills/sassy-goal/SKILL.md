@@ -23,15 +23,15 @@ argument-hint: "<idea | goal path> [mode:write|revise|next|check|close] [slice:<
 
 **The user drives every step.** Each mode ends by printing the next command; nothing chains on its own. This skill never implements: code changes belong to `sassy-work`, and `sassy-cycle`.
 
-**Config.** Resolve `.sassywares/config.yaml` (nearest, walking up) per the `sassy-setup` skill's `references/config.md`. Precedence: explicit token > session instruction > config > skill default. Goals live under `artifacts.plans`; `git.repo` and `commit.branch` decide how check and close persist. `hooks.goal.<slug>` decides the project steps `mode:next` and `mode:close` fire.
+**Config.** Resolve `.sassywares/config.yaml` (nearest, walking up) per the `sassy-setup` skill's `references/config.md`. Precedence: explicit token > session instruction > config > skill default. New goals and slice plans use the project store in the `sassy-setup` skill's `references/plan-staging.md`; read it before resolving or creating a goal. `artifacts.plans` is their delivery location; `git.repo` and `commit.branch` decide how check and close persist. `hooks.goal.<goal-folder>` decides the project steps `mode:next` and `mode:close` fire — keyed by the goal folder's full name, `<type>-<slug>`.
 
 **Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
 
 ## The goal
 
-A goal is the folder `<artifacts.plans>/<type>-<slug>/`: `goal.md` plus one directory per started slice, `NN-<slice-slug>/plan.md`, where `NN` matches the slice ID (`S1` → `01-`) and the plan gets its own `revisions/` with its first revision, like any ordinary sassy plan. `references/goal-format.md` owns the `goal.md` format, the slice statuses, and the template — read it before writing or revising `goal.md`.
+A goal is a `<type>-<slug>/` folder: `goal.md` plus one directory per started slice, `NN-<slice-slug>/plan.md`, where `NN` matches the slice ID (`S1` → `01-`) and the plan gets its own `revisions/` with its first revision, like any ordinary sassy plan. `references/goal-format.md` owns the `goal.md` format, the slice statuses, and the template — read it before writing or revising `goal.md`.
 
-`goal.md` carries its own frontmatter `status` — `draft` while it is being written, `active` once it is settled, `done` once it is verified — and `references/goal-format.md` owns which mode writes each and which modes read it. A goal is written while it is grilled: `mode:write` creates it as `draft` and appends a section per settled branch, so the file, not the conversation, is the ledger. Only the confirmed read-back flips it to `active`.
+`goal.md` carries its own frontmatter `status` — `draft` while it is being written, `active` once it is settled, `done` once it is verified — and `references/goal-format.md` owns which mode writes each and which modes read it. A goal is written while it is grilled: `mode:write` creates it as `draft` and appends a section per settled branch, so the file, not the conversation, is the ledger. Only the confirmed read-back flips it to `active`; only first-slice execution lands it in the repo. After landing, use the goal from the selected checkout, then the merged base for future slices.
 
 Slice statuses run `Pending` > `Planned` > `Shipped` > `Done`, plus `Blocked`. `mode:next` sets `Planned`, `sassy-ship` sets `Shipped` (and babysits the slice PR without merging), `mode:check` sets `Done` and records the PR link.
 
@@ -45,7 +45,7 @@ Slice statuses run `Pending` > `Planned` > `Shipped` > `Done`, plus `Blocked`. `
 | `check` | `references/check.md` | on the slice branch after ship, before merge | the slice `Done`, carry-forward appended, pushed with the slice |
 | `close` | `references/close.md` | on the last slice's branch after its check, before merge | `status: done` (or `active` with a slice to add), pushed with the last slice, then the `after_close` hooks run |
 
-Resolve the mode: an explicit `mode:` token wins. With none, it is `write` — an idea creates a goal, and a path to a settled goal folder means `mode:revise`. Read the one reference for that mode **and only that one**.
+Resolve the mode: an explicit `mode:` token wins. With none, it is `write` — an idea creates a goal, and a path to a settled goal folder means `mode:revise`. Read the one reference for that mode **and only that one**. If an explicit goal path is missing, stop and report it rather than treating it as an idea; a staged path can disappear when its first slice lands.
 
 **A settled goal is amended, never re-grilled.** `write` creates and `revise` amends: once a goal is `active`, feedback goes through `mode:revise`, which records it as a revision instead of rewriting the document the slices were planned from. `write` on an `active` goal asks once which the user wants and takes the answer.
 
@@ -54,6 +54,8 @@ Resolve the mode: an explicit `mode:` token wins. With none, it is `write` — a
 ```text
 write → next → work → ship → check → next → … → ship → check → close
 ```
+
+**Check and close only a landed goal.** After checking status, if the goal is still in the project store, stop and point at work on its planned slice rather than validating or editing the staged goal.
 
 ## Persisting
 
@@ -65,7 +67,7 @@ write → next → work → ship → check → next → … → ship → check �
 
 ## Hooks
 
-`hooks.goal.<slug>` in the project config, keyed by the goal folder's name, injects the project's own steps. Resolution, entry syntax, ordering, and failure behaviour are the config reference's contract.
+`hooks.goal.<goal-folder>` in the project config, keyed by the goal folder's full name, `<type>-<slug>`, injects the project's own steps. Resolution, entry syntax, ordering, and failure behaviour are the config reference's contract.
 
 | Point | Owner | Fires |
 |---|---|---|

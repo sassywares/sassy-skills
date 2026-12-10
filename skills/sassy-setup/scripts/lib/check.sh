@@ -463,7 +463,7 @@ mode_check() {
     done
   fi
 
-  # Goal hooks are keyed by goal slug, not a branch, so they resolve on their own.
+  # Goal hooks are keyed by the goal folder's full name, not a branch, so they resolve on their own.
   if [[ -n "$GOAL_ARG" ]]; then
     for point in $(hook_points goal); do
       resolved="$(hooks_for_head_point "$GOAL_ARG" "$point" goal)"

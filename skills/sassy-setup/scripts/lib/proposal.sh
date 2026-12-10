@@ -36,7 +36,7 @@ cat <<EOF
 # Where sassy writes its documents. Paths are relative to this file's folder.
 artifacts:
 EOF
-kv plans "$PLANS" 34 '# sassy-plan writes plans here'
+kv plans "$PLANS" 34 '# plans and goals land here at execution'
 kv solutions "$SOLUTIONS" 34 '# sassy-compound writes learnings here'
 kv handbooks "$HANDBOOKS" 34 '# sassy-docs writes handbooks here'
 kv concepts "$CONCEPTS" 34 '# the glossary sassy-compound maintains (a file)'
@@ -150,7 +150,7 @@ cat <<'EOF'
 # Project steps injected into the PR pipeline, after a push under
 # commit.branch: current, across a worktree's life, or around a goal. Keyed by
 # the branch — the branch the PR comes from, never the one it targets — or by the
-# goal slug for hooks.goal. `"*"` is the default; a name overrides per point, and
+# goal folder's full name (staged or landed) for hooks.goal. `"*"` is the default; a name overrides per point, and
 # `release/*` matches a family. Each entry is `<skill> <args…>`, resolved at
 # .agents/skills/<name>/SKILL.md; args are passed to the skill verbatim. Declared
 # order, one worker each, missing skill fails closed.
@@ -167,13 +167,13 @@ cat <<'EOF'
     #   before_create: []
     # release/*:          # a family of heads
     #   after_merge: [notify mode:auto]
-  goal:                 # keyed by the goal slug (the folder under artifacts.plans)
+  goal:                 # keyed by the goal folder's name (staged or landed)
     "*":
 EOF
 kv before_slice '[]' 30 '# sassy-goal mode:next: after the previous slice merges' '      '
 kv after_close '[]' 30 '# sassy-goal mode:close: after the status is persisted' '      '
 cat <<'EOF'
-    # migration-v2:       # one goal, by slug
+    # migration-v2:       # one goal folder, by full name
     #   before_slice: [db-migrate mode:auto]
   # push:                 # commit.branch: current only; keyed by the pushed branch
   #   "*":
