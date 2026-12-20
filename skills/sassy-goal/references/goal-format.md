@@ -15,7 +15,7 @@ A goal is a folder under the project store until first-slice execution lands it 
 ```text
 <project store or artifacts.plans>/<type>-<slug>/
 ├── goal.md                 # this format
-├── revisions/              # append-only: one file per turn of feedback
+├── revisions/              # append-only: one file per revision (one per coherent change)
 ├── 01-<slice-slug>/        # S1's plan, written by sassy-plan when S1 starts
 │   ├── plan.md
 │   └── revisions/          # created with the first slice-plan revision
@@ -33,7 +33,7 @@ The folder name is `<type>-<slug>`, and that whole name is the key `hooks.goal` 
 
 Slice plans keep `NN-<slice-slug>` as their folder name (written via `out:`). `NN` is the slice's order and matches its ID: `S1` → `01-`, `S2` → `02-`. A slice plan is an ordinary sassy plan — a directory holding `plan.md` and, once revised, its own `revisions/`, the same format as any other — so `sassy-work`, `sassy-ship`, and `sassy-validate` run on it unchanged.
 
-A goal is revised exactly like a plan: `mode:revise` opens one `revisions/R<nn>-<slug>.md` per turn, applies its items to `goal.md`, and seals it in the commit that persists the change. `goal.md` is never rewritten wholesale and no row is ever deleted — a slice that stops being wanted is `Withdrawn — R<nn>`, which is why the reasoning behind a dropped slice outlives the decision.
+A goal is revised exactly like a plan: `mode:revise` splits feedback into one `revisions/R<nn>-<slug>.md` per coherent, independently decidable change, records it immediately as `open` with `confirmed: false`, interviews and confirms consequential amendments before touching `goal.md`, and seals each revision on its own outcome in the commit that persists the change. The split, interview, confirmation marker, dependency, and status contract is `sassy-plan`'s `references/revision-format.md`. Goal revisions live in the goal's own `revisions/`, independent of every slice plan's log. `goal.md` is never rewritten wholesale and no row is ever deleted — a slice that stops being wanted is `Withdrawn — R<nn>`, which is why the reasoning behind a dropped slice outlives the decision. A goal revision is `open`, `blocked`, `applied`, or `dropped`; legacy goal revisions written one-per-turn without the newer optional sections remain readable.
 
 ## Frontmatter
 
@@ -45,12 +45,12 @@ Required keys, in this order, and nothing else:
   | Status | Set by | Means | Read by |
   |---|---|---|---|
   | `draft` | `mode:write`, when the file is created | Being grilled. Nothing may slice it | `mode:next`, `mode:check`, `mode:close`, and `sassy-plan` in caller mode refuse it and send the user back to `mode:write` |
-  | `active` | `mode:write`, immediately after the confirmed read-back, or in the first edit that reopens a `done` goal | Settled. Slices may run | `mode:next` |
-  | `done` | `mode:close`, once the done-when is verified against the whole tree | Verified as a whole | `mode:write`, which sets it back to `active` when the goal is revised |
+  | `active` | `mode:write`, immediately after the confirmed read-back, or `mode:revise` in the edit that applies an accepted revision to a `done` goal | Settled. Slices may run | `mode:next` |
+  | `done` | `mode:close`, once the done-when is verified against the whole tree | Verified as a whole | `mode:next` refuses it; `mode:write` routes settled feedback to `mode:revise`; `mode:revise` records unconfirmed, blocked, or dropped revisions against it without reopening it, and sets it to `active` only in the edit that applies an accepted revision |
 
-  Revising an `active` goal never returns it to `draft`: `mode:write` updates it in place and leaves it `active`. `draft` means a goal that has never been finished, and nothing else.
+  Revising an `active` goal never returns it to `draft`: `mode:revise` records independent revisions and leaves it `active` (or reopens a `done` goal only when an accepted amendment is applied). `draft` means a goal that has never been finished, and nothing else.
 - **`created`** — `YYYY-MM-DD`, the day the goal was first written; never changes.
-- **`updated`** — `YYYY-MM-DD`; set to today on every material revision, in the same edit. `mode:write`, `mode:next`, `mode:check`, and `mode:close` all set it whenever they edit the file.
+- **`updated`** — `YYYY-MM-DD`; set to today on every material revision, in the same edit. `mode:write`, `mode:revise`, `mode:next`, `mode:check`, and `mode:close` all set it whenever they edit the file.
 
 The H1 title stays: frontmatter does not render on GitHub, so the heading is what a reader sees.
 
@@ -155,6 +155,11 @@ Append-only. One entry per checked slice, added by `mode:check`.
 
 ## Assumptions
 - A1: … (user-delegated)
+
+## Revisions
+
+| R | Date | Class | Target | Summary | Status |
+|---|------|-------|--------|---------|--------|
 ```
 
-Omit Risks, Deferred, or Assumptions only when empty. Carry-forward starts empty with its one-line note.
+Omit Risks, Deferred, or Assumptions only when empty. Carry-forward starts empty with its one-line note. `## Revisions` is last in the file, even when empty; one row per revision file with status `open`, `blocked`, `applied`, or `dropped`. A goal written before this index stays readable without one; the first write that opens a revision appends it last.

@@ -4,22 +4,23 @@ artifact: reference
 generated_by: sassy-goal@0.18.2
 ---
 
-# Mode: revise — one turn of feedback on a settled goal
+# Mode: revise — feedback on a settled goal
 
-**One turn, one revision file.** A goal is revised the same way a plan is: `goal.md` stays the current truth, and `revisions/` keeps what it used to say. Read the `sassy-plan` skill's `references/revision-format.md` before writing a line of it — the file shape, the three item classes, and the seal are the same, and this mode only adds what is different about a goal.
+**One revision per coherent, independently decidable change.** A goal is revised the same way a plan is: `goal.md` stays the current truth, and `revisions/` keeps what it used to say. Read the `sassy-plan` skill's `references/revision-format.md` before writing a line of it — the split, the file shape, the three item classes, the targeted interview, dependencies, independent outcomes, and the seal are the same. This mode only adds what is different about a goal.
 
 ## Steps
 
 1. **Precondition.** Read `goal.md`. A `draft` goal is not revisable — it is still being grilled, so send the user back to `mode:write`. Check both staged and landed work per `plan-staging.md`. If a slice is being grilled or is `Planned` or `Shipped`, say which and stop: a goal's shape is settled between slices, not under one.
-2. **Open the file.** `revisions/R<nn>-<slug>.md`, `nn` the next free number in the goal's own folder, `status: open`, with the user's words verbatim under `## Asked`. Slice plans keep their own `revisions/` and are never touched from here: a revision belongs to the artifact whose line it changes, so a change to a slice's plan is that plan's revision, not the goal's.
-3. **Split it into items**, each `amend`, `gap`, or `scope`, and each naming what it targets in `goal.md` — a cross-slice decision, the landscape, the coexistence rules, the done-when, the non-goals, or the slice table.
-4. **Apply it to `goal.md`.** Append a decision or a carry-forward entry; amend the done-when; add a slice to the table; mark a slice `Withdrawn — R<nn>` with its reason, never deleting a row. If `status` is `done`, set it to `active` in this same edit — a revised goal is no longer verified as a whole.
-5. **Record it.** Add the row to `goal.md`'s `## Revisions`, set `updated`, and seal in one edit once the change is persisted — `status`, `commit`, `## Recorded`.
-6. **Report** the revision path, the items, and the next command: `mode:next` when the change adds or reshapes a slice, or `mode:check` when it only narrows what a shipped slice must prove.
+2. **Open the revisions.** Follow the `sassy-plan` skill's `references/revision-format.md`: split the feedback into coherent, independently decidable changes, preserve exact words and shared context, and open each `revisions/R<nn>-<slug>.md` immediately with the next free number in the goal's own folder, `status: open`, `confirmed: false`, `commit: null`, `depends_on`, and items naming what each targets in `goal.md` — a cross-slice decision, the landscape, the coexistence rules, the done-when, the non-goals, or the slice table. Do not edit `goal.md` yet.
+3. **Interview and mark confirmation as the contract says.** Follow the `sassy-plan` skill's `references/revision-format.md` for the short path, targeted interview, durable `confirmed: true` marker, resume, decline, and dependency blocking. Never answer for the user or edit `goal.md` before confirmation is recorded in the revision.
+4. **Apply cleared items to `goal.md`.** Append a decision or a carry-forward entry; amend the done-when; add a slice to the table; mark a slice `Withdrawn — R<nn>` with its reason, never deleting a row. If `status` is `done`, set it to `active` in the same edit that applies an accepted amendment — a goal with no accepted amendment stays as it was, including `done` when every revision was unconfirmed, blocked, or dropped.
+5. **Record it.** If the goal has no `## Revisions` index (a legacy goal), append the index from `goal-format.md` last before adding rows. Add one row per revision file as it opens, update its row on every status change, and set `updated` when `goal.md` changes. Seal `applied` once the change is persisted, in one edit with `commit` and `## Recorded`; seal `dropped` in one edit with its reason and `commit: null`; `blocked` is not sealed and uses `## Blocked`.
+6. **Report** every revision path with its status/outcome (applied, confirmed awaiting persistence, open unconfirmed, blocked, dropped), the items, and the next command: `mode:next` when a change adds or reshapes a slice, or `mode:check` when it only narrows what a shipped slice must prove. If any accepted goal revision remains blocked, report the dependency and the rescope-or-reconsider question instead of handing over a command that would implement it.
 
 ## What it may not do
 
 - Delete a slice row, a decision, a carry-forward entry, or a revision. Withdrawal is a status, not a deletion.
 - Plan a slice, write a slice plan, or run work. A revision changes what the goal asks for; `mode:next` is what acts on it.
-- Touch a slice plan's `plan.md` or its `revisions/`. That plan's own revision does that, from `sassy-plan mode:revise`.
+- Touch a slice plan's `plan.md` or its `revisions/`. A goal revision and a slice-plan revision are independent records with independent lifecycles: a goal-level change writes a goal revision and the affected slice records it as a pointer, never by editing the other artifact's log. A change to a slice plan is that plan's revision through `sassy-plan mode:revise`.
 - Reopen a sealed revision. A second change to the same thing is a new file with `supersedes: [R02.1]`.
+- Implement an unconfirmed, blocked, or dropped revision.

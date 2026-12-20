@@ -6,18 +6,25 @@ generated_by: sassy-plan@0.18.2
 
 # Revision format
 
-Read this before opening, sealing, or reading a revision. `plan.md` is the current truth; `revisions/` is what it used to say and why it changed.
+Read this before opening, interviewing, sealing, or reading a revision. `plan.md` (or `goal.md`) is the current truth; `revisions/` is what it used to say and why it changed.
 
 ## When a revision exists
 
-Every turn of feedback **after the confirmed read-back** opens exactly one revision — one file per turn, however many items that turn contains. A grill that has not been read back yet is not a revision: it is the draft still being written, and it appends to `plan.md` directly.
+Every turn of feedback **after** the confirmed read-back opens one or more revisions, one file per **coherent, independently decidable change**. Split a multi-change message into its separate decisions; keep related details of one decision together in one file. A single-change turn still opens one file.
+
+- **Preserve the words.** Each file's `## Asked` quotes the exact words that ask for its change, verbatim — never a paraphrase. When one message opened several revisions, each also carries the full original message verbatim under `## Shared context`, so shared context travels with every independent record. A single-change revision may omit `## Shared context` when `## Asked` already holds the whole message.
+- **Ask about grouping only when genuinely ambiguous.** If it is unclear whether two changes are one decision or two, show the proposed split and ask only about grouping. When the split is clear, open the separate records and proceed without asking permission.
+- **Record before asking.** Open each revision immediately, with `status: open`, `confirmed: false`, and `commit: null`, before interviewing or modifying the plan or goal. Original feedback is never held only in the conversation.
+- **Legacy is still valid.** A revision written before splitting existed — one file per turn, without `## Shared context`, `## Interview`, `confirmed`, `depends_on`, or `blocked` — remains readable as a single-change revision. An absent `confirmed` on a legacy `open` revision reads as confirmed, because the old flow accepted feedback directly into the document. Never rewrite or migrate an old revision.
+
+A grill that has not been read back yet is not a revision: it is the draft still being written, and it appends to the document directly.
 
 ## The file
 
-`revisions/R<nn>-<slug>.md`, beside `plan.md`.
+`revisions/R<nn>-<slug>.md`, beside `plan.md` or `goal.md`.
 
-- **`nn`** is two digits, contiguous from `01`, in creation order. Numbers are never reused, never renumbered, and never reordered, even after a withdrawal.
-- **`slug`** is lowercase ASCII kebab, 2–3 words, naming what the turn changed: `surface-redesign`, `drop-forgot-password`.
+- **`nn`** is two digits, contiguous from `01`, in creation order across the whole turn and its split revisions. Numbers are never reused, never renumbered, and never reordered, even after a withdrawal or drop.
+- **`slug`** is lowercase ASCII kebab, 2–3 words, naming what the revision changed: `surface-redesign`, `drop-forgot-password`.
 
 ```markdown
 ---
@@ -26,7 +33,9 @@ r: 3
 date: 2026-02-14
 generated_by: sassy-plan@0.16.0
 status: open
+confirmed: false
 supersedes: []
+depends_on: []
 phases: [P2]
 commit: null
 ---
@@ -35,22 +44,42 @@ commit: null
 
 ## Asked
 
-> Verbatim, as the user said it. A paraphrase loses the branch the plan is
-> supposed to be able to reopen, and it is the one thing a later reader
-> cannot reconstruct.
+> Verbatim excerpt, exactly as the user asked for this change. A paraphrase
+> loses the branch the plan is supposed to be able to reopen.
+
+## Shared context
+
+> The full original message, verbatim, when one message opened several
+> revisions. Omit when `## Asked` already holds the whole message.
 
 ## Items
 
 - **R03.1 — amend · P2.** The modal shows the workspace name above the email field.
   - Superseded: none — this appends to P2's Done-when.
-- **R03.2 — gap · P1.** The plan said invitations expire in 7 days; the code ships 14.
-  - Recorded as a gap, not silently corrected: the plan was wrong and the correction is history.
+
+## Interview
+
+Only for a consequential revision. The change and its likely costs or
+consequences, the recommendation, the unresolved choices, and every answer as
+it arrives. Confirmation to amend is recorded here before the document changes;
+a decline is recorded with its reason. A straightforward correction takes the
+short path and leaves this section absent.
+
+- **R03-Q1 — <unresolved choice>.** ... Recommendation: ... Costs: ...
+  - Answer: ... (recorded; never re-asked on resume)
+
+## Blocked
+
+Only for a blocked revision: which declined revision blocks it and the
+rescope-or-reconsider question. Sealed revisions leave this section absent.
 
 ## Recorded
 
-- P2's Done-when gains "the modal names the workspace".
-- P1's Decisions gains a line naming 14 days as the shipped value, quoting the old 7.
+Filled only when the revision is sealed. For `applied`: what changed in the
+document and in the commit. For `dropped`: the reason and nothing else.
 ```
+
+The legacy header keys are unchanged and remain compatible: `artifact`, `r`, `date`, `generated_by`, `status`, `supersedes`, `phases`, `commit`. `confirmed` and `depends_on` are written explicitly by new files: `confirmed: false` on opening and `confirmed: true` only when the revision is cleared for application, and `depends_on: []` when independent. Absent `confirmed` on a legacy `open` revision means confirmed; absent `depends_on` means no dependency (all legacy files).
 
 ## The three classes
 
@@ -64,32 +93,59 @@ Every item names exactly one, and the class decides what it may touch:
 
 A phase marked withdrawn keeps its heading and gains `**Status:** Withdrawn — R<nn>` with the reason. Its work is not run, its history is not erased, and a later revision may reinstate it as a new phase with a note pointing back.
 
+## Targeted interview and the short path
+
+Before applying an item, classify the revision by its actual change, not by the phase's tier:
+
+- **Straightforward correction** — a bounded fix that does not change an agreed decision, design, scope, or meaningful cost, does not add a dependency, and does not touch a `Done` phase. It takes the **short path**: the user already directed it, so record it — including `confirmed: true` — and apply it without another confirmation or a targeted interview. Do not invent friction for a correction.
+- **Consequential amendment** — it changes an agreed decision, design, scope, or meaningful cost, adds a dependency, or changes a phase already `Done`. **Interview and confirm before applying**: present the change, its likely costs or consequences, and your recommendation; ask only the unresolved choices, never re-grill settled branches. Record the exchange in that revision's `## Interview`. Do not edit `plan.md` or `goal.md`, and do not implement, until the user confirms the amendment. On confirmation, set `confirmed: true` and record the confirmation in `## Interview` in the same edit, before the document changes. A declined amendment is `dropped` with the user's reason and leaves the document untouched.
+
+**Confirmation is durable and single-writer.** `sassy-plan` or `sassy-goal` `mode:revise` is the only writer of `confirmed`; `sassy-work`, `sassy-goal mode:next`, and `mode:revise` read it. Never set `confirmed: true` from an inference, an unanswered interview, or a legacy file's absence of the key — write the key on every new revision.
+
+**Answers stay with the revision.** A revision is its own interview record: an interrupted `open` interview resumes from its `## Interview`, continuing at the first unanswered choice and never re-asking what was already answered. When every choice has an answer but confirmation is not recorded, ask for confirmation next. An `open` revision with `confirmed: true` is already accepted and is not re-interviewed. Split revisions keep separate interviews, so confirming or dropping one never decides a sibling.
+
+## Dependencies and independent outcomes
+
+Each revision has its own lifecycle and outcome: one may be confirmed and applied while a sibling is still open, blocked, or dropped. Dropping one revision never drops or edits another, and plan and goal revisions live in their own artifact's `revisions/` with independent lifecycles — a goal revision never writes a slice plan's log, and a plan revision never writes a goal's log.
+
+- **`depends_on`** is an optional list of revisions or items this one needs, e.g. `depends_on: [R02]` or `depends_on: [R02.1]`. Every name must exist in the same artifact's revision log. Absent means independent.
+- **A declined prerequisite blocks its dependent.** If a confirmed revision (or a legacy `open` revision with no `confirmed` key) depends on a revision that was dropped, set it to `status: blocked` with `commit: null`, explain the dependency in `## Blocked`, and ask whether to rescope it or reconsider the prerequisite. Never implement it and never silently drop it. It becomes `open` again only when the user rescopes it or reconsiders the prerequisite; it is sealed `dropped` only if the user withdraws it. A blocked or unconfirmed revision never executes, and a revision whose `depends_on` names an unconfirmed, blocked, or dropped revision waits until that prerequisite is resolved.
+
 ## What a revision costs
 
 A revision is not a phase, and it does not repeat one. What it costs is decided by its items, not by the turn that asked for it:
 
-- **Plan-only** — every item appends to a `Done when`, records a decision, or withdraws a phase, so applying it changes `plan.md` and this file and nothing else. No implementation runs and no quality agent reviews it: the revision is applied by the commit that lands those edits and sealed once that commit exists.
+- **Plan-only** — every item appends to a `Done when`, records a decision, or withdraws a phase, so applying it changes the document and this file and nothing else. No implementation runs and no quality agent reviews it: the revision is applied by the commit that lands those edits and sealed once that commit exists.
 - **Anything else** — the items reach code, so the executor runs them at the tier its own files earn. An amendment touching only prose is a `surface` change and gets the reviewer alone; the moment an item touches a core-code path the tier is `logic`. A phase's declared tier does not descend to an amendment to it, so a sentence reworded inside a `logic` phase is still prose.
 
 The class does not decide this. A `gap` can be either: recording that the code ships 14 days while the plan says 7 is plan-only bookkeeping, and changing the code to match the plan is work.
 
-## Sealing
+## Statuses and sealing
 
-A revision is `open` while the work it asks for is not done, and sealed (`applied` or `dropped`) in **exactly one edit** that does all of:
+| Status | Meaning | `commit` | Document edit |
+|---|---|---|---|
+| `open` | Recorded; `confirmed: false` while an interview or confirmation is pending, `confirmed: true` once accepted and awaiting implementation (or a legacy `open` with no `confirmed` key, read as confirmed) | `null` | Only a straightforward correction or a confirmed consequential amendment (`confirmed: true`) may apply its lines |
+| `blocked` | Accepted but its prerequisite was dropped; needs the user's rescope-or-reconsider decision. Never executable regardless of `confirmed` | `null` | None — never applied or silently dropped |
+| `applied` | Sealed after the change was implemented | The applying commit | Its items were applied with the superseded text quoted |
+| `dropped` | Sealed decline or withdrawal before application | `null` | None — the reason is recorded and nothing else |
 
-1. sets `status`,
-2. fills `commit` with the commit that applied it (`null` while open),
+A new revision opens `confirmed: false`. `confirmed: true` separates an accepted revision awaiting implementation from one still in interview or awaiting confirmation; plan and goal documents are never modified by an unconfirmed revision. A revision is `open` while the work it asks for is not done, and sealed (`applied` or `dropped`) in **exactly one edit**. `blocked` is not sealed; it stays readable until resolved to `open` or `dropped`.
+
+Sealing `applied` in one edit does all of:
+
+1. sets `status: applied`,
+2. fills `commit` with the commit that applied it,
 3. writes or finalises `## Recorded`,
-4. replaces the `plan.md` line it changes — with the superseded text quoted here, never silently,
-5. sets `plan.md`'s `updated` to today,
-6. replaces that revision's row in `plan.md`'s `## Revisions` index.
+4. replaces the `plan.md`/`goal.md` line it changes — with the superseded text quoted here, never silently,
+5. sets the document's `updated` to today,
+6. replaces that revision's row in the document's `## Revisions` index.
+
+Sealing `dropped` in one edit sets `status: dropped`, keeps `commit: null`, writes the reason under `## Recorded`, updates its index row, and makes no document-body change other than `updated` and the index.
 
 **A sealed revision is never reopened and never edited.** A change to something a sealed revision decided is a new revision with `supersedes: [R03.2]` naming the item it replaces. That is the whole point of the log: the superseded item stays readable, in the file that recorded it, with the commit that applied it.
 
-**`dropped`** is for an item the user withdrew before it was applied. It carries the reason and nothing else.
+## Reading history
 
-## Reading a plan's history
+Read the document for what is true now. Read the index for the sequence. Open the revisions named on the line you are wondering about — not the whole folder: a line carries its revision number only when a revision is what put it there, so the absence of one means the line is original.
 
-Read `plan.md` for what is true now. Read the index for the sequence. Open the revisions named on the line you are wondering about — not the whole folder: a line carries its revision number only when a revision is what put it there, so the absence of one means the line is original.
-
-An executor never needs the whole log to run a phase. It needs the phase, and it needs the revision named on any line it is about to change.
+An executor never needs the whole log to run a phase or slice. It needs the document, the revision named on any line it is about to change, and the status and confirmation of any revision handed to it. A `dropped`, `blocked`, or unconfirmed `open` (`confirmed: false`) revision is never implemented; an unconfirmed one waits for interview or confirmation through `sassy-plan` (or `sassy-goal`) `mode:revise`. A confirmed independent `open` revision may be implemented even while a sibling is unconfirmed, blocked, or dropped.

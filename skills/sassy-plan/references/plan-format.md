@@ -38,8 +38,8 @@ Keys, in this order: `type`, `status`, `created`, and `updated` are required; `q
   | Status | Set by | Means | Read by |
   |---|---|---|---|
   | `draft` | `sassy-plan`, at the framing step | Being grilled. Nothing may run on it | `sassy-work`, `sassy-validate`, and `sassy-ship` refuse it and send the user back to `sassy-plan` |
-  | `active` | `sassy-plan`, immediately after the confirmed read-back | Settled. The executors may run | `sassy-work` |
-  | `done` | `sassy-ship`, in the commit that closes the plan out | Closed out | `sassy-ship` does not close it twice; `sassy-work` refuses it; `sassy-plan` resume sets it back to `active` |
+  | `active` | `sassy-plan`, immediately after the confirmed read-back, or `mode:revise` in the edit that applies an accepted amendment to a `done` plan | Settled. The executors may run | `sassy-work` |
+  | `done` | `sassy-ship`, in the commit that closes the plan out | Closed out | `sassy-ship` does not close it twice; `sassy-work` refuses it; `sassy-plan mode:revise` records revisions against it without reopening it, and reopens it to `active` only in the edit that applies an accepted amendment |
 
   `done` records that the close-out ran. A plan earns it with no separate verification pass: a plan is one co-located piece of work whose per-phase code approval and QA tables already gate it, which is why anything multi-slice is a goal instead. A plan whose phases are all `Done` but which was never closed out stays `active` — that is the honest reading, and the file says it without anyone having to ask.
 
@@ -73,7 +73,7 @@ The H1 title stays: frontmatter does not render on GitHub, so the heading is wha
 
 ## Revisions
 
-Every plan carries this index, last in the file, even when it is empty. One row per revision file, added in the same edit that opens the revision and updated in the same edit that seals it — never removed: `R`, `date`, the class it turned out to be (`amend`, `gap`, `scope`, or `mixed`), the phases it names, a one-line summary, and its `status`. The files themselves live in `revisions/`, and `references/revision-format.md` owns their shape.
+Every plan carries this index, last in the file, even when it is empty. One row per revision file — a split feedback turn therefore adds one row per independently decidable change — added in the same edit that opens the revision and updated in the same edit its status changes or it seals — never removed: `R`, `date`, the class it turned out to be (`amend`, `gap`, `scope`, or `mixed`), the phases it names, a one-line summary, and its `status` (`open`, `blocked`, `applied`, or `dropped`). The files themselves live in `revisions/`, and `references/revision-format.md` owns their split, interview, dependency, and sealing contract. A plan with revisions but no index predates this contract; a write path appends the empty index first, and readers remain compatible with it.
 
 A line in the body carries no revision number until a revision is what put it there. A reader who wants the reasoning behind a line finds `R<nn>` on it, then opens that file. A plan with an empty index is a plan nobody has revised, which is a perfectly normal state and not a missing section.
 
@@ -210,7 +210,7 @@ Omit empty layers. Do not put the next goal's work here. The `**Review:**` line 
 …
 ```
 
-…and last in the file, after the final phase, the index. It is written in the same edit that seals a revision and never removed:
+…and last in the file, after the final phase, the index. It is added when the first revision opens, updated whenever a revision's status changes or it seals, and never removed:
 
 ```markdown
 ## Revisions
