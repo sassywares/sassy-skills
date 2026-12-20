@@ -23,6 +23,9 @@ expect_empty() { # description, haystack
   if [[ -z "$2" ]]; then printf 'ok   %s\n' "$1"
   else printf 'FAIL %s\n  expected nothing, got:\n%s\n' "$1" "$2"; FAILS=$((FAILS+1)); fi
 }
+sed_i() { # expression, file
+  sed -i.bak "$1" "$2" && rm -f "$2.bak"
+}
 
 # --- the checker -----------------------------------------------------------
 # Prints one line per violation. Empty output means the tree satisfies the
@@ -202,19 +205,19 @@ expect_contains "(d) a numbering gap is a violation" "not contiguous at R03" "$o
 
 # --- (e) an open revision carrying a commit is caught ---------------------
 E="$TMP/opencommit"; cp -R "$C" "$E"
-sed -i '' 's/^status: applied$/status: open/' "$E/docs/plans/feat-good/revisions/R01-label.md"
+sed_i 's/^status: applied$/status: open/' "$E/docs/plans/feat-good/revisions/R01-label.md"
 out="$(check_tree "$E")"
 expect_contains "(e) an open revision with a commit is a violation" "open but has commit" "$out"
 
 # --- (f) an index that disagrees with the folder is caught ---------------
 F="$TMP/index"; cp -R "$C" "$F"
-sed -i '' '/^| R02 /d' "$F/docs/plans/feat-good/plan.md"
+sed_i '/^| R02 /d' "$F/docs/plans/feat-good/plan.md"
 out="$(check_tree "$F")"
 expect_contains "(f) a stale index is a violation" "index does not match revisions/" "$out"
 
 # --- (g) a supersedes that names nothing is caught -----------------------
 G="$TMP/supersedes"; cp -R "$C" "$G"
-sed -i '' 's/^supersedes: \[R01.1\]$/supersedes: [R01.9]/' "$G/docs/plans/feat-good/revisions/R02-drop.md"
+sed_i 's/^supersedes: \[R01.1\]$/supersedes: [R01.9]/' "$G/docs/plans/feat-good/revisions/R02-drop.md"
 out="$(check_tree "$G")"
 expect_contains "(g) a dangling supersedes is a violation" "no revision defines" "$out"
 
@@ -232,13 +235,13 @@ expect_contains "(h2) an indexed revision without a log is caught" "index does n
 
 # --- (i) a Withdrawn naming no revision is caught ------------------------
 I="$TMP/withdrawn"; cp -R "$C" "$I"
-sed -i '' 's/^\*\*Status:\*\* Done/**Status:** Withdrawn — R07/' "$I/docs/plans/feat-good/plan.md"
+sed_i 's/^\*\*Status:\*\* Done/**Status:** Withdrawn — R07/' "$I/docs/plans/feat-good/plan.md"
 out="$(check_tree "$I")"
 expect_contains "(i) a withdrawal with no revision is caught" "Withdrawn names R07" "$out"
 
 # --- (j) the format integer is never a plan key --------------------------
 J="$TMP/format"; cp -R "$C" "$J"
-sed -i '' 's/^type: feat$/type: feat\nformat: 2/' "$J/docs/plans/feat-good/plan.md"
+sed_i 's/^type: feat$/type: feat\nformat: 2/' "$J/docs/plans/feat-good/plan.md"
 out="$(check_tree "$J")"
 expect_contains "(j) a format integer is a violation" "declares a format integer" "$out"
 
@@ -394,17 +397,17 @@ EOF
 expect_empty "(m) split revisions with interview, independent outcomes, and a blocked dependency pass" "$(check_tree "$M")"
 
 N="$TMP/split-bad"; cp -R "$M" "$N"
-sed -i '' 's/^depends_on: \[R02\]$/depends_on: []/' "$N/docs/plans/feat-split/revisions/R03-audit.md"
+sed_i 's/^depends_on: \[R02\]$/depends_on: []/' "$N/docs/plans/feat-split/revisions/R03-audit.md"
 out="$(check_tree "$N")"
 expect_contains "(n) a blocked revision with no dependency is caught" "blocked with no depends_on" "$out"
 
 O="$TMP/split-dangling"; cp -R "$M" "$O"
-sed -i '' 's/^depends_on: \[R02\]$/depends_on: [R09]/' "$O/docs/plans/feat-split/revisions/R03-audit.md"
+sed_i 's/^depends_on: \[R02\]$/depends_on: [R09]/' "$O/docs/plans/feat-split/revisions/R03-audit.md"
 out="$(check_tree "$O")"
 expect_contains "(o) a dangling dependency is caught" "depends_on R09, which no revision defines" "$out"
 
 P="$TMP/split-dropped-commit"; cp -R "$M" "$P"
-sed -i '' 's/^commit: null$/commit: abc1234/' "$P/docs/plans/feat-split/revisions/R02-export.md"
+sed_i 's/^commit: null$/commit: abc1234/' "$P/docs/plans/feat-split/revisions/R02-export.md"
 out="$(check_tree "$P")"
 expect_contains "(p) a dropped revision carrying a commit is caught" "dropped but has commit" "$out"
 

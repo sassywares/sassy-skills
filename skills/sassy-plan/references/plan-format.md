@@ -99,7 +99,7 @@ The plan has no open-questions section. Every branch the interview found is a de
 
 ## Review — the phase's change tier
 
-Every phase names the depth of quality work it needs with a `**Review:**` line. The executor passes it to `sassy-cycle`, which runs that tier's agents.
+Every phase names the depth of quality work its initial implementation needs with a `**Review:**` line. The executor passes it to `sassy-cycle`, which runs that tier's agents for the initial implementation. `**Review:**` describes initial implementation of the phase only: corrections to already-reviewed work — chosen findings, failed QA rows, or accepted revisions that reach code — are classified by their actual correction and risk on `sassy-cycle`'s focused correction path, never by this tier. Only when a correction's boundedness cannot be established does it run the normal cycle at the tier its own files earn (see `references/revision-format.md`).
 
 - **`logic`** — core code and anything that can change runtime behavior: product source, UI and styles, schemas and migrations, public contracts, behavior-changing config. Simplifier + reviewer + validator, then one fix pass.
 - **`surface`** — everything that is not core code: docs, Markdown, comments, copy/i18n strings, tests, fixtures, formatting. Reviewer only, then one fix pass.

@@ -18,7 +18,7 @@ Runs on the last slice's branch after its `mode:check`, before its PR merges, so
    - **Done when** — a `worker` that checks each goal Done-when item against the whole tree, including repo-wide checks, and returns pass / fail per item with `file:line` evidence.
    - **Roll-up** — a `worker` that reads `goal.md` and its slice plans and returns whether every slice is `Done` and every gap a carry-forward entry deferred landed in a later slice's plan or was explicitly accepted, naming each one that did not.
 3. **Resolve every gap.** Present each failure with its evidence, and for each the user picks one:
-   - **Fix on this branch** — load the `sassy-cycle` skill on rework with the chosen gaps as findings and `goal.md` as the intent reference.
+   - **Fix on this branch** — load the `sassy-cycle` skill on corrections with the chosen gaps as findings and `goal.md` as the intent reference. It classifies each actual correction, batches compatible approved bounded fixes into one worker dispatch with separate outcomes, adds a focused independent reviewer for high-risk or uncertain risk, runs the normal cycle for a gap whose boundedness cannot be established, and returns `needs-decision` for any expansion to put to the user with nothing implemented. Report the chosen path and reason per gap; an open gap is reported, never re-reviewed recursively.
    - **Add a slice** — record the gap under Deferred in `goal.md` as *needs a new slice*. The user adds the slice with `sassy-goal <goal path> mode:revise`, which records the goal revision.
    - **Accept** — record it as a Decision with provenance: `D<n>: <gap> accepted unmet — <reason> (user-directed, over fixing)`. Never as an Assumption or a Carry-forward entry.
 

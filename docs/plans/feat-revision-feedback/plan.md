@@ -46,7 +46,7 @@ Make meaningful plan revisions examine their consequences, while reducing the ti
 | Phase | Goal | Status |
 |-------|------|--------|
 | P1 | Interview and record independent revisions | In progress |
-| P2 | Route bounded corrections through focused rework | Pending |
+| P2 | Route bounded corrections through focused rework | In progress |
 
 ## Phases
 

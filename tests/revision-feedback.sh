@@ -201,6 +201,9 @@ contains_path() { # description, file, literal
   else fail "$desc ($file missing: $needle)"; fi
 }
 contains() { contains_path "$1" "$ROOT/$2" "$3"; }
+sed_i() { # expression, file
+  sed -i.bak "$1" "$2" && rm -f "$2.bak"
+}
 rejects() { # description, artifact dir
   if check_revision_tree "$2" >/dev/null 2>&1; then fail "$1"; else pass "$1"; fi
 }
@@ -742,22 +745,22 @@ contains_path 'goal blocked explanation lives in ## Blocked' "$F/docs/plans/goal
 
 # Fault injection: each mutation breaks one rule and the checker must reject it.
 G="$TMP/goal-bad-index"; cp -R "$F/docs/plans/goal-split" "$G"
-sed -i '' '/^| R03 /d' "$G/goal.md"
+sed_i '/^| R03 /d' "$G/goal.md"
 rejects 'checker rejects goal index mismatch' "$G"
 G="$TMP/goal-bad-commit"; cp -R "$F/docs/plans/goal-split" "$G"
-sed -i '' 's/^commit: null$/commit: abc1234/' "$G/revisions/R01-profile.md"
+sed_i 's/^commit: null$/commit: abc1234/' "$G/revisions/R01-profile.md"
 rejects 'checker rejects goal open with commit' "$G"
 G="$TMP/goal-bad-confirmed"; cp -R "$F/docs/plans/goal-split" "$G"
-sed -i '' 's/^confirmed: true$/confirmed: maybe/' "$G/revisions/R03-settings.md"
+sed_i 's/^confirmed: true$/confirmed: maybe/' "$G/revisions/R03-settings.md"
 rejects 'checker rejects non-boolean confirmed' "$G"
 G="$TMP/plan-bad-applied"; cp -R "$F/docs/plans/feat-split" "$G"
-sed -i '' 's/^confirmed: true$/confirmed: false/' "$G/revisions/R02-button.md"
+sed_i 's/^confirmed: true$/confirmed: false/' "$G/revisions/R02-button.md"
 rejects 'checker rejects applied with confirmed false' "$G"
 G="$TMP/goal-bad-dependency"; cp -R "$F/docs/plans/goal-split" "$G"
-sed -i '' 's/^depends_on: \[R02\]$/depends_on: [R09]/' "$G/revisions/R04-audit.md"
+sed_i 's/^depends_on: \[R02\]$/depends_on: [R09]/' "$G/revisions/R04-audit.md"
 rejects 'checker rejects dangling goal dependency' "$G"
 G="$TMP/goal-bad-blocked"; cp -R "$F/docs/plans/goal-split" "$G"
-sed -i '' 's/^## Blocked$/## Notes/' "$G/revisions/R04-audit.md"
+sed_i 's/^## Blocked$/## Notes/' "$G/revisions/R04-audit.md"
 rejects 'checker rejects blocked without ## Blocked' "$G"
 
 # Build and exercise the disposable scaffold itself (without any real remote).
