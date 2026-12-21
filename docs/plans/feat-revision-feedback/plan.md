@@ -2,7 +2,8 @@
 type: feat
 status: active
 created: 2026-12-20
-updated: 2026-12-20
+updated: 2026-12-21
+qa: off
 ---
 
 # Revision feedback and focused fixes
@@ -45,8 +46,8 @@ Make meaningful plan revisions examine their consequences, while reducing the ti
 
 | Phase | Goal | Status |
 |-------|------|--------|
-| P1 | Interview and record independent revisions | In progress |
-| P2 | Route bounded corrections through focused rework | In progress |
+| P1 | Interview and record independent revisions | Done |
+| P2 | Route bounded corrections through focused rework | Done |
 
 ## Phases
 
@@ -64,13 +65,6 @@ Make meaningful plan revisions examine their consequences, while reducing the ti
 
 **Done when:** A multi-change request produces independently traceable revisions; consequential amendments are interviewed and confirmed before application; simple corrections use the short path; interrupted or declined work remains truthful and existing histories remain readable.
 
-#### QA — P1
-
-| ID | Check | Mode | Status | Notes |
-|----|-------|------|--------|-------|
-| P1-Q1 | Try feedback with changes to sign-in, sign-up and reset; confirm separate records, targeted questions, individual choices and no unapproved plan changes. | Manual | Pending | |
-| P1-Q2 | Interrupt and resume a consequential revision; decline a prerequisite and confirm the dependent change stays blocked and history remains intact. | Manual | Pending | |
-
 ### P2 — Route bounded corrections through focused rework
 
 **Goal:** Apply safely bounded corrections with less review overhead without losing high-risk scrutiny or QA proof.
@@ -86,14 +80,8 @@ Make meaningful plan revisions examine their consequences, while reducing the ti
 
 **Done when:** Ordinary bounded corrections avoid the full three-agent pass, compatible fixes batch, high-risk and uncertain-risk corrections receive focused independent review, meaningful expansion asks the user, failed QA is re-proved, and initial work remains unchanged.
 
-#### QA — P2
-
-| ID | Check | Mode | Status | Notes |
-|----|-------|------|--------|-------|
-| P2-Q1 | Run a normal bounded correction and a high-risk one; inspect the reports and agent counts for the fast path and the focused independent reviewer. | Manual | Pending | |
-| P2-Q2 | Run compatible revisions together and a correction that expands agreed scope; confirm batching, separate outcomes, and a pause before consequential expansion. | Manual | Pending | |
-
 ## Revisions
 
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
+| R01 | 2026-12-21 | scope | P1, P2 | Waive the four unrun manual harness scenarios (`qa: off`), remove both QA tables, and mark P1 and P2 Done under the user's explicit waiver | open |
