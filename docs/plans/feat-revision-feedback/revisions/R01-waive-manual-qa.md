@@ -3,12 +3,12 @@ artifact: revision
 r: 1
 date: 2026-12-21
 generated_by: sassy-plan@0.18.3
-status: open
+status: applied
 confirmed: true
 supersedes: []
 depends_on: []
 phases: [P1, P2]
-commit: null
+commit: 47eea28
 ---
 
 # R01 — waive the unrun manual QA and ship P1 and P2
@@ -72,4 +72,10 @@ Asked whether to waive the unrun manual QA or run it, the user replied verbatim:
 
 ## Recorded
 
-Pending seal against the plan-only checkpoint commit.
+- Applied in the plan-only checkpoint commit `47eea28`.
+- Frontmatter: added `qa: off`, bumped `updated` to 2026-12-21.
+- `## Phase tracking`: P1 and P2 changed from In progress to Done under the
+  user's explicit waiver; no QA row was marked passed.
+- `## Phases`: both `#### QA — P1` and `#### QA — P2` subsections (four manual
+  rows: `P1-Q1`, `P1-Q2`, `P2-Q1`, `P2-Q2`) removed and quoted in full above.
+- `## Revisions`: this row.

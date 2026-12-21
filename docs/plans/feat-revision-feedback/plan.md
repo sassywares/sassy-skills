@@ -84,4 +84,4 @@ Make meaningful plan revisions examine their consequences, while reducing the ti
 
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
-| R01 | 2026-12-21 | scope | P1, P2 | Waive the four unrun manual harness scenarios (`qa: off`), remove both QA tables, and mark P1 and P2 Done under the user's explicit waiver | open |
+| R01 | 2026-12-21 | scope | P1, P2 | Waive the four unrun manual harness scenarios (`qa: off`), remove both QA tables, and mark P1 and P2 Done under the user's explicit waiver | applied |
