@@ -60,7 +60,9 @@ Give people planning or building UI an optional way to see and correct a rough v
 
 **Done when:** A user can ask for a component sketch or an auth-flow sketch, see a standalone HTML board that tells them what to judge, and request a visual change without modifying the project. The bundled starter and samples show how to document both sizes.
 
-**R01:** The starter and both samples read top to bottom at every width, with pink, yellow, and red review annotations distinct from neutral wireframes.
+**R01:** The starter and both original samples read top to bottom at every width, with pink, yellow, and red review annotations distinct from neutral wireframes.
+
+**R02:** Two additional samples use that same format to compare four placements of onboarding progress and show a before/after page-state change.
 
 #### QA — P1
 
@@ -116,4 +118,4 @@ Give people planning or building UI an optional way to see and correct a rough v
 | R | Date | Class | Target | Summary | Status |
 |---|---|---|---|---|---|
 | R01 | 2026-12-22 | amend | P1 | Make sketch boards colorful and vertical | applied |
-| R02 | 2026-12-22 | amend | P1 | Add varied sketch board examples | open |
+| R02 | 2026-12-22 | amend | P1 | Add varied sketch board examples | applied |
