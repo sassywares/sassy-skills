@@ -1,12 +1,12 @@
 <!doctype html>
-<!-- sassy-sketch sample: page empty/loading/load-error state comparison (same board format as board-starter.html) -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';">
 <title>Projects page — today vs proposed empty, loading, and load-error states</title>
 <style>
-/* sassy-sketch board v2 — vivid Sassy review canvas, inline CSS only, offline */
+/* sassy-sketch board v2 — vivid Sassy editorial chrome, inline CSS only, offline */
 :root {
   --ink: #2a1720;
   --muted: #644653;
@@ -22,26 +22,37 @@
   --sunny-line: #d8b23a;
   --tomato: #9f2418;
   --peach: #ffe4d4;
+  --app-bg: #f3f1ef;
+  --app-paper: #fffdfb;
+  --app-line: #d7d2ce;
+  --app-ink: #262220;
+  --app-muted: #655f5b;
+  --app-accent: #3f5563;
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; }
 body {
   margin: 0;
-  padding: clamp(14px, 4vw, 32px);
+  padding: clamp(14px, 3vw, 40px);
   background-color: var(--blush);
   background-image:
     radial-gradient(circle at 18% 22%, var(--blush-deep) 0 2px, transparent 2.5px),
     radial-gradient(circle at 82% 78%, var(--sunny-soft) 0 2px, transparent 2.5px);
-  background-size: 44px 44px;
+  background-size: 34px 34px;
   color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   line-height: 1.5;
 }
+h1, h2, h3, p { margin-top: 0; }
+button { font: inherit; }
+button:focus-visible { outline: 3px solid var(--raspberry-dark); outline-offset: 3px; }
+[hidden] { display: none !important; }
+code { font-size: 0.9em; }
 .board {
   width: 100%;
-  max-width: 780px;
+  max-width: 1560px;
   margin: 0 auto;
-  padding: clamp(18px, 4vw, 32px);
+  padding: clamp(18px, 3.4vw, 46px);
   background: var(--paper);
   border: 2px solid var(--raspberry);
   border-radius: 28px 20px 26px 22px / 22px 26px 20px 28px;
@@ -49,31 +60,22 @@ body {
   overflow-wrap: anywhere;
 }
 .board-head {
+  max-width: 100%;
+  margin: 0 0 22px;
+  padding-bottom: 18px;
+  border-bottom: 2px dashed var(--blush-deep);
+}
+.eyebrow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 14px;
-  max-width: 68ch;
-  margin: 0 auto 18px;
-  padding-bottom: 16px;
-  border-bottom: 2px dashed var(--blush-deep);
-}
-.board-head h1 {
-  margin: 0;
+  gap: 8px 14px;
+  margin: 0 0 12px;
   color: var(--raspberry-dark);
-  font-size: clamp(1.35rem, 4vw, 1.85rem);
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-}
-.board-head h1::after {
-  content: "";
-  display: block;
-  width: min(7rem, 55%);
-  height: 0.3rem;
-  margin-top: 6px;
-  border-bottom: 3px solid var(--raspberry);
-  border-radius: 0 0 60% 40%;
-  transform: rotate(-1deg);
+  font-size: 0.74rem;
+  font-weight: 760;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
 }
 .badge {
   display: inline-block;
@@ -83,17 +85,68 @@ body {
   background: var(--blush);
   border: 1.5px dashed var(--raspberry);
   border-radius: 14px 8px 12px 10px / 10px 12px 8px 14px;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   line-height: 1.35;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
 }
+.board-head h1 {
+  max-width: 26ch;
+  margin: 0 0 12px;
+  color: var(--raspberry-dark);
+  font-size: clamp(1.9rem, 4vw, 3.5rem);
+  line-height: 1.06;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.board-head h1::after {
+  content: "";
+  display: block;
+  width: min(8rem, 42%);
+  height: 0.3rem;
+  margin-top: 10px;
+  border-bottom: 3px solid var(--raspberry);
+  border-radius: 0 0 60% 40%;
+  transform: rotate(-1deg);
+}
+.lede {
+  max-width: 68ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 1rem;
+}
+.decision {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  max-width: 68rem;
+  margin-top: 20px;
+}
+.decision > div {
+  padding: 13px 15px;
+  border: 1px solid #e6cd86;
+  border-radius: 12px 10px 14px 9px;
+  background: var(--sunny-soft);
+}
+.decision > div + div {
+  background: #fff2ee;
+  border-color: #ecc3bc;
+}
+.decision b {
+  display: block;
+  margin-bottom: 3px;
+  color: #713024;
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.decision p { margin: 0; font-size: 0.93rem; }
 .review, .limits {
   max-width: 68ch;
-  margin: 0 auto 14px;
-  padding: 15px 18px;
+  margin: 0 0 14px;
+  padding: 14px 17px;
   border-radius: 6px 16px 10px 18px / 14px 8px 18px 10px;
-  font-size: 0.95rem;
+  font-size: 0.94rem;
 }
 .review {
   position: relative;
@@ -126,7 +179,7 @@ body {
   flex-wrap: wrap;
   gap: 8px 10px;
   max-width: 68ch;
-  margin: 0 auto 20px;
+  margin: 0 0 24px;
 }
 .marker {
   display: inline-block;
@@ -148,14 +201,42 @@ body {
 .screen-grid {
   display: flex;
   flex-direction: column;
-  gap: 22px;
-  max-width: 68ch;
+  gap: 30px;
+  max-width: 1320px;
   margin: 0 auto;
 }
+.stage { min-width: 0; }
+.stage-head, .step-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 14px;
+}
+.stage-head > div, .step-head > div { min-width: 0; }
+.number {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 37px;
+  border: 1px solid #d698ae;
+  border-radius: 11px 9px 12px 9px;
+  background: #fff4f8;
+  color: var(--raspberry);
+  font: 750 0.84rem ui-monospace, monospace;
+}
+.stage-head h2 {
+  margin: 0;
+  color: var(--raspberry-dark);
+  font-size: clamp(1.35rem, 2.4vw, 2rem);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+.stage-head p { margin: 4px 0 0; color: var(--muted); font-size: 0.92rem; max-width: 76ch; }
 .screen {
   width: 100%;
   min-width: 0;
-  padding: clamp(16px, 3vw, 22px);
+  padding: clamp(16px, 2.2vw, 26px);
   background: var(--paper);
   border: 1.5px solid var(--raspberry);
   border-radius: 20px 14px 22px 16px / 16px 22px 14px 20px;
@@ -169,17 +250,17 @@ body {
 .screen h2 {
   margin: 0 0 4px;
   color: var(--raspberry-dark);
-  font-size: 1.05rem;
-  line-height: 1.25;
+  font-size: clamp(1.05rem, 1.6vw, 1.3rem);
+  line-height: 1.2;
 }
 .screen .sub {
   margin: 0 0 12px;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 0.84rem;
 }
 .copy, .state-list, .transition {
-  max-width: 58ch;
-  margin: 0 auto 12px;
+  max-width: 68ch;
+  margin: 0 0 12px;
 }
 .copy strong, .state-list strong, .transition strong {
   display: block;
@@ -189,61 +270,94 @@ body {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 14px;
+  padding: 4px;
+  border: 1px solid var(--blush-deep);
+  border-radius: 13px;
+  background: #f9e2eb;
+}
+.tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  max-width: 100%;
+  padding: 6px 14px;
+  color: var(--raspberry);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-size: 0.88rem;
+  font-weight: 730;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.tabs button[aria-selected="true"] {
+  color: #59102f;
+  background: var(--paper);
+  border-color: var(--blush-deep);
+  box-shadow: 0 1px 2px rgba(151, 22, 85, 0.15);
+}
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, 1.8vw, 26px);
+  align-items: start;
+  min-width: 0;
+}
+.choice {
+  min-width: 0;
+  padding: clamp(9px, 1.2vw, 15px);
+  background: #fff7fa;
+  border: 1px solid var(--blush-deep);
+  border-radius: 17px 14px 17px 15px;
+}
+.choice > .screen, .comparison > .screen { background: var(--paper); }
+.choice-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 11px;
+  font-size: 0.87rem;
+}
+.choice-label > div { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-width: 0; }
+.choice-label > span { color: var(--muted); font-size: 0.76rem; }
+.letter {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 25px;
+  height: 25px;
+  color: var(--raspberry);
+  background: #f7dbe6;
+  border: 1px solid #edc6d4;
+  border-radius: 8px;
+  font-weight: 760;
+}
+.copy > .wireframe { margin-top: 2px; }
 .wireframe {
-  max-width: 32rem;
-  margin: 0 auto 10px;
-  padding: 14px;
-  color: var(--ink);
+  width: 100%;
+  max-width: 100%;
+  margin: 0 0 10px;
+  padding: 12px;
+  color: var(--app-ink);
   background: var(--wire);
   border: 1.5px solid var(--wire-line);
   border-radius: 12px 9px 11px 10px / 10px 11px 9px 12px;
+  overflow: hidden;
 }
-.mock-field {
-  display: block;
-  margin-bottom: 8px;
-  padding: 8px 10px;
-  color: var(--ink);
-  background: #fffdfb;
-  border: 1px solid var(--wire-line);
-  border-radius: 6px;
-  font-size: 0.9rem;
-}
-.mock-field .label {
-  display: block;
-  margin-bottom: 2px;
-  color: var(--wire-muted);
-  font-size: 0.7rem;
-}
-.mock-button {
-  display: inline-block;
-  max-width: 100%;
-  margin: 0 6px 6px 0;
-  padding: 7px 12px;
-  color: var(--ink);
-  background: #fffdfb;
-  border: 1.5px solid #4a4441;
-  border-radius: 6px 4px 7px 5px;
-  font-size: 0.84rem;
-  line-height: 1.3;
-  white-space: normal;
-}
-.mock-button.primary {
-  color: #fffdfb;
-  background: #2f2b29;
-  border-color: #2f2b29;
-}
-.mock-button[aria-disabled="true"] {
-  border-style: dashed;
-}
-.mock-button.primary[aria-disabled="true"] {
-  background: #544e4b;
-  border-color: #544e4b;
-}
-.mock-button:not(.primary)[aria-disabled="true"] {
-  color: #3a3532;
-  background: #f5f3f1;
-  border-color: #6f6864;
-}
+.wireframe.plain { padding: 0; background: var(--app-paper); }
+.wireframe.phone-wrap { display: flex; justify-content: center; padding: 10px; background: var(--wire); }
+.note { margin: 6px 0 0; color: var(--muted); font-size: 0.82rem; }
 .state {
   margin-bottom: 7px;
   padding: 7px 10px;
@@ -261,16 +375,459 @@ body {
 }
 .state.error b { color: var(--tomato); }
 .state:last-child { margin-bottom: 0; }
-.note {
-  margin: 6px 0 0;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
 .transition {
   margin-bottom: 0;
-  padding-top: 10px;
+  padding-top: 9px;
   border-top: 2px dashed var(--blush-deep);
+  color: var(--muted);
   font-size: 0.86rem;
+}
+.transition b, .transition strong { color: var(--raspberry-dark); }
+.surface { min-width: 0; }
+.surface-label { margin: 0 0 4px; color: var(--raspberry-dark); font-size: 1.25rem; }
+.surface-note { max-width: 80ch; margin: 0 0 20px; color: var(--muted); font-size: 0.92rem; }
+.surface[role="tabpanel"] .surface-label { display: none; }
+.foot {
+  max-width: 1320px;
+  margin: 30px auto 0;
+  padding: clamp(15px, 2vw, 24px);
+  border: 1px solid var(--blush-deep);
+  border-radius: 14px;
+  background: var(--paper);
+  font-size: 0.9rem;
+}
+.foot h2 { margin: 0 0 12px; color: var(--raspberry-dark); font-size: 1.15rem; }
+.shared {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.shared > div { min-width: 0; padding-top: 9px; border-top: 2px solid var(--blush-deep); }
+.shared strong { display: block; margin-bottom: 3px; }
+.shared p { margin: 0; color: var(--muted); }
+/* Product-view primitives: neutral, flat, low-fidelity app UI inside wireframes. */
+.app-frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 24rem;
+  overflow: hidden;
+  color: var(--app-ink);
+  background: var(--app-bg);
+  border: 1px solid var(--app-line);
+  border-radius: 10px;
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+.app-frame.short { min-height: 18rem; }
+.app-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 8px 11px;
+  background: var(--app-paper);
+  border-bottom: 1px solid var(--app-line);
+  font-size: 0.78rem;
+}
+.app-brand { display: flex; align-items: center; gap: 7px; font-weight: 750; }
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  color: #fff;
+  background: var(--app-accent);
+  border-radius: 7px;
+  font-size: 0.72rem;
+  font-weight: 760;
+}
+.app-bar-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--app-muted); font-size: 0.76rem; }
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  color: var(--app-accent);
+  background: #e7e3df;
+  border-radius: 50%;
+  font-size: 0.68rem;
+  font-weight: 750;
+}
+.app-body { display: flex; flex: 1; min-width: 0; }
+.app-nav {
+  display: flex;
+  flex: 0 0 118px;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 9px 7px;
+  background: var(--app-paper);
+  border-right: 1px solid var(--app-line);
+  font-size: 0.75rem;
+}
+.nav-label {
+  margin: 7px 7px 3px;
+  color: var(--app-muted);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 7px;
+  color: var(--app-muted);
+  border-radius: 6px;
+}
+.nav-item.active { color: var(--app-ink); background: #ece8e4; font-weight: 720; }
+.nav-item .dot { width: 8px; height: 8px; flex: none; border: 1.5px solid currentColor; border-radius: 2px; }
+.app-nav-foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--app-line); color: var(--app-muted); }
+.app-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  background: var(--app-bg);
+}
+.app-titlebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 7px 10px;
+}
+.app-titlebar h3 { margin: 0; font-size: 1.02rem; line-height: 1.2; }
+.app-titlebar p { margin: 2px 0 0; color: var(--app-muted); font-size: 0.76rem; }
+.panel-card {
+  min-width: 0;
+  padding: 10px;
+  background: var(--app-paper);
+  border: 1px solid var(--app-line);
+  border-radius: 8px;
+}
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 8px;
+  margin-bottom: 8px;
+}
+.panel-head strong, .panel-head h4 { margin: 0; font-size: 0.82rem; }
+.panel-head span { color: var(--app-muted); font-size: 0.72rem; }
+.mock-field {
+  display: block;
+  margin-bottom: 8px;
+  padding: 7px 9px;
+  color: var(--app-ink);
+  background: #fffdfb;
+  border: 1px solid var(--wire-line);
+  border-radius: 6px;
+  font-size: 0.84rem;
+}
+.mock-field .label {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--wire-muted);
+  font-size: 0.68rem;
+}
+.mock-button {
+  display: inline-block;
+  max-width: 100%;
+  margin: 0 6px 6px 0;
+  padding: 6px 11px;
+  color: var(--app-ink);
+  background: #fffdfb;
+  border: 1.5px solid #5b5552;
+  border-radius: 6px 4px 7px 5px;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  white-space: normal;
+}
+.mock-button.primary { color: #fffdfb; background: #2f2b29; border-color: #2f2b29; }
+.mock-button[disabled], .mock-button[aria-disabled="true"] { cursor: default; opacity: 1; border-style: dashed; }
+.mock-button.primary[disabled], .mock-button.primary[aria-disabled="true"] { color: #fffdfb; background: #57514e; border-color: #57514e; }
+.mock-button:not(.primary)[disabled], .mock-button:not(.primary)[aria-disabled="true"] { color: #3a3532; background: #f5f3f1; border-color: #6f6864; }
+.mock-button.small { padding: 4px 8px; font-size: 0.74rem; }
+.mock-link { color: var(--app-accent); font-size: 0.78rem; font-weight: 650; }
+.notice {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 9px;
+  color: #273747;
+  background: #edf2f6;
+  border: 1px solid #b6c4d0;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+.notice .notice-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: #fff;
+  background: #4d6475;
+  border-radius: 50%;
+  font-size: 0.68rem;
+  font-weight: 760;
+}
+.notice strong { display: block; margin-bottom: 1px; }
+.notice p { margin: 0; }
+.notice.warn { color: #5a3f00; background: var(--sunny-soft); border-color: #dcc168; }
+.notice.warn .notice-mark { background: #7a5c00; }
+.notice.error { color: #6e1c14; background: var(--peach); border-color: #e3a58f; }
+.notice.error .notice-mark { background: var(--tomato); }
+.mock-list { display: grid; gap: 6px; min-width: 0; }
+.mock-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 10px;
+  min-width: 0;
+  padding: 8px 9px;
+  background: var(--app-paper);
+  border: 1px solid var(--app-line);
+  border-radius: 7px;
+}
+.mock-item.selected { border-color: #8d9ca8; box-shadow: inset 3px 0 0 var(--app-accent); }
+.mock-item-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.mock-item-main strong { font-size: 0.82rem; }
+.mock-item-meta { color: var(--app-muted); font-size: 0.73rem; }
+.mock-item-side { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--app-muted); font-size: 0.75rem; }
+.app-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  color: var(--app-accent);
+  background: #e9e6e3;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+.app-pill.warn { color: #6a4d00; background: #f6e9b9; }
+.app-pill.error { color: #7b1d12; background: var(--peach); }
+.field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.field-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.muted { color: var(--app-muted); }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.02em; }
+.skeleton {
+  height: 12px;
+  margin-bottom: 7px;
+  background: #e4e0dc;
+  border-radius: 5px;
+}
+.skeleton.wide { width: 78%; }
+.skeleton.short { width: 42%; }
+.skeleton.row { height: 42px; margin-bottom: 6px; border-radius: 7px; }
+.empty-box {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  min-height: 13rem;
+  padding: 20px 14px;
+  text-align: center;
+  border: 1px dashed var(--app-line);
+  border-radius: 8px;
+  background: var(--app-paper);
+}
+.empty-box h4 { margin: 0; font-size: 0.98rem; }
+.empty-box p { max-width: 40ch; margin: 0; color: var(--app-muted); font-size: 0.8rem; }
+.empty-mark {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 40px;
+  color: var(--app-accent);
+  background: #e9e6e3;
+  border: 1.5px solid #cbc4bf;
+  border-radius: 10px 8px 11px 9px;
+  font-size: 0.95rem;
+  font-weight: 760;
+}
+.auth-frame {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.8fr) minmax(0, 1.2fr);
+  min-height: 21rem;
+  overflow: hidden;
+  background: var(--app-bg);
+  border: 1px solid var(--app-line);
+  border-radius: 10px;
+  font-size: 0.86rem;
+}
+.auth-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 14px;
+  color: #fff;
+  background: #3f4a50;
+}
+.auth-aside .brand-mark { background: #fff; color: #3f4a50; }
+.auth-aside strong { font-size: 1rem; line-height: 1.2; }
+.auth-aside p { margin: 0; color: #d8e0e4; font-size: 0.78rem; }
+.auth-quote { margin-top: auto; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.25); font-size: 0.76rem; color: #e5ecef; }
+.auth-card { display: flex; flex-direction: column; justify-content: center; padding: 18px 16px; background: var(--app-paper); }
+.auth-card h3 { margin: 0 0 4px; font-size: 1.2rem; }
+.auth-card > p { margin: 0 0 12px; color: var(--app-muted); font-size: 0.8rem; }
+.auth-alt { margin: 2px 0 0; color: var(--app-muted); font-size: 0.78rem; }
+.phone-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 276px);
+  min-height: 29rem;
+  margin: 0 auto;
+  overflow: hidden;
+  color: #fff;
+  background: #2b2f33;
+  border: 5px solid #25282c;
+  border-radius: 26px;
+  font-size: 0.8rem;
+  box-shadow: 0 3px 9px rgba(39, 32, 42, 0.18);
+}
+.phone-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+.camera-stage {
+  position: relative;
+  flex: 1;
+  min-height: 17rem;
+  overflow: hidden;
+  background: linear-gradient(145deg, #52605e, #7b7468 52%, #423934);
+}
+.camera-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.scan-corners {
+  position: absolute;
+  inset: 26% 20%;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 12px;
+  box-shadow: 0 0 0 999px rgba(18, 22, 26, 0.18);
+}
+.scan-corners::before, .scan-corners::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.8);
+}
+.scan-corners::before { top: 50%; }
+.scan-corners::after { display: none; }
+.phone-search {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 9px;
+}
+.phone-search > span {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 30px;
+  padding: 4px 9px;
+  color: #4e555a;
+  background: #fff;
+  border-radius: 8px;
+  font-size: 0.76rem;
+}
+.phone-search .close-box { flex: none; width: 30px; justify-content: center; padding: 0; }
+.phone-notice { position: relative; z-index: 1; padding: 0 9px 8px; }
+.phone-notice .notice { box-shadow: 0 2px 8px rgba(19, 24, 32, 0.2); }
+.phone-sheet {
+  position: relative;
+  z-index: 2;
+  margin-top: auto;
+  padding: 9px 11px 16px;
+  color: var(--app-ink);
+  background: #fffdfb;
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -4px 14px rgba(20, 24, 28, 0.22);
+}
+.sheet-handle { width: 32px; height: 4px; margin: 0 auto 8px; border-radius: 9px; background: #c9c4bf; }
+.sheet-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 8px; margin-bottom: 7px; }
+.sheet-head strong { font-size: 0.92rem; }
+.sheet-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.phone-sheet .notice { margin-bottom: 7px; }
+.phone-dim { position: absolute; inset: 0; background: rgba(18, 22, 26, 0.34); }
+.app-scrim { position: relative; }
+.dialog-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: rgba(32, 28, 26, 0.36);
+}
+.dialog-box {
+  width: min(100%, 20rem);
+  padding: 13px;
+  background: #fffdfb;
+  border: 1px solid var(--app-line);
+  border-radius: 11px;
+  box-shadow: 0 8px 22px rgba(24, 20, 18, 0.25);
+}
+.dialog-box h4 { margin: 0 0 3px; font-size: 0.98rem; }
+.dialog-box p { margin: 0 0 10px; color: var(--app-muted); font-size: 0.78rem; }
+.inline-invite {
+  margin-bottom: 8px;
+  padding: 9px;
+  background: #f0eeeb;
+  border: 1px solid #bfc6cb;
+  border-radius: 7px;
+}
+.invite-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.form-error { margin: 4px 0 0; color: var(--tomato); font-size: 0.74rem; font-weight: 650; }
+.onb-kicker { margin: 0 0 3px; color: var(--wire-muted); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+@media (max-width: 1100px) {
+  .comparison { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .decision { grid-template-columns: minmax(0, 1fr); }
+  .shared { grid-template-columns: minmax(0, 1fr); }
+  .app-body { flex-direction: column; }
+  .app-nav {
+    flex-basis: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 2px;
+    width: 100%;
+    padding: 6px;
+    border-right: 0;
+    border-bottom: 1px solid var(--app-line);
+  }
+  .nav-label, .app-nav-foot, .nav-item .dot { display: none; }
+  .nav-item { padding: 4px 7px; }
+  .field-row { grid-template-columns: minmax(0, 1fr); }
+  .auth-frame { grid-template-columns: minmax(0, 1fr); }
+  .auth-aside { padding: 12px; gap: 5px; }
+  .auth-quote { display: none; }
+}
+.work-split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(150px, 0.85fr); gap: 9px; align-items: start; min-width: 0; }
+.inline-card { margin: 0 0 8px; padding: 9px; background: #f0eeeb; border: 1px solid #c4c0bc; border-radius: 7px; }
+@media (max-width: 640px) {
+  .work-split { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 420px) {
   body { padding: 12px; }
@@ -280,14 +837,43 @@ body {
   }
   .screen { padding: 14px; }
   .review, .limits { padding: 14px; }
+  .wireframe { padding: 8px; }
+  .app-main { padding: 9px; }
+  .panel-card { padding: 8px; }
+  .tabs button { padding-inline: 10px; font-size: 0.84rem; }
 }
+.camera-hint {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 12px;
+  z-index: 1;
+  padding: 5px 8px;
+  color: #fff;
+  background: rgba(28, 33, 37, 0.62);
+  border-radius: 8px;
+  font-size: 0.7rem;
+  font-weight: 650;
+  line-height: 1.3;
+  text-align: center;
+}
+.mt-8 { margin-top: 8px; }
+.app-sub { margin: 0 0 7px; }
+.app-sub-tight { margin: 0 0 6px; }
+.phone-sheet .notice { font-size: 0.72rem; }
+.phone-sheet .mock-button { flex: 1 1 auto; }
 </style>
 </head>
-<body>
+<body class="sample-empty-state">
 <main class="board">
   <header class="board-head">
-    <h1>Projects page — empty, loading, load error</h1>
-    <span class="badge">Temporary preview — visual notes only, not approved requirements</span>
+    <p class="eyebrow">Sample · Northstar Studio Projects page <span class="badge">Temporary preview — visual notes only, not approved requirements</span></p>
+    <h1>Projects page — today vs proposed empty, loading, and load-error states</h1>
+    <p class="lede">Compare the current blank Projects page with a proposed set of states that distinguish an empty workspace, a list still loading, and a load that failed.</p>
+    <div class="decision">
+      <div><b>Recommendation · Proposed</b><p>Each state names what is happening and the empty state makes “Create a project” the obvious next step.</p></div>
+      <div><b>What to judge</b><p>Can a new user tell an empty workspace from a slow request or a failed one without guessing?</p></div>
+    </div>
   </header>
 
   <section class="review">
@@ -306,99 +892,305 @@ body {
   </div>
 
   <section class="screen-grid">
-    <article class="screen">
-      <h2>Today — Empty Projects page</h2>
-      <p class="sub">Generic message with no explanation and no next step.</p>
-      <div class="copy">
-        <strong>Exact proposed copy</strong>
-        <div class="wireframe" role="group" aria-label="Today empty Projects page wireframe">
-          <div class="mock-field"><span class="label">Page heading</span>Projects</div>
-          <div class="mock-field"><span class="label">Empty list message</span>No projects found.</div>
+    <section class="stage">
+      <header class="stage-head">
+        <div class="number" aria-hidden="true">01</div>
+        <div>
+          <h2>Empty Projects page — Today vs Proposed</h2>
+          <p>Same pop-up-free Projects shell, same workspace, same zero-project situation. Only the empty message and next step change.</p>
         </div>
-        <p class="note">A new user cannot tell whether the workspace is empty, still loading, or failed to load.</p>
-      </div>
-      <div class="state-list">
-        <strong>States</strong>
-        <div class="state"><b>Empty:</b> “No projects found.” appears alone.</div>
-        <div class="state error"><b>Load error:</b> the same blank area has no error message or retry.</div>
-      </div>
-      <div class="transition">
-        <strong>Transitions</strong>
-        No action offered; the user is left on the page.
-      </div>
-    </article>
+      </header>
 
-    <article class="screen recommended">
-      <h2>Proposed — Empty Projects page (recommended)</h2>
-      <p class="sub">Says the workspace is empty and makes “Create a project” the clear next step.</p>
-      <div class="copy">
-        <strong>Exact proposed copy</strong>
-        <div class="wireframe" role="group" aria-label="Proposed empty Projects page wireframe">
-          <div class="mock-field"><span class="label">Page heading</span>Projects</div>
-          <div class="mock-field"><span class="label">Empty state title</span>No projects yet</div>
-          <div class="mock-field"><span class="label">Explanation</span>Projects keep your boards and plans together. Create your first one to get started.</div>
-          <span class="mock-button primary" aria-disabled="true">Create a project</span>
+      <div data-board-tabs data-narrow>
+        <div class="tabs" data-tablist role="tablist" aria-label="Empty Projects page options" hidden>
+          <button type="button" role="tab" id="tab-empty-today" aria-controls="panel-empty-today" aria-selected="true">Today · Empty</button>
+          <button type="button" role="tab" id="tab-empty-proposed" aria-controls="panel-empty-proposed" aria-selected="false" tabindex="-1">Proposed · Empty</button>
         </div>
-        <p class="note">Empty means the workspace truly has zero projects, not a list that is still loading or failed.</p>
-      </div>
-      <div class="state-list">
-        <strong>States</strong>
-        <div class="state"><b>Empty:</b> title “No projects yet”, explanation, and “Create a project”.</div>
-        <div class="state"><b>Outcome:</b> “Create a project” opens the new-project form; after saving, Projects shows the new project in the list.</div>
-      </div>
-      <div class="transition">
-        <strong>Transitions</strong>
-        “Create a project” → new-project form (out of scope) → saved project → Projects list.
-      </div>
-    </article>
 
-    <article class="screen">
-      <h2>Proposed — Loading Projects page</h2>
-      <p class="sub">Keeps the page shape and says it is loading instead of claiming there are no projects.</p>
-      <div class="copy">
-        <strong>Exact proposed copy</strong>
-        <div class="wireframe" role="group" aria-label="Proposed loading Projects page wireframe">
-          <div class="mock-field"><span class="label">Page heading</span>Projects</div>
-          <div class="mock-field"><span class="label">Loading message</span>Loading projects…</div>
-          <div class="mock-field"><span class="label">List placeholder</span>Project row loading</div>
-          <div class="mock-field"><span class="label">List placeholder</span>Project row loading</div>
-        </div>
-        <p class="note">Loading is visibly distinct from the empty state: no “No projects yet” message and no “Create a project” action yet.</p>
-      </div>
-      <div class="state-list">
-        <strong>States</strong>
-        <div class="state"><b>Loading:</b> “Loading projects…” with row placeholders while the request is pending.</div>
-        <div class="state"><b>Loaded empty:</b> placeholders clear and the Proposed Empty state appears.</div>
-      </div>
-      <div class="transition">
-        <strong>Transitions</strong>
-        Loading → projects shown, or Loading → Empty “No projects yet”, or Loading → Load error.
-      </div>
-    </article>
+        <div class="comparison">
+          <article class="screen choice" id="panel-empty-today">
+            <h2>Today — Empty Projects page</h2>
+            <p class="sub">Generic message with no explanation and no next step.</p>
+            <div class="copy">
+              <strong>Exact proposed copy</strong>
+              <div class="wireframe" role="group" aria-label="Today empty Projects page wireframe">
+                <div class="app-frame short">
+                  <div class="app-bar">
+                    <span class="app-brand"><span class="brand-mark">N</span> Northstar Studio</span>
+                    <span class="app-bar-meta">Workspace <span class="avatar">MC</span></span>
+                  </div>
+                  <div class="app-body">
+                    <div class="app-nav" aria-label="Workspace navigation">
+                      <div class="nav-label">Workspace</div>
+                      <div class="nav-item active"><span class="dot"></span>Projects</div>
+                      <div class="nav-item"><span class="dot"></span>Templates</div>
+                      <div class="nav-item"><span class="dot"></span>Team</div>
+                      <div class="nav-item"><span class="dot"></span>Usage</div>
+                      <div class="app-nav-foot">Studio plan · 2 seats</div>
+                    </div>
+                    <div class="app-main">
+                      <div class="app-titlebar">
+                        <div><h3>Projects</h3><p>0 projects · All work</p></div>
+                        <button type="button" class="mock-button small" disabled>New project</button>
+                      </div>
+                      <div class="panel-card">
+                        <div class="mock-field"><span class="label">Empty list message</span>No projects found.</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <p class="note">A new user cannot tell whether the workspace is empty, still loading, or failed to load.</p>
+            </div>
+            <div class="state-list">
+              <strong>States</strong>
+              <div class="state"><b>Empty:</b> “No projects found.” appears alone.</div>
+              <div class="state error"><b>Load error:</b> the same blank area has no error message or retry.</div>
+            </div>
+            <div class="transition">
+              <strong>Transitions</strong>
+              No action offered; the user is left on the page.
+            </div>
+          </article>
 
-    <article class="screen">
-      <h2>Proposed — Load error Projects page</h2>
-      <p class="sub">Names the failure in text and offers a retry instead of an empty page.</p>
-      <div class="copy">
-        <strong>Exact proposed copy</strong>
-        <div class="wireframe" role="group" aria-label="Proposed load error Projects page wireframe">
-          <div class="mock-field"><span class="label">Page heading</span>Projects</div>
-          <div class="mock-field"><span class="label">Error message</span>We couldn’t load your projects.</div>
-          <span class="mock-button primary" aria-disabled="true">Try again</span>
+          <article class="screen choice recommended" id="panel-empty-proposed">
+            <h2>Proposed — Empty Projects page (recommended)</h2>
+            <p class="sub">Says the workspace is empty and makes “Create a project” the clear next step.</p>
+            <div class="copy">
+              <strong>Exact proposed copy</strong>
+              <div class="wireframe" role="group" aria-label="Proposed empty Projects page wireframe">
+                <div class="app-frame short">
+                  <div class="app-bar">
+                    <span class="app-brand"><span class="brand-mark">N</span> Northstar Studio</span>
+                    <span class="app-bar-meta">Workspace <span class="avatar">MC</span></span>
+                  </div>
+                  <div class="app-body">
+                    <div class="app-nav" aria-label="Workspace navigation">
+                      <div class="nav-label">Workspace</div>
+                      <div class="nav-item active"><span class="dot"></span>Projects</div>
+                      <div class="nav-item"><span class="dot"></span>Templates</div>
+                      <div class="nav-item"><span class="dot"></span>Team</div>
+                      <div class="nav-item"><span class="dot"></span>Usage</div>
+                      <div class="app-nav-foot">Studio plan · 2 seats</div>
+                    </div>
+                    <div class="app-main">
+                      <div class="app-titlebar">
+                        <div><h3>Projects</h3><p>0 projects · All work</p></div>
+                        <button type="button" class="mock-button small" disabled>New project</button>
+                      </div>
+                      <div class="empty-box">
+                        <span class="empty-mark" aria-hidden="true">N</span>
+                        <h4>No projects yet</h4>
+                        <p>Projects keep your boards and plans together. Create your first one to get started.</p>
+                        <button type="button" class="mock-button primary" disabled>Create a project</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <p class="note">Empty means the workspace truly has zero projects, not a list that is still loading or failed.</p>
+            </div>
+            <div class="state-list">
+              <strong>States</strong>
+              <div class="state"><b>Empty:</b> title “No projects yet”, explanation, and “Create a project”.</div>
+              <div class="state"><b>Outcome:</b> “Create a project” opens the new-project form; after saving, Projects shows the new project in the list.</div>
+            </div>
+            <div class="transition">
+              <strong>Transitions</strong>
+              “Create a project” → new-project form (out of scope) → saved project → Projects list.
+            </div>
+          </article>
         </div>
-        <p class="note">Error text and tomato/peach styling both name the failure; the empty state is never shown for a failed load.</p>
       </div>
-      <div class="state-list">
-        <strong>States</strong>
-        <div class="state error"><b>Error — Load failed:</b> “We couldn’t load your projects. Try again.”</div>
-        <div class="state"><b>Retrying:</b> “Try again” reads “Loading projects…” and the error clears.</div>
+    </section>
+
+    <section class="stage">
+      <header class="stage-head">
+        <div class="number" aria-hidden="true">02</div>
+        <div>
+          <h2>Loading and load error — Proposed</h2>
+          <p>The same Projects shell stays in place while the list is pending or after a request fails. Neither state claims the workspace is empty.</p>
+        </div>
+      </header>
+
+      <div data-board-tabs data-narrow>
+        <div class="tabs" data-tablist role="tablist" aria-label="Loading and load error states" hidden>
+          <button type="button" role="tab" id="tab-empty-loading" aria-controls="panel-empty-loading" aria-selected="true">Proposed · Loading</button>
+          <button type="button" role="tab" id="tab-empty-error" aria-controls="panel-empty-error" aria-selected="false" tabindex="-1">Proposed · Load error</button>
+        </div>
+
+        <div class="comparison">
+          <article class="screen choice" id="panel-empty-loading">
+            <h2>Proposed — Loading Projects page</h2>
+            <p class="sub">Keeps the page shape and says it is loading instead of claiming there are no projects.</p>
+            <div class="copy">
+              <strong>Exact proposed copy</strong>
+              <div class="wireframe" role="group" aria-label="Proposed loading Projects page wireframe">
+                <div class="app-frame short">
+                  <div class="app-bar">
+                    <span class="app-brand"><span class="brand-mark">N</span> Northstar Studio</span>
+                    <span class="app-bar-meta">Workspace <span class="avatar">MC</span></span>
+                  </div>
+                  <div class="app-body">
+                    <div class="app-nav" aria-label="Workspace navigation">
+                      <div class="nav-label">Workspace</div>
+                      <div class="nav-item active"><span class="dot"></span>Projects</div>
+                      <div class="nav-item"><span class="dot"></span>Templates</div>
+                      <div class="nav-item"><span class="dot"></span>Team</div>
+                      <div class="nav-item"><span class="dot"></span>Usage</div>
+                      <div class="app-nav-foot">Studio plan · 2 seats</div>
+                    </div>
+                    <div class="app-main">
+                      <div class="app-titlebar">
+                        <div><h3>Projects</h3><p>Loading projects…</p></div>
+                        <button type="button" class="mock-button small" disabled>New project</button>
+                      </div>
+                      <div class="panel-card" aria-label="Loading project rows">
+                        <div class="skeleton row"></div>
+                        <div class="skeleton row"></div>
+                        <div class="skeleton row"></div>
+                        <div class="skeleton wide"></div>
+                        <div class="skeleton short"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <p class="note">Loading is visibly distinct from the empty state: no “No projects yet” message and no “Create a project” action yet.</p>
+            </div>
+            <div class="state-list">
+              <strong>States</strong>
+              <div class="state"><b>Loading:</b> “Loading projects…” with row placeholders while the request is pending.</div>
+              <div class="state"><b>Loaded empty:</b> placeholders clear and the Proposed Empty state appears.</div>
+            </div>
+            <div class="transition">
+              <strong>Transitions</strong>
+              Loading → projects shown, or Loading → Empty “No projects yet”, or Loading → Load error.
+            </div>
+          </article>
+
+          <article class="screen choice" id="panel-empty-error">
+            <h2>Proposed — Load error Projects page</h2>
+            <p class="sub">Names the failure in text and offers a retry instead of an empty page.</p>
+            <div class="copy">
+              <strong>Exact proposed copy</strong>
+              <div class="wireframe" role="group" aria-label="Proposed load error Projects page wireframe">
+                <div class="app-frame short">
+                  <div class="app-bar">
+                    <span class="app-brand"><span class="brand-mark">N</span> Northstar Studio</span>
+                    <span class="app-bar-meta">Workspace <span class="avatar">MC</span></span>
+                  </div>
+                  <div class="app-body">
+                    <div class="app-nav" aria-label="Workspace navigation">
+                      <div class="nav-label">Workspace</div>
+                      <div class="nav-item active"><span class="dot"></span>Projects</div>
+                      <div class="nav-item"><span class="dot"></span>Templates</div>
+                      <div class="nav-item"><span class="dot"></span>Team</div>
+                      <div class="nav-item"><span class="dot"></span>Usage</div>
+                      <div class="app-nav-foot">Studio plan · 2 seats</div>
+                    </div>
+                    <div class="app-main">
+                      <div class="app-titlebar">
+                        <div><h3>Projects</h3><p>0 projects · All work</p></div>
+                        <button type="button" class="mock-button small" disabled>New project</button>
+                      </div>
+                      <div class="panel-card">
+                        <div class="notice error">
+                          <span class="notice-mark" aria-hidden="true">!</span>
+                          <div>
+                            <strong>We couldn’t load your projects.</strong>
+                            <p>Check your connection and try again.</p>
+                          </div>
+                        </div>
+                        <div class="field-actions mt-8">
+                          <button type="button" class="mock-button primary small" disabled>Try again</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <p class="note">Error text and tomato/peach styling both name the failure; the empty state is never shown for a failed load.</p>
+            </div>
+            <div class="state-list">
+              <strong>States</strong>
+              <div class="state error"><b>Error — Load failed:</b> “We couldn’t load your projects. Try again.”</div>
+              <div class="state"><b>Retrying:</b> “Try again” reads “Loading projects…” and the error clears.</div>
+            </div>
+            <div class="transition">
+              <strong>Transitions</strong>
+              “Try again” → Loading Projects page → projects shown, or the same Load error if it fails again.
+            </div>
+          </article>
+        </div>
       </div>
-      <div class="transition">
-        <strong>Transitions</strong>
-        “Try again” → Loading Projects page → projects shown, or the same Load error if it fails again.
-      </div>
-    </article>
+    </section>
   </section>
 </main>
+<script>
+(() => {
+  const narrow = window.matchMedia('(max-width: 1100px)');
+  document.querySelectorAll('[data-board-tabs]').forEach(group => {
+    const tablist = group.querySelector('[data-tablist]');
+    if (!tablist) return;
+    const tabs = [...tablist.querySelectorAll('button[role="tab"]')];
+    const panels = tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')));
+    if (!tabs.length || panels.some(panel => !panel)) return;
+    const responsive = group.hasAttribute('data-narrow');
+    let current = Math.max(0, tabs.findIndex(tab => tab.getAttribute('aria-selected') === 'true'));
+    function tabbed() {
+      return !responsive || narrow.matches;
+    }
+    function render(focus) {
+      const useTabs = tabbed();
+      const prior = document.activeElement;
+      tablist.hidden = !useTabs;
+      tabs.forEach((tab, index) => {
+        tab.tabIndex = index === current ? 0 : -1;
+        tab.setAttribute('aria-selected', String(index === current));
+        const panel = panels[index];
+        panel.hidden = useTabs && index !== current;
+        if (useTabs) {
+          panel.setAttribute('role', 'tabpanel');
+          panel.setAttribute('aria-labelledby', tab.id);
+          panel.tabIndex = 0;
+        } else {
+          panel.removeAttribute('role');
+          panel.removeAttribute('aria-labelledby');
+          panel.removeAttribute('tabindex');
+        }
+      });
+      if (focus) {
+        tabs[current].focus({ preventScroll: true });
+      } else if (useTabs && panels.some(panel => panel.hidden && panel.contains(prior))) {
+        tabs[current].focus({ preventScroll: true });
+      } else if (!useTabs && prior && tabs.includes(prior)) {
+        panels[current].setAttribute('tabindex', '-1');
+        panels[current].focus({ preventScroll: true });
+      }
+    }
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => {
+        current = index;
+        render(false);
+      });
+      tab.addEventListener('keydown', event => {
+        const next = {
+          ArrowRight: (index + 1) % tabs.length,
+          ArrowLeft: (index - 1 + tabs.length) % tabs.length,
+          Home: 0,
+          End: tabs.length - 1
+        }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        current = next;
+        render(true);
+      });
+    });
+    narrow.addEventListener('change', () => render(false));
+    render(false);
+  });
+})();
+</script>
 </body>
 </html>

@@ -10,7 +10,7 @@ Read this for the default preview path and for tweaks to a current temporary boa
 
 ## 1. Create the temp board
 
-Reserve a new target under `/tmp/sassywares/scratch/` as `SKILL.md` describes, then build the HTML from `assets/board-starter.html` using the board content rules in `SKILL.md`. The brief chooses the content with no scope flag and no page cap.
+Reserve a new target under `/tmp/sassywares/scratch/` as `SKILL.md` describes, then build the HTML from `assets/board-starter.html` using the board content rules in `SKILL.md`. Ground the app UI first in any existing consented design, sanitized screenshot, or app components and reuse the existing design when it answers the question; otherwise make it consciously illustrative, state provenance and limits on the board, and claim no pixel match. Align compared options at the same stage, surface, frame scale, sample data, and copy unless copy is the decision, using the shared side-by-side/tabbed comparison format and progressive board-navigation script only. The brief chooses the content with no scope flag and no page cap.
 
 ## 2. Open and hand off
 
