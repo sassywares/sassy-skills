@@ -1,6 +1,6 @@
 ---
 type: feat
-status: active
+status: done
 created: 2026-12-22
 updated: 2026-12-22
 qa: off
@@ -101,4 +101,4 @@ Give people planning or building UI an optional way to see and correct a rough v
 |---|---|---|---|---|---|
 | R01 | 2026-12-22 | amend | P1 | Make sketch boards colorful and vertical | applied |
 | R02 | 2026-12-22 | amend | P1 | Add varied sketch board examples | applied |
-| R03 | 2026-12-22 | scope | P1, P2, P3 | Waive the four unrun manual QA rows (`qa: off`), remove all three QA tables, and mark P1–P3 Done under the user's explicit waiver | open |
+| R03 | 2026-12-22 | scope | P1, P2, P3 | Waive the four unrun manual QA rows (`qa: off`), remove all three QA tables, and mark P1–P3 Done under the user's explicit waiver | applied |

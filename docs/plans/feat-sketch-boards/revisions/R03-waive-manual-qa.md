@@ -3,12 +3,12 @@ artifact: revision
 r: 3
 date: 2026-12-22
 generated_by: sassy-plan@0.18.2
-status: open
+status: applied
 confirmed: true
 supersedes: []
 depends_on: []
 phases: [P1, P2, P3]
-commit: null
+commit: a6dd24f3c9d131ca5c8d0b52dd3c1ba611b7bef7
 ---
 
 # R03 — waive the unrun manual QA and ship P1–P3
@@ -77,4 +77,4 @@ The user replied verbatim:
 
 ## Recorded
 
-Pending seal against the plan-only checkpoint commit.
+Sealed against `a6dd24f3c9d131ca5c8d0b52dd3c1ba611b7bef7`, the commit that set `qa: off`, removed all three manual QA tables, and marked P1–P3 Done under the user's explicit waiver. The four manual harness rows (`P1-Q1`, `P2-Q1`, `P3-Q1`, `P3-Q2`) were waived and not run; no QA check was marked passed. The plan's `status: done` is set by the closing `sassy-ship` commit.
