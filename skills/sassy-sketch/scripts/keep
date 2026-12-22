@@ -1,22 +1,31 @@
 #!/usr/bin/env bash
-# keep — safely save one identified standalone sketch board into its project.
+# keep — safely save one identified sketch board into its project or plan.
 #
 #   keep [--root DIR] [--name FILE.html] <preview.html>
+#   keep --plan <plan-path> [--name FILE.html] <preview.html>
 #
-# Resolves the project root the way the config is discovered: nearest
-# `.sassywares/config.yaml` walking up from DIR (or the cwd), else the git
-# toplevel, else DIR/cwd. Reads `artifacts.sketches` from that config (default
-# `docs/sketches`). The destination must stay inside that project with no
-# symlink component; the saved file is reserved without overwrite. Prints the
+# Standalone: resolves the project root the way the config is discovered:
+# nearest `.sassywares/config.yaml` walking up from DIR (or the cwd), else the
+# git toplevel, else DIR/cwd. Reads `artifacts.sketches` from that config
+# (default `docs/sketches`). Plan-linked: accepts only an already-resolved v2
+# `<plan-dir>/plan.md` path (the caller resolves directory, file, or bare
+# names per plan-resolution.md) and saves only under that plan's own
+# `sketches/` directory; any non-plan.md path, symlink, missing plan, or
+# non-resolving explicit plan is refused with no standalone fallback. In both
+# modes the destination has no symlink component, plan-linked names use a
+# portable slug, and the saved file is reserved without overwrite. Prints the
 # absolute saved path. Exit 2 is a usage error; exit 3 refuses an unsafe path,
-# a bad source, a collision, or a failed write. Never touches any other file.
+# a bad source, a collision, or a failed write. Never edits or migrates a plan
+# and never touches any other file.
 set -u
 
 usage() {
   cat <<'USAGE'
 usage: keep [--root DIR] [--name FILE.html] <preview.html>
+       keep --plan <plan-path> [--name FILE.html] <preview.html>
 
-  --root DIR        start config discovery here (default: current directory)
+  --root DIR        start standalone config discovery here (default: cwd)
+  --plan PLAN       save beside this already-resolved v2 plan.md under its sketches/
   --name FILE.html  destination file name inside the sketches folder
                     (default: the preview's own basename)
   <preview.html>    the identified, reviewed temporary preview to keep
@@ -27,6 +36,7 @@ die_usage() { printf 'keep: %s\n' "$*" >&2; exit 2; }
 die_value() { printf 'keep: %s\n' "$*" >&2; exit 3; }
 
 ROOT_ARG=""
+PLAN_ARG=""
 NAME=""
 SRC=""
 
@@ -34,6 +44,8 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --root)   [ $# -ge 2 ] || die_usage "--root needs a value"; ROOT_ARG="$2"; shift 2 ;;
     --root=*) ROOT_ARG="${1#*=}"; shift ;;
+    --plan)   [ $# -ge 2 ] || die_usage "--plan needs a value"; PLAN_ARG="$2"; shift 2 ;;
+    --plan=*) PLAN_ARG="${1#*=}"; shift ;;
     --name)   [ $# -ge 2 ] || die_usage "--name needs a value"; NAME="$2"; shift 2 ;;
     --name=*) NAME="${1#*=}"; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -45,6 +57,7 @@ while [ $# -gt 0 ]; do
 done
 
 [ -n "$SRC" ] || die_usage "a preview path is required"
+[ -z "$PLAN_ARG" ] || [ -z "$ROOT_ARG" ] || die_usage "--plan and --root cannot be combined"
 [ -d "${ROOT_ARG:-$PWD}" ] || die_value "not a directory: ${ROOT_ARG:-$PWD}"
 
 START="$(cd "${ROOT_ARG:-$PWD}" && pwd -P)" || die_value "cannot resolve start directory"
@@ -61,84 +74,118 @@ case "$SRC" in
   *) die_value "preview '$SRC' is not an .html board" ;;
 esac
 
-# Discover the project root: nearest config walking up, else the git toplevel,
-# else the start directory. This mirrors sassy-setup's config resolution.
-probe="$START"
-ROOT=""
-CONFIG=""
-while :; do
-  if [ -f "$probe/.sassywares/config.yaml" ]; then
-    ROOT="$probe"
-    CONFIG="$probe/.sassywares/config.yaml"
-    break
-  fi
-  [ "$probe" = "/" ] && break
-  probe="$(dirname "$probe")"
-done
-if [ -z "$ROOT" ]; then
-  TOP="$(git -C "$START" rev-parse --show-toplevel 2>/dev/null || true)"
-  if [ -n "$TOP" ]; then ROOT="$(cd "$TOP" && pwd -P)"; else ROOT="$START"; fi
-fi
-
-DEST="docs/sketches"
-if [ -n "$CONFIG" ]; then
-  cfg_line="$(awk '
-    function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
-    /^artifacts:[[:space:]]*(#.*)?$/ { ina = 1; next }
-    ina {
-      if ($0 ~ /^[^[:space:]]/) ina = 0
-      line = $0
-      sub(/[[:space:]]+#.*$/, "", line)
-      line = trim(line)
-      if (line ~ /^sketches:/) {
-        v = line
-        sub(/^sketches:[[:space:]]*/, "", v)
-        v = trim(v)
-        if (v ~ /^\047.*\047$/ || v ~ /^".*"$/) v = substr(v, 2, length(v) - 2)
-        printf "SASSY_CONFIG_SKETCHES=%s\n", v
-        exit
-      }
-    }' "$CONFIG")"
-  case "$cfg_line" in
-    SASSY_CONFIG_SKETCHES=*) DEST="${cfg_line#SASSY_CONFIG_SKETCHES=}" ;;
-  esac
-fi
-
-[ -n "$DEST" ] || die_value "artifacts.sketches is empty — refused"
-case "$DEST" in
-  /*|~*) die_value "artifacts.sketches '$DEST' is not relative to the project — refused" ;;
-esac
-while [ "${DEST%/}" != "$DEST" ]; do DEST="${DEST%/}"; done
-while [ "${DEST#./}" != "$DEST" ]; do DEST="${DEST#./}"; done
-case "$DEST" in
-  ""|.) die_value "artifacts.sketches is the project root — refused" ;;
-esac
-
-# Split and validate every component before creating anything: no `.`/`..`,
-# no empty segment, no absolute or escaping path.
+# Plan-linked mode validates an already-resolved `<plan-dir>/plan.md` before
+# any write. The caller resolves directory, file, and bare inputs per
+# plan-resolution.md; any non-plan.md path, missing plan, or symlink is a
+# refusal with no standalone fallback.
+PLAN_MODE=0
+PLAN_DIR=""
+BASE=""
 parts=()
-rest="$DEST"
-while [ -n "$rest" ]; do
-  case "$rest" in
-    */*) part="${rest%%/*}"; rest="${rest#*/}" ;;
-    *) part="$rest"; rest="" ;;
-  esac
-  [ -n "$part" ] || die_value "artifacts.sketches '$DEST' has an empty path segment — refused"
-  case "$part" in
-    .|..) die_value "artifacts.sketches '$DEST' escapes or points at the project root — refused" ;;
-  esac
-  parts[${#parts[@]}]="$part"
-done
-
-# Reject any existing symlink or non-directory component on the way down.
-cur="$ROOT"
-for part in "${parts[@]}"; do
-  cur="$cur/$part"
+if [ -n "$PLAN_ARG" ]; then
+  PLAN_MODE=1
+  if [ "$(basename "$PLAN_ARG")" != "plan.md" ]; then
+    die_value "plan '$PLAN_ARG' is not a resolved v2 plan.md file — resolve it per plan-resolution.md; refused; no fallback to standalone"
+  fi
+  [ -e "$PLAN_ARG" ] || die_value "plan '$PLAN_ARG' does not resolve — no fallback to standalone"
+  [ -L "$PLAN_ARG" ] && die_value "plan file '$PLAN_ARG' is a symlink — refused"
+  [ -f "$PLAN_ARG" ] || die_value "plan '$PLAN_ARG' is not a regular file — refused"
+  [ -r "$PLAN_ARG" ] || die_value "plan '$PLAN_ARG' is not readable — refused"
+  [ -O "$PLAN_ARG" ] || die_value "plan '$PLAN_ARG' is not owned by you — refused"
+  PLAN_DIR="$(dirname "$PLAN_ARG")"
+  [ -L "$PLAN_DIR" ] && die_value "plan directory '$PLAN_DIR' is a symlink — refused"
+  [ -d "$PLAN_DIR" ] || die_value "plan directory '$PLAN_DIR' does not resolve — refused"
+  BASE="$(cd "$PLAN_DIR" && pwd -P)" || die_value "cannot resolve plan directory for '$PLAN_ARG'"
+  PLAN_DIR="$BASE"
+  parts=("sketches")
+  cur="$PLAN_DIR/sketches"
   if [ -L "$cur" ]; then die_value "destination component '$cur' is a symlink — refused"; fi
   if [ -e "$cur" ] && [ ! -d "$cur" ]; then
     die_value "destination component '$cur' exists and is not a directory — refused"
   fi
-done
+fi
+
+# Standalone mode discovers the project root: nearest config walking up, else
+# the git toplevel, else the start directory. Mirrors sassy-setup resolution.
+ROOT=""
+CONFIG=""
+DEST="docs/sketches"
+if [ "$PLAN_MODE" -eq 0 ]; then
+  probe="$START"
+  while :; do
+    if [ -f "$probe/.sassywares/config.yaml" ]; then
+      ROOT="$probe"
+      CONFIG="$probe/.sassywares/config.yaml"
+      break
+    fi
+    [ "$probe" = "/" ] && break
+    probe="$(dirname "$probe")"
+  done
+  if [ -z "$ROOT" ]; then
+    TOP="$(git -C "$START" rev-parse --show-toplevel 2>/dev/null || true)"
+    if [ -n "$TOP" ]; then ROOT="$(cd "$TOP" && pwd -P)"; else ROOT="$START"; fi
+  fi
+
+  if [ -n "$CONFIG" ]; then
+    cfg_line="$(awk '
+      function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
+      /^artifacts:[[:space:]]*(#.*)?$/ { ina = 1; next }
+      ina {
+        if ($0 ~ /^[^[:space:]]/) ina = 0
+        line = $0
+        sub(/[[:space:]]+#.*$/, "", line)
+        line = trim(line)
+        if (line ~ /^sketches:/) {
+          v = line
+          sub(/^sketches:[[:space:]]*/, "", v)
+          v = trim(v)
+          if (v ~ /^\047.*\047$/ || v ~ /^".*"$/) v = substr(v, 2, length(v) - 2)
+          printf "SASSY_CONFIG_SKETCHES=%s\n", v
+          exit
+        }
+      }' "$CONFIG")"
+    case "$cfg_line" in
+      SASSY_CONFIG_SKETCHES=*) DEST="${cfg_line#SASSY_CONFIG_SKETCHES=}" ;;
+    esac
+  fi
+
+  [ -n "$DEST" ] || die_value "artifacts.sketches is empty — refused"
+  case "$DEST" in
+    /*|~*) die_value "artifacts.sketches '$DEST' is not relative to the project — refused" ;;
+  esac
+  while [ "${DEST%/}" != "$DEST" ]; do DEST="${DEST%/}"; done
+  while [ "${DEST#./}" != "$DEST" ]; do DEST="${DEST#./}"; done
+  case "$DEST" in
+    ""|.) die_value "artifacts.sketches is the project root — refused" ;;
+  esac
+
+  # Split and validate every component before creating anything: no `.`/`..`,
+  # no empty segment, no absolute or escaping path.
+  parts=()
+  rest="$DEST"
+  while [ -n "$rest" ]; do
+    case "$rest" in
+      */*) part="${rest%%/*}"; rest="${rest#*/}" ;;
+      *) part="$rest"; rest="" ;;
+    esac
+    [ -n "$part" ] || die_value "artifacts.sketches '$DEST' has an empty path segment — refused"
+    case "$part" in
+      .|..) die_value "artifacts.sketches '$DEST' escapes or points at the project root — refused" ;;
+    esac
+    parts[${#parts[@]}]="$part"
+  done
+
+  # Reject any existing symlink or non-directory component on the way down.
+  cur="$ROOT"
+  for part in "${parts[@]}"; do
+    cur="$cur/$part"
+    if [ -L "$cur" ]; then die_value "destination component '$cur' is a symlink — refused"; fi
+    if [ -e "$cur" ] && [ ! -d "$cur" ]; then
+      die_value "destination component '$cur' exists and is not a directory — refused"
+    fi
+  done
+  BASE="$ROOT"
+fi
 
 # The saved leaf name is one plain HTML filename; no traversal or hidden names.
 if [ -n "$NAME" ]; then leaf="$NAME"; else leaf="$(basename "$SRC")"; fi
@@ -149,14 +196,24 @@ case "$leaf" in
   *.html) ;;
   *) die_value "destination name '$leaf' must end in .html — refused" ;;
 esac
+if [ "$PLAN_MODE" -eq 1 ]; then
+  stem="${leaf%.html}"
+  case "$stem" in
+    ""|[!A-Za-z0-9]*|*[!A-Za-z0-9_-]*)
+      die_value "plan-linked destination name '$leaf' is not a safe portable filename — use letters, digits, '-' or '_' ending in .html; refused" ;;
+  esac
+fi
 
+# Compute the destination while preserving validation before any creation.
+cur="$BASE"
+for part in "${parts[@]}"; do cur="$cur/$part"; done
 DESTFILE="$cur/$leaf"
 if [ -e "$DESTFILE" ] || [ -L "$DESTFILE" ]; then
   die_value "'$DESTFILE' already exists — refusing to overwrite; choose another name"
 fi
 
 # Create missing directories one at a time, checking each result.
-cur="$ROOT"
+cur="$BASE"
 for part in "${parts[@]}"; do
   cur="$cur/$part"
   if [ ! -e "$cur" ]; then

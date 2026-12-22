@@ -18,7 +18,7 @@ check_needles() {
   local label="$1" text="$2" needle missing=""
   shift 2
   for needle in "$@"; do
-    printf '%s' "$text" | grep -qF -- "$needle" || missing="$missing $needle"
+    grep -qF -- "$needle" <<< "$text" || missing="$missing $needle"
   done
   if [[ -z "$missing" ]]; then pass "$label"
   else fail "$label" "missing:$missing"; fi
@@ -26,29 +26,49 @@ check_needles() {
 expect_rc() { # <label> <expected> <actual>
   if [[ "$3" == "$2" ]]; then pass "$1"; else fail "$1" "expected rc $2, got $3"; fi
 }
+init_bare_origin_fixture() { # <project-dir> <bare-dir> <branch>
+  local proj="$1" bare="$2" branch="$3"
+  git init --bare -q "$bare"
+  git init -q "$proj"
+  git -C "$proj" config user.email "fixture@example.invalid"
+  git -C "$proj" config user.name "Fixture"
+  git -C "$proj" remote add origin "$bare"
+  git -C "$proj" checkout -q -b "$branch"
+}
 
 # (a) required files and frontmatter
 missing=""
-for f in SKILL.md references/preview.md references/keep.md references/revise.md scripts/keep assets/board-starter.html assets/sample-components.html assets/sample-auth-flow.html; do
+for f in SKILL.md references/preview.md references/keep.md references/plan-keep.md references/revise.md scripts/keep assets/board-starter.html assets/sample-components.html assets/sample-auth-flow.html; do
   [[ -f "$SKILL/$f" ]] || missing="$missing $f"
 done
 [[ -x "$KEEP" ]] || missing="$missing executable-scripts/keep"
 if [[ -z "$missing" ]]; then pass "(a) skill files exist"; else fail "(a) skill files exist" "missing:$missing"; fi
 
 skill_md="$SKILL/SKILL.md"
+expected_hint='argument-hint: "[brief] [mode:preview|keep|revise] [plan:<path>] [preview:<path> | board:<path>] [name:<file.html>]"'
 if head -1 "$skill_md" | grep -qx -- '---' \
    && grep -q '^name: sassy-sketch$' "$skill_md" \
    && grep -q '^description:' "$skill_md" \
-   && grep -q '^argument-hint:.*mode:preview' "$skill_md" \
-   && grep -qF 'mode:preview|keep|revise' "$skill_md" \
+   && [[ "$(grep '^argument-hint:' "$skill_md")" == "$expected_hint" ]] \
    && ! grep -Eq '^name: sassy-sketch$' "$SKILL/assets/board-starter.html"; then
-  pass "(b) SKILL.md frontmatter and preview/keep/revise argument hint"
-else fail "(b) SKILL.md frontmatter and preview/keep/revise argument hint" "$(sed -n '1,14p' "$skill_md")"; fi
+  pass "(b) SKILL.md frontmatter and exact preview/keep/revise/plan argument hint"
+else fail "(b) SKILL.md frontmatter and exact preview/keep/revise/plan argument hint" "$(sed -n '1,14p' "$skill_md")"; fi
 
 # (c) explicit pointers, one dispatch reference per outcome, no scope argument
 body="$(cat "$skill_md")"
-if printf '%s' "$body" | grep -q 'references/preview.md' \
+dispatch_ok=1
+while IFS= read -r row; do
+  printf '%s\n' "$body" | grep -qxF -- "$row" || dispatch_ok=0
+done <<'ROWS'
+| `mode:keep` (no plan association) | `references/keep.md` | one new immutable file in the project's standalone sketches folder, or a refusal |
+| `mode:keep` with `plan:<path>` or a calling plan | `references/plan-keep.md` | one new immutable file in the actual plan's `sketches/`, its relative link handed to `sassy-plan`, or a refusal |
+| `mode:revise` | `references/revise.md` | one fresh temporary candidate, original untouched, nothing retained |
+| `mode:preview` (default) | `references/preview.md` | one current temporary board in scratch, presented for feedback |
+ROWS
+if [[ "$dispatch_ok" -eq 1 ]] \
+   && printf '%s' "$body" | grep -q 'references/preview.md' \
    && printf '%s' "$body" | grep -q 'references/keep.md' \
+   && printf '%s' "$body" | grep -q 'references/plan-keep.md' \
    && printf '%s' "$body" | grep -q 'references/revise.md' \
    && printf '%s' "$body" | grep -q 'assets/board-starter.html' \
    && printf '%s' "$body" | grep -q 'assets/sample-components.html' \
@@ -56,8 +76,8 @@ if printf '%s' "$body" | grep -q 'references/preview.md' \
    && printf '%s' "$body" | grep -q 'scripts/keep' \
    && ! printf '%s' "$body" | grep -qi 'scope:' \
    && ! printf '%s' "$body" | grep -qi 'argument-hint.*scope'; then
-  pass "(c) explicit outcome references, keep script and no scope argument"
-else fail "(c) explicit outcome references, keep script and no scope argument" "$body"; fi
+  pass "(c) exact outcome dispatch rows, references, keep script and no scope argument"
+else fail "(c) exact outcome dispatch rows, references, keep script and no scope argument" "$body"; fi
 
 # (d) preview reference + shared skill rules own the temp-only, offline,
 # display-only preview workflow.
@@ -381,6 +401,314 @@ if [[ "$rc" -eq 0 ]] && ! printf '%s' "$out" | grep -q 'drift:' \
    && printf '%s' "$out" | grep -qF 'artifacts.concepts: glossary-link.md (exists)'; then
   pass "(n) legacy non-sketch symlink and non-directory destinations stay notes"
 else fail "(n) legacy non-sketch symlink and non-directory destinations stay notes" "rc=$rc $out"; fi
+
+# (o) P3 plan-linked routing and plan/revision contracts as text
+plan_ref="$(cat "$SKILL/references/plan-keep.md")"
+plan_sketches="$(cat "$REPO/skills/sassy-plan/references/sketches.md")"
+plan_format="$(cat "$REPO/skills/sassy-plan/references/plan-format.md")"
+rev_format="$(cat "$REPO/skills/sassy-plan/references/revision-format.md")"
+plan_skill="$(cat "$REPO/skills/sassy-plan/SKILL.md")"
+staging_ref="$(cat "$REPO/skills/sassy-setup/references/plan-staging.md")"
+resolution_ref="$(cat "$REPO/skills/sassy-setup/references/plan-resolution.md")"
+goal_next="$(cat "$REPO/skills/sassy-goal/references/next.md")"
+agents_md="$(cat "$REPO/AGENTS.md")"
+readme_md="$(cat "$REPO/README.md")"
+concepts_md="$(cat "$REPO/docs/concepts.md")"
+expected_plan_hint='argument-hint: "[feature description, requirements, or idea to scope] [out:<plan path>] [mode:revise|attach-sketch] [sketch:<relative-link>]"'
+if [[ "$(grep '^argument-hint:' "$REPO/skills/sassy-plan/SKILL.md")" == "$expected_plan_hint" ]]; then
+  pass "(o) sassy-plan argument hint names revise and exact attach-sketch entry"
+else fail "(o) sassy-plan argument hint names revise and exact attach-sketch entry" "$(grep '^argument-hint:' "$REPO/skills/sassy-plan/SKILL.md")"; fi
+check_needles "(o) sassy-sketch routes plan:<path> and planner association" "$body" \
+  'plan:<path>' 'references/plan-keep.md' 'non-resolving or cross-project explicit or calling plan is a stop' 'never a standalone fallback' 'sassy-sketch` never edits `plan.md`' 'artifacts.sketches' 'mode:attach-sketch' 'mode:revise' 'safe portable filename'
+check_needles "(o) plan-keep resolves actual staged/landed/slice plan and hands link to sassy-plan" "$plan_ref" \
+  'plan-resolution.md' 'directory, explicit file, and bare' 'cross-project' 'already-resolved `<plan-dir>/plan.md`' 'non-`plan.md`' 'staged plan' 'landed repo plan' 'goal slice plan' 'sketches/' '--plan' 'v1 flat plan' 'Never fall back' 'relative link' '`sassy-sketch` never edits `plan.md`' 'normal plan revision' 'old link' 'old requirements' 'original board file remains byte-for-byte' 'never commits, runs QA, or changes app code' '`sassy-plan <resolved plan.md> mode:attach-sketch sketch:<relative-link>`' 'safe portable Markdown target' 'Never use the first-attachment entry for a later link or real feedback' 'confirmed safe relative link'
+check_needles "(o) sassy-plan owns plan sketch records and preserves exact requirements" "$plan_sketches $plan_format $rev_format $plan_skill" \
+  'plan:<path>' 'sassy-sketch' 'sassy-plan' '## Sketches' 'reference-only attachment' 'without opening a formal revision' 'no phase/status reset' 'no implementation or QA' 'updated' 'sketches/<file>.html' 'never requirements' 'never build input' 'quotes the old link' 'old requirements' 'plan-only' 'original board remains readable' 'original path' 'v1 flat plan' 'mode:attach-sketch' '`sassy-plan <resolved plan.md> mode:attach-sketch sketch:<relative-link>`' 'relative-link guard' 'no revision, phase, status, or code change' 'portable slug' '[A-Za-z0-9][A-Za-z0-9_-]*\.html' 'regular HTML file' 'refusal' 'never reused for a later link or real feedback' 'only post-read-back edit outside a revision' 'bypasses no feedback, decision, scope, or requirement change'
+check_needles "(o) absolute revision rule names the one narrow sketch exception" "$agents_md $plan_skill $plan_format $rev_format $readme_md" \
+  'The one narrow post-read-back append outside a revision is `sassy-plan mode:attach-sketch`' 'every later link and all real feedback remain revisions and never reuse it' 'After the read-back, the one non-revision append is the first reference-only sketch link through `mode:attach-sketch`' 'the sole non-revision append is the first reference-only sketch attachment through `mode:attach-sketch`' 'only post-read-back edit outside a revision'
+check_needles "(o) staging, resolution and goal slices carry plan boards beside the slice plan" "$staging_ref $resolution_ref $goal_next" \
+  'sketches/' 'travels with it' 'whole goal directory' 'later slice' 'slice plan path' 'goal folder root' 'standalone `artifacts.sketches`' 'bare inputs' 'cross-project' 'already-resolved `plan.md`' 'non-`plan.md` input' 'prose resolution happens before the call' 'v1 flat plan'
+check_needles "(o) setup docs describe standalone vs plan destinations and v5 block" "$(cat "$REPO/skills/sassy-setup/references/config.md") $(cat "$REPO/skills/sassy-setup/assets/agents-md.md") $readme_md $concepts_md" \
+  'Plan-linked boards ignore this key' '<plan-directory>/sketches/' 'sassywares:skills v5' 'first reference-only attachment' 'normal revision quoting the old' 'mode:attach-sketch' 'safe relative' 'portable slug' 'resolved `plan.md`' 'bare input' 'non-resolving or cross-project'
+
+# (p) P3 fixtures: staged plan landing, later goal slice, active first
+# attachment, revised board, and refusals. Every fixture is inside TMP with a
+# disposable local bare origin and no real consumers.
+P3SRC="$TMP/preview/p3-auth-flow.html"
+cp "$SKILL/assets/sample-auth-flow.html" "$P3SRC"
+P3COMP="$TMP/preview/p3-profile-flow-v2.html"
+cp "$SKILL/assets/sample-components.html" "$P3COMP"
+
+# Staged plan: keep saves beside the staged plan and leaves plan.md untouched;
+# landing transfers the whole directory into a repo with a local bare origin.
+P3HOME="$TMP/p3-home-staged"
+STAGED="$P3HOME/.sassywares/plans/shop/feat-auth"
+mkdir -p "$STAGED"
+cat > "$STAGED/plan.md" <<'EOF'
+---
+type: feat
+status: active
+created: 2026-10-27
+updated: 2026-10-27
+---
+
+# Auth flow
+
+## Decisions
+- D1: Use email and password.
+
+## Phase tracking
+
+| Phase | Goal | Status |
+|-------|------|--------|
+| P1 | Sign in | Pending |
+
+## Revisions
+
+| R | Date | Class | Target | Summary | Status |
+|---|------|-------|--------|---------|--------|
+EOF
+P3PLANHASH="$(shasum "$STAGED/plan.md")"
+out="$("$KEEP" --plan "$STAGED/plan.md" --name auth-flow.html "$P3SRC" 2>"$TMP/p3e")"; rc=$?
+if [[ "$rc" -eq 0 && "$out" == "$STAGED/sketches/auth-flow.html" ]] \
+   && cmp -s "$P3SRC" "$out" \
+   && [[ "$(shasum "$STAGED/plan.md")" == "$P3PLANHASH" ]] \
+   && [[ ! -e "$STAGED/../docs" ]]; then
+  pass "(p) staged plan keep saves under its own sketches/ and leaves plan.md unchanged"
+else fail "(p) staged plan keep saves under its own sketches/ and leaves plan.md unchanged" "rc=$rc out=$out err=$(cat "$TMP/p3e")"; fi
+P3PROJ="$TMP/p3-repo-staged"
+P3BARE="$TMP/p3-origin-staged.git"
+init_bare_origin_fixture "$P3PROJ" "$P3BARE" feat/auth
+printf 'app\n' > "$P3PROJ/app.txt"
+git -C "$P3PROJ" add app.txt && git -C "$P3PROJ" commit -q -m "chore: fixture"
+P3HEAD="$(git -C "$P3PROJ" rev-parse HEAD)"
+mkdir -p "$P3PROJ/docs/plans"
+cp -R "$STAGED" "$P3PROJ/docs/plans/feat-auth"
+P3LANDED="$P3PROJ/docs/plans/feat-auth/sketches/auth-flow.html"
+if [[ -f "$P3LANDED" ]] && cmp -s "$P3SRC" "$P3LANDED" \
+   && [[ "$(git -C "$P3PROJ" rev-parse HEAD)" == "$P3HEAD" ]] \
+   && [[ ! -e "$P3PROJ/docs/sketches" ]] \
+   && cmp -s "$P3SRC" "$P3PROJ/docs/plans/feat-auth/sketches/auth-flow.html" \
+   && [[ "$(cd "$P3PROJ/docs/plans/feat-auth" && test -f sketches/auth-flow.html && echo yes)" == "yes" ]]; then
+  pass "(p) staged landing carries the board in the plan directory with no auto commit or standalone copy"
+else fail "(p) staged landing carries the board in the plan directory with no auto commit or standalone copy" "landed=$P3LANDED"; fi
+# Append the allowed first plan link, commit and push manually to the local bare origin.
+python3 - "$P3PROJ/docs/plans/feat-auth/plan.md" <<'PY2'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1]); s = p.read_text()
+s = s.replace('## Revisions', '## Sketches\n\n- [Auth flow](sketches/auth-flow.html) — optional visual aid; not requirements.\n\n## Revisions')
+p.write_text(s)
+PY2
+git -C "$P3PROJ" add docs/plans/feat-auth && git -C "$P3PROJ" commit -q -m "docs: record plan sketch link"
+git -C "$P3PROJ" push -q -u origin feat/auth
+if [[ "$(git --git-dir "$P3BARE" rev-parse refs/heads/feat/auth)" == "$(git -C "$P3PROJ" rev-parse HEAD)" ]] \
+   && grep -qF '(sketches/auth-flow.html)' "$P3PROJ/docs/plans/feat-auth/plan.md"; then
+  pass "(p) landed plan link is relative and reaches the disposable bare origin"
+else fail "(p) landed plan link is relative and reaches the disposable bare origin" "$(cat "$P3PROJ/docs/plans/feat-auth/plan.md")"; fi
+
+# Later goal slice: the board sits beside that slice plan, not at the goal root
+# or standalone, and lands with the slice directory.
+P3GOAL="$TMP/p3-home-goal/.sassywares/plans/shop/feat-offline"
+P3SLICE="$P3GOAL/02-cached-list"
+mkdir -p "$P3SLICE"
+printf -- '---\ntype: feat\nstatus: active\n---\n# Offline\n' > "$P3GOAL/goal.md"
+printf -- '---\ntype: feat\nstatus: active\n---\n# Cached list\n' > "$P3SLICE/plan.md"
+P3GHASH="$(shasum "$P3GOAL/goal.md")"
+P3SHASH="$(shasum "$P3SLICE/plan.md")"
+out="$("$KEEP" --plan "$P3SLICE/plan.md" --name list-state.html "$P3SRC" 2>"$TMP/p3e")"; rc=$?
+if [[ "$rc" -eq 0 && "$out" == "$P3SLICE/sketches/list-state.html" ]] \
+   && cmp -s "$P3SRC" "$out" \
+   && [[ ! -e "$P3GOAL/sketches" ]] \
+   && [[ "$(shasum "$P3GOAL/goal.md")" == "$P3GHASH" ]] \
+   && [[ "$(shasum "$P3SLICE/plan.md")" == "$P3SHASH" ]]; then
+  pass "(p) goal slice keep saves beside its slice plan only"
+else fail "(p) goal slice keep saves beside its slice plan only" "rc=$rc out=$out err=$(cat "$TMP/p3e")"; fi
+P3GPROJ="$TMP/p3-repo-goal"
+P3GBARE="$TMP/p3-origin-goal.git"
+init_bare_origin_fixture "$P3GPROJ" "$P3GBARE" feat/offline/02-cached-list
+mkdir -p "$P3GPROJ/docs/plans/feat-offline"
+cp "$P3GOAL/goal.md" "$P3GPROJ/docs/plans/feat-offline/goal.md"
+cp -R "$P3SLICE" "$P3GPROJ/docs/plans/feat-offline/02-cached-list"
+if [[ -f "$P3GPROJ/docs/plans/feat-offline/02-cached-list/sketches/list-state.html" ]] \
+   && cmp -s "$P3SRC" "$P3GPROJ/docs/plans/feat-offline/02-cached-list/sketches/list-state.html" \
+   && [[ ! -e "$P3GPROJ/docs/plans/feat-offline/sketches" ]] \
+   && [[ ! -e "$P3GPROJ/docs/sketches" ]]; then
+  pass "(p) later goal slice lands its board inside the slice directory only"
+else fail "(p) later goal slice lands its board inside the slice directory only" "unexpected sketches location"; fi
+
+# Active plan: first reference-only attachment adds the link with no revision,
+# phase reset, or implementation; a revised board is a new immutable file and a
+# link advance quotes the old link/requirements in a normal revision record.
+P3ACTIVE="$TMP/p3-active"
+P3ABARE="$TMP/p3-origin-active.git"
+init_bare_origin_fixture "$P3ACTIVE" "$P3ABARE" feat/profile
+P3ADIR="$P3ACTIVE/docs/plans/feat-profile"
+mkdir -p "$P3ADIR"
+cat > "$P3ADIR/plan.md" <<'EOF'
+---
+type: feat
+status: active
+created: 2026-10-27
+updated: 2026-10-27
+---
+
+# Profile flow
+
+## Decisions
+- D1: Profile edits save on submit.
+
+## Phase tracking
+
+| Phase | Goal | Status |
+|-------|------|--------|
+| P1 | Profile form | Pending |
+
+## Phases
+
+### P1 — Profile form
+
+**Review:** logic
+
+**Done when:** Saving keeps the entered name.
+
+## Revisions
+
+| R | Date | Class | Target | Summary | Status |
+|---|------|-------|--------|---------|--------|
+EOF
+git -C "$P3ACTIVE" add docs/plans/feat-profile/plan.md && git -C "$P3ACTIVE" commit -q -m "docs: fixture active plan"
+P3AHEAD="$(git -C "$P3ACTIVE" rev-parse HEAD)"
+P3AV1HASH="$(shasum "$P3ADIR/plan.md")"
+out="$("$KEEP" --plan "$P3ADIR/plan.md" --name profile-flow.html "$P3SRC" 2>"$TMP/p3e")"; rc=$?
+P3V1="$P3ADIR/sketches/profile-flow.html"
+if [[ "$rc" -eq 0 && "$out" == "$P3V1" ]] && cmp -s "$P3SRC" "$P3V1" \
+   && [[ "$(shasum "$P3ADIR/plan.md")" == "$P3AV1HASH" ]] \
+   && [[ "$(git -C "$P3ACTIVE" rev-parse HEAD)" == "$P3AHEAD" ]]; then
+  pass "(p) active plan keep writes only the locked board and never edits or commits the plan"
+else fail "(p) active plan keep writes only the locked board and never edits or commits the plan" "rc=$rc out=$out err=$(cat "$TMP/p3e")"; fi
+# Simulate sassy-plan's named first-attachment append before ## Revisions.
+python3 - "$P3ADIR/plan.md" <<'PY2'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1]); s = p.read_text()
+s = s.replace('updated: 2026-10-27', 'updated: 2026-10-28', 1)
+s = s.replace('## Revisions', '## Sketches\n\n- [Profile flow](sketches/profile-flow.html) — optional visual aid; not requirements.\n\n## Revisions')
+p.write_text(s)
+PY2
+if [[ ! -e "$P3ADIR/revisions" ]] \
+   && ! grep -q '^| R[0-9]' "$P3ADIR/plan.md" \
+   && grep -qF '| P1 | Profile form | Pending |' "$P3ADIR/plan.md" \
+   && grep -qF 'D1: Profile edits save on submit.' "$P3ADIR/plan.md" \
+   && grep -qF '(sketches/profile-flow.html)' "$P3ADIR/plan.md"; then
+  pass "(p) first reference-only attachment adds only the link with no revision or phase/decision change"
+else fail "(p) first reference-only attachment adds only the link with no revision or phase/decision change" "$(cat "$P3ADIR/plan.md")"; fi
+# Keep a separately revised candidate beside the plan; original stays byte-for-byte.
+out="$("$KEEP" --plan "$P3ADIR/plan.md" --name profile-flow-v2.html "$P3COMP" 2>"$TMP/p3e")"; rc=$?
+if [[ "$rc" -eq 0 && "$out" == "$P3ADIR/sketches/profile-flow-v2.html" ]] \
+   && cmp -s "$P3COMP" "$out" && cmp -s "$P3SRC" "$P3V1"; then
+  pass "(p) revised candidate is a new plan-linked file and the locked original stays byte-for-byte"
+else fail "(p) revised candidate is a new plan-linked file and the locked original stays byte-for-byte" "rc=$rc out=$out err=$(cat "$TMP/p3e")"; fi
+"$KEEP" --plan "$P3ADIR/plan.md" --name profile-flow.html "$P3COMP" >"$TMP/p3o" 2>"$TMP/p3e"; rc=$?
+if [[ "$rc" -eq 3 ]] && grep -q 'refusing to overwrite' "$TMP/p3e" && cmp -s "$P3SRC" "$P3V1"; then
+  pass "(p) plan-linked keep refuses to overwrite the original board"
+else fail "(p) plan-linked keep refuses to overwrite the original board" "rc=$rc err=$(cat "$TMP/p3e")"; fi
+# Normal revision record (simulated writer): quotes old link and old requirement,
+# advances the plan link, leaves the old board readable at its original path.
+mkdir -p "$P3ADIR/revisions"
+cat > "$P3ADIR/revisions/R01-profile-link.md" <<'EOF'
+---
+artifact: revision
+r: 1
+date: 2026-10-28
+status: applied
+confirmed: true
+supersedes: []
+depends_on: []
+phases: [plan]
+commit: fixture
+---
+
+# R01 — advance the profile board and copy
+
+## Asked
+
+> Use the revised profile board and the new helper copy.
+
+## Items
+
+- **R01.1 — amend · plan.** Replace [Profile flow](sketches/profile-flow.html) with [Profile flow v2](sketches/profile-flow-v2.html); superseded link: `sketches/profile-flow.html`. The plan requirement changes from "Saving keeps the entered name." to "Saving keeps the entered name and shows a confirmation." The original file stays at `sketches/profile-flow.html`.
+
+## Recorded
+
+Replaced the old sketch link and quoted the superseded requirement; the old board remains readable at its original path.
+EOF
+python3 - "$P3ADIR/plan.md" <<'PY2'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1]); s = p.read_text()
+s = s.replace('- [Profile flow](sketches/profile-flow.html) — optional visual aid; not requirements.',
+              '- [Profile flow v2](sketches/profile-flow-v2.html) — optional visual aid; not requirements. (R01)')
+s = s.replace('Saving keeps the entered name.', 'Saving keeps the entered name and shows a confirmation. (R01)')
+p.write_text(s)
+PY2
+# Keep the index matching the log in the fixture.
+printf '| R01 | 2026-10-28 | amend | plan | advance board and copy | applied |\n' >> "$P3ADIR/plan.md"
+if grep -qF 'sketches/profile-flow.html' "$P3ADIR/revisions/R01-profile-link.md" \
+   && grep -qF 'Saving keeps the entered name.' "$P3ADIR/revisions/R01-profile-link.md" \
+   && grep -qF '(sketches/profile-flow-v2.html)' "$P3ADIR/plan.md" \
+   && cmp -s "$P3SRC" "$P3V1" && [[ -f "$P3V1" ]]; then
+  pass "(p) revised link/requirements quote the old link and requirement while the original stays readable"
+else fail "(p) revised link/requirements quote the old link and requirement while the original stays readable" "revision/plan mismatch"; fi
+
+# Refusals: non-resolving explicit plan, non-plan.md directory/file inputs,
+# v1 flat plan, unsafe plan-linked filename, and a symlinked sketches component
+# all exit 3 with nothing written and no fallback.
+P3REF="$TMP/p3-refuse"; mkdir -p "$P3REF"
+(cd "$P3REF" && "$KEEP" --plan "$TMP/p3-no-such-plan/plan.md" "$P3SRC" >"$TMP/p3o" 2>"$TMP/p3e"); rc=$?
+if [[ "$rc" -eq 3 ]] && grep -q 'does not resolve' "$TMP/p3e" \
+   && grep -q 'no fallback to standalone' "$TMP/p3e" \
+   && [[ ! -e "$P3REF/docs/sketches" ]]; then
+  pass "(p) non-resolving resolved plan.md path refuses with no standalone fallback"
+else fail "(p) non-resolving resolved plan.md path refuses with no standalone fallback" "rc=$rc err=$(cat "$TMP/p3e")"; fi
+
+P3NOPLAN="$TMP/p3-noplan"; mkdir -p "$P3NOPLAN/empty-plan"
+"$KEEP" --plan "$P3NOPLAN/empty-plan" "$P3SRC" >"$TMP/p3o" 2>"$TMP/p3e"; rc=$?
+if [[ "$rc" -eq 3 ]] && grep -q 'not a resolved v2 plan.md' "$TMP/p3e" \
+   && grep -q 'no fallback to standalone' "$TMP/p3e" \
+   && [[ ! -e "$P3NOPLAN/empty-plan/sketches" ]]; then
+  pass "(p) directory input is refused as non-plan.md and creates nothing"
+else fail "(p) directory input is refused as non-plan.md and creates nothing" "rc=$rc err=$(cat "$TMP/p3e")"; fi
+
+P3V1DIR="$TMP/p3-v1"; mkdir -p "$P3V1DIR"
+printf -- '---\ntype: feat\nstatus: active\n---\n# Old flat plan\n' > "$P3V1DIR/feat-old.md"
+P3V1HASH="$(shasum "$P3V1DIR/feat-old.md")"
+"$KEEP" --plan "$P3V1DIR/feat-old.md" "$P3SRC" >"$TMP/p3o" 2>"$TMP/p3e"; rc=$?
+if [[ "$rc" -eq 3 ]] && grep -q 'not a resolved v2 plan.md' "$TMP/p3e" \
+   && [[ "$(shasum "$P3V1DIR/feat-old.md")" == "$P3V1HASH" ]] \
+   && [[ ! -e "$P3V1DIR/feat-old" ]] && [[ ! -e "$P3V1DIR/sketches" ]]; then
+  pass "(p) v1 flat plan is refused as non-plan.md without migrating or writing"
+else fail "(p) v1 flat plan is refused as non-plan.md without migrating or writing" "rc=$rc err=$(cat "$TMP/p3e")"; fi
+
+P3SAFE="$TMP/p3-safe-name"; mkdir -p "$P3SAFE/feat-safe"
+printf -- '---\ntype: feat\nstatus: active\n---\n# Safe\n' > "$P3SAFE/feat-safe/plan.md"
+"$KEEP" --plan "$P3SAFE/feat-safe/plan.md" --name 'flow draft.html' "$P3SRC" >"$TMP/p3o" 2>"$TMP/p3e"; rc=$?
+if [[ "$rc" -eq 3 ]] && grep -q 'safe portable filename' "$TMP/p3e" \
+   && [[ ! -e "$P3SAFE/feat-safe/sketches" ]] && [[ ! -e "$P3SAFE/feat-safe/sketches/flow draft.html" ]]; then
+  pass "(p) plan-linked keep refuses an unsafe Markdown link filename and creates nothing"
+else fail "(p) plan-linked keep refuses an unsafe Markdown link filename and creates nothing" "rc=$rc err=$(cat "$TMP/p3e")"; fi
+
+P3SYM="$TMP/p3-symlink"; mkdir -p "$P3SYM/feat-sym/plan-src" "$P3SYM/feat-sym/sketches" "$P3SYM/outside"
+printf -- '---\ntype: feat\nstatus: active\n---\n# Sym\n' > "$P3SYM/feat-sym/plan.md"
+rmdir "$P3SYM/feat-sym/sketches"
+ln -s "$P3SYM/outside" "$P3SYM/feat-sym/sketches"
+"$KEEP" --plan "$P3SYM/feat-sym/plan.md" "$P3SRC" >"$TMP/p3o" 2>"$TMP/p3e"; rc=$?
+if [[ "$rc" -eq 3 ]] && grep -q 'symlink' "$TMP/p3e" \
+   && [[ ! -e "$P3SYM/outside/p3-auth-flow.html" ]] \
+   && [[ ! -e "$P3SYM/outside/auth-flow.html" ]] \
+   && [[ -z "$(ls -A "$P3SYM/outside")" ]]; then
+  pass "(p) symlinked plan sketches folder refuses and writes nothing through the link"
+else fail "(p) symlinked plan sketches folder refuses and writes nothing through the link" "rc=$rc err=$(cat "$TMP/p3e")"; fi
 
 if [[ "$fails" -eq 0 ]]; then
   printf '\nAll sassy-sketch assertions passed.\n'

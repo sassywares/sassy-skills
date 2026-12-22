@@ -120,7 +120,7 @@ tickets:                     # optional ticket entry; no block = ticket-less wor
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `artifacts.plans` | `docs/plans` | Where `sassy-work` lands staged plans and goal folders after branch selection (`<type>-<slug>/goal.md` plus slice plans) |
-| `artifacts.sketches` | `docs/sketches` | Where `sassy-sketch` keeps an explicitly requested standalone sketch board. Optional; the folder is created only when a board is kept, never by setup, check, or preview |
+| `artifacts.sketches` | `docs/sketches` | Where `sassy-sketch` keeps an explicitly requested standalone sketch board. Plan-linked boards ignore this key and save beside their plan under `<plan-directory>/sketches/`. Optional; either folder is created only when a board is kept, never by setup, check, or preview |
 | `artifacts.solutions` | `docs/solutions` | Where `sassy-compound` writes learnings |
 | `artifacts.handbooks` | `docs/handbooks` | Where `sassy-docs` writes handbooks, and one of the document sets its review walks |
 | `artifacts.concepts` | `docs/concepts.md` | The glossary file compound maintains. When the config is silent and a root `CONCEPTS.md` exists, that root file is the glossary |

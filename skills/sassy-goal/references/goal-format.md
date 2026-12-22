@@ -18,10 +18,12 @@ A goal is a folder under the project store until first-slice execution lands it 
 ├── revisions/              # append-only: one file per revision (one per coherent change)
 ├── 01-<slice-slug>/        # S1's plan, written by sassy-plan when S1 starts
 │   ├── plan.md
-│   └── revisions/          # created with the first slice-plan revision
+│   ├── revisions/          # created with the first slice-plan revision
+│   └── sketches/           # optional kept boards beside this slice's plan
 └── 02-<slice-slug>/        # S2's plan, written when S2 starts
     ├── plan.md
-    └── revisions/          # created with the first slice-plan revision
+    ├── revisions/          # created with the first slice-plan revision
+    └── sketches/           # optional kept boards beside this slice's plan
 ```
 
 The folder name is `<type>-<slug>`, and that whole name is the key `hooks.goal` uses in the project config — prefix included: `hooks.goal.feat-powersync`. The `slug` alone is the part after the `<type>-`.
@@ -31,7 +33,7 @@ The folder name is `<type>-<slug>`, and that whole name is the key `hooks.goal` 
 - **Unique.** Two goals on the same object take a qualifier (`-phase-two`), never a timestamp, because the folder name is the `hooks.goal` key.
 - **Undated.** A date in the folder name would land in every `hooks.goal` entry and break when the goal is renamed.
 
-Slice plans keep `NN-<slice-slug>` as their folder name (written via `out:`). `NN` is the slice's order and matches its ID: `S1` → `01-`, `S2` → `02-`. A slice plan is an ordinary sassy plan — a directory holding `plan.md` and, once revised, its own `revisions/`, the same format as any other — so `sassy-work`, `sassy-ship`, and `sassy-validate` run on it unchanged.
+Slice plans keep `NN-<slice-slug>` as their folder name (written via `out:`). `NN` is the slice's order and matches its ID: `S1` → `01-`, `S2` → `02-`. A slice plan is an ordinary sassy plan — a directory holding `plan.md` and, once revised, its own `revisions/`, plus optional `sketches/` for plan-linked boards, the same format as any other — so `sassy-work`, `sassy-ship`, and `sassy-validate` run on it unchanged. A slice's kept board lives beside that slice's `plan.md`, lands with that slice directory, and never sits at the goal folder root or in the standalone `artifacts.sketches`.
 
 A goal is revised exactly like a plan: `mode:revise` splits feedback into one `revisions/R<nn>-<slug>.md` per coherent, independently decidable change, records it immediately as `open` with `confirmed: false`, interviews and confirms consequential amendments before touching `goal.md`, and seals each revision on its own outcome in the commit that persists the change. The split, interview, confirmation marker, dependency, and status contract is `sassy-plan`'s `references/revision-format.md`. Goal revisions live in the goal's own `revisions/`, independent of every slice plan's log. `goal.md` is never rewritten wholesale and no row is ever deleted — a slice that stops being wanted is `Withdrawn — R<nn>`, which is why the reasoning behind a dropped slice outlives the decision. A goal revision is `open`, `blocked`, `applied`, or `dropped`; legacy goal revisions written one-per-turn without the newer optional sections remain readable.
 

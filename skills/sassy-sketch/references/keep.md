@@ -5,7 +5,7 @@ artifact: reference
 
 # Keep — save one reviewed standalone board
 
-Read this only for `mode:keep` (or a plain-language request to keep an identified preview). The outcome is one new immutable HTML file in the project's sketches folder, or a refusal that leaves everything unchanged.
+Read this only for `mode:keep` (or a plain-language request to keep an identified preview) when no `plan:<path>` and no calling plan is associated. A plan-associated keep belongs to `references/plan-keep.md` and never saves at this standalone destination. The outcome is one new immutable HTML file in the project's standalone sketches folder, or a refusal that leaves everything unchanged.
 
 ## 1. Confirm what is being kept
 
@@ -29,4 +29,4 @@ The script enforces the write boundary: it resolves the project root and config,
 
 ## 3. Report and lock
 
-Report the saved absolute path and that the board is now locked and immutable. It is a visual aid only, not approved requirements, and saving it does not update any plan link. A later revision starts from this locked board but is only a temporary candidate until separately kept in a new file.
+Report the saved absolute path and that the board is now locked and immutable. It is a visual aid only, not approved requirements, and saving it does not update any plan link. A later revision starts from this locked board but is only a temporary candidate until separately kept in a new file. If the user then wants this standalone board associated with a plan, that is a separate plan-linked keep beside the plan and a `sassy-plan` write — never a silent move or link edit.

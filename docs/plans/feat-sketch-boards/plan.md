@@ -40,7 +40,7 @@ Give people planning or building UI an optional way to see and correct a rough v
 |---|---|---|
 | P1 | Show a temporary board on request | In progress |
 | P2 | Keep an explicitly requested standalone board | In progress |
-| P3 | Carry a kept board with its plan and preserve its history | Pending |
+| P3 | Carry a kept board with its plan and preserve its history | In progress |
 
 ## Phases
 

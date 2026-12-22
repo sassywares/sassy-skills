@@ -6,32 +6,33 @@ description: >-
   Draws an optional, temporary, self-contained low-fidelity HTML sketch board
   for a UI question — a small component decision, a page with its states, or a
   whole flow — so you can review layout, exact copy, states, and transitions
-  before app code exists. Keeps a reviewed standalone board only on explicit
-  request, and revises a locked board as a separate temporary candidate. Use
-  when asked to sketch, wireframe, or preview a UI idea or auth flow, keep a
-  sketch board, or revise a kept board.
-argument-hint: "[brief] [mode:preview|keep|revise] [preview:<path> | board:<path>] [name:<file.html>]"
+  before app code exists. Keeps a reviewed standalone or plan-linked board only
+  on explicit request, and revises a locked board as a separate temporary
+  candidate. Use when asked to sketch, wireframe, or preview a UI idea or auth
+  flow, keep a sketch board, or revise a kept board.
+argument-hint: "[brief] [mode:preview|keep|revise] [plan:<path>] [preview:<path> | board:<path>] [name:<file.html>]"
 ---
 
 # Sassy Sketch
 
-**Outcome:** one temporary, offline HTML sketch board in the suite's scratch area that tells the user what to judge, shows the screens/components, alternatives, exact proposed copy, and consequential states and transitions, and invites feedback in chat. On an explicit keep request, one identified, reviewed standalone preview is copied to the project's sketches folder; a revision always starts as a fresh temporary candidate and never changes its locked source.
+**Outcome:** one temporary, offline HTML sketch board in the suite's scratch area that tells the user what to judge, shows the screens/components, alternatives, exact proposed copy, and consequential states and transitions, and invites feedback in chat. On an explicit keep request, one identified, reviewed preview is copied either to the standalone project sketches folder, or beside its associated plan under `<plan-directory>/sketches/` with the relative link handed to `sassy-plan`; a revision always starts as a fresh temporary candidate and never changes its locked source.
 
 **Optional.** No plan, work, or build run has to use this skill. It never builds product UI or records approved requirements.
 
 **Harness.** Read the `sassy-setup` skill's `references/harness.md` once per run, before creating the temp file, opening it, or handing the user a command.
 
-**Config.** Only `mode:keep` reads the project: resolve `.sassywares/config.yaml` (nearest, walking up) per the `sassy-setup` skill's `references/config.md`, with the standalone destination `artifacts.sketches` (default `docs/sketches`). Preview and revise write no project files. A missing destination folder is not created until a board is actually kept.
+**Config.** Only standalone `mode:keep` reads the project destination: resolve `.sassywares/config.yaml` (nearest, walking up) per the `sassy-setup` skill's `references/config.md`, with the standalone destination `artifacts.sketches` (default `docs/sketches`). A plan-linked keep resolves the actual staged or landed plan read-only per the `sassy-setup` skill's `references/plan-resolution.md` and writes only under that plan's `sketches/`; `artifacts.sketches` does not apply. Preview and revise write no project files. A missing destination folder is not created until a board is actually kept.
 
 ## Arguments
 
 - `brief` (preview) or `feedback` (revise) — what UI question to show or what to change. The brief decides whether the board contains a small component decision, one page with states, or an entire flow; there is no scope flag and no arbitrary page cap. Plain language works.
 - `mode:preview` — default path. Generates one temporary board and presents it for chat feedback.
-- `mode:keep` — saves one identified, reviewed preview to the project through `scripts/keep`. Requires the preview path (`preview:<path>` or a plain path) and the user's explicit permission to save it; the current destination is `artifacts.sketches` (default `docs/sketches`).
+- `mode:keep` — saves one identified, reviewed preview through `scripts/keep`, either standalone at `artifacts.sketches` (default `docs/sketches`) or plan-linked under the actual plan's `sketches/`. Requires the preview path (`preview:<path>` or a plain path) and the user's explicit permission to save it.
 - `mode:revise` — takes an identified locked board (`board:<path>` or a plain path) plus feedback and makes a separate temporary candidate. It never updates the original or any plan link.
-- `name:<file.html>` — optional destination name for `mode:keep`; without it the preview's own filename is used.
+- `plan:<path>` — optional explicit association with an existing staged or landed plan, or a goal slice's plan. A planner may supply the plan instead of this token. A preview or revise may use it for read-only context; a keep uses it as the destination. Without a supplied or calling plan the request is standalone. If an explicit or calling plan does not resolve, stop — never fall back to standalone.
+- `name:<file.html>` — optional destination name for `mode:keep`; without it the preview's own filename is used. Plan-linked keeps require a safe portable filename for a literal Markdown link target: letters, digits, `-` or `_`, ending in `.html` (use `name:` when the preview name does not fit).
 
-Omitted mode is preview. Plain language ("keep this one", "revise that board with …") selects the same paths; if the preview or locked board is not identified, ask instead of guessing. A board associated with a plan is not handled here yet; this slice keeps standalone boards only.
+Omitted mode is preview. Plain language ("keep this one", "revise that board with …") selects the same paths; if the preview or locked board is not identified, ask instead of guessing.
 
 ## Dispatch
 
@@ -39,7 +40,8 @@ Read only the one reference for the chosen path. Every path also follows the sha
 
 | Path | Load | It ends with |
 |---|---|---|
-| `mode:keep` | `references/keep.md` | one new immutable file in the project's sketches folder, or a refusal |
+| `mode:keep` (no plan association) | `references/keep.md` | one new immutable file in the project's standalone sketches folder, or a refusal |
+| `mode:keep` with `plan:<path>` or a calling plan | `references/plan-keep.md` | one new immutable file in the actual plan's `sketches/`, its relative link handed to `sassy-plan`, or a refusal |
 | `mode:revise` | `references/revise.md` | one fresh temporary candidate, original untouched, nothing retained |
 | `mode:preview` (default) | `references/preview.md` | one current temporary board in scratch, presented for feedback |
 
@@ -49,13 +51,14 @@ Read only the one reference for the chosen path. Every path also follows the sha
 |------|-------------|
 | Temporary by default | Write board HTML only under `/tmp/sassywares/scratch/` per `references/harness.md`, except the one file a `mode:keep` request explicitly saves. Preview and revise never create or edit project files, app code, config, plans, or sketch folders. |
 | Explicit keep only | Save only on `mode:keep` (or the same plain-language request) for an identified, reviewed preview with permission. Never keep automatically, never retain revisions automatically, and never save more than the one chosen version. |
+| Plan-linked keep stays beside its plan | A plan-associated board resolves directory, explicit file, or bare inputs per `plan-resolution.md`, requires a resolved v2 `plan.md` (the script refuses non-`plan.md` input), uses a safe portable filename, and saves only under the actual staged or landed plan's `sketches/`, never at the standalone destination; a non-resolving or cross-project explicit or calling plan is a stop, never a standalone fallback. `sassy-sketch` never edits `plan.md` or revisions — `sassy-plan` owns every plan write and records the relative link through `mode:attach-sketch` (first reference-only attachment) or `mode:revise` (later references and real feedback). |
 | Locked boards are immutable | A saved board is never updated, overwritten, renamed, or removed. A revision is a separate candidate; keeping it writes a new file with a new name and leaves the original byte-for-byte. |
 | First-party and offline | One self-contained HTML file with inline CSS and static markup. No external fonts, images, stylesheets, scripts, network requests, packages, build step, or server. |
 | Low-fidelity review aid | Grayscale boxes, labels, and exact proposed copy. Not a product prototype, a design spec, or a record of approved requirements. |
 | One format everywhere | A component set, a page with states, and a whole flow all use the same HTML board format from `assets/board-starter.html`. |
 | Display, not product | Sample fields and buttons are display-only. Never make working authentication forms or product controls. |
 | Literal and private | Escape every interpolated brief or user-supplied string for its HTML text or attribute context so arbitrary copy renders as literal data, never markup or script. Keep secrets and personal data out of boards. |
-| Feedback stays in chat | Present the board, ask what to judge, and take feedback in chat. Record no decision in the board or project. |
+| Feedback stays in chat | Present the board, ask what to judge, and take feedback in chat. Record no decision in the board itself; approved text lives in the plan through `sassy-plan`, never inferred from the board. |
 
 ## Temporary board safety
 

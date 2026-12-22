@@ -14,12 +14,12 @@ Read this once per run, before the first time you touch a plan path.
 
 | Shape | Path | Revisions |
 |---|---|---|
-| v2 (current) | `<project store or artifacts.plans>/<type>-<slug>/plan.md` | `<type>-<slug>/revisions/`, once revised |
+| v2 (current) | `<project store or artifacts.plans>/<type>-<slug>/plan.md` | `<type>-<slug>/revisions/`, once revised; optional `<type>-<slug>/sketches/` for kept plan boards |
 | v1 (legacy) | `<artifacts.plans>/<type>-<slug>.md` | none |
 
 **Both are legal, permanently.** v1 plans written before the directory shape existed are finished history that will never be written again, so `plan-resolution` is a permanent reader contract and not a migration shim.
 
-A goal slice is a plan like any other: `<project store or artifacts.plans>/<type>-<goal-slug>/NN-<slice-slug>/plan.md`, with its own `revisions/` beside it once revised. An absent `revisions/` on a v2 plan means no revisions; create it only when opening the first one.
+A goal slice is a plan like any other: `<project store or artifacts.plans>/<type>-<goal-slug>/NN-<slice-slug>/plan.md`, with its own `revisions/` beside it once revised and optional `sketches/` beside it for kept plan boards. An absent `revisions/` on a v2 plan means no revisions; create it only when opening the first one; an absent `sketches/` is normal and `sassy-sketch mode:keep --plan` may create it only for a planned keep.
 
 ## Resolving a path
 
@@ -41,6 +41,7 @@ Given whatever the user or a caller passed:
 - **Never migrates.** A reader reports the shape it found and continues. Creating a directory, moving a file, or rewriting a plan in order to make it resolvable is a write, and only a write path does it.
 - **Never refuses a plan for being v1.** A missing `status` key reads as `active`; a missing provenance header means legacy, not invalid.
 - **Never reimplements detection.** A `[[ -d ... ]]`, a `-f` test, or a `*/*.md` glob written to answer "is this a file or a folder" is a second copy of this file. If a case is missing, it belongs here, not in the caller.
+- **A plan board keep is not a plan migration.** `sassy-sketch` resolves a plan read-only here: preview/revise work on either shape, and a plan-linked keep resolves directory, explicit file, and bare inputs per this reference, refuses a cross-project path, and works only when resolution yields a v2 `<plan-dir>/plan.md`, writing beside it under `sketches/`. The keep script accepts only that already-resolved `plan.md` path and refuses any non-`plan.md` input; prose resolution happens before the call. For a v1 flat plan it stops and reports that the plan needs a normal plan write-path migration first; it never migrates for a sketch and never falls back to the standalone destination.
 
 ## What a write path does
 
