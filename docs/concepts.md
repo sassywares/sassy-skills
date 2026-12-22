@@ -6,7 +6,7 @@ The repo's `skills/` directory is the only copy of the skills. Consumers install
 
 ## Consumer project
 
-A project that installs the suite per project, so it vendors its own copy in `.agents/skills/` and pins it in `skills-lock.json`. It does not get the maintainer's `~/.agents/skills` link, so a push to this repo reaches it only through the close-out's sync step (`sassy-skills-closeout`), which mirrors exactly the suite's roster, repins those skills, commits, and pushes to the branch recorded in `.sassywares/consumers`. Its setup is never auto-updated: the sync reports that it is out of date, and which project.
+A project or workspace that uses the suite. The close-out's sync step handles consumers registered in `.sassywares/consumers` in two ways: a **vendored consumer** has its own `.agents/skills/` copy and a pin in `skills-lock.json`, so the sync mirrors the roster, repins it, and pushes to the registered branch when skills change. A **check-only consumer** registers its setup for a read-only check after each merge, without needing a root Git repository or a vendored suite. Neither kind has its setup auto-updated; findings are reported against the consumer by name.
 
 ## Skill
 
@@ -262,7 +262,7 @@ The first lines of every file the suite authors and ships: `suite: sassy-skills`
 
 ## Close-out
 
-The steps a merge sets off, run on the base rather than on the run's checkout. A run observes its merge from the PR head — `sassy-babysit` checks it out, and under `worktrees.enabled` it is a linked worktree where nothing holds the base — so an `after_merge` step that must release or sync cannot act where it stands. It resolves a checkout of the base (a registered worktree that has it, else a temporary one under `$TMPDIR`), treats a dirty or diverged base as a stop rather than something to force, fast-forwards, and acts there; the run's own checkout is never switched, moved, or dirtied. Here that is `sassy-skills-closeout`, which runs the release, then this repo's config sync, then the vendored-consumer sync, in that order and failing closed.
+The steps a merge sets off, run on the base rather than on the run's checkout. A run observes its merge from the PR head — `sassy-babysit` checks it out, and under `worktrees.enabled` it is a linked worktree where nothing holds the base — so an `after_merge` step that must release or sync cannot act where it stands. It resolves a checkout of the base (a registered worktree that has it, else a temporary one under `$TMPDIR`), treats a dirty or diverged base as a stop rather than something to force, fast-forwards, and acts there; the run's own checkout is never switched, moved, or dirtied. Here that is `sassy-skills-closeout`, which runs the release, then this repo's config sync, then the consumer sync and setup checks, in that order and failing closed.
 
 ## Release
 

@@ -1,23 +1,14 @@
 #!/usr/bin/env bash
-# Refresh the projects that vendor this suite themselves.
+# Sync vendored skills and report consumer setup findings.
 #
-# A project that installs per project (`npx skills add sassywares/sassy-skills`)
-# keeps its own committed copy in `.agents/skills/` and a pin in
-# `skills-lock.json`; it does not get the maintainer's `~/.agents/skills` symlink,
-# so a push here reaches it only through this run. Projects that use the global
-# link are not listed and are never touched.
+# `.sassywares/consumers` takes one `<path> <branch>` or `<path> --check` per line.
+# For a vendored consumer, fetch `origin/<branch>`, cut a checkout with THIS
+# repo's worktree toolbox, mirror and repin the roster skills, push without force,
+# and remove the checkout. A check-only entry runs just the setup check on the
+# named root, even if it is a workspace with no Git repository or vendored copy
+# there, and even when there are no skills to sync.
 #
-# `.sassywares/consumers` is the record of who vendors: `<path> <branch>` per
-# line. For each consumer this fetches `origin/<branch>`, cuts a checkout with
-# THIS repo's worktree toolbox from the refreshed ref, mirrors exactly the
-# roster's skills into `.agents/skills/`, repins only those skills in
-# `skills-lock.json`, commits, pushes to `<branch>` without force, and removes
-# the checkout. Every directory the roster does not name — the project's own
-# skills — is left untouched.
-#
-# A consumer's setup is never refreshed. This repo is the suite, not the
-# project's config: the run reports the consumer's setup verdict instead, so a
-# stale config is a named alert, not a silent rewrite.
+# Setup findings are alerts only. Neither entry type rewrites a consumer's setup.
 #
 # Usage: scripts/sync [--write]   (default: print the plan, change nothing)
 # Run from the skill directory: .agents/skills/sassy-skills-closeout
@@ -39,12 +30,14 @@ usage() {
 Usage: scripts/sync [--write]
        (from .agents/skills/sassy-skills-closeout)
 
-Refresh every project in .sassywares/consumers: mirror the roster's skills into
-its .agents/skills/, repin them in skills-lock.json, commit, and push to the
-consumer's branch without force.
+Read .sassywares/consumers:
+  <path> <branch>   mirror and repin vendored skills; push to the named branch
+                    without force when skills/ changed.
+  <path> --check   report setup findings only, even without skill changes or
+                    a Git repository at the root.
 
-  --write   make the changes. Without it the run prints the plan and changes
-            nothing — no checkout, no commit, no marker.
+  --write   sync eligible vendored entries. Without it the run prints the plan
+            and changes nothing — no checkout, no commit, no marker.
 EOF
 }
 
@@ -96,9 +89,8 @@ for path in "$CREATE" "$REMOVE" "$DETECT" "$LOCK_TOOL" "$HASH_MODULE"; do
 done
 
 # --- registry -------------------------------------------------------------
-# Exactly two whitespace-separated fields per line. A line that is neither
-# blank, a comment, nor `<path> <branch>` is an error naming itself: silently
-# ignoring it would silently skip a consumer.
+# Exactly two whitespace-separated fields per non-comment line. The second
+# is a branch or the reserved `--check` token.
 parse_registry() {
   local num=0 line body
   : > "$TMP/consumers"
@@ -111,7 +103,7 @@ parse_registry() {
       ''|'#'*) continue ;;
     esac
     if [[ ! "$body" =~ ^([^[:space:]]+)[[:space:]]+([^[:space:]]+)[[:space:]]*$ ]]; then
-      printf '  ✗ %s line %d is not "<path> <branch>": %s\n' \
+      printf '  ✗ %s line %d is not "<path> <branch>" or "<path> --check": %s\n' \
         ".sassywares/consumers" "$num" "$line" >&2
       return 1
     fi
@@ -143,14 +135,15 @@ HEAD7="${HEAD_SHA:0:7}"
 VERSION="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$SOURCE/package.json" 2>/dev/null | head -n 1)"
 [ -n "$VERSION" ] || VERSION="unknown"
 
-# Nothing to do when the commits since the last successful run did not touch
-# `skills/`: a push that only moved docs or tooling cannot change a consumer.
+# The marker gates vendored updates only. A registered setup can become stale
+# independently of skill changes, so check-only entries still run.
+sync_vendored=1
 if [ -f "$MARKER" ]; then
   last="$(tr -d '[:space:]' < "$MARKER" 2>/dev/null || true)"
   if [ -n "$last" ] && git -C "$SOURCE" cat-file -e "${last}^{commit}" 2>/dev/null; then
     if [ -z "$(git -C "$SOURCE" diff --name-only "$last" "$HEAD_SHA" -- skills 2>/dev/null || true)" ]; then
       log "nothing to sync — no commit since ${last:0:7} touched skills/."
-      exit 0
+      sync_vendored=0
     fi
   else
     warn "last-synced-head '$last' is not a commit here — running the full sync"
@@ -169,7 +162,7 @@ names_of() { # status lines on stdin -> "a, b" or "—"
 # The old `template:` prefix stays matchable for a suite whose check.sh predates
 # the P2 rename; the shipped one emits `action: template —`, and every action
 # (not only the template one) must stop a consumer reading as clean.
-setup_alert() { # consumer root -> one line: clean, or the named drift / action / note
+setup_alert() { # consumer root -> one line: clean, or the named findings/check failure
   local root="$1" out="" rc=0 found=""
   out="$(bash "$DETECT" --root "$root" --check 2>&1)" || rc=$?
   found="$(printf '%s\n' "$out" | awk '
@@ -255,26 +248,37 @@ fetch_branch() { # $1 consumer root, $2 branch
 blocked=0
 while IFS=$'\t' read -r raw_path cbranch; do
   [ -n "$raw_path" ] || continue
+  branch_label="$cbranch"
+  if [ "$cbranch" = "--check" ]; then
+    branch_label="—"
+  elif [ "$sync_vendored" -eq 0 ]; then
+    continue
+  fi
   root="$(resolve_path "$raw_path")"
   name="$(basename "$root")"
 
   skip=""
   if [ ! -d "$root" ]; then
     skip="path does not exist: $root"
-  elif ! git -C "$root" rev-parse --git-dir >/dev/null 2>&1; then
+  elif [ "$cbranch" != "--check" ] && ! git -C "$root" rev-parse --git-dir >/dev/null 2>&1; then
     skip="not a git repository: $root"
   elif [ ! -f "$root/.sassywares/config.yaml" ]; then
     skip="no .sassywares/config.yaml: $root"
-  elif ! git -C "$root" rev-parse --verify --quiet "refs/remotes/origin/$cbranch" >/dev/null; then
+  elif [ "$cbranch" != "--check" ] && ! git -C "$root" rev-parse --verify --quiet "refs/remotes/origin/$cbranch" >/dev/null; then
     skip="origin/$cbranch does not resolve in $root"
   fi
   if [ -n "$skip" ]; then
     log "  skipped  $name — $skip"
-    row "$(sanitize "$name")" "$cbranch" "—" "—" "—" "—" "skipped" "$(sanitize "skipped — $skip")"
+    row "$(sanitize "$name")" "$branch_label" "—" "—" "—" "—" "skipped" "$(sanitize "skipped — $skip")"
     continue
   fi
 
   alert="$(setup_alert "$root")"
+  if [ "$cbranch" = "--check" ]; then
+    row "$(sanitize "$name")" "—" "—" "—" "—" "—" "check only" "$(sanitize "$alert")"
+    continue
+  fi
+
   statuses="$(plan_status "$root/.agents/skills" "$root")"
   added="$(printf '%s\n' "$statuses" | names_of added)"
   updated="$(printf '%s\n' "$statuses" | names_of updated)"
@@ -375,13 +379,14 @@ while IFS=$'\t' read -r raw_path cbranch; do
 done < "$TMP/consumers"
 
 # --- report ---------------------------------------------------------------
+[ "$sync_vendored" -eq 1 ] || [ -s "$TMP/rows" ] || exit 0
 {
   printf '\n| consumer | branch | added | updated | deleted | commit | push | setup |\n'
   printf '|---|---|---|---|---|---|---|---|\n'
   awk -F'\t' '{ printf "| %s | %s | %s | %s | %s | %s | %s | %s |\n", $1, $2, $3, $4, $5, $6, $7, $8 }' "$TMP/rows"
-} 
+}
 
-if [ "$WRITE" -eq 1 ]; then
+if [ "$WRITE" -eq 1 ] && [ "$sync_vendored" -eq 1 ]; then
   if [ "$blocked" -eq 0 ]; then
     (umask 077; printf '%s\n' "$HEAD_SHA" > "$MARKER")
   else

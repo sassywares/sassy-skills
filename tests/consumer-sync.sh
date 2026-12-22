@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The consumer-sync contract: mirror exactly the roster, repin it, push once.
+# The consumer-sync contract: mirror and repin vendored skills; check other setups without writing.
 #
 # This is the hook that reaches projects which vendor the suite themselves. Three
 # failures here are silent until someone notices months later:
@@ -244,7 +244,7 @@ chmod +x "$BARE5/hooks/pre-receive"
 set_registry "only-one-field"
 out="$(run_sync --write 2>&1)"; rc=$?
 expect_rc "a malformed registry line fails the run" 2 "$rc"
-expect_contains "the error names the offending line" 'line 1 is not "<path> <branch>": only-one-field' "$out"
+expect_contains "the error names the offending line" 'line 1 is not "<path> <branch>" or "<path> --check": only-one-field' "$out"
 
 # 2. Dry run: the plan is printed and nothing changes — no checkout, no commit,
 #    no marker.
@@ -429,6 +429,64 @@ C6_ROW="$(printf '%s\n' "$out" | grep '^| consumer-six |' || true)"
 expect_contains "a template-lagged consumer reports out of date" \
   "out of date — action: template" "$C6_ROW"
 expect_not_contains "a template-lagged consumer never reads clean" "| clean |" "$C6_ROW"
+
+# 10. A workspace that uses the suite without vendoring it has setup and nested
+# repos but no root checkout, branch, or lockfile. Check it even with no skills
+# delta, and never let its findings stop an eligible vendored sync.
+WS="$TMP/workspace"
+consumer_skeleton "$WS/app" main
+mkdir -p "$WS/.sassywares/workspace" "$WS/.agents/skills/local-helper"
+printf '# workspace-owned skill\n' > "$WS/.agents/skills/local-helper/SKILL.md"
+cp "$SRC/skills/sassy-setup/assets/snapshot" "$WS/.sassywares/workspace/snapshot"
+cat > "$WS/.sassywares/config.yaml" <<EOF
+git:
+  repo: workspace
+  remote: fixture/workspace
+repos:
+  app: main
+worktrees:
+  enabled: false
+  dir: $TMP/wt
+EOF
+bash "$SRC/skills/sassy-setup/scripts/detect.sh" --root "$WS" --sync --write >/dev/null 2>&1 \
+  || fail "the workspace fixture can sync its initial setup"
+if git -C "$WS" rev-parse --git-dir >/dev/null 2>&1; then
+  fail "the workspace fixture has no root checkout"
+fi
+set_registry "$C2 staging" "$WS --check"
+printf '%s\n' "$SRC_HEAD" > "$MARKER"  # Only a docs commit separates it from HEAD.
+cp -R "$WS" "$TMP/workspace-before"
+out="$(run_sync 2>&1)"; rc=$?
+expect_rc "a check-only workspace runs in a dry run without skill changes" 0 "$rc"
+expect_contains "the current workspace has a clean check-only row with no branch" \
+  '| workspace | — | — | — | — | — | check only | clean |' "$out"
+expect_not_contains "the marker still gates the vendored entry" '| consumer-two |' "$out"
+diff -rq "$TMP/workspace-before" "$WS" >/dev/null \
+  && pass "a workspace dry run leaves the workspace and its nested repo untouched" \
+  || fail "a workspace dry run leaves the workspace and its nested repo untouched"
+
+sed -i.bak '/^# --- Dogfood/,$d' "$WS/.sassywares/config.yaml"
+rm "$WS/.sassywares/config.yaml.bak" "$WS/.sassywares/workspace/snapshot"
+rm -rf "$TMP/workspace-before"
+cp -R "$WS" "$TMP/workspace-before"
+out="$(run_sync --write 2>&1)"; rc=$?
+expect_rc "an out-of-date workspace is nonblocking even without a skills delta" 0 "$rc"
+WS_ROW="$(printf '%s\n' "$out" | grep '^| workspace |' || true)"
+expect_contains "the workspace row reports outdated setup tooling" \
+  '| check only | out of date — drift: missing .sassywares/workspace/snapshot' "$WS_ROW"
+expect_contains "the workspace row also reports template lag" 'action: template' "$WS_ROW"
+expect "the check-only pass leaves the marker alone" "$SRC_HEAD" "$(tr -d '[:space:]' < "$MARKER")"
+
+rm -f "$MARKER"
+set_registry "$WS --check" "$TMP/not-present --check" "$C2 staging"
+out="$(run_sync --write 2>&1)"; rc=$?
+expect_rc "an outdated and an absent check-only workspace do not block a vendor update" 0 "$rc"
+expect_contains "an absent workspace is skipped with its path" "skipped — path does not exist: $TMP/not-present" "$out"
+expect_contains "an eligible vendor still pushes alongside the workspace check" ' | pushed | ' \
+  "$(printf '%s\n' "$out" | grep '^| consumer-two |' || true)"
+diff -rq "$TMP/workspace-before" "$WS" >/dev/null \
+  && pass "write runs leave workspace config, skills, and nested repo byte-identical" \
+  || fail "write runs leave workspace config, skills, and nested repo byte-identical"
 
 printf '\n%s\n' "fails: $fails"
 [ "$fails" -eq 0 ]

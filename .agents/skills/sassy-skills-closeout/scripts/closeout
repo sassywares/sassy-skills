@@ -57,7 +57,7 @@ origin/<base>, then run the repo's post-merge steps there, in order:
 
   release    bin/release       bump, commit, tag, push — tags only on the base
   selfcheck  detect.sh         keep .sassywares/config.yaml at the template
-  sync       scripts/sync      refresh the projects that vendor the suite
+  sync       scripts/sync      sync vendored skills and report setup findings
 
 The run's own checkout is never touched. A checkout this script created is
 removed on the way out; one it found is left where it was.

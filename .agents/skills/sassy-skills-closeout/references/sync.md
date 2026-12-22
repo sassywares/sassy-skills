@@ -1,11 +1,11 @@
 # sync
 
-The third close-out step: refresh the projects that vendor the suite themselves.
-A project that installs per project keeps its own committed copy in
-`.agents/skills/` and a pin in `skills-lock.json`; it does not get the
-maintainer's `~/.agents/skills` link, so a merge here reaches it only through
-this run. `.sassywares/consumers` is the record of who vendors, one
-`<path> <branch>` per line, and this step refreshes exactly those.
+The third close-out step reads `.sassywares/consumers`, one entry per line:
+
+| Entry | What it does |
+|---|---|
+| `<path> <branch>` | Mirrors the suite into a consumer that vendors it, repins `skills-lock.json`, and pushes to the named branch. |
+| `<path> --check` | Runs the suite's setup check against the named root. No branch, root Git repository, or vendored suite is required. Use this for a workspace like Knit that already uses the suite from user scope. |
 
 The engine is `scripts/sync` (next to this reference's skill), with
 `scripts/lock.mjs` repinning the mirrored skills. `lock.mjs` reuses
@@ -23,10 +23,12 @@ The engine is `scripts/sync` (next to this reference's skill), with
 - **Never touch a skill outside the roster.** Mirror the roster's entries,
   delete one the lock says we installed and the roster no longer names, and
   leave every other directory byte for byte.
-- **Never invent a consumer.** Only `.sassywares/consumers` names them. One that
-  cannot be reached — missing path, not a repo, no config, no
-  `origin/<branch>` — is reported as skipped with the reason, and the others
-  still run.
+- **Never invent a consumer.** Only `.sassywares/consumers` names them. A
+  missing path or config is reported as skipped. Vendored entries also require
+  a Git repo and `origin/<branch>`. A skipped entry does not stop the others.
+- **Check-only means read-only.** No skill install, repin, fetch, worktree, or
+  push. Setup findings are reported in the same table and do not fail the
+  close-out.
 
 ## Running it
 
@@ -35,11 +37,11 @@ The engine is `scripts/sync` (next to this reference's skill), with
 ```
 
 Without `--write` it prints the plan and changes nothing — no checkout, no
-commit, no marker. It runs only when a commit since
-`.sassywares/last-synced-head` touched `skills/`; otherwise it says there is
-nothing to do, which is the whole report.
+commit, no marker. The marker `.sassywares/last-synced-head` gates vendored
+updates: if no commit since it touched `skills/`, the step says there is
+nothing to sync but still reports every check-only entry.
 
-Per consumer it fetches `origin/<branch>` first, cuts a checkout with this
+For each eligible vendored entry it fetches `origin/<branch>` first, cuts a checkout with this
 repo's worktree toolbox from the refreshed ref, mirrors the roster, repins those
 skills, commits `chore: sync sassy skills to v<version> (<head>)`, pushes
 without force, and removes the checkout.
@@ -53,4 +55,5 @@ without force, and removes the checkout.
 | 2 | the registry or this repo is malformed | relay the message verbatim; fix the registry, then re-run |
 
 The table to relay: consumer, branch, skills added/updated/deleted, commit, push
-result, and the setup alert (clean, or the named drift or action).
+result, and the setup alert (clean, or the named drift or action). A check-only
+row has no branch or commit and says `check only` in the push column.

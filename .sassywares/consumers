@@ -1,11 +1,10 @@
-# Projects that vendor this suite themselves, refreshed by the
-# close-out's sync step after a merge here. A project that uses the global
-# `~/.agents/skills` link needs no line: it picks changes up by itself.
+# One consumer per line. `~` and paths relative to this repo are allowed;
+# blank lines and lines starting with `#` are ignored.
 #
-# One consumer per line: <path> <branch>. `~` and relative paths (from this
-# repo) are allowed; blank lines and `#` lines are ignored. The branch is the
-# one the sync commits to, cut from origin/<branch>.
+# <path> <branch>  Mirror and repin vendored skills from origin/<branch>.
+# <path> --check   Check setup only (no branch, including workspace roots).
 #
-# Only the suite's roster skills are mirrored. A consumer's own setup is never
-# refreshed: the run reports that its setup is out of date, and which project.
+# Both report setup findings without fixing them. Check-only entries run
+# after each merge, even if the suite's skills have not changed.
 ~/Documents/Workspace/Tap2/tap2-workspace staging
+~/Documents/Workspace/SwirlyDonut/knit --check
