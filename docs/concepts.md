@@ -22,7 +22,7 @@ The exact set of paths a skill's run may create or edit, and so the exact set it
 
 ## Agent
 
-A specialized subagent from [sassy-agents](https://github.com/sassywares/sassy-agents), installed per harness (`~/.pi/agent/agents/`, `~/.claude/agents/`, `~/.hermes/agents/`, or a project `.pi/agents/` / `.claude/agents/`) by `sassy-setup`. Skills delegate bounded work to agents such as `scout`, `worker`, `reviewer`, `simplifier`, and `validator`.
+A specialized subagent such as `scout`, `worker`, `reviewer`, `simplifier`, or `validator`. Their five canonical role definitions ship inside `sassy-setup` at `assets/roles/` as harness-neutral assets delivered by the normal suite install; they are not native registrations by themselves. Until setup wires missing native definitions from the bundle, `sassy-setup` still installs the running harness's definitions from [sassy-agents](https://github.com/sassywares/sassy-agents) (`~/.pi/agent/agents/`, `~/.claude/agents/`, `~/.hermes/agents/`, or a project `.pi/agents/` / `.claude/agents/`), and skills delegate bounded work to those installed agents.
 
 ## Orchestrator
 

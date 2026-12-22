@@ -18,7 +18,9 @@ A missing sibling means the suite is incomplete: stop and point at `sassy-setup`
 
 ## Dispatching an agent
 
-"Dispatch a `worker`" (or `scout`, `reviewer`, `simplifier`, `validator`) means: start that [sassy-agents](https://github.com/sassywares/sassy-agents) subagent by name through the harness's own mechanism — the `subagent` tool in pi, the Agent tool with that agent type in Claude Code, `delegate_task` in Hermes Agent with `~/.hermes/agents/<name>.md`'s body, frontmatter stripped, as the child's context. "In parallel" means several dispatches in one turn.
+"Dispatch a `worker`" (or `scout`, `reviewer`, `simplifier`, `validator`) means: start that subagent by name through the harness's own mechanism — the `subagent` tool in pi, the Agent tool with that agent type in Claude Code, `delegate_task` in Hermes Agent with `~/.hermes/agents/<name>.md`'s body, frontmatter stripped, as the child's context. "In parallel" means several dispatches in one turn.
+
+The five canonical role definitions ship with `sassy-setup` under `assets/roles/` (`scout.md`, `worker.md`, `reviewer.md`, `simplifier.md`, `validator.md`), with their upstream notice. They are harness-neutral assets, not native agent registrations, and carrying them requires no second install. Until setup's native wiring uses the bundle, setup still installs the running harness's definitions from [sassy-agents](https://github.com/sassywares/sassy-agents), and dispatch still requires those installed agents.
 
 - **Agent not installed** — stop and point at `sassy-setup`, which installs the roster for the running harness. Never substitute a generic agent silently. The one exception is a bounded inline fallback that the calling skill itself names for a read-only step — ticket setup's `scout` evidence is that case, defined in its `references/configure.md`. It is not a general licence: without that explicit fallback in the calling skill, an uninstalled agent is still a stop.
 - **Cannot dispatch** — you are yourself a subagent and the harness does not let subagents dispatch (Claude Code; in Hermes Agent a child cannot call `delegate_task`), or the harness has no subagents at all. Do that step inline with the same brief and constraints, and say in your result that it ran inline. Never skip it.
@@ -44,14 +46,15 @@ Every temporary file a skill or agent writes goes under **`/tmp/sassywares/<purp
 ```bash
 SW=/tmp/sassywares
 DIR="$SW/<purpose>"
-[ -L "$SW" ] && { echo "unsafe symlink: $SW" >&2; exit 1; }
+for d in "$SW" "$DIR"; do [ -L "$d" ] && { echo "unsafe symlink: $d" >&2; exit 1; }; done
 (umask 077; mkdir -p "$DIR")
 [ -O "$SW" ] || { echo "not owned by you: $SW" >&2; exit 1; }
+[ -O "$DIR" ] || { echo "not owned by you: $DIR" >&2; exit 1; }
 ```
 
 | Purpose | Folder | Written by |
 |---|---|---|
-| Grounding briefs | `grounding/` | `scout` (read by every agent) |
+| Grounding briefs | `grounding/` | `scout` (read by every role) |
 | Handoff files | `handoffs/` | `sassy-handoff` |
 | Commit messages | `commits/` | `sassy-commit` |
 | PR bodies | `prs/` | `sassy-commit-push-pr` |
@@ -64,6 +67,8 @@ never collide. A file a *recipe* re-runs — a dev-server log, a pid — must ha
 same path every time, so a step may use a fixed name under `scratch/`, keyed by
 `$WT_NAMESPACE` when the project uses worktrees (`scratch/<namespace>-dev.log`).
 Predictability is the point there; uniqueness is the point everywhere else.
+
+**Grounding briefs are shared.** All five roles and `sassy-scout` use `/tmp/sassywares/grounding/<sha256 of the absolute repo/worktree root>.md`; never a harness-scoped or legacy folder. A brief is usable only when `repo` matches the absolute worktree root, `scope` covers the consumer's task, and in a Git checkout `head` matches current `HEAD` and `dirty` matches the digest of `git status --porcelain`, `git diff`, and `git diff --cached` combined. Outside Git, `head` and `dirty` are `none`, and `written` is recorded metadata that does not prove freshness: a non-Git brief cannot be verified as fresh and is treated as stale. A missing, unsafe, or stale brief is reported honestly and never consumed; consumers may make at most 5 bounded reads, and wait up to 60 seconds for a stale brief to refresh. The scout writes the heading and sections in its canonical role asset. Never read a brief in a harness-scoped or legacy location.
 
 **Harness is not a path segment.** It is recorded inside the file where it still matters — a handoff carries `**Harness:**` so a reader knows which agent wrote it — and the resume command is generated for whoever is reading, not for the writer. When a file needs it:
 

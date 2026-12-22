@@ -2,7 +2,7 @@
 
 **Lean and mean skills for shipping fast — with full control and 100% reliability.**
 
-Sassy Skills is a suite of explicit-invocation Agent Skills. It follows the Agent Skills format, so it works with any harness that can load `SKILL.md` workflows. Where harnesses differ — how one skill loads another, how agents are dispatched, which command the user types — the skills follow one shared reference, `sassy-setup`'s `references/harness.md`, instead of assuming a harness. The subagents they dispatch come from [sassy-agents](https://github.com/sassywares/sassy-agents), one folder per harness.
+Sassy Skills is a suite of explicit-invocation Agent Skills. It follows the Agent Skills format, so it works with any harness that can load `SKILL.md` workflows. Where harnesses differ — how one skill loads another, how agents are dispatched, which command the user types — the skills follow one shared reference, `sassy-setup`'s `references/harness.md`, instead of assuming a harness. The five canonical role definitions — `scout`, `worker`, `reviewer`, `simplifier`, and `validator` — ship inside `sassy-setup` under `assets/roles/` as harness-neutral assets with the shared grounding contract. They arrive with the normal suite install and need no second download. They are not native agent registrations by themselves: until setup wires missing native definitions from the bundle, dispatch still uses the harness definitions installed from [sassy-agents](https://github.com/sassywares/sassy-agents), one folder per harness.
 
 It covers the whole path from a rough idea to a shipped PR, and from a bug report to a verified fix — without giving up human control at the moments that matter.
 
@@ -34,7 +34,7 @@ It covers the whole path from a rough idea to a shipped PR, and from a bug repor
 - **Explicit.** Every skill but `sassy-ship` runs only when you invoke it; ship may be started by the agent once you approve the work, and its review gate still waits. No silent background behavior.
 - **Controlled.** Code approval, QA — manual and proved — and ship review are visible gates that all run in sequence. Mode tokens are opt-in per skill: `mode:manual` (default) and `mode:auto` on `sassy-ship` and `sassy-compound`, `mode:return` on `sassy-review`, `sassy-simplify`, and `sassy-validate`, `mode:review`/`mode:handbook` on `sassy-docs`, and `mode:write`/`mode:check` on `sassy-strategy`; work takes `mode:ship`/`mode:phase` and debug takes none; `sassy-goal` takes one mode per step of a goal (`write`, `revise`, `next`, `check`, `close`).
 - **Anchored, never vetoed.** Direction is written down once, in a strategy at `artifacts.strategy` (default `docs/strategy.md`), and read only where direction is decided — a plan, a goal, docs review, and setup's check. It changes the question a run asks and never blocks one: a missing strategy is a note and a `draft` one is an action, never a gate, and no executor reads it. Both exit 0 and neither blocks a run.
-- **Reliable.** Work runs through `sassy-cycle` with isolated subagents for implementation, review, simplification, validation, and fixes — at the depth the change tier needs. Bounded corrections to already-reviewed work take a focused path, batching compatible fixes, with a focused independent reviewer for high-risk or uncertain risk and no recursive review loops.
+- **Reliable.** Work runs through `sassy-cycle` with separately dispatched roles for implementation, review, simplification, validation, and fixes — at the depth the change tier needs. Bounded corrections to already-reviewed work take a focused path, batching compatible fixes, with a focused independent reviewer for high-risk or uncertain risk and no recursive review loops.
 - **Context-efficient.** Orchestrators coordinate; subagents do the heavy reading and return compact results.
 - **Never surprising.** Nothing is committed just because a step finished. Shipping is its own phase.
 
@@ -153,7 +153,7 @@ Each does one job and takes `mode:manual` (default: ask which to fix), `mode:aut
 | Skill | What it does |
 |---|---|
 | **`sassy-skill`** | Creates, retunes, or restructures Agent Skills. |
-| **`sassy-setup`** | Detects the project topology and writes `.sassywares/config.yaml`; installs the suite and the sassy-agents subagents, globally or per project, when missing; writes the routing block into `AGENTS.md`; installs the snapshot tooling for a multi-repo workspace; commits the files it wrote. `mode:check` verifies an existing setup, including a project install's pin, and reports a config that has fallen behind the shipped template with the `--sync --write` merge that closes it. |
+| **`sassy-setup`** | Detects the project topology and writes `.sassywares/config.yaml`; installs the suite, which carries the five canonical role assets in `assets/roles/`, and installs the harness subagent definitions from sassy-agents globally or per project when missing; writes the routing block into `AGENTS.md`; installs the snapshot tooling for a multi-repo workspace; commits the files it wrote. `mode:check` verifies an existing setup, including a project install's pin, and reports a config that has fallen behind the shipped template with the `--sync --write` merge that closes it. |
 
 ## Project config
 
@@ -534,7 +534,7 @@ The three skills take `branch:infer|current|new` to override the config's branch
 
 ## Installation
 
-The suite installs from this repository with the open `skills` CLI. Install it per project, globally, or both.
+The suite installs from this repository with the open `skills` CLI. Install it per project, globally, or both. Either scope delivers the whole `skills/sassy-setup/` folder, including `assets/roles/` and its five canonical role files and upstream `NOTICE`; no second install command is needed for those assets. They do not register native agents yet — setup still handles the running harness's agent definitions from sassy-agents until bundled wiring ships.
 
 ### Per project
 

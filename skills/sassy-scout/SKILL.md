@@ -35,19 +35,11 @@ argument-hint: "[the area or question to ground]"
 
 ## The brief
 
-The scout writes it under `/tmp/sassywares/grounding/` (see `references/harness.md` in the `sassy-setup` skill), keyed by the worktree root:
-
-```bash
-SW=/tmp/sassywares
-ROOT="$SW/grounding"
-ROOT_ABS=$(cd "$(git rev-parse --show-toplevel 2>/dev/null || echo "$PWD")" && pwd -P)
-KEY=$(printf '%s' "$ROOT_ABS" | shasum -a 256 | cut -d' ' -f1)
-BRIEF="$ROOT/$KEY.md"
-```
+The scout writes it under `/tmp/sassywares/grounding/`, keyed by the worktree root. The shared grounding contract — path, safety guards, freshness rule (including the non-Git `written` rule), and brief format — lives in `references/harness.md` and the canonical `scout` role asset. Never use a harness-scoped or legacy grounding folder; every role and skill shares this one location.
 
 Keyed by the checkout root, not the repository, so a worktree on its own branch gets its own brief and the main checkout keeps the one it had.
 
-It is fresh only while its `head` and `dirty` lines match the working tree. After any commit or edit, re-scout.
+A missing, unsafe, or stale brief is reported honestly; never consume one. After any commit or edit, re-scout.
 
 ## Hard rules
 
