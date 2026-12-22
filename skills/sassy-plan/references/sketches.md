@@ -22,7 +22,7 @@ Match the project's existing UI where the grounding brief shows it — its layou
 ## Shape
 
 - Label every sketch **directional** and say what to judge and what to ignore: "Judge where the invite form sits; ignore spacing and styling."
-- Show 2–3 genuinely different options for one decision, not variations of one. Mark the one you recommend and why.
+- Show 2–3 genuinely different options for one decision as the usual default, not a cap — add more when the user asks for specific additional options. They must be genuinely different, not variations of one. Mark the one you recommend and why.
 - One decision per sketch. A second question gets a second sketch.
 
 ## Feedback and the plan record

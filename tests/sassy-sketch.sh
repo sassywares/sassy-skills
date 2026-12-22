@@ -8,6 +8,8 @@ set -u
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 SKILL="$REPO/skills/sassy-sketch"
 KEEP="$SKILL/scripts/keep"
+BOARDS="board-starter.html sample-components.html sample-auth-flow.html sample-onboarding-layout.html sample-empty-state.html"
+SAMPLES="sample-components.html sample-auth-flow.html sample-onboarding-layout.html sample-empty-state.html"
 DETECT="$REPO/skills/sassy-setup/scripts/detect.sh"
 TMP="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/sassy-sketch.XXXXXX")" && pwd -P)"
 trap 'rm -rf "$TMP"' EXIT
@@ -22,6 +24,12 @@ check_needles() {
   done
   if [[ -z "$missing" ]]; then pass "$label"
   else fail "$label" "missing:$missing"; fi
+}
+board_style() { # first shared <style> block
+  awk 'BEGIN{n=0} /<style>/{n++} n==1{print} /<\/style>/{if(n==1) exit}' "$1"
+}
+extra_style() { # second, sample-only <style> block when present
+  awk 'BEGIN{n=0} /<style>/{n++} n==2{print} /<\/style>/{if(n==2) exit}' "$1"
 }
 expect_rc() { # <label> <expected> <actual>
   if [[ "$3" == "$2" ]]; then pass "$1"; else fail "$1" "expected rc $2, got $3"; fi
@@ -38,7 +46,7 @@ init_bare_origin_fixture() { # <project-dir> <bare-dir> <branch>
 
 # (a) required files and frontmatter
 missing=""
-for f in SKILL.md references/preview.md references/keep.md references/plan-keep.md references/revise.md scripts/keep assets/board-starter.html assets/sample-components.html assets/sample-auth-flow.html; do
+for f in SKILL.md references/preview.md references/keep.md references/plan-keep.md references/revise.md scripts/keep assets/board-starter.html assets/sample-components.html assets/sample-auth-flow.html assets/sample-onboarding-layout.html assets/sample-empty-state.html; do
   [[ -f "$SKILL/$f" ]] || missing="$missing $f"
 done
 [[ -x "$KEEP" ]] || missing="$missing executable-scripts/keep"
@@ -73,6 +81,8 @@ if [[ "$dispatch_ok" -eq 1 ]] \
    && printf '%s' "$body" | grep -q 'assets/board-starter.html' \
    && printf '%s' "$body" | grep -q 'assets/sample-components.html' \
    && printf '%s' "$body" | grep -q 'assets/sample-auth-flow.html' \
+   && printf '%s' "$body" | grep -q 'assets/sample-onboarding-layout.html' \
+   && printf '%s' "$body" | grep -q 'assets/sample-empty-state.html' \
    && printf '%s' "$body" | grep -q 'scripts/keep' \
    && ! printf '%s' "$body" | grep -qi 'scope:' \
    && ! printf '%s' "$body" | grep -qi 'argument-hint.*scope'; then
@@ -86,7 +96,7 @@ check_needles "(d) preview workflow documents temp safety, board content, handof
   '/tmp/sassywares/scratch/' 'symlink' 'umask 077' 'Refuse' 'Never write' 'visual notes' 'not approved requirements' 'Review question' 'Exact proposed copy' 'states and transitions' 'display-only' 'No external resources' 'inline CSS' 'Open the file' 'absolute path' 'Tweaks'
 
 # (e) HTML files are self-contained: no external resource dependency or markup.
-for name in board-starter.html sample-components.html sample-auth-flow.html; do
+for name in $BOARDS; do
   f="$SKILL/assets/$name"
   bad=""
   grep -Eiq '<link[^>]+href' "$f" && bad="$bad link"
@@ -106,43 +116,65 @@ starter="$(cat "$SKILL/assets/board-starter.html")"
 check_needles "(f) starter carries the reusable board format" "$starter" \
   'sassy-sketch starter v2' '<style>' 'class="board"' 'class="board-head"' 'class="badge"' 'class="review"' 'class="limits"' 'class="screen-grid"' 'class="screen"' 'Exact proposed copy' 'States' 'Transitions' 'Temporary preview — visual notes only, not approved requirements' 'aria-disabled="true"'
 
-# (g) both worked samples use the same HTML format and document the decisions
-for name in sample-components.html sample-auth-flow.html; do
+# (g) all worked samples use the same HTML format and document the decisions
+for name in $SAMPLES; do
   f="$SKILL/assets/$name"
   s="$(cat "$f")"
   check_needles "(g) $name uses the same board format" "$s" \
     '<!doctype html>' '<style>' 'class="board"' 'class="board-head"' 'class="badge"' 'class="review"' 'class="limits"' 'class="screen-grid"' 'class="screen"' 'class="mock-field"' 'class="state"' 'class="transition"' 'Temporary preview — visual notes only, not approved requirements' 'Review question' 'Limits' 'Exact proposed copy' 'States' 'Transitions' 'Proposed' 'Out of scope'
 done
 
-# (g2) starter and samples share byte-identical inline CSS, keep the sequence
-# vertical, carry the vivid Sassy palette, and style errors without color alone.
+# (g2) starter and all samples share byte-identical shared inline CSS, keep
+# the sequence vertical, carry the vivid Sassy palette, and style errors
+# without color alone. Only the onboarding layout sample may add a separate,
+# clearly scoped example-only style block for its layout comparison.
 style_ref=""
 style_mismatch=""
 layout_bad=""
-for name in board-starter.html sample-components.html sample-auth-flow.html; do
+for name in $BOARDS; do
   f="$SKILL/assets/$name"
-  style="$(sed -n '/<style>/,/<\/style>/p' "$f")"
+  style="$(board_style "$f")"
   if [[ -z "$style_ref" ]]; then
     style_ref="$style"
   elif [[ "$style" != "$style_ref" ]]; then
     style_mismatch="$style_mismatch $name"
   fi
-  grep -qF 'class="wireframe"' "$f" || layout_bad="$layout_bad $name-missing-wireframe"
+  style_count="$(grep -c '<style>' "$f")"
+  expected_count=1
+  [[ "$name" == "sample-onboarding-layout.html" ]] && expected_count=2
+  [[ "$style_count" -eq "$expected_count" ]] || layout_bad="$layout_bad $name-style-count-$style_count"
+  grep -qE 'class="wireframe( |")' "$f" || layout_bad="$layout_bad $name-missing-wireframe"
   grep -qF 'flex-direction: column;' "$f" || layout_bad="$layout_bad $name-not-column"
-  grep -qE 'grid-template-columns' "$f" && layout_bad="$layout_bad $name-grid-columns"
   grep -qF 'max-width: 68ch;' "$f" || layout_bad="$layout_bad $name-measure"
   grep -qF '@media (max-width: 420px)' "$f" || layout_bad="$layout_bad $name-mobile"
   grep -qF 'class="state error"' "$f" || layout_bad="$layout_bad $name-no-error-state"
   grep -qF 'Error —' "$f" || layout_bad="$layout_bad $name-no-error-text"
 done
 if [[ -z "$style_mismatch" && -n "$style_ref" ]]; then
-  pass "(g2) starter and both samples share byte-identical inline CSS"
-else fail "(g2) starter and both samples share byte-identical inline CSS" "differs:$style_mismatch"; fi
+  pass "(g2) starter and all samples share byte-identical shared inline CSS"
+else fail "(g2) starter and all samples share byte-identical shared inline CSS" "differs:$style_mismatch"; fi
+onb_extra="$(extra_style "$SKILL/assets/sample-onboarding-layout.html")"
+onb_style_bad="$(printf '%s\n' "$onb_extra" | awk '
+  /^[[:space:]]*\/\*/ { next }
+  /^[[:space:]]*@media/ { next }
+  /\{/ { line=$0; sub(/^[[:space:]]+/, "", line); if (line !~ /^\.sample-onboarding/) print line }
+')"
+if [[ -n "$onb_extra" ]] \
+   && [[ -z "$(extra_style "$SKILL/assets/sample-empty-state.html")" ]] \
+   && [[ -z "$onb_style_bad" ]] \
+   && grep -qF '.sample-onboarding .wireframe.onb-sidebar' <<< "$onb_extra" \
+   && grep -qF '.sample-onboarding .onb-rail' <<< "$onb_extra" \
+   && grep -qF 'border-right' <<< "$onb_extra" \
+   && grep -qF '.sample-onboarding .onb-topbar' <<< "$onb_extra" \
+   && grep -qF '.sample-onboarding .onb-bottom' <<< "$onb_extra" \
+   && grep -qF 'min-height: 19rem' <<< "$onb_extra"; then
+  pass "(g2) onboarding example-only layout CSS is separate, sampled-scoped and keeps one frame scale"
+else fail "(g2) onboarding example-only layout CSS is separate, sampled-scoped and keeps one frame scale" "unscoped:$onb_style_bad"; fi
 check_needles "(g2) shared CSS uses the vivid Sassy palette and restrained sketch chrome" "$style_ref" \
   '--raspberry: #9d1646' '--raspberry-dark: #6d0f31' '--blush: #fdebf1' '--sunny-soft: #fff6c9' '--peach: #ffe4d4' '--tomato: #9f2418' '--wire: #f6f4f2' 'border-radius: 28px 20px 26px 22px / 22px 26px 20px 28px' '.state.error' 'border-left-color: var(--tomato)' '.wireframe' 'flex-direction: column;' 'max-width: 68ch;' '@media (max-width: 420px)'
 if [[ -z "$layout_bad" ]]; then
-  pass "(g2) boards are single-column with constrained measure, mobile rules, neutral wireframes and explicit error labels"
-else fail "(g2) boards are single-column with constrained measure, mobile rules, neutral wireframes and explicit error labels" "$layout_bad"; fi
+  pass "(g2) all boards keep the shared single-column sequence, constrained measure, mobile rules, neutral wireframes and explicit error labels"
+else fail "(g2) all boards keep the shared single-column sequence, constrained measure, mobile rules, neutral wireframes and explicit error labels" "$layout_bad"; fi
 
 # (h) small-component sample: labelled alternatives, a recommendation, copy,
 # consequential states and transitions
@@ -155,6 +187,39 @@ check_needles "(h) small-component sample shows alternatives, copy and states" "
 auth="$(cat "$SKILL/assets/sample-auth-flow.html")"
 check_needles "(i) auth-flow sample shows sign-in, sign-up, reset, copy, states and transitions" "$auth" \
   'Screen 1 — Sign in' 'Screen 2 — Sign up' 'Screen 3 — Reset password' 'Create your account' 'Reset your password' 'Send reset link' 'Forgot password?' 'Invalid credentials' 'Email in use' 'Passwords differ' 'Check your email' 'Back to sign in' 'Out of scope' 'display-only'
+
+# (i2) onboarding-layout sample: four placements of the same step at one
+# frame scale, actual rail/header/footer placement, no fake nav in D, one
+# shared flow context, tradeoffs outside frames and one argued recommendation.
+onb="$(cat "$SKILL/assets/sample-onboarding-layout.html")"
+check_needles "(i2) onboarding sample compares four named layouts with the same step, copy and action" "$onb" \
+  'A — Left sidebar' 'B — Top header (recommended)' 'C — Footer' 'D — No separate progress navigation' \
+  'Name your workspace' 'Example Co' 'Continue' '2. Invite team' '3. First project' 'Enter a workspace name to continue.' \
+  'onb-sidebar' 'onb-rail' 'onb-header' 'onb-topbar' 'onb-footer' 'onb-bottom' 'onb-none' 'recommended' \
+  'Tradeoff:' 'Flow context' 'States' 'Transitions'
+if [[ "$(grep -c 'class="flow-context"' "$SKILL/assets/sample-onboarding-layout.html")" -eq 1 ]] \
+   && [[ "$(grep -c 'class="wireframe onb-frame' "$SKILL/assets/sample-onboarding-layout.html")" -eq 4 ]] \
+   && [[ "$(grep -c 'class="onb-title"' "$SKILL/assets/sample-onboarding-layout.html")" -eq 4 ]] \
+   && [[ "$(grep -c '>Continue<' "$SKILL/assets/sample-onboarding-layout.html")" -eq 4 ]]; then
+  pass "(i2) onboarding sample keeps one flow context and the same step, action and frame count in every variant"
+else fail "(i2) onboarding sample keeps one flow context and the same step, action and frame count in every variant"; fi
+d_panel="$(awk '/<h2>D — No separate progress navigation<\/h2>/{p=1} p{print} p && /<\/article>/{exit}' "$SKILL/assets/sample-onboarding-layout.html")"
+if [[ -n "$d_panel" ]] && ! printf '%s' "$d_panel" | grep -qE 'onb-rail|onb-topbar|onb-bottom|onb-steps|<nav'; then
+  pass "(i2) onboarding D has no separate progress navigation or fake nav"
+else fail "(i2) onboarding D has no separate progress navigation or fake nav"; fi
+
+# (i3) empty-state sample: today vs proposed page-level comparison with a
+# recommended empty state and distinct loading and load-error states.
+emp="$(cat "$SKILL/assets/sample-empty-state.html")"
+check_needles "(i3) empty-state sample compares today vs proposed with empty, loading and load-error states" "$emp" \
+  'Today — Empty Projects page' 'Proposed — Empty Projects page (recommended)' \
+  'Proposed — Loading Projects page' 'Proposed — Load error Projects page' \
+  'No projects found.' 'No projects yet' 'Create a project' 'Loading projects…' \
+  'We couldn’t load your projects.' 'Try again' 'Error — Load failed' 'Outcome:' \
+  'recommended' 'Today → Proposed' 'Empty' 'Loading' 'Load error'
+if [[ "$(grep -c '<article class="screen' "$SKILL/assets/sample-empty-state.html")" -eq 4 ]]; then
+  pass "(i3) empty-state sample has one panel per comparison and page state"
+else fail "(i3) empty-state sample has one panel per comparison and page state"; fi
 
 # (j) tweak lifecycle, safe target reservation, escaping and privacy are pinned
 # as prose, not by creating executable HTML examples.
@@ -470,6 +535,10 @@ if printf '%s' "$body $(cat "$REPO/skills/sassy-plan/references/sketches.md")" |
 else
   pass "(o) old grayscale board rule is gone from sketch and plan guidance"
 fi
+
+check_needles "(o) sketch guidance maps samples by review use case and treats 2–3 as a usual default, not a cap" "$body $plan_sketches $readme_md $agents_md" \
+  'worked samples map to review use cases' 'assets/sample-onboarding-layout.html' 'assets/sample-empty-state.html' \
+  'usual default, not a cap' 'specific additional options'
 
 # (p) P3 fixtures: staged plan landing, later goal slice, active first
 # attachment, revised board, and refusals. Every fixture is inside TMP with a

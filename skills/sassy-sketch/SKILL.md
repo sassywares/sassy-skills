@@ -68,11 +68,16 @@ Name the file for this run so it cannot collide with another: UTC timestamp, sho
 
 ## Board content and format
 
-Start from `assets/board-starter.html`; keep its structure, classes, and inline CSS so every board looks the same. The two worked samples are `assets/sample-components.html` (a small component decision with alternatives) and `assets/sample-auth-flow.html` (sign-in, sign-up, and reset screens with states and transitions).
+Start from `assets/board-starter.html`; keep its structure, classes, and shared inline CSS so every board looks the same. The worked samples map to review use cases:
+
+- `assets/sample-components.html` — a component decision with alternatives and a recommendation.
+- `assets/sample-auth-flow.html` — a multi-screen flow (sign-in, sign-up, reset) with states and transitions.
+- `assets/sample-onboarding-layout.html` — a layout comparison (sidebar, header, footer, and no separate progress navigation) holding one step and frame scale constant; any example-only layout CSS stays in a separate `<style>` block scoped to that sample, never in the shared board CSS.
+- `assets/sample-empty-state.html` — a today-vs-proposed page-state decision distinguishing empty, loading, and load-error states.
 
 The board chrome — header, review and limit notes, panel frames, markers, and state labels — carries the vivid Sassy palette and a restrained hand-drawn feel. Keep the `.screen-grid` a single centered vertical sequence of panels at every width, with a constrained readable measure and no horizontal overflow on mobile. Each `.wireframe` interior stays flat, neutral, low-fidelity app UI; annotations (exact-copy labels, states, transitions) sit outside the wireframe. Write error/attention labels in text as well as using tomato/peach styling so meaning never depends on color.
 
-The brief chooses the content — a component set, a page with states, or an entire flow — with no separate scope flag and no page cap. Include only what answers the brief; leave unrelated screens, decorative detail, branding, final colors, and typography out.
+The brief chooses the content — a component set, a page with states, or an entire flow — with no separate scope flag and no page cap. For a comparison, 2–3 genuinely different options is the usual default, not a cap: add more when the user asks for specific additional options. Include only what answers the brief; leave unrelated screens, decorative detail, branding, final colors, and typography out.
 
 Every board must show:
 
