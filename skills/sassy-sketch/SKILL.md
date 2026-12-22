@@ -1,5 +1,5 @@
 ---
-generated_by: sassy-sketch@0.19.0
+generated_by: sassy-sketch@0.19.1
 suite: sassy-skills
 artifact: skill
 name: sassy-sketch
