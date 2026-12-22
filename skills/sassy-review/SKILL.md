@@ -14,11 +14,11 @@ argument-hint: "[PR ref, branch, files, or blank for current changes] [mode:manu
 
 # Sassy Review
 
-**Outcome:** the scope reviewed with concrete findings, and — unless `mode:return` — the chosen ones fixed in one work pass; everything left uncommitted.
+**Outcome:** the scope reviewed with concrete findings, and — unless `mode:return` — the chosen ones fixed through the cycle's focused correction path; everything left uncommitted.
 
 **Review only.** Simplification is `sassy-simplify`; plan conformance is `sassy-validate`.
 
-**Orchestrator only.** Never edit code yourself. The `reviewer` finds; `sassy-cycle` fixes in one work pass.
+**Orchestrator only.** Never edit code yourself. The `reviewer` finds; `sassy-cycle` classifies and fixes the chosen corrections.
 
 **Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
 
@@ -52,14 +52,14 @@ Findings must be grounded: every rule finding quotes the rule file and section; 
 3. **Return.** In `mode:return`, return the reviewer's output as-is and stop.
 4. **Nothing actionable?** If there are no Critical or Warning findings, report the summary plus the rules/design-system check list and stop.
 5. **Choose.** In `mode:manual`, present findings grouped Critical / Warnings / Suggestions, including the rules and design-system check list, and ask which to fix: critical only / all actionable / specific / none. In `mode:auto`, take every Critical and Warning.
-6. **Fix.** Load the `sassy-cycle` skill on rework with the chosen findings and the reviewed files as the scope hint. It applies them in one work pass and reports each fixed or open; there is no verify pass.
-7. **Report.** What was fixed, what is still open and why; leave it uncommitted.
+6. **Fix.** Load the `sassy-cycle` skill on corrections with the chosen findings and the reviewed files as the scope hint. It classifies each actual correction: bounded fixes take the focused path (compatible approved ones batched into one worker dispatch, each with its own result; high-risk or uncertain risk gets a focused independent reviewer and at most one worker pass after review, with no recursive review), a correction whose boundedness cannot be established runs the normal cycle at its own tier, and an expansion that changes an agreed decision or meaningful cost returns `needs-decision` for the user instead of being implemented. It reports the chosen path and reason and each finding fixed, applied, skipped, or open; there is no verify pass or re-review.
+7. **Report.** What was fixed, what is still open and why, the cycle's chosen path and reason per finding, any focused-review result or escalation, and any `needs-decision` question; leave it uncommitted.
 
 ## Hard rules
 
 | Rule | Requirement |
 |------|-------------|
-| Orchestrator only | Never edit code. The `reviewer` finds, `sassy-cycle` fixes. |
+| Orchestrator only | Never edit code. The `reviewer` finds, `sassy-cycle` classifies and fixes. |
 | Ask first | In `mode:manual`, never change code before the user picks. |
 | Specific findings | Fix the reviewed findings, not unrelated code. |
 | Grounded findings | Rule and design-system findings cite the rule file, shared component, or token they rest on. |
@@ -67,4 +67,4 @@ Findings must be grounded: every rule finding quotes the rule file and section; 
 
 ## Failure handling
 
-The cycle returns a finding open after its one work pass → report it with its reason and continue with the rest. Stop on an unsafe or ambiguous failure.
+The cycle returns a finding open after its one work pass or focused review → report it with its reason, do not start a recursive review loop, and continue with the rest. A `needs-decision` result means the correction expands an agreed decision or meaningful cost — put that question to the user and implement nothing for it. Stop on an unsafe or ambiguous failure.

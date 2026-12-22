@@ -23,6 +23,9 @@ expect_empty() { # description, haystack
   if [[ -z "$2" ]]; then printf 'ok   %s\n' "$1"
   else printf 'FAIL %s\n  expected nothing, got:\n%s\n' "$1" "$2"; FAILS=$((FAILS+1)); fi
 }
+sed_i() { # expression, file
+  sed -i.bak "$1" "$2" && rm -f "$2.bak"
+}
 
 # --- the checker -----------------------------------------------------------
 # Prints one line per violation. Empty output means the tree satisfies the
@@ -54,28 +57,45 @@ check_tree() {
         expect_n=$((expect_n+1))
       done
 
-      local f r status commit sup
+      local f r status commit sup deps
       for f in "$dir"/revisions/R[0-9][0-9]-*.md; do
         [[ -f "$f" ]] || continue
         r="$(sed -nE 's/^r:[[:space:]]*([0-9]+).*/\1/p' "$f" | head -n1)"
         status="$(sed -nE 's/^status:[[:space:]]*([a-z]+).*/\1/p' "$f" | head -n1)"
         commit="$(sed -nE 's/^commit:[[:space:]]*(.*)$/\1/p' "$f" | head -n1)"
         sup="$(sed -nE 's/^supersedes:[[:space:]]*\[(.*)\].*/\1/p' "$f" | head -n1)"
+        deps="$(sed -nE 's/^depends_on:[[:space:]]*\[(.*)\].*/\1/p' "$f" | head -n1)"
 
         [[ -n "$r" ]] || out+="$(basename "$f"): no r: key"$'\n'
         [[ "$r" == "$(basename "$f" | sed -E 's/^R([0-9]{2})-.*/\1/' | sed 's/^0//')" ]] \
           || out+="$(basename "$f"): r: $r does not match its file name"$'\n'
         case "$status" in
-          open)    [[ "$commit" == "null" || -z "$commit" ]] || out+="$(basename "$f"): open but has commit $commit"$'\n' ;;
-          applied|dropped) [[ "$commit" == "null" || -z "$commit" ]] && out+="$(basename "$f"): $status but no commit"$'\n' ;;
-          *) out+="$(basename "$f"): status '$status' is not open/applied/dropped"$'\n' ;;
+          open|blocked) [[ "$commit" == "null" || -z "$commit" ]] || out+="$(basename "$f"): $status but has commit $commit"$'\n' ;;
+          applied) [[ "$commit" == "null" || -z "$commit" ]] && out+="$(basename "$f"): applied but no commit"$'\n' ;;
+          dropped) [[ "$commit" == "null" || -z "$commit" ]] || out+="$(basename "$f"): dropped but has commit $commit"$'\n' ;;
+          *) out+="$(basename "$f"): status '$status' is not open/blocked/applied/dropped"$'\n' ;;
         esac
+        if [[ "$status" == "blocked" && -z "$(echo "$deps" | tr -d '[:space:],')" ]]; then
+          out+="$(basename "$f"): blocked with no depends_on"$'\n'
+        fi
         # every superseded item must exist, in some revision in this log
         local item
         for item in $(echo "$sup" | tr ',' ' '); do
           [[ -z "$item" ]] && continue
           grep -qrF -- "**$item" "$dir/revisions" \
             || out+="$(basename "$f"): supersedes $item, which no revision defines"$'\n'
+        done
+        # every dependency must exist in this artifact's revision log
+        local dep
+        for dep in $(echo "$deps" | tr ',' ' '); do
+          [[ -z "$dep" ]] && continue
+          if [[ "$dep" == R[0-9][0-9] ]]; then
+            ls "$dir"/revisions/"$dep"-*.md >/dev/null 2>&1 \
+              || out+="$(basename "$f"): depends_on $dep, which no revision defines"$'\n'
+          else
+            grep -qrF -- "**$dep" "$dir/revisions" \
+              || out+="$(basename "$f"): depends_on $dep, which no revision defines"$'\n'
+          fi
         done
       done
     fi
@@ -185,19 +205,19 @@ expect_contains "(d) a numbering gap is a violation" "not contiguous at R03" "$o
 
 # --- (e) an open revision carrying a commit is caught ---------------------
 E="$TMP/opencommit"; cp -R "$C" "$E"
-sed -i '' 's/^status: applied$/status: open/' "$E/docs/plans/feat-good/revisions/R01-label.md"
+sed_i 's/^status: applied$/status: open/' "$E/docs/plans/feat-good/revisions/R01-label.md"
 out="$(check_tree "$E")"
 expect_contains "(e) an open revision with a commit is a violation" "open but has commit" "$out"
 
 # --- (f) an index that disagrees with the folder is caught ---------------
 F="$TMP/index"; cp -R "$C" "$F"
-sed -i '' '/^| R02 /d' "$F/docs/plans/feat-good/plan.md"
+sed_i '/^| R02 /d' "$F/docs/plans/feat-good/plan.md"
 out="$(check_tree "$F")"
 expect_contains "(f) a stale index is a violation" "index does not match revisions/" "$out"
 
 # --- (g) a supersedes that names nothing is caught -----------------------
 G="$TMP/supersedes"; cp -R "$C" "$G"
-sed -i '' 's/^supersedes: \[R01.1\]$/supersedes: [R01.9]/' "$G/docs/plans/feat-good/revisions/R02-drop.md"
+sed_i 's/^supersedes: \[R01.1\]$/supersedes: [R01.9]/' "$G/docs/plans/feat-good/revisions/R02-drop.md"
 out="$(check_tree "$G")"
 expect_contains "(g) a dangling supersedes is a violation" "no revision defines" "$out"
 
@@ -215,13 +235,13 @@ expect_contains "(h2) an indexed revision without a log is caught" "index does n
 
 # --- (i) a Withdrawn naming no revision is caught ------------------------
 I="$TMP/withdrawn"; cp -R "$C" "$I"
-sed -i '' 's/^\*\*Status:\*\* Done/**Status:** Withdrawn — R07/' "$I/docs/plans/feat-good/plan.md"
+sed_i 's/^\*\*Status:\*\* Done/**Status:** Withdrawn — R07/' "$I/docs/plans/feat-good/plan.md"
 out="$(check_tree "$I")"
 expect_contains "(i) a withdrawal with no revision is caught" "Withdrawn names R07" "$out"
 
 # --- (j) the format integer is never a plan key --------------------------
 J="$TMP/format"; cp -R "$C" "$J"
-sed -i '' 's/^type: feat$/type: feat\nformat: 2/' "$J/docs/plans/feat-good/plan.md"
+sed_i 's/^type: feat$/type: feat\nformat: 2/' "$J/docs/plans/feat-good/plan.md"
 out="$(check_tree "$J")"
 expect_contains "(j) a format integer is a violation" "declares a format integer" "$out"
 
@@ -252,6 +272,144 @@ mkdir "$L/docs/plans/feat-legacy/revisions"
 cp "$C/docs/plans/feat-good/revisions/R01-label.md" "$L/docs/plans/feat-legacy/revisions/R01-label.md"
 printf '\n## Revisions\n\n| R | Date | Class | Target | Summary | Status |\n|---|---|---|---|---|---|\n| R01 | 2025-01-02 | amend | P1 | label | applied |\n' >> "$L/docs/plans/feat-legacy/plan.md"
 expect_empty "(l2) migrated plan with its first revision and index is valid" "$(check_tree "$L")"
+
+# --- (m) split revisions, independent outcomes, interview, and blocked deps --
+M="$TMP/split"; mkdir -p "$M/docs/plans/feat-split/revisions"
+cat > "$M/docs/plans/feat-split/plan.md" <<'EOF'
+---
+type: feat
+status: active
+created: 2026-01-01
+updated: 2026-01-04
+---
+
+### P1 — the thing
+
+**Done when:** it works.
+
+## Revisions
+
+| R | Date | Class | Target | Summary | Status |
+|---|------|-------|--------|---------|--------|
+| R01 | 2026-01-02 | amend | P1 | shows the label | applied |
+| R02 | 2026-01-02 | scope | P1 | adds export | dropped |
+| R03 | 2026-01-03 | amend | P1 | export audit log | blocked |
+EOF
+cat > "$M/docs/plans/feat-split/revisions/R01-label.md" <<'EOF'
+---
+artifact: revision
+r: 1
+date: 2026-01-02
+status: applied
+supersedes: []
+depends_on: []
+phases: [P1]
+commit: abc1234
+---
+
+## Asked
+
+> show the label
+
+## Shared context
+
+> show the label, add export, and keep an audit log
+
+## Items
+
+- **R01.1 — amend · P1.** Shows the label.
+
+## Interview
+
+- **R01-Q1 — keep the label?** Recommendation: yes.
+  - Answer: yes.
+
+## Recorded
+
+- Applied in abc1234.
+EOF
+cat > "$M/docs/plans/feat-split/revisions/R02-export.md" <<'EOF'
+---
+artifact: revision
+r: 2
+date: 2026-01-02
+status: dropped
+supersedes: []
+depends_on: []
+phases: [P1]
+commit: null
+---
+
+## Asked
+
+> add export
+
+## Shared context
+
+> show the label, add export, and keep an audit log
+
+## Items
+
+- **R02.1 — scope · P1.** Adds export.
+
+## Interview
+
+- **R02-Q1 — export format?** Recommendation: CSV.
+  - Answer: declined; export is out of scope.
+
+## Recorded
+
+- Dropped: the user declined the export.
+EOF
+cat > "$M/docs/plans/feat-split/revisions/R03-audit.md" <<'EOF'
+---
+artifact: revision
+r: 3
+date: 2026-01-03
+status: blocked
+supersedes: []
+depends_on: [R02]
+phases: [P1]
+commit: null
+---
+
+## Asked
+
+> keep an audit log
+
+## Shared context
+
+> show the label, add export, and keep an audit log
+
+## Items
+
+- **R03.1 — amend · P1.** Keeps an audit log on export.
+
+## Interview
+
+- **R03-Q1 — audit scope?** Recommendation: export only.
+  - Answer: export only.
+
+## Blocked
+
+- Depends on R02, which was dropped. Ask whether to rescope without export or reconsider R02.
+EOF
+expect_empty "(m) split revisions with interview, independent outcomes, and a blocked dependency pass" "$(check_tree "$M")"
+
+N="$TMP/split-bad"; cp -R "$M" "$N"
+sed_i 's/^depends_on: \[R02\]$/depends_on: []/' "$N/docs/plans/feat-split/revisions/R03-audit.md"
+out="$(check_tree "$N")"
+expect_contains "(n) a blocked revision with no dependency is caught" "blocked with no depends_on" "$out"
+
+O="$TMP/split-dangling"; cp -R "$M" "$O"
+sed_i 's/^depends_on: \[R02\]$/depends_on: [R09]/' "$O/docs/plans/feat-split/revisions/R03-audit.md"
+out="$(check_tree "$O")"
+expect_contains "(o) a dangling dependency is caught" "depends_on R09, which no revision defines" "$out"
+
+P="$TMP/split-dropped-commit"; cp -R "$M" "$P"
+sed_i 's/^commit: null$/commit: abc1234/' "$P/docs/plans/feat-split/revisions/R02-export.md"
+out="$(check_tree "$P")"
+expect_contains "(p) a dropped revision carrying a commit is caught" "dropped but has commit" "$out"
 
 echo
 if [[ "$FAILS" -eq 0 ]]; then echo "all plan-format checks passed"; exit 0; fi

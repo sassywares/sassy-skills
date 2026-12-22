@@ -6,7 +6,7 @@ generated_by: sassy-goal@0.18.2
 
 # Mode: write — grill and write the goal
 
-**Documents only.** This mode writes or revises `goal.md`. It never writes a slice plan, cuts a branch, edits code, or commits.
+**Documents only.** This mode writes a new draft `goal.md`; once a goal is settled, feedback is routed to `references/revise.md`. It never writes a slice plan, cuts a branch, edits code, or commits.
 
 **Read the anchor first.** Before the first question, read the `sassy-setup` skill's `references/anchors.md` and the project's strategy at the resolved `artifacts.strategy`. It changes the questions this pass asks and nothing else: a missing file is a presence note, a `draft` is reported as unsettled and never enforced, and a quoted conflict is a question with the three outs, never a veto on the goal.
 
@@ -30,14 +30,12 @@ generated_by: sassy-goal@0.18.2
 
 ## Existing goal (the argument is a goal folder or `goal.md`)
 
-1. Read `goal.md`, and let its status decide the run. `draft` → an earlier run stopped mid-grill: resume at its first empty section, and re-ask nothing it already settled. `active` → an ordinary revision, and it stays `active`. `done` → say so and stop, unless the user asks to reopen it, in which case the first edit sets `status: active`.
-2. Ask what changed, then grill **only the delta** with the same protocol: re-cut, add, drop, or reorder slices, or change a goal-level decision, Done-when item, or constraint. Everything else already in `goal.md` is settled ground.
-3. Keep history intact. `Done` slices, their plans, and every Carry-forward entry stay exactly as written. A `Planned` or `Shipped` slice is in flight: changing it is a contradiction to raise with the user, never a silent edit. New slices take the next free ID, so existing plan filenames never move.
-4. Apply the same pushback on incomplete slices, read back the delta from the file, then update `goal.md` in place — appending and replacing single lines, never rewriting the file.
+1. Read `goal.md`, and let its status decide the run. `draft` → an earlier run stopped mid-grill: resume at its first empty section, and re-ask nothing it already settled. `active` or `done` → the goal is settled; route the feedback to `references/revise.md` and follow that reference only. `write` never edits a settled goal in place, and a `done` goal stays `done` unless an accepted revision reopens it.
+2. For a resumed `draft`, keep appending with the same pushback protocol and history rules as a new goal — never rewrite a settled line, never touch a `Done` slice or carry-forward entry, and never change a `Planned` or `Shipped` slice silently.
 
 ## End
 
-Report the absolute path of `goal.md`, the slice table, and the next command in the harness's syntax:
+Report the absolute path of a new or resumed `goal.md`, the slice table, and the next command in the harness's syntax:
 
 ```text
 Goal written to <absolute path>. Start the first slice:

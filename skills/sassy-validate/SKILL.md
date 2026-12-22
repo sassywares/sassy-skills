@@ -14,11 +14,11 @@ argument-hint: "[plan path [+ phase], or the intent to validate against] [range:
 
 # Sassy Validate
 
-**Outcome:** a grounded conformance judgment against an intent, and — unless `mode:return` — the chosen gaps closed in one work pass; everything left uncommitted.
+**Outcome:** a grounded conformance judgment against an intent, and — unless `mode:return` — the chosen gaps closed through the cycle's correction path; everything left uncommitted.
 
 **Validate only.** Code quality and bugs are `sassy-review`; simplification is `sassy-simplify`.
 
-**Orchestrator only.** Never edit code yourself. The `validator` finds gaps; `sassy-cycle` closes them in one work pass.
+**Orchestrator only.** Never edit code yourself. The `validator` finds gaps; `sassy-cycle` classifies and closes the chosen corrections.
 
 **This skill needs an intent.** Validation without something to validate against is meaningless. If the user gave no plan path or intent, ask for one before doing anything.
 
@@ -41,19 +41,19 @@ Use the mode the caller passed; never pick one yourself.
 3. **Return.** In `mode:return`, return the validator's grade, evidence, and gaps as-is and stop.
 4. **Conforms?** If the grade is `Conforms`, report it and stop. If `Blocked — insufficient grounding`, report what it needs and stop — do not guess.
 5. **Choose.** On `Partial` or `Diverges`, in `mode:manual` present the `Gaps` and ask which to close: all / specific / none. In `mode:auto`, take all.
-6. **Close.** Load the `sassy-cycle` skill on rework with the chosen gaps as findings and the same intent reference. It closes them in one work pass and reports each closed or open; there is no re-grade.
-7. **Report.** What was closed, what remains and why; leave it uncommitted.
+6. **Close.** Load the `sassy-cycle` skill on corrections with the chosen gaps as findings and the same intent reference. It classifies each actual correction: bounded fixes take the focused path (compatible approved ones batched into one worker dispatch, each with its own result; high-risk or uncertain risk gets a focused independent reviewer and at most one worker pass after review, with no recursive review), an unbounded correction runs the normal cycle at its own tier, and an expansion changing an agreed decision or meaningful cost returns `needs-decision` for the user instead of being implemented. It reports the chosen path and reason and each gap closed or open; there is no re-grade or another review cycle.
+7. **Report.** What was closed, what remains and why, the path and reason per gap, any focused-review result or escalation, and any `needs-decision` question; leave it uncommitted.
 
 ## Hard rules
 
 | Rule | Requirement |
 |------|-------------|
 | Intent required | Never validate without a plan, a plan phase, or an explicit intent. |
-| Orchestrator only | Never edit code. The `validator` judges, `sassy-cycle` closes. |
+| Orchestrator only | Never edit code. The `validator` judges, `sassy-cycle` classifies and closes. |
 | Ask first | In `mode:manual`, never change code before the user picks. |
 | Gap-bound | Close only the chosen gaps. |
 | Uncommitted | Never commit, push, or open a PR. |
 
 ## Failure handling
 
-The grade is `Blocked — insufficient grounding` → treat it as a real blocker; report exactly what it asked to inspect and stop. The cycle returns a gap open after its one work pass → report it with its reason.
+The grade is `Blocked — insufficient grounding` → treat it as a real blocker; report exactly what it asked to inspect and stop. The cycle returns a gap open after its one work pass or focused review → report it with its reason and do not re-review recursively. A `needs-decision` result goes to the user as an expansion question with nothing implemented for it.
