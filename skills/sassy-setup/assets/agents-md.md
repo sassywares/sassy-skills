@@ -57,6 +57,7 @@ build, not while writing the build:
 | `sassy-setup` | Detects topology and wires the project: config, skills, tooling. | A new project, or setup may be out of date. |
 | `sassy-overview` | Reads the project's stack, install, run, test, and env facts, with a source for each. | Facts are needed before acting — never guessed. |
 | `sassy-skill` | Creates, retunes, or restructures an Agent Skill. | Asked to create or fix a skill. |
+| `sassy-sketch` | Turns a UI question into a temporary, self-contained low-fidelity HTML sketch board for chat review, without writing project files. | Asked to sketch, wireframe, or preview a UI idea or flow. |
 | `sassy-worktree` | Runs a second line of work in its own checkout with its own namespace. | More than one agent or branch is active. |
 | `sassy-dogfood` | Uses the product the way a user does and writes a verdict. | A change must be proven at runtime, or QA needs setting up. |
 | `sassy-handoff` | Writes or reads a self-contained handoff between sessions. | Asked to hand off or pick up a handoff. |

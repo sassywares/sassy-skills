@@ -155,7 +155,7 @@ owns it; its `identify.sh` is the query.
 
 ## Modes
 
-Three shared mode tokens: `mode:manual` (default) asks at the skill's gate; `mode:auto` means pre-authorized, no review; `mode:return` reports and changes nothing. Some skills take their own modes instead: `sassy-goal`, `sassy-docs` (`review`, `handbook`), `sassy-dogfood` (`run`, `discover`, `check`), `sassy-handoff` (`write`, `read`), `sassy-setup` (`init`, `check`), `sassy-overview` (`identify`), `sassy-strategy` (`write`, `check`), `sassy-worktree` (`list`, `create`, `remove`), and `sassy-skill` (`create`, `retune`, `verify`).
+Three shared mode tokens: `mode:manual` (default) asks at the skill's gate; `mode:auto` means pre-authorized, no review; `mode:return` reports and changes nothing. Some skills take their own modes instead: `sassy-goal`, `sassy-docs` (`review`, `handbook`), `sassy-dogfood` (`run`, `discover`, `check`), `sassy-handoff` (`write`, `read`), `sassy-setup` (`init`, `check`), `sassy-overview` (`identify`), `sassy-strategy` (`write`, `check`), `sassy-sketch` (`preview`), `sassy-worktree` (`list`, `create`, `remove`), and `sassy-skill` (`create`, `retune`, `verify`).
 
 - `sassy-ship` and `sassy-compound` accept `manual` and `auto`. Ship reviews the whole close-out in `mode:manual` and forwards `mode:auto` to compound once its own gate is answered.
 - `sassy-review`, `sassy-simplify`, and `sassy-validate` accept all three: `manual` asks which findings to fix, `auto` fixes them without asking, `return` hands the findings back to the caller.
@@ -169,6 +169,10 @@ Everything else is decided by the artifact, not a mode:
 
 - A plan — a directory `<type>-<slug>/` holding `plan.md` and, once revised, an append-only `revisions/`, with YAML frontmatter for `type`, `status`, `created`, `updated` (plus `qa: off` when the user asks for no QA gates) — drives phased execution and carries QA tables whose rows are `Auto` or `Manual`.
 - An in-context brief drives one cycle, has no plan directory, and is never revised.
+
+## Sketch board
+
+An optional, temporary, low-fidelity HTML board that answers one UI question — a small component decision, a page with states, or an entire flow — in the same self-contained offline format. `sassy-sketch` writes it under `/tmp/sassywares/scratch/` and presents it for chat feedback; preview never writes project or app files, makes working product controls, or records approved requirements. It states the review question, limits, labelled screens or alternatives, exact proposed copy, and consequential states and transitions, with forms shown as display only. Visual notes on a board are never a build input or approval; approved copy and behavior live in text in the plan or conversation.
 
 ## Anchor
 

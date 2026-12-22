@@ -1,0 +1,136 @@
+<!doctype html>
+<!-- sassy-sketch sample: auth flow (same board format as board-starter.html) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authentication — sign in, sign up, reset</title>
+<style>
+:root { --ink:#1f2328; --muted:#57606a; --line:#8c959f; --soft:#f6f8fa; --paper:#ffffff; }
+* { box-sizing:border-box; }
+body { margin:0; padding:24px; background:#eef1f4; color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; line-height:1.4; }
+.board { max-width:1120px; margin:0 auto; background:var(--paper); border:1px solid var(--line); border-radius:6px; padding:24px; }
+.board-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:12px; border-bottom:1px solid var(--line); padding-bottom:16px; margin-bottom:16px; }
+.board-head h1 { margin:0; font-size:22px; }
+.badge { display:inline-block; border:1px dashed var(--muted); border-radius:3px; padding:2px 8px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; }
+.review, .limits { border:1px solid var(--line); background:var(--soft); border-radius:4px; padding:12px 14px; margin-bottom:12px; font-size:14px; }
+.review strong, .limits strong { display:block; margin-bottom:4px; }
+.meta-row { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:16px; }
+.marker { display:inline-block; border:1px solid var(--muted); border-radius:3px; padding:2px 6px; font-size:12px; color:var(--muted); }
+.screen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; align-items:start; }
+.screen { border:1px solid var(--line); border-radius:4px; padding:14px; background:var(--paper); }
+.screen.recommended { border-width:2px; border-color:var(--ink); }
+.screen h2 { margin:0 0 4px; font-size:16px; }
+.screen .sub { margin:0 0 12px; color:var(--muted); font-size:12px; }
+.copy, .state-list, .transition { margin-bottom:12px; }
+.copy strong, .state-list strong, .transition strong { display:block; font-size:12px; text-transform:uppercase; letter-spacing:0.04em; color:var(--muted); margin-bottom:4px; }
+.mock-field { display:block; border:1px solid var(--line); border-radius:3px; padding:8px 10px; margin-bottom:8px; font-size:14px; background:var(--soft); }
+.mock-field .label { display:block; font-size:11px; color:var(--muted); margin-bottom:2px; }
+.mock-button { display:inline-block; border:1px solid var(--ink); border-radius:3px; padding:6px 12px; font-size:13px; background:var(--paper); }
+.mock-button.primary { background:var(--ink); color:var(--paper); }
+.mock-button[aria-disabled="true"] { opacity:0.65; }
+.state { border-left:2px solid var(--line); padding:4px 8px; margin-bottom:6px; font-size:13px; }
+.transition { border-top:1px dashed var(--line); padding-top:8px; font-size:13px; }
+.note { color:var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+<main class="board">
+  <header class="board-head">
+    <h1>Authentication — sign in, sign up, reset</h1>
+    <span class="badge">Temporary preview — visual notes only, not approved requirements</span>
+  </header>
+
+  <section class="review">
+    <strong>Review question — what to judge</strong>
+    Judge whether the three screens form one clear path and whether the recovery, error, and success states tell the user what happens next. Ignore brand styling, spacing, password policy details, and email template design.
+  </section>
+
+  <section class="limits">
+    <strong>Limits — out of scope</strong>
+    Representative flow only. Single sign-on, multi-factor auth, social sign-in, account verification, email delivery, and backend implementation are out of scope. Fields and buttons are display-only.
+  </section>
+
+  <div class="meta-row">
+    <span class="marker">Proposed flow</span>
+    <span class="marker">Out of scope: SSO, MFA, social login, delivery</span>
+  </div>
+
+  <section class="screen-grid">
+    <article class="screen">
+      <h2>Screen 1 — Sign in</h2>
+      <p class="sub">Entry screen for returning users.</p>
+      <div class="copy">
+        <strong>Exact proposed copy</strong>
+        <div class="mock-field"><span class="label">Heading</span>Sign in</div>
+        <div class="mock-field"><span class="label">Email</span>you@example.com</div>
+        <div class="mock-field"><span class="label">Password</span>••••••••</div>
+        <span class="mock-button primary" aria-disabled="true">Sign in</span>
+        <span class="mock-button" aria-disabled="true">Forgot password?</span>
+        <p class="note">Below form: “New here? Create an account”</p>
+      </div>
+      <div class="state-list">
+        <strong>States</strong>
+        <div class="state"><b>Idle:</b> email and password fields with “Sign in”.</div>
+        <div class="state"><b>Invalid credentials:</b> “Email or password is incorrect. Try again or reset your password.”</div>
+        <div class="state"><b>Signing in:</b> button reads “Signing in…” and fields are disabled.</div>
+        <div class="state"><b>Session expired:</b> “Your session ended. Sign in again to continue.”</div>
+      </div>
+      <div class="transition">
+        <strong>Transitions</strong>
+        Sign in → app home; “Create an account” → Sign up; “Forgot password?” → Reset password.
+      </div>
+    </article>
+
+    <article class="screen">
+      <h2>Screen 2 — Sign up</h2>
+      <p class="sub">Same shell as sign in, with the extra confirmation field.</p>
+      <div class="copy">
+        <strong>Exact proposed copy</strong>
+        <div class="mock-field"><span class="label">Heading</span>Create your account</div>
+        <div class="mock-field"><span class="label">Work email</span>you@example.com</div>
+        <div class="mock-field"><span class="label">Password</span>••••••••</div>
+        <div class="mock-field"><span class="label">Confirm password</span>••••••••</div>
+        <span class="mock-button primary" aria-disabled="true">Create account</span>
+        <p class="note">Below form: “Already have an account? Sign in”</p>
+      </div>
+      <div class="state-list">
+        <strong>States</strong>
+        <div class="state"><b>Idle:</b> four fields with “Create account”.</div>
+        <div class="state"><b>Email in use:</b> “An account already exists for you@example.com. Sign in instead.”</div>
+        <div class="state"><b>Passwords differ:</b> “Passwords do not match.”</div>
+        <div class="state"><b>Created:</b> move to Sign in with banner “Account created. Sign in to continue.”</div>
+      </div>
+      <div class="transition">
+        <strong>Transitions</strong>
+        “Create account” → Created → Sign in; “Sign in” → Sign in.
+      </div>
+    </article>
+
+    <article class="screen">
+      <h2>Screen 3 — Reset password</h2>
+      <p class="sub">Request a reset link, then confirm what happens next.</p>
+      <div class="copy">
+        <strong>Exact proposed copy</strong>
+        <div class="mock-field"><span class="label">Heading</span>Reset your password</div>
+        <div class="mock-field"><span class="label">Work email</span>you@example.com</div>
+        <span class="mock-button primary" aria-disabled="true">Send reset link</span>
+        <span class="mock-button" aria-disabled="true">Back to sign in</span>
+        <p class="note">Success: “Check your email. If an account exists for you@example.com, a reset link is on its way.”</p>
+      </div>
+      <div class="state-list">
+        <strong>States</strong>
+        <div class="state"><b>Idle:</b> one email field and “Send reset link”.</div>
+        <div class="state"><b>Invalid email:</b> “Enter the email address you signed up with.”</div>
+        <div class="state"><b>Sending:</b> button reads “Sending…” and the field is disabled.</div>
+        <div class="state"><b>Sent:</b> shows the “Check your email” confirmation and a “Back to sign in” action.</div>
+      </div>
+      <div class="transition">
+        <strong>Transitions</strong>
+        Sign in → “Forgot password?” → Reset password → Send reset link → Sent; “Back to sign in” → Sign in.
+      </div>
+    </article>
+  </section>
+</main>
+</body>
+</html>

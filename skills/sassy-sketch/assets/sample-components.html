@@ -1,0 +1,108 @@
+<!doctype html>
+<!-- sassy-sketch sample: small component decision (same board format as board-starter.html) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invite teammate — inline row or dialog</title>
+<style>
+:root { --ink:#1f2328; --muted:#57606a; --line:#8c959f; --soft:#f6f8fa; --paper:#ffffff; }
+* { box-sizing:border-box; }
+body { margin:0; padding:24px; background:#eef1f4; color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; line-height:1.4; }
+.board { max-width:1120px; margin:0 auto; background:var(--paper); border:1px solid var(--line); border-radius:6px; padding:24px; }
+.board-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:12px; border-bottom:1px solid var(--line); padding-bottom:16px; margin-bottom:16px; }
+.board-head h1 { margin:0; font-size:22px; }
+.badge { display:inline-block; border:1px dashed var(--muted); border-radius:3px; padding:2px 8px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; }
+.review, .limits { border:1px solid var(--line); background:var(--soft); border-radius:4px; padding:12px 14px; margin-bottom:12px; font-size:14px; }
+.review strong, .limits strong { display:block; margin-bottom:4px; }
+.meta-row { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:16px; }
+.marker { display:inline-block; border:1px solid var(--muted); border-radius:3px; padding:2px 6px; font-size:12px; color:var(--muted); }
+.screen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; align-items:start; }
+.screen { border:1px solid var(--line); border-radius:4px; padding:14px; background:var(--paper); }
+.screen.recommended { border-width:2px; border-color:var(--ink); }
+.screen h2 { margin:0 0 4px; font-size:16px; }
+.screen .sub { margin:0 0 12px; color:var(--muted); font-size:12px; }
+.copy, .state-list, .transition { margin-bottom:12px; }
+.copy strong, .state-list strong, .transition strong { display:block; font-size:12px; text-transform:uppercase; letter-spacing:0.04em; color:var(--muted); margin-bottom:4px; }
+.mock-field { display:block; border:1px solid var(--line); border-radius:3px; padding:8px 10px; margin-bottom:8px; font-size:14px; background:var(--soft); }
+.mock-field .label { display:block; font-size:11px; color:var(--muted); margin-bottom:2px; }
+.mock-button { display:inline-block; border:1px solid var(--ink); border-radius:3px; padding:6px 12px; font-size:13px; background:var(--paper); }
+.mock-button.primary { background:var(--ink); color:var(--paper); }
+.mock-button[aria-disabled="true"] { opacity:0.65; }
+.state { border-left:2px solid var(--line); padding:4px 8px; margin-bottom:6px; font-size:13px; }
+.transition { border-top:1px dashed var(--line); padding-top:8px; font-size:13px; }
+.note { color:var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+<main class="board">
+  <header class="board-head">
+    <h1>Invite teammate — inline row or dialog</h1>
+    <span class="badge">Temporary preview — visual notes only, not approved requirements</span>
+  </header>
+
+  <section class="review">
+    <strong>Review question — what to judge</strong>
+    Judge whether adding a teammate belongs in the member list as an inline row (A) or in a small dialog (B), and whether the copy makes the next step obvious. Ignore colors, spacing, icons, and final styling.
+  </section>
+
+  <section class="limits">
+    <strong>Limits — out of scope</strong>
+    This is one component decision only. Roles/permissions, bulk invites, invitation delivery, and the member-list page around it are out of scope. Fields and buttons are display-only.
+  </section>
+
+  <div class="meta-row">
+    <span class="marker">Proposed</span>
+    <span class="marker">Out of scope: roles, delivery, page layout</span>
+  </div>
+
+  <section class="screen-grid">
+    <article class="screen">
+      <h2>Alternative A — Inline row</h2>
+      <p class="sub">The invite control opens at the top of the member list; no overlay.</p>
+      <div class="copy">
+        <strong>Exact proposed copy</strong>
+        <div class="mock-field"><span class="label">Email address</span>teammate@example.com</div>
+        <span class="mock-button primary" aria-disabled="true">Send invite</span>
+        <span class="mock-button" aria-disabled="true">Cancel</span>
+        <p class="note">Row label: “Invite teammate”</p>
+      </div>
+      <div class="state-list">
+        <strong>States</strong>
+        <div class="state"><b>Idle:</b> one email field, “Send invite” disabled until an address is entered.</div>
+        <div class="state"><b>Invalid email:</b> “Enter an email address like name@company.com.”</div>
+        <div class="state"><b>Sending:</b> “Sending invite…” and the row is disabled.</div>
+        <div class="state"><b>Sent:</b> row collapses to “Invite sent to teammate@example.com.”</div>
+      </div>
+      <div class="transition">
+        <strong>Transitions</strong>
+        “Invite teammate” → inline row → Send invite → Sent, or Invalid email → edit → Send invite.
+      </div>
+    </article>
+
+    <article class="screen recommended">
+      <h2>Alternative B — Small dialog (recommended)</h2>
+      <p class="sub">Recommended: the list stays readable while inviting and a failed send does not shift the table.</p>
+      <div class="copy">
+        <strong>Exact proposed copy</strong>
+        <div class="mock-field"><span class="label">Dialog title</span>Invite a teammate</div>
+        <div class="mock-field"><span class="label">Email address</span>teammate@example.com</div>
+        <span class="mock-button primary" aria-disabled="true">Send invite</span>
+        <span class="mock-button" aria-disabled="true">Cancel</span>
+      </div>
+      <div class="state-list">
+        <strong>States</strong>
+        <div class="state"><b>Idle:</b> dialog with one email field; “Send invite” disabled until an address is entered.</div>
+        <div class="state"><b>Invalid email:</b> field message “Enter an email address like name@company.com.”</div>
+        <div class="state"><b>Sending:</b> button reads “Sending…” and both actions are disabled.</div>
+        <div class="state"><b>Sent:</b> dialog closes; list shows “Invite sent to teammate@example.com.”</div>
+      </div>
+      <div class="transition">
+        <strong>Transitions</strong>
+        “Invite teammate” → dialog → Send invite → Sent (dialog closes), or Cancel / Escape → list.
+      </div>
+    </article>
+  </section>
+</main>
+</body>
+</html>
