@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-strategy@0.18.0
+generated_by: sassy-strategy@0.19.0
 ---
 
 # Mode: check — a read-only fit verdict
