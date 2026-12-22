@@ -2,7 +2,7 @@
 
 **Lean and mean skills for shipping fast — with full control and 100% reliability.**
 
-Sassy Skills is a suite of explicit-invocation Agent Skills. It follows the Agent Skills format, so it works with any harness that can load `SKILL.md` workflows. Where harnesses differ — how one skill loads another, how agents are dispatched, which command the user types — the skills follow one shared reference, `sassy-setup`'s `references/harness.md`, instead of assuming a harness. The five canonical role definitions — `scout`, `worker`, `reviewer`, `simplifier`, and `validator` — ship inside `sassy-setup` under `assets/roles/` as harness-neutral assets with the shared grounding contract. They arrive with the normal suite install and need no second download. They are not native agent registrations by themselves: until setup wires missing native definitions from the bundle, dispatch still uses the harness definitions installed from [sassy-agents](https://github.com/sassywares/sassy-agents), one folder per harness.
+Sassy Skills is a suite of explicit-invocation Agent Skills. It follows the Agent Skills format, so it works with any harness that can load `SKILL.md` workflows. Where harnesses differ — how one skill loads another, how agents are dispatched, which command the user types — the skills follow one shared reference, `sassy-setup`'s `references/harness.md`, instead of assuming a harness. The five canonical role definitions — `scout`, `worker`, `reviewer`, `simplifier`, and `validator` — ship inside `sassy-setup` under `assets/roles/` as harness-neutral assets with the shared grounding contract. They arrive with the normal suite install and need no second download. They are not native agent registrations by themselves: `sassy-setup` consults the running harness's documentation, resolves the effective roles across its applicable scopes, previews any additions, and writes only approved, genuinely missing definitions — never overwriting or shadowing an existing one, guessing a path, editing harness settings, or substituting another agent.
 
 It covers the whole path from a rough idea to a shipped PR, and from a bug report to a verified fix — without giving up human control at the moments that matter.
 
@@ -153,7 +153,7 @@ Each does one job and takes `mode:manual` (default: ask which to fix), `mode:aut
 | Skill | What it does |
 |---|---|
 | **`sassy-skill`** | Creates, retunes, or restructures Agent Skills. |
-| **`sassy-setup`** | Detects the project topology and writes `.sassywares/config.yaml`; installs the suite, which carries the five canonical role assets in `assets/roles/`, and installs the harness subagent definitions from sassy-agents globally or per project when missing; writes the routing block into `AGENTS.md`; installs the snapshot tooling for a multi-repo workspace; commits the files it wrote. `mode:check` verifies an existing setup, including a project install's pin, and reports a config that has fallen behind the shipped template with the `--sync --write` merge that closes it. |
+| **`sassy-setup`** | Detects the project topology and writes `.sassywares/config.yaml`; wires the five canonical role assets in `assets/roles/` into the running harness's native definitions, globally or per project, only when genuinely missing and after preview and approval; writes the routing block into `AGENTS.md`; installs the snapshot tooling for a multi-repo workspace; commits the files it wrote. `mode:check` verifies an existing setup, including a project install's pin, and reports a config that has fallen behind the shipped template with the `--sync --write` merge that closes it; its `detect.sh --check` validates config and suite skills only, not role definitions. |
 
 ## Project config
 
@@ -534,7 +534,7 @@ The three skills take `branch:infer|current|new` to override the config's branch
 
 ## Installation
 
-The suite installs from this repository with the open `skills` CLI. Install it per project, globally, or both. Either scope delivers the whole `skills/sassy-setup/` folder, including `assets/roles/` and its five canonical role files and upstream `NOTICE`; no second install command is needed for those assets. They do not register native agents yet — setup still handles the running harness's agent definitions from sassy-agents until bundled wiring ships.
+The suite installs from this repository with the open `skills` CLI. Install it per project, globally, or both. Either scope delivers the whole `skills/sassy-setup/` folder, including `assets/roles/` and its five canonical role files and upstream `NOTICE`; no second install command is needed for those assets. They do not register native agents by themselves: setup inspects the running harness's documented scopes, previews proposed additions, and writes only explicitly approved roles that are genuinely missing. It reports existing, stale, conflicting, unavailable, and newly wired roles distinctly, never overwrites or shadows an existing definition, and check mode never wires. The config check (`detect.sh --check`) validates config and suite skills only; it does not inspect roles.
 
 ### Per project
 

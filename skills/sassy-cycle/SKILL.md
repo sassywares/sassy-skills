@@ -39,7 +39,7 @@ Read only the path for this run; a correction never runs the initial tiered qual
 
 **No verify pass.** After the quality agents report, one worker applies the findings and that is the last step. The cycle never re-reviews the fix. A finding left open is reported, not looped on.
 
-**Subagent-maximal by design.** The orchestrator (the main context) must never read source files, diffs, or the tree. Every heavy read happens inside a subagent with its own isolated context window. The orchestrator only writes briefs and reads compact structured results. This is what keeps the caller's context small across many phases.
+**Subagent-maximal by design.** The orchestrator (the main context) does not read source files, diffs, or the tree itself. Every heavy read is delegated to a separate role dispatch with an independent context when the harness documents one; where it cannot dispatch, only the bounded inline fallback in `references/harness.md` applies, says it ran inline, and is never presented as independent context or enforced read-only access. The orchestrator only writes briefs and reads compact structured results. This is what keeps the caller's context small across many phases.
 
 **Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
 

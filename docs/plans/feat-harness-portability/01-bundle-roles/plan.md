@@ -51,7 +51,7 @@ None.
 | Phase | Goal | Status |
 |-------|------|--------|
 | P1 | Deliver the five portable roles with the existing bundle | In progress |
-| P2 | Wire and dispatch missing roles without the legacy distribution | Pending |
+| P2 | Wire and dispatch missing roles without the legacy distribution | In progress |
 
 ## Phases
 
