@@ -55,6 +55,7 @@ file. A skill invoked directly resolves it itself.
 ```yaml
 artifacts:
   plans: docs/plans
+  sketches: docs/sketches
   solutions: docs/solutions
   handbooks: docs/handbooks
   concepts: docs/concepts.md
@@ -119,6 +120,7 @@ tickets:                     # optional ticket entry; no block = ticket-less wor
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `artifacts.plans` | `docs/plans` | Where `sassy-work` lands staged plans and goal folders after branch selection (`<type>-<slug>/goal.md` plus slice plans) |
+| `artifacts.sketches` | `docs/sketches` | Where `sassy-sketch` keeps an explicitly requested standalone sketch board. Plan-linked boards ignore this key and save beside their plan under `<plan-directory>/sketches/`. Optional; either folder is created only when a board is kept, never by setup, check, or preview |
 | `artifacts.solutions` | `docs/solutions` | Where `sassy-compound` writes learnings |
 | `artifacts.handbooks` | `docs/handbooks` | Where `sassy-docs` writes handbooks, and one of the document sets its review walks |
 | `artifacts.concepts` | `docs/concepts.md` | The glossary file compound maintains. When the config is silent and a root `CONCEPTS.md` exists, that root file is the glossary |
@@ -704,7 +706,11 @@ over-quota note are [`dogfood.md`](dogfood.md)'s *Reports* section.
 
 - `artifacts.*` values are repo-relative directories (or one file for
   `concepts` and `strategy`), must resolve inside the project, and must not be
-  the root itself.
+  the root itself. `artifacts.sketches` is optional — absent means
+  `docs/sketches`, and nothing creates it until a board is explicitly kept —
+  and it also refuses a destination that passes through a symlink or names an
+  existing non-directory; other artifact keys keep their existing check
+  behavior for legacy destinations.
 - `git.repo` is `workspace`, `none`, or one existing remote name.
 - `git.remote` is required when `git.repo: workspace`; forbidden otherwise.
   `git.mirror_branch` and `repos` are workspace-only too.

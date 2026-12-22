@@ -15,10 +15,11 @@ A plan is a directory from the moment it is created, never a file that becomes o
 ```text
 <project store or artifacts.plans>/<type>-<slug>/
 ├── plan.md          # this format
-└── revisions/       # append-only revision log, created with the first revision
+├── revisions/       # append-only revision log, created with the first revision
+└── sketches/        # optional kept plan boards, created only by plan-linked keep
 ```
 
-A plan without revisions needs no `revisions/` directory; create it when opening the first revision. An existing empty directory is also valid.
+A plan without revisions needs no `revisions/` directory; create it when opening the first revision. An existing empty directory is also valid. `sketches/` is optional and exists only after `sassy-sketch mode:keep` with this plan; it travels with the plan directory when a staged plan or goal slice lands, with no separate transfer. A v1 flat plan has no plan directory and cannot hold a plan-linked board without a normal migration, never done for a sketch.
 
 The directory name is the plan's identity and it never changes. `status` flips `draft` to `active` in place, so the path the user was handed at the framing step still points at the plan after the read-back, and a revision never moves it. At execution `sassy-work` transfers the directory without renaming it and reports the new absolute path.
 
@@ -45,7 +46,7 @@ Keys, in this order: `type`, `status`, `created`, and `updated` are required; `q
 
   **A plan with no `status` key predates this contract** — including every plan written before it existed. Treat it as `active`: it was written to run, and refusing it would strand work the suite already shipped. The next edit that touches it adds the key.
 - **`created`** — `YYYY-MM-DD`, the day the plan was first written; never changes.
-- **`updated`** — `YYYY-MM-DD`; a revision sets it to today in the same edit, and every executor that writes a phase status or a QA row result bumps it too.
+- **`updated`** — `YYYY-MM-DD`; a revision sets it to today in the same edit, a first reference-only sketch attachment (below) sets it in that edit, and every executor that writes a phase status or a QA row result bumps it too.
 
 **`qa`** is a gate switch, not a record of mode. Write `qa: off` only when the user asked for a plan with no QA gates at all, which also means no QA tables anywhere in the file; omit the key otherwise, and the QA gate is on. Never write `on`, `auto`, or `manual`. A check's mode lives only in the row `Mode` column, where rows freely mix `Auto` and `Manual`.
 
@@ -77,11 +78,27 @@ Every plan carries this index, last in the file, even when it is empty. One row 
 
 A line in the body carries no revision number until a revision is what put it there. A reader who wants the reasoning behind a line finds `R<nn>` on it, then opens that file. A plan with an empty index is a plan nobody has revised, which is a perfectly normal state and not a missing section.
 
+## Sketches (optional)
+
+A plan may carry one optional `## Sketches` section, placed immediately before `## Revisions` (or at the end of the body when the plan has no `## Revisions` index yet). It is a reference-only list of kept boards that live beside the plan in `sketches/`; it is never requirements, never work, and never build input. Exact approved copy and behavior live in the plan body's own text, and the board is only an optional visual aid.
+
+```markdown
+## Sketches
+
+- [<label>](sketches/<file>.html) — optional visual aid; not requirements.
+```
+
+- **Links are relative and safe.** Each link is relative from `plan.md` (`sketches/<file>.html`), never absolute and never an `artifacts.sketches` path. The file name is one portable slug: letters, digits, `-` or `_`, ending in `.html` (`[A-Za-z0-9][A-Za-z0-9_-]*\.html`); no spaces, brackets, parentheses, or other Markdown-target characters. Each link points at a regular HTML file in this plan directory's `sketches/` — never a symlink or an escaping path. `sassy-plan` validates the relative link and that file before recording it; an unsafe, missing, symlinked, or escaping target is a refusal, never a rewritten link.
+- **Only `sassy-plan` writes the plan.** `sassy-sketch mode:keep` with `plan:<path>` saves and locks the HTML file under `<plan-directory>/sketches/` and returns the link. `sassy-plan` appends the link and, when needed while drafting, records the decision that cites the board as its visual aid. Draft append uses the normal ledger allowance in the next section.
+- **First reference-only attachment to an active plan — named allowance.** `sassy-plan <resolved plan.md> mode:attach-sketch sketch:<relative-link>` is the one entry for this case. When an `active` plan has no approved sketch reference yet and the confirmed link passes the relative-link guard above, it appends the optional `## Sketches` heading/link immediately before `## Revisions` (or at the end of the body if no index exists) and sets `updated` to today, without opening a formal revision, adding an index row, changing any phase or status, resetting approval, rewriting any existing line, creating code, or dispatching implementation or QA. A `draft` records it through the normal draft ledger append; a `done` plan changes only through a revision. This is the one narrow append exception after the read-back, and it is plan-only history: `sassy-work` never turns a `## Sketches` entry into work. Setting the heading and first link in one append touches no other plan text, and the allowance is never reused for a later link or real feedback.
+- **Later board changes are revisions.** Once an approved sketch reference exists, switching its link is a normal `sassy-plan mode:revise` revision that quotes the old link and records the new one; using feedback on a board to change approved requirements is also a normal revision, quoting the old requirements. Originals are never rewritten or deleted: a revised board is a new file, the old link stays in the revision record, and the original board remains readable at its original path. A revision whose only items move or annotate a sketch reference and change no approved requirements is plan-only — no implementation or QA runs; a revision changing approved requirements follows the normal actual-change classification in `references/revision-format.md`.
+- **v1 flat plans stay flat.** A flat `<type>-<slug>.md` plan has no plan directory or `sketches/`; a plan-linked keep refuses it rather than migrating, and a standalone sketch is never copied in.
+
 ## Written while the interview runs
 
 The plan is written while the grill is still running, as `status: draft`: at its staged path, or at its existing path for an existing delivered v2 or v1 plan, with a v1 plan following the explicit migration in `plan-resolution.md` before the first write. The frontmatter and every section heading come first — plus the `**Agreed scope:**` line and the four ticket keys when entry already settled a ticket — then each section is appended as its branch settles. The file grows in the section order above, which is the interview's own order.
 
-Once it exists, the only permitted operations are: append a section, a row, or a decision; replace a single superseded decision in the same turn the user reopens it; set `updated`; and flip `status` on the confirmed read-back. After the read-back, a line is only replaced through a revision that quotes the text it replaced (`references/revision-format.md`); before it, a reopened branch replaces its own line in the same turn. A full-file rewrite is forbidden — it costs the run quadratically, and it swaps the text the user confirmed for a fresh paraphrase, which is the one thing the draft exists to prevent. When the user reopens a branch, the old bullet goes in the same edit as the new one.
+Once it exists, the only permitted operations are: append a section, a row, or a decision (including the optional `## Sketches` heading/link for a kept board while drafting); replace a single superseded decision in the same turn the user reopens it; set `updated`; and flip `status` on the confirmed read-back. After the read-back, every append or replacement is a revision that quotes the text it replaced (`references/revision-format.md`) — any later sketch link or real feedback included — and the sole non-revision append is the first reference-only sketch attachment through `mode:attach-sketch` named above; before the read-back, a reopened branch replaces its own line in the same turn. A full-file rewrite is forbidden — it costs the run quadratically, and it swaps the text the user confirmed for a fresh paraphrase, which is the one thing the draft exists to prevent. When the user reopens a branch, the old bullet goes in the same edit as the new one.
 
 The draft is never deleted. Every option the picker offers keeps the plan it was handed, because a plan is the record of decisions the user made and deleting it takes the reasoning with it. A run that ends without executing leaves an `active` plan on disk, which is the honest state of work that was settled and not started.
 
@@ -208,6 +225,14 @@ Omit empty layers. Do not put the next goal's work here. The `**Review:**` line 
 
 ### P2 — <short goal name>
 …
+```
+
+An optional `## Sketches` section, when present, sits here immediately before the revisions index:
+
+```markdown
+## Sketches
+
+- [Auth flow](sketches/auth-flow.html) — optional visual aid; not requirements.
 ```
 
 …and last in the file, after the final phase, the index. It is added when the first revision opens, updated whenever a revision's status changes or it seals, and never removed:

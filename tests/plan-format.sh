@@ -245,6 +245,82 @@ sed_i 's/^type: feat$/type: feat\nformat: 2/' "$J/docs/plans/feat-good/plan.md"
 out="$(check_tree "$J")"
 expect_contains "(j) a format integer is a violation" "declares a format integer" "$out"
 
+# --- (q) optional Sketches reference and plan-targeted link revision --------
+Q="$TMP/sketches"; mkdir -p "$Q/docs/plans/feat-ui/sketches" "$Q/docs/plans/feat-ui/revisions"
+printf '<!doctype html>\n' > "$Q/docs/plans/feat-ui/sketches/flow.html"
+printf 'old\n' > "$Q/docs/plans/feat-ui/sketches/old.html"
+cat > "$Q/docs/plans/feat-ui/plan.md" <<'EOF'
+---
+type: feat
+status: active
+created: 2026-01-01
+updated: 2026-01-02
+---
+
+### P1 — the thing
+
+**Status:** Pending
+**Done when:** it works.
+
+## Sketches
+
+- [Flow v2](sketches/flow.html) — optional visual aid; not requirements. (R01)
+
+## Revisions
+
+| R | Date | Class | Target | Summary | Status |
+|---|------|-------|--------|---------|--------|
+| R01 | 2026-01-02 | amend | plan | advances the board link | applied |
+EOF
+cat > "$Q/docs/plans/feat-ui/revisions/R01-link.md" <<'EOF'
+---
+artifact: revision
+r: 1
+date: 2026-01-02
+status: applied
+supersedes: []
+depends_on: []
+phases: [plan]
+commit: abc1234
+---
+
+## Asked
+
+> Use the revised board.
+
+## Items
+
+- **R01.1 — amend · plan.** Replace [old](sketches/old.html) with [Flow v2](sketches/flow.html); the old file stays at `sketches/old.html`.
+EOF
+expect_empty "(q) optional Sketches reference and plan-targeted link revision pass existing format rules" "$(check_tree "$Q")"
+
+# A first reference-only attachment has no revision at all and still passes.
+Q1="$TMP/sketches-first"; mkdir -p "$Q1/docs/plans/feat-first/sketches"
+printf '<!doctype html>\n' > "$Q1/docs/plans/feat-first/sketches/flow.html"
+cat > "$Q1/docs/plans/feat-first/plan.md" <<'EOF'
+---
+type: feat
+status: active
+created: 2026-01-01
+updated: 2026-01-02
+---
+
+### P1 — the thing
+
+**Status:** Pending
+**Done when:** it works.
+
+## Sketches
+
+- [Flow](sketches/flow.html) — optional visual aid; not requirements.
+
+## Revisions
+
+| R | Date | Class | Target | Summary | Status |
+|---|------|-------|--------|---------|--------|
+EOF
+expect_empty "(q1) first reference-only Sketches attachment needs no revision or index row" "$(check_tree "$Q1")"
+
 # --- (k) the real plans still resolve to both shapes --------------------
 # v2: a directory resolves to <dir>/plan.md, and the file exists.
 for d in "$ROOT"/docs/plans/*/; do

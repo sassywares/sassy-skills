@@ -118,6 +118,7 @@ resolve_artifacts() {
   PLANS="$(pick_artifact docs/plans docs/plans)"
   SOLUTIONS="$(pick_artifact docs/solutions docs/solutions)"
   HANDBOOKS="$(pick_artifact docs/handbooks docs/handbooks)"
+  SKETCHES="$(pick_artifact docs/sketches docs/sketches)"
   CONCEPTS="$(pick_concepts)"
   STRATEGY="$(pick_artifact docs/strategy.md docs/strategy.md)"
 }

@@ -87,11 +87,19 @@ Every item names exactly one, and the class decides what it may touch:
 
 | Class | Means | May do |
 |---|---|---|
-| `amend` | The outcome was right; the detail was not | Append to a phase's `Done when`, or add a line that quotes what it supersedes |
+| `amend` | The outcome was right; the detail was not | Append to a phase's `Done when`, or add a line that quotes what it supersedes; the named sketch-reference allowance below may advance a `## Sketches` link or amend approved requirements in text, quoting the old link/requirements |
 | `gap` | The plan and the code disagree | Record what the plan said and what the code does, on the owning phase; never silently rewrite the plan to match the code |
 | `scope` | The work changed shape | Append a phase, or mark one `Withdrawn — R<nn>`; never delete a phase |
 
 A phase marked withdrawn keeps its heading and gains `**Status:** Withdrawn — R<nn>` with the reason. Its work is not run, its history is not erased, and a later revision may reinstate it as a new phase with a note pointing back.
+
+### Sketch references and approved requirements
+
+A plan's `## Sketches` section is a reference-only visual aid (see `references/plan-format.md`). The only post-read-back edit outside a revision is `sassy-plan mode:attach-sketch`'s first reference-only sketch link on an `active` plan: it appends the optional section and nothing else, as narrowly scoped in `references/plan-format.md`. Every other turn of feedback or edit is a revision — including any later link switch or annotation and any change to approved requirements — never a silent edit or reuse of that first-attachment entry. After the first reference-only attachment on an active plan, a revision is required to switch an approved board link or to change approved requirements in the plan text; the narrow first-attachment allowance bypasses no feedback, decision, scope, or requirement change.
+
+- **Quote what changed.** An `amend` item advancing a board link quotes the old link and names the new relative `sketches/<file>.html`; an item changing approved requirements quotes the old requirements verbatim. The revision records the superseded text under `## Recorded`, and the original board stays immutable and readable at its original path — a revised board is a new file, never an overwrite.
+- **Target.** A revision that changes only the visual reference names `plan` as its `phases` target (and `R<nn>.<m> — amend · plan`). One that changes a phase's approved requirements names that phase as usual.
+- **Plan-only link history never triggers implementation.** A revision whose only items advance/annotate a `## Sketches` link and change no approved requirements is plan-only: applying it edits `plan.md` and this revision file only — no implementation cycle, no QA dispatch, no app changes. It still uses the normal revision lifecycle and quoting, so the approved link's history stays readable without becoming work. A revision that changes approved requirements is classified by its actual change as usual and is not automatically plan-only.
 
 ## Targeted interview and the short path
 
@@ -115,7 +123,7 @@ Each revision has its own lifecycle and outcome: one may be confirmed and applie
 
 A revision is not a phase, and it does not repeat one. What it costs is decided by its items, not by the turn that asked for it:
 
-- **Plan-only** — every item appends to a `Done when`, records a decision, or withdraws a phase, so applying it changes the document and this file and nothing else. No implementation runs and no quality agent reviews it: the revision is applied by the commit that lands those edits and sealed once that commit exists.
+- **Plan-only** — every item appends to a `Done when`, records a decision, withdraws a phase, or advances/annotates a `## Sketches` reference without changing approved requirements, so applying it changes the document and this file and nothing else. No implementation runs and no quality agent reviews it: the revision is applied by the commit that lands those edits and sealed once that commit exists.
 - **Anything else** — the items reach code, and the executor classifies the **actual correction**, not the phase tier. A bounded correction to already-reviewed work takes `sassy-cycle`'s focused correction path: an ordinary bounded fix uses one worker (compatible approved bounded fixes share one worker dispatch while keeping separate records and results), a high-risk or uncertain-risk fix — security, permissions, privacy, data loss, irreversible operations, or risk that cannot be established — gets a focused independent reviewer, and focused-review findings get at most one worker pass with no recursive review. If boundedness cannot be established, it runs the normal tiered cycle at the tier its own files earn: prose is `surface` and gets the reviewer alone, a core-code path is `logic`. A bounded correction needs no permission to use the focused path and reports its chosen path and reason at the next gate; one that changes an agreed decision, design, scope, or meaningful cost stops for the user as an expansion instead of being implemented on the fast path. A phase's declared tier does not descend to an amendment to it, so a sentence reworded inside a `logic` phase is still prose.
 
 The class does not decide this. A `gap` can be either: recording that the code ships 14 days while the plan says 7 is plan-only bookkeeping, and changing the code to match the plan is work.

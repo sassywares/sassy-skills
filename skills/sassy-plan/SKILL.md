@@ -10,7 +10,7 @@ description: >-
   and ship via sassy-work. The plan file is written while the interview runs.
   Sketches UI on request. No QA flags. Use when asked to brainstorm, scope,
   plan, or create a phased plan.
-argument-hint: "[feature description, requirements, or idea to scope] [out:<plan path>]"
+argument-hint: "[feature description, requirements, or idea to scope] [out:<plan path>] [mode:revise|attach-sketch] [sketch:<relative-link>]"
 ---
 
 # Sassy Plan
@@ -35,7 +35,7 @@ When entry settled a ticket, write its identity into the plan's frontmatter — 
 - **Push back** with evidence. Concede to an argument or the user's explicit call, never to fatigue.
 - **No exit with open branches.** Only a ledger with zero open items, or the user explicitly ending the interview, reaches the picker.
 - **Write as you grill.** The plan file is opened in the project store, as `status: draft`, before the second settled branch, and each branch appends its section as it closes. A plan that exists only in the conversation is a plan a compaction can erase — which is the whole reason the draft exists. `references/plan-format.md` owns the section order and the permitted operations.
-- **Append, never rewrite.** Once the file exists, only appends, single-line replacements of superseded decisions, and the `status` flip are permitted. A full-file rewrite costs the run quadratically and replaces what the user confirmed with a fresh paraphrase. Reopening a branch replaces its line in the same edit.
+- **Append, never rewrite.** Once the file exists, only appends, single-line replacements of superseded decisions, and the `status` flip are permitted. A full-file rewrite costs the run quadratically and replaces what the user confirmed with a fresh paraphrase. Reopening a branch replaces its line in the same edit. After the read-back, the one non-revision append is the first reference-only sketch link through `mode:attach-sketch`; every other change — any later sketch link or real feedback — goes through `mode:revise`, as `references/plan-format.md` and `references/revision-format.md` require.
 - **A draft is not a plan.** It is never handed to an executor. `sassy-work`, `sassy-validate`, and `sassy-ship` all refuse `status: draft`, and only the confirmed read-back flips it to `active`.
 
 ## Phase A — Grill
@@ -48,7 +48,7 @@ When entry settled a ticket, write its identity into the plan's frontmatter — 
 4. **Walk.** Resolve branches parents first, adding new ones as answers open them. Where a branch has several plausible directions, present 2–3 approaches — one non-obvious — before recommending.
 5. **Sweep, then read back from the file.** Run the coverage sweep and integration check against what the file holds, then read back by rendering the file rather than your memory: decisions with provenance, constraints, deferred items, assumptions, and an empty Open bucket. A correction replaces its line in the same edit. Only a read-back confirmed from that file flips `status` to `active`, with `updated` set to today in the same edit — the check comes before the flip, never after it.
 
-**UI work.** At the first layout, state, flow, or interaction-shape decision, say once that you can sketch it; when the user asks, read `references/sketches.md`.
+**UI work.** At the first layout, state, flow, or interaction-shape decision, say once that you can sketch it; when the user asks, read `references/sketches.md`. Browser boards route on request to `sassy-sketch` with `plan:<path>` or the current plan association; `sassy-plan` alone records the relative link and the approved requirements in text, using `mode:attach-sketch` for a first reference-only attachment or `mode:revise` for later references and real feedback, as `references/plan-format.md` and `references/revision-format.md` require.
 
 ## Caller-set output
 
@@ -56,13 +56,23 @@ A caller that owns where the plan goes — `sassy-goal` planning a slice, for on
 
 The draft discipline is unchanged under `out:`: the file is opened at its staged path as `draft`, appended to as branches settle, and flipped to `active` only on the confirmed read-back. **If the caller is a goal slice, read the parent `goal.md`'s `status` first and refuse a `draft` goal** — a goal still being written has no settled slice boundary to plan against. Report it and send the caller back to `/sassy-goal <goal path> mode:write`.
 
+## Attach sketch reference — `mode:attach-sketch`
+
+A `sassy-sketch mode:keep` with `plan:<path>` returns one saved board to the plan writer through this exact entry: `sassy-plan <resolved plan.md> mode:attach-sketch sketch:<relative-link>`. It is the one narrow post-read-back append allowance and never a substitute for a revision. Read `references/plan-format.md`'s Sketches section before writing.
+
+1. **Resolve and validate before writing.** Resolve the plan per the `sassy-setup` skill's `references/plan-resolution.md`; this entry accepts only a resolved v2 `<plan-dir>/plan.md`, never migrates a v1 flat plan for a sketch, and refuses a cross-project path with no standalone fallback. Confirm from the file that `status` is `active`, the plan has no `## Sketches` section or approved sketch reference yet, and the supplied `sketch:<relative-link>` is exactly a safe relative `sketches/<file>.html` link whose file name is letters, digits, `-` or `_` ending in `.html`, resolving to a regular non-symlink HTML file inside this plan's own `sketches/` directory with no escaping path. If any check fails, stop and report why; do not edit the plan.
+2. **Append only the first reference.** In one edit, append the optional `## Sketches` heading and one bullet for that link immediately before `## Revisions` (or at the end of the body when there is no index yet), and set `updated` to today. Write no revision file or index row, change no existing line, decision, requirement, phase, or `status`, create no code change, and dispatch no implementation or QA.
+3. **Route the other cases elsewhere.** A `draft` plan records the board through the normal draft ledger append (resume drafting, not this mode). A `done` plan, an active plan that already has a sketch reference, or any feedback changing approved requirements or advancing the chosen reference goes through `mode:revise` — the first attachment is never re-used for a later link or real feedback.
+
+Report the appended link and that no revision, phase, status, or code changed.
+
 ## Revise — `mode:revise`
 
 An executor's gate hands feedback back here: `sassy-plan <plan path> mode:revise`, with the user's words verbatim. Revising is not grilling: do not reopen settled branches, do not re-ask settled decisions, and do not run a read-back. Read `references/revision-format.md` before writing a line — it owns splitting, exact words and shared context, the `confirmed` marker, the targeted interview and resume, item classes, dependencies, independent outcomes, and sealing.
 
 1. **Resolve the plan** per the `sassy-setup` skill's `references/plan-resolution.md`, migrating a flat one first if this write path found it that way. A `draft` plan is not revisable. A `done` plan stays `done` while revisions are unconfirmed, open, blocked, or dropped; it reopens to `active` only in the edit that applies an accepted amendment.
 2. **Follow the revision contract.** Open each revision immediately as `status: open` and `confirmed: false` before asking or editing, then classify and interview or take the short path exactly as `references/revision-format.md` says. Never edit `plan.md` for an unconfirmed revision; record confirmation in the revision first.
-3. **Apply only cleared items to `plan.md`.** Append to a `Done when`, add a decision or a line that quotes what it supersedes, or mark a phase `Withdrawn — R<nn>`. Never delete a line or a phase, and never replace one without quoting it in the revision. Each split revision applies, blocks, or drops independently. If the plan has no `## Revisions` index (a migrated legacy plan), append the index from `references/plan-format.md` first.
+3. **Apply only cleared items to `plan.md`.** Append to a `Done when`, add a decision or a line that quotes what it supersedes, advance or annotate a `## Sketches` reference without changing approved requirements (plan-only), or mark a phase `Withdrawn — R<nn>`. Never delete a line or a phase, and never replace one without quoting it in the revision. Each split revision applies, blocks, or drops independently. If the plan has no `## Revisions` index (a migrated legacy plan), append the index from `references/plan-format.md` first.
 4. **Record and return.** Keep the `## Revisions` index in step with the folder, set `updated` when the plan changes, and seal `applied` or `dropped` in exactly one edit with `commit` and `## Recorded` or its reason; `blocked` is not sealed and uses `## Blocked`. Return every revision path with its status/outcome and the phases it touches. The executor reads the `confirmed` marker, processes confirmed independent revisions, and never implements an unconfirmed, blocked, dropped, or unresolved-dependency revision. A revision touching a `Done` phase is consequential, so put its question to the user.
 
 ## The picker
@@ -107,6 +117,6 @@ Every phase also carries a `**Review:**` line — `logic`, `surface`, or `none` 
 
 ## Resume
 
-If the user points at an existing sassy plan, resolve it first per the `sassy-setup` skill's `references/plan-resolution.md` — a flat v1 plan is migrated on this write path, in the same commit, changing no other line — and let its `status` decide how: `draft` → an earlier run stopped mid-grill, so resume at its first empty section, update phases, tables, and `updated` in place (`created` never changes), and re-ask nothing it already settled; `active` or `done` → feedback goes through `mode:revise`, which splits it into independent revisions and reopens a `done` plan only in the edit that applies an accepted amendment. If they point at a raw plan from elsewhere, reshape it into this format without discarding its settled decisions — but grill whatever it leaves open or merely asserts. An existing plan is already the document.
+If the user points at an existing sassy plan, resolve it first per the `sassy-setup` skill's `references/plan-resolution.md` — a flat v1 plan is migrated on this write path, in the same commit, changing no other line — and let its `status` decide how: `draft` → an earlier run stopped mid-grill, so resume at its first empty section, update phases, tables, and `updated` in place (`created` never changes), re-ask nothing it already settled, and record a newly kept sketch link through the normal draft ledger append; `active` → a first reference-only sketch attachment with a confirmed safe relative link goes through `mode:attach-sketch` (no revision, phase, status, or code change); any other feedback or later reference goes through `mode:revise`, which splits it into independent revisions and reopens a `done` plan only in the edit that applies an accepted amendment. If they point at a raw plan from elsewhere, reshape it into this format without discarding its settled decisions — but grill whatever it leaves open or merely asserts. An existing plan is already the document.
 
 Decisions already settled earlier in the conversation, or passed in by a caller as settled, carry forward per `references/interview.md`; never re-ask them.
