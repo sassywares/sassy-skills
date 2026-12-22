@@ -16,7 +16,7 @@ Read the locked board to carry forward its content, but never edit, overwrite, r
 
 ## 2. Make a separate temporary candidate
 
-Reserve a new target under `/tmp/sassywares/scratch/` using the shared temporary-file safety in `SKILL.md`; do not reuse or overwrite the locked board's path or the previous preview's file unless it is this run's current scratch candidate. Build the candidate from `assets/board-starter.html` in the same format and with the same shared board content rules in `SKILL.md`, applying the feedback while keeping it low-fidelity and offline. Mark it as a temporary candidate — visual notes only, not approved requirements.
+Reserve a new target under `/tmp/sassywares/scratch/` using the shared temporary-file safety in `SKILL.md`; do not reuse or overwrite the locked board's path or the previous preview's file unless it is this run's current scratch candidate. Build the candidate from `assets/board-starter.html` in the same format, shared CSS, and board-navigation script with the same shared board content rules in `SKILL.md`, applying the feedback while keeping it low-fidelity and offline. Carry forward the locked board's grounding and provenance; ground any newly introduced UI the same way, reusing an existing consented design or labelled illustrative UI and claiming no pixel match. Keep comparisons aligned at the same stage, surface, frame scale, sample data, and copy unless copy is the decision. Mark it as a temporary candidate — visual notes only, not approved requirements.
 
 Do not write any project file, config, plan, or durable sketch folder. Do not keep the candidate automatically: no file lands in `artifacts.sketches`, `docs/sketches`, or anywhere else in the project.
 
