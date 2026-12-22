@@ -113,3 +113,4 @@ Give people planning or building UI an optional way to see and correct a rough v
 
 | R | Date | Class | Target | Summary | Status |
 |---|---|---|---|---|---|
+| [R01](revisions/R01-vertical-board-style.md) | 2026-12-22 | amend | P1 | Make sketch boards colorful and vertical | open |

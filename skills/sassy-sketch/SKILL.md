@@ -54,7 +54,7 @@ Read only the one reference for the chosen path. Every path also follows the sha
 | Plan-linked keep stays beside its plan | A plan-associated board resolves directory, explicit file, or bare inputs per `plan-resolution.md`, requires a resolved v2 `plan.md` (the script refuses non-`plan.md` input), uses a safe portable filename, and saves only under the actual staged or landed plan's `sketches/`, never at the standalone destination; a non-resolving or cross-project explicit or calling plan is a stop, never a standalone fallback. `sassy-sketch` never edits `plan.md` or revisions — `sassy-plan` owns every plan write and records the relative link through `mode:attach-sketch` (first reference-only attachment) or `mode:revise` (later references and real feedback). |
 | Locked boards are immutable | A saved board is never updated, overwritten, renamed, or removed. A revision is a separate candidate; keeping it writes a new file with a new name and leaves the original byte-for-byte. |
 | First-party and offline | One self-contained HTML file with inline CSS and static markup. No external fonts, images, stylesheets, scripts, network requests, packages, build step, or server. |
-| Low-fidelity review aid | Grayscale boxes, labels, and exact proposed copy. Not a product prototype, a design spec, or a record of approved requirements. |
+| Low-fidelity review aid | Neutral, flat app mockups and exact proposed copy on a vivid Sassy-branded review canvas: raspberry on blush, sunny yellow sticky review notes, tomato/peach attention and error labels, and restrained hand-drawn chrome. Not a product prototype, a design spec, or a record of approved requirements. |
 | One format everywhere | A component set, a page with states, and a whole flow all use the same HTML board format from `assets/board-starter.html`. |
 | Display, not product | Sample fields and buttons are display-only. Never make working authentication forms or product controls. |
 | Literal and private | Escape every interpolated brief or user-supplied string for its HTML text or attribute context so arbitrary copy renders as literal data, never markup or script. Keep secrets and personal data out of boards. |
@@ -68,7 +68,9 @@ Name the file for this run so it cannot collide with another: UTC timestamp, sho
 
 ## Board content and format
 
-Start from `assets/board-starter.html`; keep its structure and classes so every board looks the same. The two worked samples are `assets/sample-components.html` (a small component decision with alternatives) and `assets/sample-auth-flow.html` (sign-in, sign-up, and reset screens with states and transitions).
+Start from `assets/board-starter.html`; keep its structure, classes, and inline CSS so every board looks the same. The two worked samples are `assets/sample-components.html` (a small component decision with alternatives) and `assets/sample-auth-flow.html` (sign-in, sign-up, and reset screens with states and transitions).
+
+The board chrome — header, review and limit notes, panel frames, markers, and state labels — carries the vivid Sassy palette and a restrained hand-drawn feel. Keep the `.screen-grid` a single centered vertical sequence of panels at every width, with a constrained readable measure and no horizontal overflow on mobile. Each `.wireframe` interior stays flat, neutral, low-fidelity app UI; annotations (exact-copy labels, states, transitions) sit outside the wireframe. Write error/attention labels in text as well as using tomato/peach styling so meaning never depends on color.
 
 The brief chooses the content — a component set, a page with states, or an entire flow — with no separate scope flag and no page cap. Include only what answers the brief; leave unrelated screens, decorative detail, branding, final colors, and typography out.
 
@@ -81,4 +83,4 @@ Every board must show:
 - **Consequential states and transitions** — show the states that change what the user sees or does (empty, validation error, loading, success, disabled, and so on as relevant) and label how one screen or step leads to the next.
 - **Boundary markers** — mark what is proposed and what is out of scope.
 
-Keep it low-fidelity: grayscale boxes, labels, simple borders, system fonts. Inputs, buttons, and form samples are display-only — disabled controls or static boxes — never working product controls or authentication. No external resources, inline CSS only, no third-party dependency, no server.
+Keep the app mockups low-fidelity: flat neutral boxes, labels, simple borders, system fonts, with exact proposed copy where it appears. The board chrome may use the Sassy palette and subtle irregular radii or doodles, but keep dark text contrast high, never rely on color alone for an error or attention label, and keep the layout a single centered vertical sequence that wraps cleanly at mobile widths. Inputs, buttons, and form samples are display-only — disabled controls or static boxes — never working product controls or authentication. No external resources, inline CSS only, no third-party dependency, no server.

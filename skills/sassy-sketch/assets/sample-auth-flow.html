@@ -6,32 +6,281 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Authentication — sign in, sign up, reset</title>
 <style>
-:root { --ink:#1f2328; --muted:#57606a; --line:#8c959f; --soft:#f6f8fa; --paper:#ffffff; }
-* { box-sizing:border-box; }
-body { margin:0; padding:24px; background:#eef1f4; color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; line-height:1.4; }
-.board { max-width:1120px; margin:0 auto; background:var(--paper); border:1px solid var(--line); border-radius:6px; padding:24px; }
-.board-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:12px; border-bottom:1px solid var(--line); padding-bottom:16px; margin-bottom:16px; }
-.board-head h1 { margin:0; font-size:22px; }
-.badge { display:inline-block; border:1px dashed var(--muted); border-radius:3px; padding:2px 8px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; }
-.review, .limits { border:1px solid var(--line); background:var(--soft); border-radius:4px; padding:12px 14px; margin-bottom:12px; font-size:14px; }
-.review strong, .limits strong { display:block; margin-bottom:4px; }
-.meta-row { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:16px; }
-.marker { display:inline-block; border:1px solid var(--muted); border-radius:3px; padding:2px 6px; font-size:12px; color:var(--muted); }
-.screen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; align-items:start; }
-.screen { border:1px solid var(--line); border-radius:4px; padding:14px; background:var(--paper); }
-.screen.recommended { border-width:2px; border-color:var(--ink); }
-.screen h2 { margin:0 0 4px; font-size:16px; }
-.screen .sub { margin:0 0 12px; color:var(--muted); font-size:12px; }
-.copy, .state-list, .transition { margin-bottom:12px; }
-.copy strong, .state-list strong, .transition strong { display:block; font-size:12px; text-transform:uppercase; letter-spacing:0.04em; color:var(--muted); margin-bottom:4px; }
-.mock-field { display:block; border:1px solid var(--line); border-radius:3px; padding:8px 10px; margin-bottom:8px; font-size:14px; background:var(--soft); }
-.mock-field .label { display:block; font-size:11px; color:var(--muted); margin-bottom:2px; }
-.mock-button { display:inline-block; border:1px solid var(--ink); border-radius:3px; padding:6px 12px; font-size:13px; background:var(--paper); }
-.mock-button.primary { background:var(--ink); color:var(--paper); }
-.mock-button[aria-disabled="true"] { opacity:0.65; }
-.state { border-left:2px solid var(--line); padding:4px 8px; margin-bottom:6px; font-size:13px; }
-.transition { border-top:1px dashed var(--line); padding-top:8px; font-size:13px; }
-.note { color:var(--muted); font-size:12px; }
+/* sassy-sketch board v2 — vivid Sassy review canvas, inline CSS only, offline */
+:root {
+  --ink: #2a1720;
+  --muted: #644653;
+  --raspberry: #9d1646;
+  --raspberry-dark: #6d0f31;
+  --blush: #fdebf1;
+  --blush-deep: #f6c9d9;
+  --paper: #fffdfa;
+  --wire: #f6f4f2;
+  --wire-line: #bdb7b3;
+  --wire-muted: #5b5552;
+  --sunny-soft: #fff6c9;
+  --sunny-line: #d8b23a;
+  --tomato: #9f2418;
+  --peach: #ffe4d4;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  padding: clamp(14px, 4vw, 32px);
+  background-color: var(--blush);
+  background-image:
+    radial-gradient(circle at 18% 22%, var(--blush-deep) 0 2px, transparent 2.5px),
+    radial-gradient(circle at 82% 78%, var(--sunny-soft) 0 2px, transparent 2.5px);
+  background-size: 44px 44px;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+}
+.board {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: clamp(18px, 4vw, 32px);
+  background: var(--paper);
+  border: 2px solid var(--raspberry);
+  border-radius: 28px 20px 26px 22px / 22px 26px 20px 28px;
+  box-shadow: 5px 7px 0 rgba(157, 22, 70, 0.12);
+  overflow-wrap: anywhere;
+}
+.board-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  max-width: 68ch;
+  margin: 0 auto 18px;
+  padding-bottom: 16px;
+  border-bottom: 2px dashed var(--blush-deep);
+}
+.board-head h1 {
+  margin: 0;
+  color: var(--raspberry-dark);
+  font-size: clamp(1.35rem, 4vw, 1.85rem);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.board-head h1::after {
+  content: "";
+  display: block;
+  width: min(7rem, 55%);
+  height: 0.3rem;
+  margin-top: 6px;
+  border-bottom: 3px solid var(--raspberry);
+  border-radius: 0 0 60% 40%;
+  transform: rotate(-1deg);
+}
+.badge {
+  display: inline-block;
+  max-width: 100%;
+  padding: 4px 10px;
+  color: var(--raspberry-dark);
+  background: var(--blush);
+  border: 1.5px dashed var(--raspberry);
+  border-radius: 14px 8px 12px 10px / 10px 12px 8px 14px;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.review, .limits {
+  max-width: 68ch;
+  margin: 0 auto 14px;
+  padding: 15px 18px;
+  border-radius: 6px 16px 10px 18px / 14px 8px 18px 10px;
+  font-size: 0.95rem;
+}
+.review {
+  position: relative;
+  background: var(--sunny-soft);
+  border: 1.5px solid var(--sunny-line);
+  box-shadow: 3px 4px 0 rgba(157, 22, 70, 0.12);
+}
+.review::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 22px;
+  width: 58px;
+  height: 16px;
+  background: var(--blush-deep);
+  border-radius: 2px;
+  transform: rotate(-2deg);
+}
+.limits {
+  background: var(--paper);
+  border: 1.5px dashed var(--raspberry);
+}
+.review strong, .limits strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--raspberry-dark);
+}
+.meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  max-width: 68ch;
+  margin: 0 auto 20px;
+}
+.marker {
+  display: inline-block;
+  max-width: 100%;
+  padding: 3px 9px;
+  color: var(--raspberry-dark);
+  background: var(--blush);
+  border: 1.5px solid var(--raspberry);
+  border-radius: 10px 6px 12px 8px / 8px 12px 6px 10px;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+.meta-row .marker + .marker {
+  color: var(--tomato);
+  background: var(--peach);
+  border-color: var(--tomato);
+  border-style: dashed;
+}
+.screen-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-width: 68ch;
+  margin: 0 auto;
+}
+.screen {
+  width: 100%;
+  min-width: 0;
+  padding: clamp(16px, 3vw, 22px);
+  background: var(--paper);
+  border: 1.5px solid var(--raspberry);
+  border-radius: 20px 14px 22px 16px / 16px 22px 14px 20px;
+  box-shadow: 3px 4px 0 rgba(157, 22, 70, 0.08);
+}
+.screen.recommended {
+  background: #fffaf7;
+  border-width: 2.5px;
+  border-color: var(--raspberry-dark);
+}
+.screen h2 {
+  margin: 0 0 4px;
+  color: var(--raspberry-dark);
+  font-size: 1.05rem;
+  line-height: 1.25;
+}
+.screen .sub {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.copy, .state-list, .transition {
+  max-width: 58ch;
+  margin: 0 auto 12px;
+}
+.copy strong, .state-list strong, .transition strong {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--raspberry-dark);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.wireframe {
+  max-width: 32rem;
+  margin: 0 auto 10px;
+  padding: 14px;
+  color: var(--ink);
+  background: var(--wire);
+  border: 1.5px solid var(--wire-line);
+  border-radius: 12px 9px 11px 10px / 10px 11px 9px 12px;
+}
+.mock-field {
+  display: block;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  color: var(--ink);
+  background: #fffdfb;
+  border: 1px solid var(--wire-line);
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+.mock-field .label {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--wire-muted);
+  font-size: 0.7rem;
+}
+.mock-button {
+  display: inline-block;
+  max-width: 100%;
+  margin: 0 6px 6px 0;
+  padding: 7px 12px;
+  color: var(--ink);
+  background: #fffdfb;
+  border: 1.5px solid #4a4441;
+  border-radius: 6px 4px 7px 5px;
+  font-size: 0.84rem;
+  line-height: 1.3;
+  white-space: normal;
+}
+.mock-button.primary {
+  color: #fffdfb;
+  background: #2f2b29;
+  border-color: #2f2b29;
+}
+.mock-button[aria-disabled="true"] {
+  border-style: dashed;
+}
+.mock-button.primary[aria-disabled="true"] {
+  background: #544e4b;
+  border-color: #544e4b;
+}
+.mock-button:not(.primary)[aria-disabled="true"] {
+  color: #3a3532;
+  background: #f5f3f1;
+  border-color: #6f6864;
+}
+.state {
+  margin-bottom: 7px;
+  padding: 7px 10px;
+  background: var(--sunny-soft);
+  border: 1px solid #e0c96a;
+  border-left: 4px solid #c99a00;
+  border-radius: 4px 10px 6px 12px / 10px 6px 12px 4px;
+  font-size: 0.86rem;
+}
+.state b { color: var(--ink); }
+.state.error {
+  background: var(--peach);
+  border-color: #e3a58f;
+  border-left-color: var(--tomato);
+}
+.state.error b { color: var(--tomato); }
+.state:last-child { margin-bottom: 0; }
+.note {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.transition {
+  margin-bottom: 0;
+  padding-top: 10px;
+  border-top: 2px dashed var(--blush-deep);
+  font-size: 0.86rem;
+}
+@media (max-width: 420px) {
+  body { padding: 12px; }
+  .board {
+    padding: 16px;
+    border-radius: 20px 16px 22px 18px / 18px 22px 16px 20px;
+  }
+  .screen { padding: 14px; }
+  .review, .limits { padding: 14px; }
+}
 </style>
 </head>
 <body>
@@ -43,7 +292,7 @@ body { margin:0; padding:24px; background:#eef1f4; color:var(--ink); font-family
 
   <section class="review">
     <strong>Review question — what to judge</strong>
-    Judge whether the three screens form one clear path and whether the recovery, error, and success states tell the user what happens next. Ignore brand styling, spacing, password policy details, and email template design.
+    Judge whether the three screens form one clear path and whether the recovery, error, and success states tell the user what happens next. Ignore final app colors, spacing, password policy details, and email template design.
   </section>
 
   <section class="limits">
@@ -62,19 +311,21 @@ body { margin:0; padding:24px; background:#eef1f4; color:var(--ink); font-family
       <p class="sub">Entry screen for returning users.</p>
       <div class="copy">
         <strong>Exact proposed copy</strong>
-        <div class="mock-field"><span class="label">Heading</span>Sign in</div>
-        <div class="mock-field"><span class="label">Email</span>you@example.com</div>
-        <div class="mock-field"><span class="label">Password</span>••••••••</div>
-        <span class="mock-button primary" aria-disabled="true">Sign in</span>
-        <span class="mock-button" aria-disabled="true">Forgot password?</span>
+        <div class="wireframe" role="group" aria-label="Sign in wireframe">
+          <div class="mock-field"><span class="label">Heading</span>Sign in</div>
+          <div class="mock-field"><span class="label">Email</span>you@example.com</div>
+          <div class="mock-field"><span class="label">Password</span>••••••••</div>
+          <span class="mock-button primary" aria-disabled="true">Sign in</span>
+          <span class="mock-button" aria-disabled="true">Forgot password?</span>
+        </div>
         <p class="note">Below form: “New here? Create an account”</p>
       </div>
       <div class="state-list">
         <strong>States</strong>
         <div class="state"><b>Idle:</b> email and password fields with “Sign in”.</div>
-        <div class="state"><b>Invalid credentials:</b> “Email or password is incorrect. Try again or reset your password.”</div>
+        <div class="state error"><b>Error — Invalid credentials:</b> “Email or password is incorrect. Try again or reset your password.”</div>
         <div class="state"><b>Signing in:</b> button reads “Signing in…” and fields are disabled.</div>
-        <div class="state"><b>Session expired:</b> “Your session ended. Sign in again to continue.”</div>
+        <div class="state error"><b>Error — Session expired:</b> “Your session ended. Sign in again to continue.”</div>
       </div>
       <div class="transition">
         <strong>Transitions</strong>
@@ -87,18 +338,20 @@ body { margin:0; padding:24px; background:#eef1f4; color:var(--ink); font-family
       <p class="sub">Same shell as sign in, with the extra confirmation field.</p>
       <div class="copy">
         <strong>Exact proposed copy</strong>
-        <div class="mock-field"><span class="label">Heading</span>Create your account</div>
-        <div class="mock-field"><span class="label">Work email</span>you@example.com</div>
-        <div class="mock-field"><span class="label">Password</span>••••••••</div>
-        <div class="mock-field"><span class="label">Confirm password</span>••••••••</div>
-        <span class="mock-button primary" aria-disabled="true">Create account</span>
+        <div class="wireframe" role="group" aria-label="Sign up wireframe">
+          <div class="mock-field"><span class="label">Heading</span>Create your account</div>
+          <div class="mock-field"><span class="label">Work email</span>you@example.com</div>
+          <div class="mock-field"><span class="label">Password</span>••••••••</div>
+          <div class="mock-field"><span class="label">Confirm password</span>••••••••</div>
+          <span class="mock-button primary" aria-disabled="true">Create account</span>
+        </div>
         <p class="note">Below form: “Already have an account? Sign in”</p>
       </div>
       <div class="state-list">
         <strong>States</strong>
         <div class="state"><b>Idle:</b> four fields with “Create account”.</div>
-        <div class="state"><b>Email in use:</b> “An account already exists for you@example.com. Sign in instead.”</div>
-        <div class="state"><b>Passwords differ:</b> “Passwords do not match.”</div>
+        <div class="state error"><b>Error — Email in use:</b> “An account already exists for you@example.com. Sign in instead.”</div>
+        <div class="state error"><b>Error — Passwords differ:</b> “Passwords do not match.”</div>
         <div class="state"><b>Created:</b> move to Sign in with banner “Account created. Sign in to continue.”</div>
       </div>
       <div class="transition">
@@ -112,16 +365,18 @@ body { margin:0; padding:24px; background:#eef1f4; color:var(--ink); font-family
       <p class="sub">Request a reset link, then confirm what happens next.</p>
       <div class="copy">
         <strong>Exact proposed copy</strong>
-        <div class="mock-field"><span class="label">Heading</span>Reset your password</div>
-        <div class="mock-field"><span class="label">Work email</span>you@example.com</div>
-        <span class="mock-button primary" aria-disabled="true">Send reset link</span>
-        <span class="mock-button" aria-disabled="true">Back to sign in</span>
+        <div class="wireframe" role="group" aria-label="Reset password wireframe">
+          <div class="mock-field"><span class="label">Heading</span>Reset your password</div>
+          <div class="mock-field"><span class="label">Work email</span>you@example.com</div>
+          <span class="mock-button primary" aria-disabled="true">Send reset link</span>
+          <span class="mock-button" aria-disabled="true">Back to sign in</span>
+        </div>
         <p class="note">Success: “Check your email. If an account exists for you@example.com, a reset link is on its way.”</p>
       </div>
       <div class="state-list">
         <strong>States</strong>
         <div class="state"><b>Idle:</b> one email field and “Send reset link”.</div>
-        <div class="state"><b>Invalid email:</b> “Enter the email address you signed up with.”</div>
+        <div class="state error"><b>Error — Invalid email:</b> “Enter the email address you signed up with.”</div>
         <div class="state"><b>Sending:</b> button reads “Sending…” and the field is disabled.</div>
         <div class="state"><b>Sent:</b> shows the “Check your email” confirmation and a “Back to sign in” action.</div>
       </div>

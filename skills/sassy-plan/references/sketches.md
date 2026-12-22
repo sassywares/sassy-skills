@@ -17,7 +17,7 @@ Only on request. Say once, at the first layout, navigation, state, flow, or inte
 - **In chat (default).** ASCII wireframes or a mermaid flow, side by side as A / B / C. Good for layout structure, flow order, and state lists. Works in every harness.
 - **In a browser.** When the decision depends on proportion, density, or an interaction a text grid cannot show — or the user asks for a board — route to the `sassy-sketch` skill instead of writing ad-hoc HTML here. Pass the plan path explicitly (`plan:<path>`) or as the calling plan's supplied association. It owns the temporary self-contained board, preview/revise, and `mode:keep`; this reference owns only the plan-side decision and link record.
 
-Match the project's existing UI where the grounding brief shows it — its layout primitives and component names — so the options are realistic. Stay grayscale and low-fidelity: boxes, labels, real copy where copy is the decision. No branding, final colors, typography choices, or animation unless the decision is about exactly that.
+Match the project's existing UI where the grounding brief shows it — its layout primitives and component names — so the options are realistic. Keep the app mockups neutral and low-fidelity: flat boxes, labels, real copy where copy is the decision. The review canvas may carry the suite's colorful board chrome (the `sassy-sketch` palette and restrained hand-drawn feel), but no product branding, final app colors, typography choices, or animation inside the wireframes unless the decision is about exactly that.
 
 ## Shape
 

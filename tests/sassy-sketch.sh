@@ -104,7 +104,7 @@ done
 # (f) starter provides the reusable low-fidelity format
 starter="$(cat "$SKILL/assets/board-starter.html")"
 check_needles "(f) starter carries the reusable board format" "$starter" \
-  'sassy-sketch starter v1' '<style>' 'class="board"' 'class="board-head"' 'class="badge"' 'class="review"' 'class="limits"' 'class="screen-grid"' 'class="screen"' 'Exact proposed copy' 'States' 'Transitions' 'Temporary preview — visual notes only, not approved requirements' 'aria-disabled="true"'
+  'sassy-sketch starter v2' '<style>' 'class="board"' 'class="board-head"' 'class="badge"' 'class="review"' 'class="limits"' 'class="screen-grid"' 'class="screen"' 'Exact proposed copy' 'States' 'Transitions' 'Temporary preview — visual notes only, not approved requirements' 'aria-disabled="true"'
 
 # (g) both worked samples use the same HTML format and document the decisions
 for name in sample-components.html sample-auth-flow.html; do
@@ -113,6 +113,36 @@ for name in sample-components.html sample-auth-flow.html; do
   check_needles "(g) $name uses the same board format" "$s" \
     '<!doctype html>' '<style>' 'class="board"' 'class="board-head"' 'class="badge"' 'class="review"' 'class="limits"' 'class="screen-grid"' 'class="screen"' 'class="mock-field"' 'class="state"' 'class="transition"' 'Temporary preview — visual notes only, not approved requirements' 'Review question' 'Limits' 'Exact proposed copy' 'States' 'Transitions' 'Proposed' 'Out of scope'
 done
+
+# (g2) starter and samples share byte-identical inline CSS, keep the sequence
+# vertical, carry the vivid Sassy palette, and style errors without color alone.
+style_ref=""
+style_mismatch=""
+layout_bad=""
+for name in board-starter.html sample-components.html sample-auth-flow.html; do
+  f="$SKILL/assets/$name"
+  style="$(sed -n '/<style>/,/<\/style>/p' "$f")"
+  if [[ -z "$style_ref" ]]; then
+    style_ref="$style"
+  elif [[ "$style" != "$style_ref" ]]; then
+    style_mismatch="$style_mismatch $name"
+  fi
+  grep -qF 'class="wireframe"' "$f" || layout_bad="$layout_bad $name-missing-wireframe"
+  grep -qF 'flex-direction: column;' "$f" || layout_bad="$layout_bad $name-not-column"
+  grep -qE 'grid-template-columns' "$f" && layout_bad="$layout_bad $name-grid-columns"
+  grep -qF 'max-width: 68ch;' "$f" || layout_bad="$layout_bad $name-measure"
+  grep -qF '@media (max-width: 420px)' "$f" || layout_bad="$layout_bad $name-mobile"
+  grep -qF 'class="state error"' "$f" || layout_bad="$layout_bad $name-no-error-state"
+  grep -qF 'Error —' "$f" || layout_bad="$layout_bad $name-no-error-text"
+done
+if [[ -z "$style_mismatch" && -n "$style_ref" ]]; then
+  pass "(g2) starter and both samples share byte-identical inline CSS"
+else fail "(g2) starter and both samples share byte-identical inline CSS" "differs:$style_mismatch"; fi
+check_needles "(g2) shared CSS uses the vivid Sassy palette and restrained sketch chrome" "$style_ref" \
+  '--raspberry: #9d1646' '--raspberry-dark: #6d0f31' '--blush: #fdebf1' '--sunny-soft: #fff6c9' '--peach: #ffe4d4' '--tomato: #9f2418' '--wire: #f6f4f2' 'border-radius: 28px 20px 26px 22px / 22px 26px 20px 28px' '.state.error' 'border-left-color: var(--tomato)' '.wireframe' 'flex-direction: column;' 'max-width: 68ch;' '@media (max-width: 420px)'
+if [[ -z "$layout_bad" ]]; then
+  pass "(g2) boards are single-column with constrained measure, mobile rules, neutral wireframes and explicit error labels"
+else fail "(g2) boards are single-column with constrained measure, mobile rules, neutral wireframes and explicit error labels" "$layout_bad"; fi
 
 # (h) small-component sample: labelled alternatives, a recommendation, copy,
 # consequential states and transitions
@@ -430,6 +460,16 @@ check_needles "(o) staging, resolution and goal slices carry plan boards beside 
   'sketches/' 'travels with it' 'whole goal directory' 'later slice' 'slice plan path' 'goal folder root' 'standalone `artifacts.sketches`' 'bare inputs' 'cross-project' 'already-resolved `plan.md`' 'non-`plan.md` input' 'prose resolution happens before the call' 'v1 flat plan'
 check_needles "(o) setup docs describe standalone vs plan destinations and v5 block" "$(cat "$REPO/skills/sassy-setup/references/config.md") $(cat "$REPO/skills/sassy-setup/assets/agents-md.md") $readme_md $concepts_md" \
   'Plan-linked boards ignore this key' '<plan-directory>/sketches/' 'sassywares:skills v5' 'first reference-only attachment' 'normal revision quoting the old' 'mode:attach-sketch' 'safe relative' 'portable slug' 'resolved `plan.md`' 'bare input' 'non-resolving or cross-project'
+
+check_needles "(o) shared board guidance and plan sketch reference keep neutral mockups on vivid board chrome" "$body $plan_sketches $readme_md $concepts_md" \
+  'vivid Sassy-branded review canvas' 'neutral, flat app mockups' 'single centered vertical sequence' 'tomato/peach' 'never rely on color alone' \
+  'Keep the app mockups neutral and low-fidelity' 'colorful board chrome' 'inside the wireframes' \
+  'vivid Sassy-branded vertical review canvas' 'neutral flat app mockups inside'
+if printf '%s' "$body $(cat "$REPO/skills/sassy-plan/references/sketches.md")" | grep -qi 'stay grayscale\|grayscale boxes'; then
+  fail "(o) old grayscale board rule is gone from sketch and plan guidance"
+else
+  pass "(o) old grayscale board rule is gone from sketch and plan guidance"
+fi
 
 # (p) P3 fixtures: staged plan landing, later goal slice, active first
 # attachment, revised board, and refusals. Every fixture is inside TMP with a
