@@ -6,6 +6,7 @@
 # Where sassy writes its documents. Paths are relative to this file's folder.
 artifacts:
   plans: docs/plans               # plans and goals land here at execution
+  sketches: docs/sketches         # standalone kept sketch boards (created only on keep)
   solutions: docs/solutions       # sassy-compound writes learnings here
   handbooks: docs/handbooks       # sassy-docs writes handbooks here
   concepts: docs/concepts.md      # the glossary sassy-compound maintains (a file)

@@ -37,6 +37,7 @@ cat <<EOF
 artifacts:
 EOF
 kv plans "$PLANS" 34 '# plans and goals land here at execution'
+kv sketches "$SKETCHES" 34 '# standalone kept sketch boards (created only on keep)'
 kv solutions "$SOLUTIONS" 34 '# sassy-compound writes learnings here'
 kv handbooks "$HANDBOOKS" 34 '# sassy-docs writes handbooks here'
 kv concepts "$CONCEPTS" 34 '# the glossary sassy-compound maintains (a file)'

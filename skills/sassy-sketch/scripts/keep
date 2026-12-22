@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# keep — safely save one identified standalone sketch board into its project.
+#
+#   keep [--root DIR] [--name FILE.html] <preview.html>
+#
+# Resolves the project root the way the config is discovered: nearest
+# `.sassywares/config.yaml` walking up from DIR (or the cwd), else the git
+# toplevel, else DIR/cwd. Reads `artifacts.sketches` from that config (default
+# `docs/sketches`). The destination must stay inside that project with no
+# symlink component; the saved file is reserved without overwrite. Prints the
+# absolute saved path. Exit 2 is a usage error; exit 3 refuses an unsafe path,
+# a bad source, a collision, or a failed write. Never touches any other file.
+set -u
+
+usage() {
+  cat <<'USAGE'
+usage: keep [--root DIR] [--name FILE.html] <preview.html>
+
+  --root DIR        start config discovery here (default: current directory)
+  --name FILE.html  destination file name inside the sketches folder
+                    (default: the preview's own basename)
+  <preview.html>    the identified, reviewed temporary preview to keep
+USAGE
+}
+
+die_usage() { printf 'keep: %s\n' "$*" >&2; exit 2; }
+die_value() { printf 'keep: %s\n' "$*" >&2; exit 3; }
+
+ROOT_ARG=""
+NAME=""
+SRC=""
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --root)   [ $# -ge 2 ] || die_usage "--root needs a value"; ROOT_ARG="$2"; shift 2 ;;
+    --root=*) ROOT_ARG="${1#*=}"; shift ;;
+    --name)   [ $# -ge 2 ] || die_usage "--name needs a value"; NAME="$2"; shift 2 ;;
+    --name=*) NAME="${1#*=}"; shift ;;
+    -h|--help) usage; exit 0 ;;
+    -*)       die_usage "unknown argument '$1'" ;;
+    *)
+      [ -z "$SRC" ] || die_usage "one preview path only"
+      SRC="$1"; shift ;;
+  esac
+done
+
+[ -n "$SRC" ] || die_usage "a preview path is required"
+[ -d "${ROOT_ARG:-$PWD}" ] || die_value "not a directory: ${ROOT_ARG:-$PWD}"
+
+START="$(cd "${ROOT_ARG:-$PWD}" && pwd -P)" || die_value "cannot resolve start directory"
+
+# Validate the source before touching anything. It is a regular, owned file,
+# never a symlink and never a directory.
+if [ -L "$SRC" ]; then die_value "preview '$SRC' is a symlink — refused"; fi
+[ -e "$SRC" ] || die_value "preview '$SRC' does not exist"
+[ -f "$SRC" ] || die_value "preview '$SRC' is not a regular file"
+[ -r "$SRC" ] || die_value "preview '$SRC' is not readable"
+[ -O "$SRC" ] || die_value "preview '$SRC' is not owned by you"
+case "$SRC" in
+  *.html) ;;
+  *) die_value "preview '$SRC' is not an .html board" ;;
+esac
+
+# Discover the project root: nearest config walking up, else the git toplevel,
+# else the start directory. This mirrors sassy-setup's config resolution.
+probe="$START"
+ROOT=""
+CONFIG=""
+while :; do
+  if [ -f "$probe/.sassywares/config.yaml" ]; then
+    ROOT="$probe"
+    CONFIG="$probe/.sassywares/config.yaml"
+    break
+  fi
+  [ "$probe" = "/" ] && break
+  probe="$(dirname "$probe")"
+done
+if [ -z "$ROOT" ]; then
+  TOP="$(git -C "$START" rev-parse --show-toplevel 2>/dev/null || true)"
+  if [ -n "$TOP" ]; then ROOT="$(cd "$TOP" && pwd -P)"; else ROOT="$START"; fi
+fi
+
+DEST="docs/sketches"
+if [ -n "$CONFIG" ]; then
+  cfg_line="$(awk '
+    function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
+    /^artifacts:[[:space:]]*(#.*)?$/ { ina = 1; next }
+    ina {
+      if ($0 ~ /^[^[:space:]]/) ina = 0
+      line = $0
+      sub(/[[:space:]]+#.*$/, "", line)
+      line = trim(line)
+      if (line ~ /^sketches:/) {
+        v = line
+        sub(/^sketches:[[:space:]]*/, "", v)
+        v = trim(v)
+        if (v ~ /^\047.*\047$/ || v ~ /^".*"$/) v = substr(v, 2, length(v) - 2)
+        printf "SASSY_CONFIG_SKETCHES=%s\n", v
+        exit
+      }
+    }' "$CONFIG")"
+  case "$cfg_line" in
+    SASSY_CONFIG_SKETCHES=*) DEST="${cfg_line#SASSY_CONFIG_SKETCHES=}" ;;
+  esac
+fi
+
+[ -n "$DEST" ] || die_value "artifacts.sketches is empty — refused"
+case "$DEST" in
+  /*|~*) die_value "artifacts.sketches '$DEST' is not relative to the project — refused" ;;
+esac
+while [ "${DEST%/}" != "$DEST" ]; do DEST="${DEST%/}"; done
+while [ "${DEST#./}" != "$DEST" ]; do DEST="${DEST#./}"; done
+case "$DEST" in
+  ""|.) die_value "artifacts.sketches is the project root — refused" ;;
+esac
+
+# Split and validate every component before creating anything: no `.`/`..`,
+# no empty segment, no absolute or escaping path.
+parts=()
+rest="$DEST"
+while [ -n "$rest" ]; do
+  case "$rest" in
+    */*) part="${rest%%/*}"; rest="${rest#*/}" ;;
+    *) part="$rest"; rest="" ;;
+  esac
+  [ -n "$part" ] || die_value "artifacts.sketches '$DEST' has an empty path segment — refused"
+  case "$part" in
+    .|..) die_value "artifacts.sketches '$DEST' escapes or points at the project root — refused" ;;
+  esac
+  parts[${#parts[@]}]="$part"
+done
+
+# Reject any existing symlink or non-directory component on the way down.
+cur="$ROOT"
+for part in "${parts[@]}"; do
+  cur="$cur/$part"
+  if [ -L "$cur" ]; then die_value "destination component '$cur' is a symlink — refused"; fi
+  if [ -e "$cur" ] && [ ! -d "$cur" ]; then
+    die_value "destination component '$cur' exists and is not a directory — refused"
+  fi
+done
+
+# The saved leaf name is one plain HTML filename; no traversal or hidden names.
+if [ -n "$NAME" ]; then leaf="$NAME"; else leaf="$(basename "$SRC")"; fi
+case "$leaf" in
+  ""|.*|*/*|*\\*) die_value "destination name '$leaf' is not a plain file name — refused" ;;
+esac
+case "$leaf" in
+  *.html) ;;
+  *) die_value "destination name '$leaf' must end in .html — refused" ;;
+esac
+
+DESTFILE="$cur/$leaf"
+if [ -e "$DESTFILE" ] || [ -L "$DESTFILE" ]; then
+  die_value "'$DESTFILE' already exists — refusing to overwrite; choose another name"
+fi
+
+# Create missing directories one at a time, checking each result.
+cur="$ROOT"
+for part in "${parts[@]}"; do
+  cur="$cur/$part"
+  if [ ! -e "$cur" ]; then
+    (umask 022; mkdir "$cur") || die_value "could not create '$cur'"
+  fi
+  if [ -L "$cur" ] || [ ! -d "$cur" ]; then
+    die_value "destination component '$cur' is not a safe directory — refused"
+  fi
+done
+
+# Copy into a private sibling, then hard-link the new file into place: link
+# fails atomically if anything appeared at the destination.
+tmp="$(umask 077; mktemp "$cur/.sassy-sketch-keep.XXXXXX")" || die_value "could not reserve a temporary file in '$cur'"
+trap 'rm -f "$tmp"' EXIT
+cat "$SRC" > "$tmp" || die_value "could not copy preview '$SRC'"
+chmod 0644 "$tmp" 2>/dev/null || true
+if ! ln_err="$(ln "$tmp" "$DESTFILE" 2>&1)"; then
+  if [ -e "$DESTFILE" ] || [ -L "$DESTFILE" ]; then
+    die_value "'$DESTFILE' already exists — refusing to overwrite; choose another name"
+  fi
+  die_value "could not create '$DESTFILE': ${ln_err:-ln failed}"
+fi
+printf '%s\n' "$DESTFILE"

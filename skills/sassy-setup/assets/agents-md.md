@@ -12,7 +12,7 @@ it and leaves every byte outside the markers alone.
 `{{artifacts.*}}` placeholders are rendered by detect.sh from the resolved
 config, so nothing in the block may hardcode a configured path.
 -->
-<!-- sassywares:skills v3 -->
+<!-- sassywares:skills v4 -->
 # Sassy Skills — how this project works
 
 This project is wired for the Sassy Skills suite. Load a skill when a request
@@ -34,6 +34,7 @@ build, not while writing the build:
   `~/.sassywares/plans/<project>/` as `<type>-<slug>/plan.md` or
   `<type>-<slug>/goal.md`, and lands under `{{artifacts.plans}}` when work
   starts. Both locations are part of the ledger's life, not two kinds of plan.
+- **Sketches** — `{{artifacts.sketches}}`: standalone low-fidelity HTML boards explicitly kept by `/sassy-sketch`; created only when one is kept.
 - **Learnings** — `{{artifacts.solutions}}`: durable notes from solved problems.
 - **Handbooks** — `{{artifacts.handbooks}}`: team-facing references written by
   `/sassy-docs`.
@@ -57,7 +58,7 @@ build, not while writing the build:
 | `sassy-setup` | Detects topology and wires the project: config, skills, tooling. | A new project, or setup may be out of date. |
 | `sassy-overview` | Reads the project's stack, install, run, test, and env facts, with a source for each. | Facts are needed before acting — never guessed. |
 | `sassy-skill` | Creates, retunes, or restructures an Agent Skill. | Asked to create or fix a skill. |
-| `sassy-sketch` | Turns a UI question into a temporary, self-contained low-fidelity HTML sketch board for chat review, without writing project files. | Asked to sketch, wireframe, or preview a UI idea or flow. |
+| `sassy-sketch` | Turns a UI question into a temporary, self-contained low-fidelity HTML sketch board for chat review; keeps a reviewed standalone board only on explicit request and revises a locked board as a fresh temporary candidate. | Asked to sketch, wireframe, preview, keep, or revise a UI idea or flow. |
 | `sassy-worktree` | Runs a second line of work in its own checkout with its own namespace. | More than one agent or branch is active. |
 | `sassy-dogfood` | Uses the product the way a user does and writes a verdict. | A change must be proven at runtime, or QA needs setting up. |
 | `sassy-handoff` | Writes or reads a self-contained handoff between sessions. | Asked to hand off or pick up a handoff. |
@@ -73,4 +74,4 @@ build, not while writing the build:
   decide where work lands and what runs around it. Read them before branching.
 - This block is the only part of this file the suite maintains. Every other
   line is the project's and is never rewritten.
-<!-- /sassywares:skills v3 -->
+<!-- /sassywares:skills v4 -->

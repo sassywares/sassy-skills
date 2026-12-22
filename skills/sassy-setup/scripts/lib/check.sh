@@ -194,7 +194,7 @@ mode_check() {
     [[ -n "$kpath" ]] || continue
     key="${kpath//$US/.}"
     case "$key" in
-      artifacts.plans|artifacts.solutions|artifacts.handbooks|artifacts.concepts|artifacts.strategy) ;;
+      artifacts.plans|artifacts.solutions|artifacts.handbooks|artifacts.sketches|artifacts.concepts|artifacts.strategy) ;;
       knowledge.read|knowledge.write) ;;
       git.repo|git.remote|git.mirror_branch) ;;
       git.default_branch) ;;                    # has its own message below
@@ -474,7 +474,22 @@ mode_check() {
   # artifacts is the one block that fails closed everywhere it is read, so a
   # bad value here is drift, not a note: a typo must not write docs outside the
   # project. Existence is not drift — the directory is created on first write.
-  for key in plans solutions handbooks concepts strategy; do
+  # The keep boundary adds symlink and non-directory checks for sketches only;
+  # existing legacy artwork/config destinations keep their old check behavior.
+  artifact_symlink() { # <relative path> — any existing component is a symlink
+    local rest="$1" cur="$ROOT" part
+    while [ -n "$rest" ]; do
+      case "$rest" in
+        */*) part="${rest%%/*}"; rest="${rest#*/}" ;;
+        *) part="$rest"; rest="" ;;
+      esac
+      cur="$cur/$part"
+      [ -L "$cur" ] && return 0
+      [ -e "$cur" ] || return 1
+    done
+    return 1
+  }
+  for key in plans solutions handbooks sketches concepts strategy; do
     val="$(block_value artifacts "$key" || true)"
     [[ -n "$val" ]] || continue
     case "$val" in
@@ -483,10 +498,16 @@ mode_check() {
       *)
         if escapes_root "$val"; then
           bad "artifacts.$key '$val' walks outside the project"
+        elif [[ "$key" == sketches ]] && artifact_symlink "${val#./}"; then
+          bad "artifacts.$key '$val' passes through a symlink — refused"
         elif [[ "$val" == */ ]] && [[ "$key" == concepts || "$key" == strategy ]]; then
           bad "artifacts.$key '$val' is a directory — $key is one file (default docs/$key.md)"
         elif path_exists "$val"; then
-          note "  artifacts.$key: $val (exists)"
+          if [[ "$key" == sketches && ! -d "$ROOT/$val" ]]; then
+            bad "artifacts.$key '$val' exists and is not a directory"
+          else
+            note "  artifacts.$key: $val (exists)"
+          fi
         else
           note "  artifacts.$key: $val (created on first write)"
         fi

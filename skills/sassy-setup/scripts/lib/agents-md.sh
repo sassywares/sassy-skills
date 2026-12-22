@@ -32,16 +32,18 @@ agents_md_artifact() {
 
 # The shipped block, rendered, on stdout.
 agents_md_render() {
-  local strategy concepts plans solutions handbooks
+  local strategy concepts plans sketches solutions handbooks
   strategy="$(agents_md_artifact strategy "$STRATEGY")"
   concepts="$(agents_md_artifact concepts "$CONCEPTS")"
   plans="$(agents_md_artifact plans "$PLANS")"
+  sketches="$(agents_md_artifact sketches "$SKETCHES")"
   solutions="$(agents_md_artifact solutions "$SOLUTIONS")"
   handbooks="$(agents_md_artifact handbooks "$HANDBOOKS")"
   # Values go through the environment, not -v: awk's -v interprets escape
   # sequences, so a configured path with a backslash would lose it.
   SASSY_AGENTS_STRATEGY="$strategy" SASSY_AGENTS_CONCEPTS="$concepts" \
-  SASSY_AGENTS_PLANS="$plans" SASSY_AGENTS_SOLUTIONS="$solutions" \
+  SASSY_AGENTS_PLANS="$plans" SASSY_AGENTS_SKETCHES="$sketches" \
+  SASSY_AGENTS_SOLUTIONS="$solutions" \
   SASSY_AGENTS_HANDBOOKS="$handbooks" \
   awk -v openre="$AGENTS_OPEN_RE" -v closere="$AGENTS_CLOSE_RE" '
     # Splice a value literally: no regex replacement, so an & or a backslash in
@@ -60,6 +62,7 @@ agents_md_render() {
       strategy = ENVIRON["SASSY_AGENTS_STRATEGY"]
       concepts = ENVIRON["SASSY_AGENTS_CONCEPTS"]
       plans = ENVIRON["SASSY_AGENTS_PLANS"]
+      sketches = ENVIRON["SASSY_AGENTS_SKETCHES"]
       solutions = ENVIRON["SASSY_AGENTS_SOLUTIONS"]
       handbooks = ENVIRON["SASSY_AGENTS_HANDBOOKS"]
     }
@@ -69,6 +72,7 @@ agents_md_render() {
       line = put(line, "{{artifacts.strategy}}", strategy)
       line = put(line, "{{artifacts.concepts}}", concepts)
       line = put(line, "{{artifacts.plans}}", plans)
+      line = put(line, "{{artifacts.sketches}}", sketches)
       line = put(line, "{{artifacts.solutions}}", solutions)
       line = put(line, "{{artifacts.handbooks}}", handbooks)
       print line
@@ -207,7 +211,7 @@ leaf_ok() { # PATH VALUE — PATH joined with US, value comment- and quote-strip
   local path="$1" v="$2" key kind rest pat point entry name op
   key="${path//$US/.}"
   case "$key" in
-    artifacts.plans|artifacts.solutions|artifacts.handbooks|artifacts.concepts|artifacts.strategy)
+    artifacts.plans|artifacts.solutions|artifacts.handbooks|artifacts.sketches|artifacts.concepts|artifacts.strategy)
       case "$v" in ""|/*|~*|.|./) return 1 ;; esac
       escapes_root "$v" && return 1
       case "$key" in

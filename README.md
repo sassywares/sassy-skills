@@ -114,7 +114,7 @@ Debugging:
 | **`sassy-cycle`** | Runs initial work through the unchanged tiered loop: implement → simplify + review + validate for `logic`, review for `surface`, nothing for mechanical → one fix pass, no verify. Corrections to already-reviewed work — failed QA rows, picked findings, PR threads, goal gaps, accepted revisions — take the focused correction path: classify actual correction and risk, batch safely compatible approved bounded fixes, focused independent reviewer for high-risk or uncertain risk, at most one worker pass after review, scoped escalation, no recursive reviews. |
 | **`sassy-debug`** | Diagnoses a bug, gates the fix, fixes via `sassy-work` (cycle, code approval, commit), then ships. Debug takes no mode and always leaves ship's review gate in place unless you invoke ship yourself with `mode:auto`. |
 | **`sassy-handoff`** | `mode:write` (default) writes a self-contained handoff file to `/tmp/sassywares/handoffs/` and gives you a `sassy-handoff mode:read <path>` command for a fresh session; `mode:read` explains what the handoff did, why, and where things stand now, then asks what to do next. Works in any harness. |
-| **`sassy-sketch`** | Draws an optional temporary, low-fidelity HTML sketch board for a UI question — components, a page with states, or a whole flow — in `/tmp/sassywares/scratch/`, then presents it for feedback in chat. One self-contained offline format with one reusable starter and worked small-component and auth-flow samples; never writes project or app files, makes working forms, or records approved requirements. |
+| **`sassy-sketch`** | Draws an optional temporary, low-fidelity HTML sketch board for a UI question — components, a page with states, or a whole flow — in `/tmp/sassywares/scratch/`, then presents it for feedback in chat. `mode:preview` (default) stays temporary; `mode:keep` saves one identified, reviewed standalone board to `artifacts.sketches` (default `docs/sketches`) only on explicit permission, refusing unsafe paths and overwrites; `mode:revise` takes a locked board plus feedback and makes a fresh temporary candidate without touching the original until separately kept. One self-contained offline format with one reusable starter and worked small-component and auth-flow samples; never builds product UI, makes working forms, or records approved requirements. |
 
 ### Code quality
 
@@ -158,8 +158,9 @@ Each does one job and takes `mode:manual` (default: ask which to fix), `mode:aut
 Every skill resolves one file, `.sassywares/config.yaml`, found by walking up from where you are. It is optional — no file means the documented defaults.
 
 ```yaml
-artifacts:                       # where plans, learnings, handbooks, and the anchors live
+artifacts:                       # where plans, sketches, learnings, handbooks, and the anchors live
   plans: docs/plans
+  sketches: docs/sketches
   solutions: docs/solutions
   handbooks: docs/handbooks
   concepts: docs/concepts.md
@@ -387,7 +388,7 @@ In a `workspace` there is exactly one ignore file, and it is not at the root:
 
 ### The routing block
 
-Setup also writes `AGENTS.md` — the file an agent reads before anyone tells it a suite exists — with a routing block between `<!-- sassywares:skills v3 -->` markers: what the suite is, where each anchor lives, and which gates a run keeps. A project with no `AGENTS.md` gets the whole file from the shipped template; a project that already has one gets the block appended, and no other line of that file changes. Every path in it comes from the resolved `artifacts.*` values, so a project that moved its plans, its glossary, or its strategy is described correctly, and the strategy route is named whether or not the file has been written yet, with `/sassy-strategy` beside it. It is `AGENTS.md` only: no per-harness copy, and a `CLAUDE.md` is never touched.
+Setup also writes `AGENTS.md` — the file an agent reads before anyone tells it a suite exists — with a routing block between `<!-- sassywares:skills v4 -->` markers: what the suite is, where each anchor lives, and which gates a run keeps. A project with no `AGENTS.md` gets the whole file from the shipped template; a project that already has one gets the block appended, and no other line of that file changes. Every path in it comes from the resolved `artifacts.*` values, so a project that moved its plans, its glossary, or its strategy is described correctly, and the strategy route is named whether or not the file has been written yet, with `/sassy-strategy` beside it. It is `AGENTS.md` only: no per-harness copy, and a `CLAUDE.md` is never touched.
 
 The write is idempotent — a second run that finds the same block leaves the file alone — and any difference, a hand-edited row or an older marker version, is shown as a diff and asked about, never replaced blind. The version in the marker is what makes a stale block reportable: `mode:check` reports a missing or out-of-date block as an exit-0 action — never drift, and never a block — and `--sync --write` is what replaces it in place, byte for byte outside the markers. `--no-agents` scopes that run to the config and `--agents` to the block alone, so a project that declines one half can still fix the other. A project that has decided to keep its own file simply leaves the block out: `mode:check` reports it as an exit-0 action on every run — never drift, never a gate — and nothing records the decision for it.
 
