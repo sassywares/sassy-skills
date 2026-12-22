@@ -3,6 +3,7 @@ type: feat
 status: active
 created: 2026-12-22
 updated: 2026-12-22
+qa: off
 ---
 
 # Optional sketch boards
@@ -38,9 +39,9 @@ Give people planning or building UI an optional way to see and correct a rough v
 
 | Phase | Goal | Status |
 |---|---|---|
-| P1 | Show a temporary board on request | In progress |
-| P2 | Keep an explicitly requested standalone board | In progress |
-| P3 | Carry a kept board with its plan and preserve its history | In progress |
+| P1 | Show a temporary board on request | Done |
+| P2 | Keep an explicitly requested standalone board | Done |
+| P3 | Carry a kept board with its plan and preserve its history | Done |
 
 ## Phases
 
@@ -64,12 +65,6 @@ Give people planning or building UI an optional way to see and correct a rough v
 
 **R02:** Two additional samples use that same format to compare four placements of onboarding progress and show a before/after page-state change.
 
-#### QA — P1
-
-| ID | Check | Mode | Status | Notes |
-|---|---|---|---|---|
-| P1-Q1 | Ask for sign-in, sign-up, and reset screens in a throwaway project, open the board offline, ask for a copy change, and confirm the current board reflects it while the project stays unchanged. | Manual | Pending | |
-
 ### P2 — Keep an explicitly requested standalone board
 
 **Goal:** Give a kept sketch that has no plan a stable, configurable project location.
@@ -84,12 +79,6 @@ Give people planning or building UI an optional way to see and correct a rough v
 - Add a disposable fixture for default/custom destinations, no durable write by default, unsafe paths, and collision preservation. Run setup proposal/check and verify unaffected projects are unchanged.
 
 **Done when:** A keep request saves only the chosen preview. A revised version is temporary until separately kept, and unsafe destinations do not overwrite or redirect files.
-
-#### QA — P2
-
-| ID | Check | Mode | Status | Notes |
-|---|---|---|---|---|
-| P2-Q1 | In a disposable project, preview a board without keeping it, then keep the chosen version. Keep a revised version in a separate file and verify the original stays unchanged. Repeat with a configured sketches folder and verify each kept file lands only in its intended location. | Manual | Pending | |
 
 ### P3 — Carry a kept board with its plan and preserve its history
 
@@ -106,16 +95,10 @@ Give people planning or building UI an optional way to see and correct a rough v
 
 **Done when:** The selected checkout receives a readable relative board link when one was kept, and a teammate can implement the approved copy and behavior from the plan even without the board.
 
-#### QA — P3
-
-| ID | Check | Mode | Status | Notes |
-|---|---|---|---|---|
-| P3-Q1 | Keep a staged plan's auth board, then start the plan in another checkout. Verify the relative link opens there and compare the approved copy and behavior against the plan alone. | Manual | Pending | |
-| P3-Q2 | Attach the first visual reference to an active plan with no change to approved behavior; verify no revision or phase change. Then give new feedback on the kept board. Verify the original is byte-for-byte unchanged at its original path and that the new version's distinct link and any approved requirement changes are traceable through a plan revision. | Manual | Pending | |
-
 ## Revisions
 
 | R | Date | Class | Target | Summary | Status |
 |---|---|---|---|---|---|
 | R01 | 2026-12-22 | amend | P1 | Make sketch boards colorful and vertical | applied |
 | R02 | 2026-12-22 | amend | P1 | Add varied sketch board examples | applied |
+| R03 | 2026-12-22 | scope | P1, P2, P3 | Waive the four unrun manual QA rows (`qa: off`), remove all three QA tables, and mark P1–P3 Done under the user's explicit waiver | open |
