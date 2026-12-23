@@ -12,13 +12,13 @@ it and leaves every byte outside the markers alone.
 `{{artifacts.*}}` placeholders are rendered by detect.sh from the resolved
 config, so nothing in the block may hardcode a configured path.
 -->
-<!-- sassywares:skills v5 -->
+<!-- sassywares:skills v6 -->
 # Sassy Skills — how this project works
 
 This project is wired for the Sassy Skills suite. Load a skill when a request
-matches its trigger below; each one is invoked as `/sassy-<name>`. The suite's
-settings live in `.sassywares/config.yaml` — every path named here is resolved
-from it.
+matches its trigger below, using each skill's name and arguments the way your
+harness documents — no single spelling is assumed. The suite's settings live in
+`.sassywares/config.yaml` — every path named here is resolved from it.
 
 ## Anchors
 
@@ -26,18 +26,18 @@ The documents that say what this project is. Read them before deciding what to
 build, not while writing the build:
 
 - **Strategy** — `{{artifacts.strategy}}`: what the product is for, who it is
-  for, and what it refuses. Written and revised by `/sassy-strategy`; it may not
-  exist yet, and that absence is not a blocker.
+  for, and what it refuses. Written and revised by the `sassy-strategy` skill;
+  it may not exist yet, and that absence is not a blocker.
 - **Glossary** — `{{artifacts.concepts}}`: the shared vocabulary, maintained by
-  `/sassy-compound`.
+  the `sassy-compound` skill.
 - **Plans** — a plan or goal is staged privately under
   `~/.sassywares/plans/<project>/` as `<type>-<slug>/plan.md` or
   `<type>-<slug>/goal.md`, and lands under `{{artifacts.plans}}` when work
   starts. Both locations are part of the ledger's life, not two kinds of plan.
-- **Sketches** — `{{artifacts.sketches}}`: standalone low-fidelity HTML boards explicitly kept by `/sassy-sketch`; plan-linked boards live beside their plan under `<plan-directory>/sketches/`. Both are created only when one is explicitly kept, and exact approved requirements stay in plan text.
+- **Sketches** — `{{artifacts.sketches}}`: standalone low-fidelity HTML boards explicitly kept by the `sassy-sketch` skill; plan-linked boards live beside their plan under `<plan-directory>/sketches/`. Both are created only when one is explicitly kept, and exact approved requirements stay in plan text.
 - **Learnings** — `{{artifacts.solutions}}`: durable notes from solved problems.
 - **Handbooks** — `{{artifacts.handbooks}}`: team-facing references written by
-  `/sassy-docs`.
+  the `sassy-docs` skill.
 
 ## Skills
 
@@ -70,8 +70,10 @@ build, not while writing the build:
   `mode:auto`; the commit and PR skills act when you invoke them.
 - Configuration is permission, not automation: a switch such as
   `worktrees.enabled` lets a run offer a checkout, never take one unasked.
+- When the suite reports drift or asks for a decision, show it and wait for your
+  answer before continuing; never work around it silently.
 - `commit.branch`, `git.base_map`, and `hooks` in `.sassywares/config.yaml`
   decide where work lands and what runs around it. Read them before branching.
 - This block is the only part of this file the suite maintains. Every other
   line is the project's and is never rewritten.
-<!-- /sassywares:skills v5 -->
+<!-- /sassywares:skills v6 -->

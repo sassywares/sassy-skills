@@ -25,14 +25,9 @@ generated_by: sassy-handoff@0.19.0
 
    Fill **Done** with the *why*, not just the what: the next session reads it to understand the work, not to replay it. Keep every section short. When there is no plan file, the brief goes in the file in full — the fresh session cannot see this conversation.
 
-4. **Hand it to the user.** Report the absolute path, then one fenced, copyable command in the running harness's syntax (per `references/harness.md`):
+4. **Hand it to the user.** Report the absolute path, then render the continuation instruction for `sassy-handoff mode:read <absolute path>` per the `sassy-setup` skill's `references/harness.md`.
 
-   ```text
-   /sassy-handoff mode:read <absolute path>          # Claude Code, Hermes Agent
-   /skill:sassy-handoff mode:read <absolute path>    # pi
-   ```
-
-   Print only the line for the harness you are in. Tell the user to start a fresh session and run it.
+   The file stores the portable skill name, arguments, and path as data; never hard-code another harness's command into it or print a line for a harness you are not in. Tell the user to start a fresh session and invoke that instruction the way their harness documents.
 
 ## Rules
 

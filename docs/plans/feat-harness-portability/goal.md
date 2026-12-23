@@ -54,7 +54,7 @@ Keep the existing distribution available during migration. Do not retire it whil
 | ID | Slice | Ships | Depends | Plan | Status |
 |----|-------|-------|---------|------|--------|
 | S1 | Bundle and wire roles | The existing install plus setup can use the complete role roster without `sassy-agents`. | — | [Plan](01-bundle-roles/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/15) | Done |
-| S2 | Finish the workflow portability audit | Shared workflows use capability-based instructions, with representative proof across harnesses. | S1 | — | Pending |
+| S2 | Finish the workflow portability audit | Shared workflows use capability-based instructions, with representative proof across harnesses. | S1 | [Plan](02-workflow-portability/plan.md) | Planned |
 | S3 | Retire the separate distribution | The old repository directs users to the proved replacement while preserving history and tags. | S2 | — | Pending |
 | S4 | Independently audit the cutover | Every live pointer in the migrated workflow is verified against what actually ships. | S3 | — | Pending |
 

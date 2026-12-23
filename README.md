@@ -40,7 +40,7 @@ It covers the whole path from a rough idea to a shipped PR, and from a bug repor
 
 ## Quick start
 
-Examples use simple slash commands.
+Examples use simple slash commands; if your harness spells skill invocation differently, use its documented spelling for the same skill name and arguments.
 
 An optional first step: `/sassy-setup` detects the project and writes `.sassywares/config.yaml`, so plans, learnings, and PR bases land where your repo actually keeps them. Skipping it is fine — every key falls back to a documented default.
 
@@ -390,7 +390,7 @@ In a `workspace` there is exactly one ignore file, and it is not at the root:
 
 ### The routing block
 
-Setup also writes `AGENTS.md` — the file an agent reads before anyone tells it a suite exists — with a routing block between `<!-- sassywares:skills v5 -->` markers: what the suite is, where each anchor lives, and which gates a run keeps. A project with no `AGENTS.md` gets the whole file from the shipped template; a project that already has one gets the block appended, and no other line of that file changes. Every path in it comes from the resolved `artifacts.*` values, so a project that moved its plans, its glossary, or its strategy is described correctly, and the strategy route is named whether or not the file has been written yet, with `/sassy-strategy` beside it. It is `AGENTS.md` only: no per-harness copy, and a `CLAUDE.md` is never touched.
+Setup also writes `AGENTS.md` — the file an agent reads before anyone tells it a suite exists — with a routing block between `<!-- sassywares:skills v6 -->` markers: what the suite is, where each anchor lives, and which gates a run keeps. A project with no `AGENTS.md` gets the whole file from the shipped template; a project that already has one gets the block appended, and no other line of that file changes. Every path in it comes from the resolved `artifacts.*` values, so a project that moved its plans, its glossary, or its strategy is described correctly, and the strategy route is named whether or not the file has been written yet, with `sassy-strategy` beside it. It is `AGENTS.md` only: no per-harness copy, and a `CLAUDE.md` is never touched.
 
 The write is idempotent — a second run that finds the same block leaves the file alone — and any difference, a hand-edited row or an older marker version, is shown as a diff and asked about, never replaced blind. The version in the marker is what makes a stale block reportable: `mode:check` reports a missing or out-of-date block as an exit-0 action — never drift, and never a block — and `--sync --write` is what replaces it in place, byte for byte outside the markers. `--no-agents` scopes that run to the config and `--agents` to the block alone, so a project that declines one half can still fix the other. A project that has decided to keep its own file simply leaves the block out: `mode:check` reports it as an exit-0 action on every run — never drift, never a gate — and nothing records the decision for it.
 
@@ -546,9 +546,11 @@ npx skills add sassywares/sassy-skills
 
 That writes three things:
 
-- `.agents/skills/sassy-*` — the skill files themselves, read by pi and Cursor
-- `.claude/skills/sassy-*` — links for Claude Code, which reads only its own directory
+- `.agents/skills/sassy-*` — the skill files themselves
+- `.claude/skills/sassy-*` — per-agent links the installer creates for Claude Code
 - `skills-lock.json` — source and content hash per skill
+
+Which directories a harness discovers, and the precedence between its scopes, follows that harness's documentation rather than an assumption here; the installed `sassy-setup` skill's `references/harness.md` holds the shared rule.
 
 Commit the vendored skills and the lock; ignore `.claude/skills`, which is a link created at install time.
 
@@ -570,8 +572,8 @@ npx skills add sassywares/sassy-skills -g
 
 That writes:
 
-- `~/.agents/skills/sassy-*` — the skill files, read by pi and other harnesses that use `~/.agents/skills`
-- `~/.claude/skills/sassy-*` — links for Claude Code
+- `~/.agents/skills/sassy-*` — the skill files
+- `~/.claude/skills/sassy-*` — per-agent links the installer creates for Claude Code
 - `~/.agents/.skill-lock.json` — the global lock
 
 ```bash
@@ -583,7 +585,7 @@ A global install is yours alone: teammates do not get it, and it moves whenever 
 
 ### Both at once
 
-A skill installed in both places is listed once, not twice; the harness picks one copy. Claude Code prefers the global copy over the project's, so on a machine with a global install the project's pin does not decide which version Claude Code runs. Other harnesses apply their own precedence. When a project's pinned version must be the one that runs, skip the global install on that machine.
+A skill installed in both places is listed once, not twice; the harness resolves which copy wins according to its documented scopes and precedence. Check your harness's documentation for that precedence — for example, a harness that prefers the user-scope copy means the project's pin does not decide which version it runs there. When a project's pinned version must be the one that runs, skip the global install on that machine.
 
 `sassy-setup` handles either scope, the same way it handles the agents: if the suite is already installed it reports where, and if not it asks where to install it, recommending global. A project install also gets the ignore line, the verified pin, and the commit. `mode:check` verifies the pin only for a project install; a global one has nothing to pin.
 

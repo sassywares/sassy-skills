@@ -44,11 +44,11 @@ The suite targets the **Agent Skills specification** (agentskills.io), so a skil
 - **Name:** lowercase letters, numbers, hyphens; no leading/trailing/consecutive hyphens; ≤64 chars. Match the directory name.
 - **Description:** required, ≤1024 chars. The harness advertises name + description up front; the body loads only when the skill is used, so the description alone decides whether the skill ever fires. Write **what it does and when to use it**, with concrete verbs and the words a user would actually say — "can't trigger" is almost always a description that named the topic and never the moment.
 - **Frontmatter fields:** `name`, `description` (required); optional `license`, `compatibility`, `metadata`, `allowed-tools`, `disable-model-invocation`.
-- Use `disable-model-invocation: true` for skills that should run only when the user invokes them. Some harnesses (Claude Code) then hide the skill from the model entirely, so a skill that loads another must read its `SKILL.md` — the `sassy-setup` skill's `references/harness.md` defines that.
+- Use `disable-model-invocation: true` for skills that should run only when the user invokes them. A harness may then hide the skill from the model entirely (for example, Claude Code's documentation describes that behavior), so a skill that loads another must read its `SKILL.md` — the `sassy-setup` skill's `references/harness.md` defines that.
 - **Reference other skills by name, never by absolute path.** The suite can live in `~/.agents/skills/`, a project `.agents/skills/`, or inside `node_modules/`, so "load the sassy-commit skill" is portable where a `~/…` path is not. Name a bundled file as "the sassy-setup skill's `references/config.md`".
-- Harnesses **validate when they load skills**; a malformed or descriptionless skill warns or is skipped. Reloading applies changes (the command per harness is in `references/harness.md`).
+- Harnesses **validate when they load skills**; a malformed or descriptionless skill warns or is skipped. Reloading applies changes (the command per harness is in the `sassy-setup` skill's `references/harness.md`).
 - The spec at agentskills.io is authoritative when the rules here are not enough. Never rely on a field or behavior only one harness supports.
-- **No harness-only machinery.** No harness-specific commands, extensions, tools, or paths in the workflow. Where harnesses genuinely differ, point at `references/harness.md` instead of naming one.
+- **No harness-only machinery.** No harness-specific commands, extensions, tools, or paths in the workflow. Where harnesses genuinely differ, point at the `sassy-setup` skill's `references/harness.md` instead of naming one.
 
 ## Where the skill lives
 
@@ -63,7 +63,7 @@ Recommend by audience: the team needs it, or the audience is unclear → **proje
 
 Never prefix a skill `sassy-`: that namespace belongs to the suite, and a matching name collides with it.
 
-Paths in the table are the defaults. `.agents/skills/` is read by pi and others; Claude Code reads only `.claude/skills/` (project) and `~/.claude/skills/` (user), so a hand-placed skill there also needs a link in those directories — `npx skills add` creates them for installed skills. Harnesses also read `skills` arrays in settings and installed packages, so a skill may live elsewhere — write down where it actually went.
+Paths in the table are the suite's defaults, not a discovery guarantee. Before telling the user a skill is available, consult the running harness's documentation for the scopes and directories it discovers, their precedence and trust gates, and whether a refresh is needed — the `sassy-setup` skill's `references/harness.md` owns that rule. For example, Claude Code's documentation describes `.claude/skills/` (project) and `~/.claude/skills/` (user), which is why `npx skills add` creates links there for installed skills. Harnesses also read `skills` arrays in settings and installed packages, so a skill may live elsewhere — write down where it actually went.
 
 ## Shape rule — split on outcomes, not on topics
 
@@ -93,9 +93,9 @@ The gate for a new or edited skill, and the instrument in `mode:verify`.
 
 ## Verification — how every mode ends
 
-- Reload the harness (command per `references/harness.md`).
+- Reload the harness (command per the `sassy-setup` skill's `references/harness.md`).
 - Confirm the harness lists the skill with no load warning.
-- Invoke it with the harness's syntax and confirm it loads and behaves.
+- Invoke it per the `sassy-setup` skill's `references/harness.md` and confirm it loads and behaves.
 
 `create` and `retune` are not finished until this passes; `verify` exists to run it and report.
 
