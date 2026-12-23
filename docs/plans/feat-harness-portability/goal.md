@@ -53,7 +53,7 @@ Keep the existing distribution available during migration. Do not retire it whil
 
 | ID | Slice | Ships | Depends | Plan | Status |
 |----|-------|-------|---------|------|--------|
-| S1 | Bundle and wire roles | The existing install plus setup can use the complete role roster without `sassy-agents`. | — | [Plan](01-bundle-roles/plan.md) | Shipped |
+| S1 | Bundle and wire roles | The existing install plus setup can use the complete role roster without `sassy-agents`. | — | [Plan](01-bundle-roles/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/15) | Done |
 | S2 | Finish the workflow portability audit | Shared workflows use capability-based instructions, with representative proof across harnesses. | S1 | — | Pending |
 | S3 | Retire the separate distribution | The old repository directs users to the proved replacement while preserving history and tags. | S2 | — | Pending |
 | S4 | Independently audit the cutover | Every live pointer in the migrated workflow is verified against what actually ships. | S3 | — | Pending |
@@ -95,3 +95,9 @@ Keep the existing distribution available during migration. Do not retire it whil
 ## Carry-forward
 
 Append-only. One entry per checked slice, added by `mode:check`.
+
+### S1 — 2026-12-23
+- **Changed vs plan:** Nothing material — S1 is done as planned against its full phase set, with no conformance gaps. Packaging delivers the canonical role files, but packaging is not native registration; native wiring remains setup's missing-only job.
+- **New decisions / constraints:** Setup previews additions and writes only approved, genuinely missing definitions; existing or same-name conflicting definitions are left untouched and reported, never overwritten, shadowed, or auto-refreshed. A bundled copy is stale only when its provenance can be verified, not merely because its content differs. Independent context and enforced access are reported as separate properties. Accepted evidence limits: isolated Pi project/user wiring and the fresh scout→reviewer dispatch predate the final wording; final wiring was checked offline only, and no verifiably stale older bundle was exercised live. The user accepted these as evidence limits, not as extra test execution.
+- **Impact on later slices:** S2 still owns two-harness representative proof with these evidence limits in mind; S3 retirement and S4 independent cutover audit are unchanged.
+- **Gaps:** none — validator returned Conforms; no deferred or accepted conformance gaps.
