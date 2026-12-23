@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-plan@0.19.1
+generated_by: sassy-plan@0.19.3
 ---
 
 # Revision format

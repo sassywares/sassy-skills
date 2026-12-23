@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.19.0
+# generated_by: sassy-setup@0.19.3
 # lib/ticket.sh — the optional ticket tracker and its per-operation overrides.
 # Sourced by detect.sh. Never sets shell options; reads CONFIG, ROOT, and the
 # bootstrap paths it set.

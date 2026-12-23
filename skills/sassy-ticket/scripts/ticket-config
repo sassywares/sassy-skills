@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# generated_by: sassy-ticket@0.19.0
+# generated_by: sassy-ticket@0.19.3
 # ticket-config — preview or write the project's ticket configuration.
 #
 # `sassy-ticket mode:config` runs this twice: once without --write to show only
