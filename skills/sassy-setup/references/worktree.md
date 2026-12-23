@@ -34,8 +34,10 @@ than a second one cut.
 ## The project's scripts are the entry point; the toolbox is git only
 
 In a repo the suite ships four small scripts that create, list, and remove a
-checkout; in a workspace it ships `_lib.sh`, `create`, `list`, and `resume` for a
-selective workspace. Both are the git mechanics, project-agnostic and suite-owned. Everything a *particular*
+checkout; in a workspace it ships `_lib.sh`, `create`, `list`, `resume`, `expand`,
+`start`, and `stop` for a selective workspace. Both are the git mechanics,
+project-agnostic and suite-owned; `start`/`stop` are fail-closed built-ins that
+defer to the project's own runtime scripts. Everything a *particular*
 project needs around that (installing dependencies, deriving an `.env`, seeding a
 database, stopping a stack) belongs to that project's own pair:
 `<home>/worktrees/create` and `<home>/worktrees/remove`, scaffolded by setup from
@@ -54,9 +56,11 @@ directly.
 Setup copies `assets/worktree/*` flat into `.sassywares/worktree/`, makes the
 three scripts executable, and stops. In a workspace that opted in, it copies
 `assets/workspace-worktree/*` flat into `.sassywares/workspace/worktree/` and
-scaffolds `<home>/workspace-worktrees/create` and `remove` from
+scaffolds `<home>/workspace-worktrees/create`, `remove`, `start`, and `stop` from
 `assets/templates/`; see [`workspace.md`](workspace.md) for the selective
-workspace contract. They are tracked: a worktree is a checkout of
+workspace contract. Runtime start/stop is a separate project-owned contract,
+never automatic from `create`: exit `0` ready/stopped, exit `3` with
+`not-run: <capability> — <reason>` when a port or provider is unavailable. They are tracked: a worktree is a checkout of
 the repo, so every worktree carries the tooling. Setup also scaffolds the
 project's pair under `<home>/worktrees/`, probes `<home>`, and records both paths
 as `worktrees.create` and `worktrees.remove` — [`init.md`](init.md) step 6.
@@ -105,8 +109,8 @@ drift and the file is named. Setup overwrites the set without asking, because
 there is no legitimate project edit to preserve. The project's scripts under
 `<home>/worktrees/` are the opposite: wholly the project's, never rewritten.
 
-**The missing-script degrade.** `scripts/detect.sh --worktree-script create|remove`
-answers which path a run executes. A declared path is relative to the project
+**The missing-script degrade.** `scripts/detect.sh --worktree-script
+create|remove|start|stop` answers which path a run executes. A declared path is relative to the project
 root. An absent key falls back to the built-in silently — a project that deleted
 the pair means it. A declared value that is unusable — a missing or non-executable
 file, whitespace or arguments, an absolute or `~/` path, `..`, a list, or a block —

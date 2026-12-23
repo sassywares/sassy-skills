@@ -62,7 +62,7 @@ Let users set up and manage one isolated workspace per feature across affected r
 | Phase | Goal | Status |
 |-------|------|--------|
 | P1 | Configure, create, list and resume a selective workspace | In progress |
-| P2 | Extend or recover a workspace and start runtime separately | Pending |
+| P2 | Extend or recover a workspace and start runtime separately | In progress |
 | P3 | Reconcile, ship and clean up as a workspace | Pending |
 | P4 | Prove one live side-by-side runtime on Knit | Pending |
 

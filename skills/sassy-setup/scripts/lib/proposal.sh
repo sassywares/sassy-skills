@@ -212,6 +212,8 @@ if [[ "$TOPOLOGY" == "workspace" ]]; then
   cat <<'EOF'
   # create: scripts/workspace-worktrees/create   # this workspace's lifecycle wrapper
   # remove: scripts/workspace-worktrees/remove   # this workspace's teardown seam
+  # start: scripts/workspace-worktrees/start     # project-owned runtime start (separate from create)
+  # stop: scripts/workspace-worktrees/stop       # project-owned runtime stop (separate from remove)
   # groups:
   #   core: [api, web]            # confirmed reusable dependency group
   # copy: [AGENTS.md, docs/plans] # approved root files; never secrets/repos/runtime

@@ -112,8 +112,18 @@ owns the workflow; the scripts in `.sassywares/worktree/` own the git.
   `<home>/worktrees/remove`, named by `worktrees.create` and `worktrees.remove`.
   They are the lifecycle; the `sassy-setup` skill's `references/worktree.md` owns
   their order, slots, and degrade rule, and `.sassywares/worktree/` ships only the
-  git mechanics. Addressing a checkout — a URL, a simulator, a window — is the
-  project's business too, and lives in those scripts.
+  git mechanics. In a workspace, `worktrees.start` and `worktrees.stop` name a
+  separate project-owned runtime contract that receives the selection and
+  namespace, never starts or stops from `create`, and reports a flow as `not-run`
+  when a port or provider is unavailable. Addressing a checkout — a URL, a
+  simulator, a window — is the project's business too, and lives in those scripts.
+- **Selective workspace expansion** — `expand` previews promoting a supporting
+  repo to working (in place, preserving edits, requiring its HEAD to descend from
+  its recorded base) or adding an omitted repo on the shared branch. Nothing
+  changes until `--apply`; occupied refs, foreign checkouts, changed bases, and a
+  different pending selection fail closed. An owned lock and append-only journal
+  under `.sassywares/workspace-worktree/` make retries safe and leave unknown work
+  in place.
 - **Scaffold header** — the first line of a project-owned file setup plants,
   `# sassywares:scaffold v1 skill=<name> version=<version> date=<YYYY-MM-DD>`.
   The `sassy-setup` skill's `references/scaffold-header.md` owns its bytes and the

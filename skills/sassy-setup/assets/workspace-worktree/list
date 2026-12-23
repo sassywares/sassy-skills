@@ -4,7 +4,7 @@
 # Usage: list [--env <slug-or-branch>] [--path] [--version]
 #        list --version
 #
-# workspace-worktree-version: 1
+# workspace-worktree-version: 2
 set -euo pipefail
 SELF_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 # shellcheck source=/dev/null

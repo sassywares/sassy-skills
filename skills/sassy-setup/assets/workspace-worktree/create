@@ -6,7 +6,7 @@
 #                    [--group name[,name]] [--exclude repo,repo]
 #                    [--version]
 #
-# workspace-worktree-version: 1
+# workspace-worktree-version: 2
 
 set -euo pipefail
 SELF_DIR="$(cd "$(dirname "$0")" && pwd -P)"
@@ -213,11 +213,13 @@ ROOT="$HOME_DIR/$SLUG"
 MANIFEST_ROOT="$ROOT/.sassywares/workspace-worktree"
 MANIFEST="$MANIFEST_ROOT/manifest.tsv"
 
-LOCK="$(ww_lock_acquire "$HOME_DIR" "$SLUG")"
+ww_lock_acquire "$HOME_DIR" "$SLUG" "create $BRANCH"
+LOCK="$WW_LOCK"
+OP_ID="create-$$-$(date +%s)-${RANDOM:-0}"
 STAGING=""
 cleanup() {
   [ -n "${STAGING:-}" ] && rm -rf "$STAGING"
-  rmdir "$LOCK" 2>/dev/null || true
+  [ -n "${WW_LOCK_TOKEN:-}" ] && ww_lock_release "${LOCK:-}" "${WW_LOCK_TOKEN:-}"
 }
 trap cleanup EXIT
 
@@ -267,9 +269,15 @@ else
   # Resolve each selected repo's configured per-head/default base from its actual remote without touching tracking refs.
   MEMBER_RECORDS=""
   resolve_member() { # <role> <repo>
-    local role="$1" r="$2" base remote start
+    local role="$1" r="$2" base remote start held
     base="$(ww_repo_base "$r" "$BRANCH")"
     [ -n "$base" ] || ww_fail "no base resolved for $role repo '$r' — set git.base_map or repos.$r"
+    if [ "$role" = "working" ]; then
+      held="$(ww_branch_holder "$r" "$BRANCH" || true)"
+      [ -z "$held" ] || ww_fail "branch '$BRANCH' is already checked out in '$r' at '$held' — refusing to move it"
+      git -C "$PRIMARY/$r" show-ref --verify --quiet "refs/heads/$BRANCH" \
+        && ww_fail "branch '$BRANCH' already exists in '$r' outside this workspace — refusing to adopt or reset it"
+    fi
     remote="$(ww_repo_remote "$r")"
     start="$(ww_fetch_base_sha "$r" "$remote" "$base")"
     MEMBER_RECORDS="${MEMBER_RECORDS}member${WW_US}${role}${WW_US}${r}${WW_US}${base}${WW_US}${start}${WW_US}-"$'\n'
@@ -290,7 +298,7 @@ else
     printf 'workspace\t%s\n' "$(basename "$PRIMARY")"
     printf 'branch\t%s\n' "$BRANCH"
     printf 'slug\t%s\n' "$SLUG"
-    printf 'status\tcreating\n'
+    printf 'status\tpartial\n'
     printf 'role\tworking\t%s\n' "$WORKING"
     printf 'role\tsupporting\t%s\n' "$SUPPORTING"
     printf 'excluded\t%s\n' "$EXCLUDED"
@@ -306,6 +314,10 @@ else
   mv "$STAGING" "$ROOT"
   STAGING=""
 fi
+
+# Append-only operation journal lives with the durable manifest, owned by this
+# workspace and written only while holding its lock.
+ww_journal "$ROOT" "$OP_ID" "begin" "-" "started" "branch $BRANCH"
 
 manifest_append() { # stdin rows, appended atomically
   local tmp="$MANIFEST.tmp.$$"
@@ -341,13 +353,33 @@ copy_entry_state() { # <rel> <kind> -> 0 complete, 2 absent, 1 interrupted/tampe
   return 2
 }
 
-# Partial retry must verify every existing member and copy state before mutating anything.
+# Partial retry must verify every existing member and copy state, and revalidate
+# every missing member's base and branch availability, before mutating anything.
 if [ "$ROOT_EXISTED" = "1" ]; then
   while IFS=$'\t' read -r role repo base start path; do
     [ -n "$repo" ] || continue
     [ "$path" = "$ROOT/$repo" ] || ww_fail "$repo path '$path' does not match managed root layout"
+    current_base="$(ww_repo_base "$repo" "$BRANCH")"
+    [ "$current_base" = "$base" ] \
+      || ww_fail "base identity for '$repo' changed from '$base' to '${current_base:-none}' — refusing to continue"
     if [ -e "$path" ] || [ -L "$path" ]; then
       ww_verify_member "$ROOT" "$role" "$repo" "$path" "$BRANCH" "$start"
+      if [ "$role" = "working" ]; then
+        git -C "$path" merge-base --is-ancestor "$start" HEAD 2>/dev/null \
+          || ww_fail "working repo '$repo' no longer descends from its recorded base '$start'"
+      fi
+    else
+      remote="$(ww_repo_remote "$repo")"
+      resolved_start="$(ww_fetch_base_sha "$repo" "$remote" "$base")"
+      [ "$resolved_start" = "$start" ] \
+        || ww_fail "base '$base' for '$repo' moved from '$start' to '$resolved_start' — refusing to mix bases"
+      if [ "$role" = "working" ]; then
+        held="$(ww_branch_holder "$repo" "$BRANCH" || true)"
+        [ -z "$held" ] || ww_fail "branch '$BRANCH' is already checked out in '$repo' at '$held' — refusing to move it"
+        git -C "$PRIMARY/$repo" show-ref --verify --quiet "refs/heads/$BRANCH" \
+          && ww_fail "branch '$BRANCH' already exists in '$repo' outside this workspace — refusing to adopt or reset it"
+      fi
+      ww_journal "$ROOT" "$OP_ID" "retry" "$repo" "pending" "base $base @ $start"
     fi
   done < <(ww_manifest_members "$MANIFEST")
   while IFS="$WW_US" read -r tag rel kind; do
@@ -361,9 +393,10 @@ fi
 
 # Creation order is working first (feature branch), then supporting (detached).
 create_member() { # <role> <repo> <base> <start> <path>
-  local role="$1" repo="$2" base="$3" start="$4" path="$5"
+  local role="$1" repo="$2" base="$3" start="$4" path="$5" held
   if [ -e "$path" ] || [ -L "$path" ]; then
     ww_verify_member "$ROOT" "$role" "$repo" "$path" "$BRANCH" "$start"
+    ww_journal "$ROOT" "$OP_ID" "member" "$repo" "kept" "$role $base"
     ww_ok "$repo already present — kept"
     return 0
   fi
@@ -371,15 +404,17 @@ create_member() { # <role> <repo> <base> <start> <path>
     if git -C "$PRIMARY/$repo" show-ref --verify --quiet "refs/heads/$BRANCH"; then
       ww_fail "branch '$BRANCH' already exists in '$repo' outside this workspace — refusing to adopt or reset it"
     fi
-    if git -C "$PRIMARY/$repo" worktree list --porcelain | grep -Fqx "branch refs/heads/$BRANCH"; then
-      ww_fail "branch '$BRANCH' is already checked out in '$repo' — refusing to move it"
+    held="$(ww_branch_holder "$repo" "$BRANCH" || true)"
+    if [ -n "$held" ]; then
+      ww_fail "branch '$BRANCH' is already checked out in '$repo' at '$held' — refusing to move it"
     fi
     git -C "$PRIMARY/$repo" worktree add --no-track -b "$BRANCH" "$path" "$start" >/dev/null 2>"$MANIFEST_ROOT/last-error"
   else
     git -C "$PRIMARY/$repo" worktree add --detach "$path" "$start" >/dev/null 2>"$MANIFEST_ROOT/last-error"
-  fi || { err="$(cat "$MANIFEST_ROOT/last-error" 2>/dev/null || true)"; rm -f "$MANIFEST_ROOT/last-error"; ww_fail "could not create $role checkout for '$repo': ${err:-git worktree add failed}"; }
+  fi || { err="$(cat "$MANIFEST_ROOT/last-error" 2>/dev/null || true)"; rm -f "$MANIFEST_ROOT/last-error"; ww_journal "$ROOT" "$OP_ID" "member" "$repo" "failed" "$role ${err:-git worktree add failed}"; ww_fail "could not create $role checkout for '$repo': ${err:-git worktree add failed}"; }
   rm -f "$MANIFEST_ROOT/last-error"
   ww_verify_member "$ROOT" "$role" "$repo" "$path" "$BRANCH" "$start"
+  ww_journal "$ROOT" "$OP_ID" "member" "$repo" "created" "$role $base"
   ww_ok "$role checkout created for $repo"
 }
 
@@ -435,5 +470,6 @@ tmp="$MANIFEST.tmp.$$"
 awk -F'\t' -v OFS='\t' '$1=="status"{$2="complete"} {print}' "$MANIFEST" > "$tmp"
 mv "$tmp" "$MANIFEST"
 ww_verify_workspace "$ROOT" "$MANIFEST"
+ww_journal "$ROOT" "$OP_ID" "complete" "-" "complete" "branch $BRANCH"
 ww_ok "workspace ready: $ROOT"
 ww_print_env "$ROOT" "$BRANCH" "$SLUG" "$(basename "$PRIMARY")" "$WORKING" "$SUPPORTING"

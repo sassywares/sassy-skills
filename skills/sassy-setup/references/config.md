@@ -102,6 +102,8 @@ worktrees:
   dir: ~/.sassywares/worktrees     # parent of the per-repo folder; ~ is allowed here
   create: scripts/worktrees/create  # this project's prepare step; absent = built-in
   remove: scripts/worktrees/remove  # this project's teardown; absent = built-in
+  # start: scripts/workspace-worktrees/start  # workspace only: project runtime; absent = fail-closed built-in
+  # stop: scripts/workspace-worktrees/stop    # workspace only: project runtime; absent = fail-closed built-in
   # groups:                  # workspace only: reusable dependency groups, keyed by repos:
   #   core: [api, web]
   # copy: [AGENTS.md, docs/plans]     # workspace only: approved root files copied per managed root
@@ -537,12 +539,19 @@ per-PR say-so, because one switch would merge N PRs nobody re-read.
 ## Lifecycle — `worktrees.create` and `worktrees.remove`
 
 The project owns what a checkout needs beyond git. Two keys point at two scripts
-the project writes once:
+the project writes once; in a `workspace`, `worktrees.start` and
+`worktrees.stop` add a separate project-owned runtime contract that receives the
+workspace selection and namespace and is never invoked automatically by `create`
+(exit `0` ready/stopped; exit `3` with `not-run: <capability> — <reason>` when a
+port or provider is unavailable):
 
 ```yaml
 worktrees:
   create: scripts/worktrees/create
   remove: scripts/worktrees/remove
+  # workspace only:
+  start: scripts/workspace-worktrees/start
+  stop: scripts/workspace-worktrees/stop
 ```
 
 **One path, no arguments.** A value is relative to the project root — the folder

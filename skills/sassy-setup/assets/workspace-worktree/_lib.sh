@@ -6,12 +6,12 @@
 # durable identity, member records, and an approved root-file baseline under
 # .sassywares/workspace-worktree/ in each managed workspace.
 #
-# workspace-worktree-version: 1
+# workspace-worktree-version: 2
 
 set -euo pipefail
 
 # shellcheck disable=SC2034
-WW_VERSION="1"
+WW_VERSION="2"
 WW_US=$'\037'
 
 ww_fail() { printf '  ✗ %s\n' "$*" >&2; exit 1; }
@@ -439,9 +439,30 @@ ww_verify_identity() { # <root> <manifest> [expected-branch]
   ROOT="$canon_root"
 }
 
-ww_verify_member() { # <root> <role> <repo> <path> <branch> <start-sha>
-  local root="$1" role="$2" repo="$3" path="$4" m_branch="$5" start="$6"
-  local canon_root canon_path top common_actual common_expected branch head primary_repo
+ww_branch_holder() { # <repo> <branch> -> path checked out on branch
+  git -C "$PRIMARY/$1" worktree list --porcelain 2>/dev/null \
+    | awk -v ref="refs/heads/$2" '/^worktree /{p=$2} $0=="branch " ref {print p; exit}'
+}
+
+ww_pending_allows_promotion() { # <manifest> <repo>
+  local manifest="$1" repo="$2" op w s j
+  j="$(dirname "$manifest")/journal.tsv"
+  op="$(awk -F'\t' '$1=="pending"{print $2; exit}' "$manifest")"
+  [ -n "$op" ] || return 1
+  w="$(awk -F'\t' '$1=="pending"{print $3; exit}' "$manifest")"
+  s="$(awk -F'\t' '$1=="pending"{print $4; exit}' "$manifest")"
+  case ",$w," in *",$repo,"*) ;; *) return 1 ;; esac
+  case ",$s," in *",$repo,"*) return 1 ;; esac
+  [ -f "$j" ] && [ ! -L "$j" ] || return 1
+  awk -F'\t' -v op="$op" -v repo="$repo" '
+    $2==op && $3=="promote" && $4==repo && ($5=="started" || $5=="ok") {found=1}
+    END {exit found?0:1}
+  ' "$j"
+}
+
+ww_verify_member() { # <root> <role> <repo> <path> <branch> <start-sha> [allow-ahead] [allow-promotion]
+  local root="$1" role="$2" repo="$3" path="$4" m_branch="$5" start="$6" allow_ahead="${7:-}" allow_promo="${8:-}"
+  local canon_root canon_path top common_actual common_expected branch head held primary_repo
   canon_root="$(ww_canon_dir "$root")" || ww_fail "cannot resolve workspace root"
   [ -e "$path" ] && [ ! -L "$path" ] || ww_fail "$repo checkout is missing or a symlink: $path"
   canon_path="$(cd "$path" && pwd -P)" || ww_fail "cannot resolve $repo checkout: $path"
@@ -458,16 +479,29 @@ ww_verify_member() { # <root> <role> <repo> <path> <branch> <start-sha>
   branch="$(ww_member_registered "$repo" "$canon_path" || true)"
   if [ "$role" = "working" ]; then
     [ "$branch" = "$m_branch" ] || ww_fail "$repo is not on the workspace feature branch '$m_branch' (found '${branch:-unregistered}')"
+  elif [ "$branch" = "$m_branch" ] && [ "$allow_promo" = "allow-promotion" ]; then
+    held="$(ww_branch_holder "$repo" "$m_branch" || true)"
+    [ "$held" = "$canon_path" ] \
+      || ww_fail "supporting repo '$repo' is on '$m_branch' but that branch is held at '${held:-unknown}', not '$canon_path'"
+    head="$(git -C "$canon_path" rev-parse HEAD 2>/dev/null || true)"
+    [ -n "$head" ] && [ -n "$start" ] \
+      && git -C "$canon_path" merge-base --is-ancestor "$start" "$head" 2>/dev/null \
+      || ww_fail "supporting repo '$repo' HEAD '${head:-unknown}' does not descend from its recorded base '$start'"
   else
     [ "$branch" = "(detached)" ] || ww_fail "supporting repo '$repo' must stay detached at its base (found '${branch:-unregistered}')"
     head="$(git -C "$canon_path" rev-parse HEAD 2>/dev/null || true)"
-    [ -n "$start" ] && [ "$head" = "$start" ] \
-      || ww_fail "supporting repo '$repo' HEAD '${head:-unknown}' does not match its recorded base '$start'"
+    if [ "$allow_ahead" = "allow-ahead" ] && [ -n "$head" ] && [ -n "$start" ] && [ "$head" != "$start" ]; then
+      git -C "$canon_path" merge-base --is-ancestor "$start" "$head" 2>/dev/null \
+        || ww_fail "supporting repo '$repo' HEAD '${head:-unknown}' does not descend from its recorded base '$start'"
+    else
+      [ -n "$start" ] && [ "$head" = "$start" ] \
+        || ww_fail "supporting repo '$repo' HEAD '${head:-unknown}' does not match its recorded base '$start'"
+    fi
   fi
 }
 
-ww_verify_workspace() { # <root> <manifest> [allow-partial]
-  local root="$1" manifest="$2" allow_partial="${3:-}" m_branch role repo base start path bsha f relf
+ww_verify_workspace() { # <root> <manifest> [allow-partial] [allow-ahead-repo]
+  local root="$1" manifest="$2" allow_partial="${3:-}" allow_ahead_repo="${4:-}" m_branch role repo base start path bsha f relf allow_promo
   ww_verify_identity "$root" "$manifest"
   m_branch="$(ww_manifest_field "$manifest" branch)"
   if [ "$allow_partial" != "allow-partial" ]; then
@@ -476,7 +510,15 @@ ww_verify_workspace() { # <root> <manifest> [allow-partial]
   while IFS=$'\t' read -r role repo base start path; do
     [ -n "$repo" ] || continue
     [ "$path" = "$ROOT/$repo" ] || ww_fail "$repo path '$path' does not match managed root layout '$ROOT/$repo'"
-    ww_verify_member "$ROOT" "$role" "$repo" "$path" "$m_branch" "$start"
+    allow_promo=""
+    if [ "$role" = "supporting" ] && ww_pending_allows_promotion "$manifest" "$repo"; then
+      allow_promo="allow-promotion"
+    fi
+    if [ -n "$allow_ahead_repo" ] && case ",$allow_ahead_repo," in *",$repo,"*) true ;; *) false ;; esac; then
+      ww_verify_member "$ROOT" "$role" "$repo" "$path" "$m_branch" "$start" allow-ahead "$allow_promo"
+    else
+      ww_verify_member "$ROOT" "$role" "$repo" "$path" "$m_branch" "$start" "" "$allow_promo"
+    fi
   done < <(ww_manifest_members "$manifest")
   while IFS=$'\t' read -r rel sha base_rel; do
     [ -n "$rel" ] || continue
@@ -535,12 +577,96 @@ ww_select_workspaces() { # <slug-or-branch>
   printf '%s' "$found"
 }
 
-ww_lock_acquire() { # <home> <slug>
-  local lock="$1/.locks/$2.lock"
-  mkdir -p "$1/.locks"
-  [ -L "$1/.locks" ] && ww_fail "lock directory is a symlink — refused"
+ww_lock_write() { # <lock> <token> <operation>
+  local tmp="$1/.owner.$$"
+  {
+    printf 'sassywares-workspace-lock\tv1\n'
+    printf 'token\t%s\n' "$2"
+    printf 'pid\t%s\n' "$$"
+    printf 'host\t%s\n' "$(hostname 2>/dev/null || uname -n)"
+    printf 'operation\t%s\n' "$3"
+    printf 'started\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  } > "$tmp"
+  mv "$tmp" "$1/owner"
+}
+
+ww_lock_owner_field() { # <lock> <key>
+  awk -F'\t' -v k="$2" '$1==k {print $2; exit}' "$1/owner" 2>/dev/null || true
+}
+
+ww_lock_release() { # <lock> <token>
+  local lock="$1" token="${2:-}" current
+  [ -n "$token" ] || return 1
+  [ -n "$lock" ] && [ -d "$lock" ] && [ ! -L "$lock" ] || return 0
+  current="$(ww_lock_owner_field "$lock" token)"
+  [ "$current" = "$token" ] || return 1
+  rm -f "$lock/owner" 2>/dev/null || true
+  rmdir "$lock" 2>/dev/null || true
+}
+
+ww_lock_reclaim_owned_stale() { # <lock> — serialize reclamation; only a same-host dead owner record
+  local lock="$1"
+  (
+    local guard="$1.reclaim" created=0 magic host pid token safe base stale n
+    cleanup_guard() {
+      [ "$created" = 1 ] || return 0
+      rmdir "$guard" 2>/dev/null || true
+    }
+    trap cleanup_guard EXIT
+    trap 'exit 1' HUP INT TERM
+    if ! mkdir "$guard" 2>/dev/null; then exit 1; fi
+    created=1
+    [ -d "$lock" ] && [ ! -L "$lock" ] || exit 1
+    [ -f "$lock/owner" ] && [ ! -L "$lock/owner" ] || exit 1
+    magic="$(head -n 1 "$lock/owner" 2>/dev/null || true)"
+    [ "$magic" = $'sassywares-workspace-lock\tv1' ] || exit 1
+    host="$(ww_lock_owner_field "$lock" host)"
+    pid="$(ww_lock_owner_field "$lock" pid)"
+    token="$(ww_lock_owner_field "$lock" token)"
+    [ -n "$host" ] && [ "$host" = "$(hostname 2>/dev/null || uname -n)" ] || exit 1
+    case "$pid" in ''|*[!0-9]*) exit 1 ;; esac
+    kill -0 "$pid" 2>/dev/null && exit 1
+    [ -n "$token" ] || exit 1
+    safe="$(printf '%s' "$token" | tr -c 'A-Za-z0-9._-' '_')"
+    [ -n "$safe" ] || safe=token
+    base="$lock.stale.$safe.$$"
+    stale="$base"
+    n=0
+    while [ -e "$stale" ] || [ -L "$stale" ]; do
+      n=$((n + 1))
+      stale="$base.$n"
+    done
+    mv "$lock" "$stale" 2>/dev/null || exit 1
+    printf '  ! moved a stale owned lock to %s\n' "$stale" >&2
+    exit 0
+  )
+}
+
+ww_lock_acquire() { # <home> <slug> [operation] — sets WW_LOCK and WW_LOCK_TOKEN in the caller shell
+  local home="$1" slug="$2" op="${3:-workspace-operation}" locks lock token
+  locks="$home/.locks"
+  lock="$locks/$slug.lock"
+  mkdir -p "$locks"
+  [ -L "$locks" ] && ww_fail "lock directory is a symlink — refused"
   if ! mkdir "$lock" 2>/dev/null; then
-    ww_fail "another workspace operation is in progress for '$2' (lock: $lock) — try again after it finishes"
+    if ww_lock_reclaim_owned_stale "$lock"; then
+      mkdir "$lock" 2>/dev/null || ww_fail "another workspace operation is in progress for '$slug' (lock: $lock) — try again after it finishes"
+    else
+      ww_fail "another workspace operation is in progress for '$slug' (lock: $lock; owner: $(ww_lock_owner_field "$lock" operation | tr -d '\n') pid $(ww_lock_owner_field "$lock" pid | tr -d '\n')) — try again after it finishes"
+    fi
   fi
-  printf '%s' "$lock"
+  token="$$-$(date +%s)-${RANDOM:-0}"
+  ww_lock_write "$lock" "$token" "$op"
+  WW_LOCK="$lock"
+  WW_LOCK_TOKEN="$token"
+}
+
+ww_journal() { # <root> <op> <action> <repo> <result> [detail]
+  local root="$1" op="$2" action="$3" repo="$4" result="$5" detail="${6:-}" jdir
+  jdir="$root/.sassywares/workspace-worktree"
+  [ -d "$jdir" ] || return 0
+  detail="$(printf '%s' "$detail" | tr '\t\n' '  ')"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$op" "$action" "$repo" "$result" "$detail" \
+    >> "$jdir/journal.tsv"
 }

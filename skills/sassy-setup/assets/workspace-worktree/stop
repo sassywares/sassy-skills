@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Fail-closed built-in runtime seam. Runtime start/stop belongs to the project,
+# not the suite: a project that has not scaffolded and implemented its start/stop
+# entry points cannot have one inferred from its stack.
+#
+# workspace-worktree-version: 2
+set -euo pipefail
+SELF_DIR="$(cd "$(dirname "$0")" && pwd -P)"
+# shellcheck source=/dev/null
+. "$SELF_DIR/_lib.sh"
+
+mode="$(basename "$0")"
+case "${1:-}" in
+  --version) printf 'workspace-worktree %s\n' "$WW_VERSION"; exit 0 ;;
+  -h|--help)
+    printf 'usage: %s <slug-or-branch>\n' "$mode"
+    printf 'The project owns runtime %s through worktrees.%s; this built-in fails closed and starts/stops nothing.\n' "$mode" "$mode"
+    exit 0 ;;
+esac
+[ "$#" -eq 1 ] || { printf '  ✗ %s needs one workspace slug or branch\n' "$mode" >&2; exit 2; }
+ww_check_primary
+set +e
+root="$(ww_select_workspaces "$1")"
+selector_rc=$?
+set -e
+if [ "$selector_rc" -ne 0 ]; then
+  [ "$selector_rc" -eq 3 ] && exit 1
+  exit "$selector_rc"
+fi
+ww_verify_workspace "$root" "$root/.sassywares/workspace-worktree/manifest.tsv"
+ww_fail "runtime $mode is project-owned and not configured — scaffold and implement worktrees.$mode; nothing was changed"

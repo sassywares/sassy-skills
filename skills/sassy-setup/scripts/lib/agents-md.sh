@@ -274,6 +274,9 @@ leaf_ok() { # PATH VALUE — PATH joined with US, value comment- and quote-strip
       return 0 ;;
     worktrees.create|worktrees.remove)
       ! wt_script_reason "$v" >/dev/null ;;
+    worktrees.start|worktrees.stop)
+      [[ "$TOPOLOGY" == "workspace" ]] || return 1
+      ! wt_script_reason "$v" >/dev/null ;;
     worktrees.groups|worktrees.groups.*)
       [[ "$TOPOLOGY" == "workspace" ]] || return 1
       [[ "$key" != "worktrees.groups" ]] || return 1

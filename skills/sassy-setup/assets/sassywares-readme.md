@@ -77,15 +77,23 @@ extend them freely — just run the snapshot afterwards, since they live in the
 mirrored tree. The `sassy-*` skills do their own git and never call them.
 
 When selective workspace worktrees are enabled, `.sassywares/workspace/worktree/`
-holds the suite-owned toolbox (`create`, `list`, `resume`, `_lib.sh`), and
-`<home>/workspace-worktrees/create` and `remove` are this project's wrappers.
-Create a confirmed selection with `create <branch> --working … --supporting …
-[--group …] [--exclude …]`; it makes linked checkouts in a managed root outside
-this workspace without switching primary checkouts, copies only approved
-`worktrees.copy` paths with a baseline, and prints `WT_*` plus `WW_*` identity.
-`list` and `resume` verify a managed root; snapshot refuses to run from one, so
-snapshot from this primary workspace after reconciliation. P1 installs the
-workspace teardown seam but does not remove or prune managed workspaces yet.
+holds the suite-owned toolbox (`create`, `list`, `resume`, `expand`, `start`,
+`stop`, `_lib.sh`), and `<home>/workspace-worktrees/create`, `remove`, `start`,
+and `stop` are this project's wrappers. Create a confirmed selection with
+`create <branch> --working … --supporting … [--group …] [--exclude …]`; it makes
+linked checkouts in a managed root outside this workspace without switching
+primary checkouts, copies only approved `worktrees.copy` paths with a baseline,
+and prints `WT_*` plus `WW_*` identity. `list` and `resume` verify a managed root.
+Preview an expansion with `expand <branch> --promote <repo> --add-working <repo>`
+(read-only, including current edits), confirm it, then re-run with `--apply`;
+occupied refs, foreign checkouts, changed bases, and a different pending selection
+refuse before mutation. Runtime is separate: `worktrees.start` and
+`worktrees.stop` receive the selection and namespace, exit `0` when ready or
+stopped, and exit `3` with `not-run: <capability> — <reason>` when a port or
+provider is unavailable — never claiming a pass or blocking checkout. `create`
+never starts or stops a runtime. Snapshot refuses to run from a managed root, so
+snapshot from this primary workspace after reconciliation. Workspace teardown
+and reconciliation remain later-phase seams.
 
 ## Hooks
 

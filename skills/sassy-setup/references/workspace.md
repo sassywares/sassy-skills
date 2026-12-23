@@ -19,10 +19,13 @@ lives under one directory:
     ├── checkout-bases  put each repo on its base (tracked)
     ├── _lib.sh         shared helpers; reads `repos:` (tracked)
     ├── worktree/       optional selective-workspace toolbox (tracked)
-    │   ├── _lib.sh     identity, manifest, verification helpers
+    │   ├── _lib.sh     identity, manifest, verification, lock/journal helpers
     │   ├── create      create or verified-resume one selective workspace
     │   ├── list        read-only list and --env identity
-    │   └── resume      verify identity and print WW_*/WT_* values
+    │   ├── resume      verify identity and print WW_*/WT_* values
+    │   ├── expand      preview/apply in-place promotion or added working repos
+    │   ├── start       fail-closed built-in; defers to project-owned runtime
+    │   └── stop        fail-closed built-in; defers to project-owned runtime
     ├── .gitignore      exclude patterns for the sync (tracked)
     └── mirror/         the side clone (untracked, self-excluded)
 ```
@@ -55,16 +58,18 @@ lives under one directory:
   user's call. Offer `--dry-run` and run it only if they ask.
 - **Selective workspace tooling, only when worktrees were approved.** Copy
   `assets/workspace-worktree/*` flat into `.sassywares/workspace/worktree/`, make
-  `create`, `list`, and `resume` executable, and scaffold
-  `assets/templates/workspace-worktrees-create` and
-  `workspace-worktrees-remove` new-files-only under
+  `create`, `list`, `resume`, `expand`, `start`, and `stop` executable, and
+  scaffold `assets/templates/workspace-worktrees-create`,
+  `workspace-worktrees-remove`, `workspace-worktrees-start`, and
+  `workspace-worktrees-stop` new-files-only under
   `<home>/workspace-worktrees/`, then write those paths as
-  `worktrees.create` / `worktrees.remove`. Show optional `worktrees.groups` and
-  `worktrees.copy` entries and write only approved ones. Installing never
-  creates a managed root, copies a root file, or switches a primary checkout.
-  `--check` verifies the suite-owned `worktree/` set byte for byte and reports a
-  missing, stale, or edited set as drift; the project's `workspace-worktrees/`
-  wrappers are never hashed.
+  `worktrees.create`, `worktrees.remove`, `worktrees.start`, and
+  `worktrees.stop`. Show optional `worktrees.groups` and `worktrees.copy`
+  entries and write only approved ones. Installing never creates a managed root,
+  copies a root file, or switches a primary checkout. `--check` verifies the
+  suite-owned `worktree/` set byte for byte and reports a missing, stale, or
+  edited set as drift; the project's `workspace-worktrees/` wrappers are never
+  hashed.
 
 ## Selective workspace checkouts
 
@@ -103,11 +108,31 @@ primary workspace and managed homes untouched.
   inside a managed root (`.sassywares/workspace-worktree/identity`) and never
   treats a linked checkout's `.git` file as a workspace file. Snapshot from the
   primary workspace after reconciliation, never from a selective copy.
+- **Expansion and retry.** `expand` previews promoting an owned supporting
+  checkout in place to working (preserving edits and requiring its HEAD to
+  descend from its recorded base) or adding an omitted repo on the shared branch;
+  its preview is read-only and includes current edits. Only `--apply` mutates,
+  under an owned lock, recording pending state and journal rows under
+  `.sassywares/workspace-worktree/`. Occupied refs, foreign checkouts, changed
+  bases, and a different pending selection refuse before mutation. An interrupted
+  expansion remains `partial`; retrying with the original selection verifies
+  existing members and completes only missing work. A dead same-host owned lock
+  is moved aside, never silently deleted; unknown state is not erased.
+- **Runtime contract.** `worktrees.start` and `worktrees.stop` name separate
+  project-owned scripts, scaffolded as inert stubs, that receive the workspace
+  selection and namespace. Exit `0` means ready/stopped; exit `3` with
+  `not-run: <capability> — <reason>` means the port or provider is unavailable —
+  report the flow as not-run without blocking checkout or claiming a pass. A
+  blocked or not-run flow is never a pass: leave any dependent QA row `Pending`
+  or `Blocked` under existing QA ownership and record the reason, rather than
+  marking it passed from this runtime step. `create` never starts or stops a
+  runtime. If the keys are absent, the built-in `start`/`stop` fail closed and
+  change nothing.
 - **Lifecycle seams.** `worktrees.create` runs
   `<home>/workspace-worktrees/create` as the project prepare step.
-  `<home>/workspace-worktrees/remove` is installed as the teardown seam, but P1
-  does not remove or prune grouped workspaces: it exits non-zero without
-  touching a checkout. Group teardown and reconciliation arrive in later phases.
+  `<home>/workspace-worktrees/remove` is installed as the teardown seam, but
+  workspace removal and reconciliation remain later-phase seams: it exits
+  non-zero without touching a checkout.
 
 ## The routing block
 

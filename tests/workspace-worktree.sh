@@ -51,6 +51,8 @@ chmod +x "$WS/.sassywares/workspace/worktree"/*
 mkdir -p "$WS/scripts/workspace-worktrees"
 cp "$SETUP/assets/templates/workspace-worktrees-create" "$WS/scripts/workspace-worktrees/create"
 cp "$SETUP/assets/templates/workspace-worktrees-remove" "$WS/scripts/workspace-worktrees/remove"
+cp "$SETUP/assets/templates/workspace-worktrees-start" "$WS/scripts/workspace-worktrees/start"
+cp "$SETUP/assets/templates/workspace-worktrees-stop" "$WS/scripts/workspace-worktrees/stop"
 chmod +x "$WS/scripts/workspace-worktrees"/*
 cp "$SETUP/assets/snapshot" "$WS/.sassywares/workspace/snapshot"
 cat > "$WS/.sassywares/config.yaml" <<YAML
@@ -358,14 +360,14 @@ printf '\n# local edit\n' >> "$WS/.sassywares/workspace/worktree/list"
 expect_contains "drift names the edited helper" "workspace/worktree/list differs" "$(cat "$TMP/chk-edit")"
 cp "$ASSETS/list" "$WS/.sassywares/workspace/worktree/list"
 chmod +x "$WS/.sassywares/workspace/worktree/list"
-sed 's/^# workspace-worktree-version: 1/# workspace-worktree-version: 0/' "$ASSETS/_lib.sh" > "$WS/.sassywares/workspace/worktree/_lib.sh"
+sed 's/^# workspace-worktree-version: 2/# workspace-worktree-version: 0/' "$ASSETS/_lib.sh" > "$WS/.sassywares/workspace/worktree/_lib.sh"
 chmod +x "$WS/.sassywares/workspace/worktree/_lib.sh"
 "$DETECT" --root "$WS" --check >"$TMP/chk-stale" 2>&1; rc=$?
 [ "$rc" -ne 0 ] && pass "stale workspace toolbox is drift" || fail "stale workspace toolbox is drift"
 expect_contains "stale drift uses stale wording" "stale" "$(cat "$TMP/chk-stale")"
 cp "$ASSETS/_lib.sh" "$WS/.sassywares/workspace/worktree/_lib.sh"
 chmod +x "$WS/.sassywares/workspace/worktree/_lib.sh"
-sed 's/^# workspace-worktree-version: 1/# workspace-worktree-version: 99/' "$ASSETS/_lib.sh" > "$WS/.sassywares/workspace/worktree/_lib.sh"
+sed 's/^# workspace-worktree-version: 2/# workspace-worktree-version: 99/' "$ASSETS/_lib.sh" > "$WS/.sassywares/workspace/worktree/_lib.sh"
 chmod +x "$WS/.sassywares/workspace/worktree/_lib.sh"
 "$DETECT" --root "$WS" --check >"$TMP/chk-ahead" 2>&1; rc=$?
 [ "$rc" -ne 0 ] && pass "ahead workspace toolbox is drift" || fail "ahead workspace toolbox is drift"
@@ -443,5 +445,391 @@ expect "nested base did not change primary lib branch" "main" "$(git -C "$WS/lib
 expect "nested base did not change primary lib files" "lib" "$(cat "$WS/lib/README")"
 rm -f "$WS/lib/.sassywares/config.yaml"
 rmdir "$WS/lib/.sassywares" 2>/dev/null || true
+
+
+# 10. P2 expansion: read-only preview, in-place promotion, added working repo,
+# occupied ref refusal, owned lock/journal partial retry, and separate runtime.
+EXPAND="$WS/.sassywares/workspace/worktree/expand"
+"$CREATE" feat/p2 --working web --supporting api,lib --exclude extra >"$TMP/p2-create.out" 2>"$TMP/p2-create.err"; rc=$?
+expect_rc "p2 fixture creates complete workspace" 0 "$rc"
+P2ROOT="$TMP/worktrees/ws/feat-p2"
+P2MAN="$P2ROOT/.sassywares/workspace-worktree/manifest.tsv"
+printf 'p2 web edit\n' >> "$P2ROOT/web/README"
+printf 'p2 lib edit\n' >> "$P2ROOT/lib/README"
+printf 'ahead\n' >> "$P2ROOT/lib/AHEAD"
+git_q -C "$P2ROOT/lib" add AHEAD
+git_q -C "$P2ROOT/lib" commit -qm "supporting work ahead of base"
+P2_LIB_HEAD="$(git -C "$P2ROOT/lib" rev-parse HEAD)"
+P2_BEFORE_MAN="$(shasum -a 256 "$P2MAN" | awk '{print $1}')"
+"$EXPAND" feat/p2 --promote lib --add-working extra >"$TMP/p2-preview.out" 2>"$TMP/p2-preview.err"; rc=$?
+expect_rc "p2 expand preview exits 0" 0 "$rc"
+expect_contains "p2 preview names proposed branch" "proposed branch: feat/p2" "$(cat "$TMP/p2-preview.out")"
+expect_contains "p2 preview names promotion" "promote: lib (supporting -> working)" "$(cat "$TMP/p2-preview.out")"
+expect_contains "p2 preview names added working repo" "add working: extra" "$(cat "$TMP/p2-preview.out")"
+expect_contains "p2 preview surfaces lib edits" "lib:" "$(cat "$TMP/p2-preview.out")"
+expect_contains "p2 preview shows README edit" "README" "$(cat "$TMP/p2-preview.out")"
+expect "p2 preview leaves manifest byte-identical" "$P2_BEFORE_MAN" "$(shasum -a 256 "$P2MAN" | awk '{print $1}')"
+expect "p2 preview leaves lib detached" "HEAD" "$(git -C "$P2ROOT/lib" rev-parse --abbrev-ref HEAD)"
+[ ! -d "$P2ROOT/extra" ] && pass "p2 preview did not add extra" || fail "p2 preview did not add extra"
+# Occupy lib's feature ref in a foreign checkout; promotion must refuse and move nothing.
+git_q -C "$WS/lib" worktree add -q -b feat/p2 "$TMP/foreign-lib" main
+"$EXPAND" feat/p2 --promote lib --add-working extra --apply >/dev/null 2>"$TMP/p2-held.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p2 occupied feature ref refuses promotion" || fail "p2 occupied feature ref refuses promotion"
+expect_contains "p2 occupied ref refusal names conflict" "branch 'feat/p2' is already checked out" "$(cat "$TMP/p2-held.err")"
+expect "p2 occupied ref leaves lib on foreign ref" "feat/p2" "$(git -C "$TMP/foreign-lib" rev-parse --abbrev-ref HEAD)"
+expect "p2 occupied ref leaves managed lib detached" "HEAD" "$(git -C "$P2ROOT/lib" rev-parse --abbrev-ref HEAD)"
+expect "p2 occupied ref preserves lib edit" "p2 lib edit" "$(tail -n 1 "$P2ROOT/lib/README")"
+[ ! -d "$P2ROOT/extra" ] && pass "p2 occupied ref added no member" || fail "p2 occupied ref added no member"
+git_q -C "$WS/lib" worktree remove --force "$TMP/foreign-lib" >/dev/null 2>&1
+git_q -C "$WS/lib" branch -D feat/p2 >/dev/null 2>&1
+
+# Simulate an interruption on adding extra after lib has been promoted.
+REAL_GIT="$(command -v git)"
+mkdir -p "$TMP/fakebin"
+cat > "$TMP/fakebin/git" <<FAKE
+#!/usr/bin/env bash
+case "\${2:-}" in */extra)
+  if [ "\${1:-}" = "-C" ] && [ "\${3:-}" = "worktree" ] && [ "\${4:-}" = "add" ]; then
+    printf 'simulated interruption before extra checkout\\n' >&2
+    exit 1
+  fi ;;
+esac
+exec "$REAL_GIT" "\$@"
+FAKE
+chmod +x "$TMP/fakebin/git"
+PATH="$TMP/fakebin:$PATH" "$EXPAND" feat/p2 --promote lib --add-working extra --apply >/dev/null 2>"$TMP/p2-fail.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p2 simulated interruption fails expansion" || fail "p2 simulated interruption fails expansion"
+expect_contains "p2 failed add reports repo" "extra" "$(cat "$TMP/p2-fail.err")"
+expect "p2 partial expansion keeps promoted lib working" "feat/p2" "$(git -C "$P2ROOT/lib" rev-parse --abbrev-ref HEAD)"
+expect "p2 partial expansion keeps lib edit" "p2 lib edit" "$(tail -n 1 "$P2ROOT/lib/README")"
+expect "p2 partial expansion keeps lib commits" "$P2_LIB_HEAD" "$(git -C "$P2ROOT/lib" rev-parse HEAD)"
+expect "p2 partial expansion status is partial" "partial" "$(awk -F'\t' '$1=="status"{print $2}' "$P2MAN")"
+expect_contains "p2 partial expansion records pending target" "working=web,lib,extra" "$(cat "$P2ROOT/.sassywares/workspace-worktree/journal.tsv")"
+expect_contains "p2 journal records owned failure" "failed" "$(cat "$P2ROOT/.sassywares/workspace-worktree/journal.tsv")"
+[ ! -d "$P2ROOT/extra" ] && pass "p2 partial expansion has no extra checkout" || fail "p2 partial expansion has no extra checkout"
+P2_MAN_PARTIAL="$(shasum -a 256 "$P2MAN" | awk '{print $1}')"
+"$EXPAND" feat/p2 --add-working api >/dev/null 2>"$TMP/p2-mismatch.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p2 pending expansion refuses different selection" || fail "p2 pending expansion refuses different selection"
+expect_contains "p2 pending mismatch names pending selection" "pending expansion" "$(cat "$TMP/p2-mismatch.err")"
+expect "p2 pending mismatch mutated nothing" "$P2_MAN_PARTIAL" "$(shasum -a 256 "$P2MAN" | awk '{print $1}')"
+"$EXPAND" feat/p2 --promote lib --add-working extra --apply >"$TMP/p2-retry.out" 2>"$TMP/p2-retry.err"; rc=$?
+expect_rc "p2 retry resumes missing member" 0 "$rc"
+expect "p2 retry added extra on shared branch" "feat/p2" "$(git -C "$P2ROOT/extra" rev-parse --abbrev-ref HEAD)"
+expect "p2 retry preserved web edit" "p2 web edit" "$(tail -n 1 "$P2ROOT/web/README")"
+expect "p2 retry preserved lib edit and commit" "$P2_LIB_HEAD" "$(git -C "$P2ROOT/lib" rev-parse HEAD)"
+expect "p2 retry marks complete" "complete" "$(awk -F'\t' '$1=="status"{print $2}' "$P2MAN")"
+expect "p2 retry leaves no pending rows" "0" "$(awk -F'\t' '$1=="pending" || $1=="pending-member"{c++} END{print c+0}' "$P2MAN")"
+expect "p2 retry updated selection" "web,lib,extra" "$(awk -F'\t' '$1=="role" && $2=="working"{print $3}' "$P2MAN")"
+expect "p2 retry removed extra from excluded" "" "$(awk -F'\t' '$1=="excluded"{print $2}' "$P2MAN")"
+expect_contains "p2 journal records promotion and add" "promote" "$(cat "$P2ROOT/.sassywares/workspace-worktree/journal.tsv")"
+
+# Owned stale lock is reclaimed by moving it aside to a unique path; a live or
+# foreign lock, and an abandoned reclamation guard, refuse without touching it.
+P2_LOCK="$TMP/worktrees/ws/.locks/feat-p2.lock"
+P2_STALE_OLD="$P2_LOCK.stale.stale"
+mkdir -p "$P2_LOCK" "$P2_STALE_OLD"
+printf 'keep\n' > "$P2_STALE_OLD/sentinel"
+write_dead_lock() { # <lock> <token>
+  mkdir -p "$1"
+  {
+    printf 'sassywares-workspace-lock\tv1\n'
+    printf 'token\t%s\n' "$2"
+    printf 'pid\t999999\n'
+    printf 'host\t%s\n' "$(hostname 2>/dev/null || uname -n)"
+    printf 'operation\tprior\n'
+  } > "$1/owner"
+}
+write_dead_lock "$P2_LOCK" stale
+"$EXPAND" feat/p2 --apply >/dev/null 2>"$TMP/p2-lock-reclaim.err"; rc=$?
+expect_rc "p2 owned stale lock is reclaimed" 0 "$rc"
+STALE_FOUND="$(find "$TMP/worktrees/ws/.locks" -maxdepth 1 -type d -name 'feat-p2.lock.stale.stale.*' | head -n 1)"
+[ -n "$STALE_FOUND" ] && pass "p2 stale owned lock moved aside to a unique path" || fail "p2 stale owned lock moved aside to a unique path"
+[ -f "$P2_STALE_OLD/sentinel" ] && pass "p2 preexisting stale path was not overwritten" || fail "p2 preexisting stale path was not overwritten"
+[ ! -e "$P2_LOCK.reclaim" ] && pass "p2 reclamation guard cleaned up" || fail "p2 reclamation guard cleaned up"
+[ ! -e "$P2_LOCK" ] && pass "p2 stale lock released after expansion" || fail "p2 stale lock released after expansion"
+write_dead_lock "$P2_LOCK" guardstale
+mkdir -p "$P2_LOCK.reclaim"
+printf 'active\n' > "$P2_LOCK.reclaim/sentinel"
+"$EXPAND" feat/p2 --apply >/dev/null 2>"$TMP/p2-lock-guard.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p2 abandoned reclaim guard fails safely" || fail "p2 abandoned reclaim guard fails safely"
+[ -f "$P2_LOCK/owner" ] && pass "p2 guard failure leaves stale lock intact" || fail "p2 guard failure leaves stale lock intact"
+[ -f "$P2_LOCK.reclaim/sentinel" ] && pass "p2 guard failure leaves guard untouched" || fail "p2 guard failure leaves guard untouched"
+rm -rf "$P2_LOCK.reclaim"
+"$EXPAND" feat/p2 --apply >/dev/null 2>"$TMP/p2-lock-guard-retry.err"; rc=$?
+expect_rc "p2 stale lock reclaims after guard clears" 0 "$rc"
+[ ! -e "$P2_LOCK.reclaim" ] && pass "p2 retry guard cleaned up" || fail "p2 retry guard cleaned up"
+mkdir -p "$P2_LOCK"
+{
+  printf 'sassywares-workspace-lock\tv1\n'
+  printf 'token\tlive\n'
+  printf 'pid\t%s\n' "$$"
+  printf 'host\t%s\n' "$(hostname 2>/dev/null || uname -n)"
+  printf 'operation\tactive\n'
+} > "$P2_LOCK/owner"
+"$EXPAND" feat/p2 --apply >/dev/null 2>"$TMP/p2-live-lock.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p2 active owned lock refuses contention" || fail "p2 active owned lock refuses contention"
+expect_contains "p2 lock contention names owner" "another workspace operation is in progress" "$(cat "$TMP/p2-live-lock.err")"
+[ -f "$P2_LOCK/owner" ] && pass "p2 lock contention leaves lock intact" || fail "p2 lock contention leaves lock intact"
+rm -rf "$P2_LOCK"
+
+# Token-only release: acquire must set the parent shell token, not a subshell's;
+# empty or wrong tokens refuse to release another owner's lock.
+TEST_LIB="$WS/.sassywares/workspace/worktree/_lib.sh"
+TOKEN_HOME="$TMP/token-home"
+cat > "$TMP/token-lock.sh" <<'TOK'
+#!/usr/bin/env bash
+. "$1"
+ww_lock_acquire "$2" "feat-token" "token regression"
+[ -n "${WW_LOCK:-}" ] && [ -n "${WW_LOCK_TOKEN:-}" ] || exit 90
+if ww_lock_release "$WW_LOCK" "wrong-token"; then exit 91; fi
+[ -f "$WW_LOCK/owner" ] || exit 92
+if ww_lock_release "$WW_LOCK" ""; then exit 93; fi
+[ -f "$WW_LOCK/owner" ] || exit 94
+ww_lock_release "$WW_LOCK" "$WW_LOCK_TOKEN" || exit 95
+[ ! -e "$WW_LOCK" ] || exit 96
+TOK
+chmod +x "$TMP/token-lock.sh"
+token_out="$(bash "$TMP/token-lock.sh" "$TEST_LIB" "$TOKEN_HOME" 2>"$TMP/token-lock.err")"; rc=$?
+expect_rc "p2 lock acquire sets parent token and release requires it" 0 "$rc"
+expect "p2 lock acquire prints no stdout" "" "$token_out"
+
+# Two contenders race for one stale lock: exactly one owns it, the other fails
+# without moving the winner's fresh lock; the guard is removed afterwards.
+RACE_HOME="$TMP/race-home"
+RACE_LOCK="$RACE_HOME/.locks/feat-race.lock"
+write_dead_lock "$RACE_LOCK" race-stale
+cat > "$TMP/race-worker.sh" <<'RACE'
+#!/usr/bin/env bash
+. "$1"
+home="$2"; slug="$3"; go="$4"; out="$5"; hold="$6"
+while [ ! -e "$go" ]; do sleep 0.01; done
+ww_lock_acquire "$home" "$slug" "race"
+printf '%s\n' "${WW_LOCK_TOKEN:-}" > "$out"
+sleep "$hold"
+ww_lock_release "$WW_LOCK" "$WW_LOCK_TOKEN"
+RACE
+chmod +x "$TMP/race-worker.sh"
+rm -f "$TMP/race1.out" "$TMP/race2.out" "$TMP/race.go"
+bash "$TMP/race-worker.sh" "$TEST_LIB" "$RACE_HOME" feat-race "$TMP/race.go" "$TMP/race1.out" 1 >/dev/null 2>"$TMP/race1.err" & race_p1=$!
+bash "$TMP/race-worker.sh" "$TEST_LIB" "$RACE_HOME" feat-race "$TMP/race.go" "$TMP/race2.out" 1 >/dev/null 2>"$TMP/race2.err" & race_p2=$!
+sleep 0.2
+touch "$TMP/race.go"
+wait "$race_p1"; race_r1=$?
+wait "$race_p2"; race_r2=$?
+race_wins=0
+[ -f "$TMP/race1.out" ] && race_wins=$((race_wins + 1))
+[ -f "$TMP/race2.out" ] && race_wins=$((race_wins + 1))
+expect "p2 two contenders have exactly one lock winner" "1" "$race_wins"
+[ "$race_r1" -eq 0 ] || [ "$race_r2" -eq 0 ] && pass "p2 contender race has a successful owner" || fail "p2 contender race has a successful owner"
+[ ! -e "$RACE_LOCK" ] && pass "p2 contender winner released its lock" || fail "p2 contender winner released its lock"
+[ ! -e "$RACE_LOCK.reclaim" ] && pass "p2 contender race cleaned reclamation guard" || fail "p2 contender race cleaned reclamation guard"
+race_stale_count="$(find "$RACE_HOME/.locks" -maxdepth 1 -type d -name 'feat-race.lock.stale.race-stale.*' | wc -l | tr -d ' ')"
+expect "p2 contender race moved stale lock aside once" "1" "$race_stale_count"
+
+# F2/F4: interrupted promotion after checkout but before the manifest role commit.
+# Preview allows only the exact journaled pending promotion, writes nothing, and
+# a foreign supporting branch without that journal is still refused.
+"$CREATE" feat/interrupt-promo --working web --supporting lib >/dev/null 2>"$TMP/ip-create.err"; rc=$?
+expect_rc "f2 fixture creates workspace" 0 "$rc"
+IPROOT="$(cd "$TMP/worktrees/ws/feat-interrupt-promo" && pwd -P)"
+IPMAN="$IPROOT/.sassywares/workspace-worktree/manifest.tsv"
+IPJOURNAL="$IPROOT/.sassywares/workspace-worktree/journal.tsv"
+printf 'ip lib edit\n' >> "$IPROOT/lib/README"
+mkdir -p "$TMP/fakebin-promo"
+cat > "$TMP/fakebin-promo/git" <<FAKE
+#!/usr/bin/env bash
+if [ "\${1:-}" = "-C" ] && case "\${2:-}" in */feat-interrupt-promo/lib) true ;; *) false ;; esac && [ "\${3:-}" = "checkout" ]; then
+  "$REAL_GIT" "\$@"
+  exit 137
+fi
+exec "$REAL_GIT" "\$@"
+FAKE
+chmod +x "$TMP/fakebin-promo/git"
+PATH="$TMP/fakebin-promo:$PATH" "$EXPAND" feat/interrupt-promo --promote lib --apply >/dev/null 2>"$TMP/ip-fail.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "f2 simulated pre-role interruption fails" || fail "f2 simulated pre-role interruption fails"
+expect "f2 checkout landed on feature branch" "feat/interrupt-promo" "$(git -C "$IPROOT/lib" rev-parse --abbrev-ref HEAD)"
+expect "f2 manifest role is still supporting" "supporting" "$(awk -F'\t' '$1=="member" && $3=="lib"{print $2}' "$IPMAN")"
+expect "f2 pending row remains" "1" "$(awk -F'\t' '$1=="pending"{c++} END{print c+0}' "$IPMAN")"
+expect_contains "f2 journal records promote started" "promote	lib	started" "$(cat "$IPJOURNAL")"
+[ "$(awk -F'\t' '$3=="promote" && $4=="lib" && $5=="ok"{c++} END{print c+0}' "$IPJOURNAL")" = "0" ] \
+  && pass "f2 interrupted promote is not recorded ok" || fail "f2 interrupted promote is not recorded ok"
+meta_digest() {
+  find "$1" -type f | LC_ALL=C sort | while IFS= read -r f; do
+    printf '%s ' "${f#$1/}"
+    shasum -a 256 "$f" | awk '{print $1}'
+  done
+}
+IP_META_BEFORE="$(meta_digest "$IPROOT/.sassywares/workspace-worktree")"
+"$EXPAND" feat/interrupt-promo --promote lib >"$TMP/ip-preview.out" 2>"$TMP/ip-preview.err"; rc=$?
+expect_rc "f2/f4 interrupted promotion preview succeeds" 0 "$rc"
+expect_contains "f2 preview names proposed branch" "proposed branch: feat/interrupt-promo" "$(cat "$TMP/ip-preview.out")"
+expect_contains "f2 preview stays read-only" "read-only preview" "$(cat "$TMP/ip-preview.out")"
+expect "f4 preview leaves all workspace metadata byte-identical" "$IP_META_BEFORE" "$(meta_digest "$IPROOT/.sassywares/workspace-worktree")"
+"$EXPAND" feat/interrupt-promo --promote lib --apply >/dev/null 2>"$TMP/ip-retry.err"; rc=$?
+expect_rc "f2 pending promotion retry completes" 0 "$rc"
+expect "f2 retry flips manifest role to working" "working" "$(awk -F'\t' '$1=="member" && $3=="lib"{print $2}' "$IPMAN")"
+expect "f2 retry preserves lib branch" "feat/interrupt-promo" "$(git -C "$IPROOT/lib" rev-parse --abbrev-ref HEAD)"
+expect "f2 retry preserves lib edit" "ip lib edit" "$(tail -n 1 "$IPROOT/lib/README")"
+expect "f2 retry marks complete" "complete" "$(awk -F'\t' '$1=="status"{print $2}' "$IPMAN")"
+expect "f2 retry clears pending" "0" "$(awk -F'\t' '$1=="pending" || $1=="pending-member"{c++} END{print c+0}' "$IPMAN")"
+expect_contains "f2 retry journal records verify" "verify	lib	interrupted-promotion" "$(cat "$IPJOURNAL")"
+expect_contains "f2 retry journal records promote ok" "promote	lib	ok" "$(cat "$IPJOURNAL")"
+
+"$CREATE" feat/unjournaled --working web --supporting lib >/dev/null 2>"$TMP/uj-create.err"; rc=$?
+expect_rc "f2 unjournaled fixture creates workspace" 0 "$rc"
+UJROOT="$TMP/worktrees/ws/feat-unjournaled"
+git -C "$UJROOT/lib" checkout -q -b feat/unjournaled
+"$LIST" --env feat/unjournaled >/dev/null 2>"$TMP/uj-list.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "f2 foreign supporting branch is refused by list" || fail "f2 foreign supporting branch is refused by list"
+expect_contains "f2 list refusal says supporting stays detached" "supporting repo 'lib' must stay detached" "$(cat "$TMP/uj-list.err")"
+UJ_META_BEFORE="$(meta_digest "$UJROOT/.sassywares/workspace-worktree")"
+"$EXPAND" feat/unjournaled --promote lib >/dev/null 2>"$TMP/uj-expand.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "f2 unjournaled supporting branch refuses preview" || fail "f2 unjournaled supporting branch refuses preview"
+expect_contains "f2 unjournaled refusal says detached" "supporting repo 'lib' must stay detached" "$(cat "$TMP/uj-expand.err")"
+expect "f4 unjournaled refusal leaves metadata byte-identical" "$UJ_META_BEFORE" "$(meta_digest "$UJROOT/.sassywares/workspace-worktree")"
+
+# F3: pending retry after death between pending and target/status writes must
+# restore target summaries and partial status before verifying and finishing.
+"$CREATE" feat/f3 --working web --supporting lib --exclude extra >/dev/null 2>"$TMP/f3-create.err"; rc=$?
+expect_rc "f3 fixture creates workspace" 0 "$rc"
+F3ROOT="$(cd "$TMP/worktrees/ws/feat-f3" && pwd -P)"
+F3MAN="$F3ROOT/.sassywares/workspace-worktree/manifest.tsv"
+F3JOURNAL="$F3ROOT/.sassywares/workspace-worktree/journal.tsv"
+F3_EXTRA_START="$(git_q -C "$TMP/extra.git" rev-parse refs/heads/main)"
+printf 'pending\top-f3\tweb,lib,extra\t\t\n' >> "$F3MAN"
+printf 'pending-member\tworking\textra\tmain\t%s\t%s/extra\n' "$F3_EXTRA_START" "$F3ROOT" >> "$F3MAN"
+expect "f3 simulated manifest keeps old target working" "web" "$(awk -F'\t' '$1=="role" && $2=="working"{print $3}' "$F3MAN")"
+expect "f3 simulated manifest keeps old complete status" "complete" "$(awk -F'\t' '$1=="status"{print $2}' "$F3MAN")"
+expect "f3 simulated manifest has no begin journal" "0" "$(awk -F'\t' '$2=="op-f3" && $3=="begin"{c++} END{print c+0}' "$F3JOURNAL")"
+"$EXPAND" feat/f3 --apply >/dev/null 2>"$TMP/f3-retry.err"; rc=$?
+expect_rc "f3 pending retry finishes from stale target/status" 0 "$rc"
+expect "f3 retry updates working target" "web,lib,extra" "$(awk -F'\t' '$1=="role" && $2=="working"{print $3}' "$F3MAN")"
+expect "f3 retry clears supporting target" "" "$(awk -F'\t' '$1=="role" && $2=="supporting"{print $3}' "$F3MAN")"
+expect "f3 retry clears excluded target" "" "$(awk -F'\t' '$1=="excluded"{print $2}' "$F3MAN")"
+expect "f3 retry ends complete" "complete" "$(awk -F'\t' '$1=="status"{print $2}' "$F3MAN")"
+expect "f3 retry leaves no pending rows" "0" "$(awk -F'\t' '$1=="pending" || $1=="pending-member"{c++} END{print c+0}' "$F3MAN")"
+expect "f3 retry records begin journal" "1" "$(awk -F'\t' '$2=="op-f3" && $3=="begin"{c++} END{print c+0}' "$F3JOURNAL")"
+"$LIST" >"$TMP/f3-list.out" 2>"$TMP/f3-list.err"; rc=$?
+expect_rc "f3 list coherent after retry" 0 "$rc"
+expect_contains "f3 list reports complete selection" $'feat-f3\tfeat/f3\tcomplete\tweb,lib,extra' "$(cat "$TMP/f3-list.out")"
+expect "f3 list entry has empty supporting field" "complete|web,lib,extra|" "$(awk -F'\t' '$1=="feat-f3"{print $3"|"$4"|"$5}' "$TMP/f3-list.out")"
+expect "f3 list shows lib promoted" "feat/f3" "$(git -C "$F3ROOT/lib" rev-parse --abbrev-ref HEAD)"
+expect "f3 list shows extra added" "feat/f3" "$(git -C "$F3ROOT/extra" rev-parse --abbrev-ref HEAD)"
+
+# Runtime start/stop is project-owned, separate from create, and blocked means not-run.
+cat >> "$WS/.sassywares/config.yaml" <<YAML
+  start: scripts/workspace-worktrees/start
+  stop: scripts/workspace-worktrees/stop
+YAML
+# Rebuild config cleanly (append above would nest under wrong indentation), then verify resolver.
+python3 - "$WS/.sassywares/config.yaml" <<'PYCFG'
+import sys
+p=sys.argv[1]
+s=open(p).read()
+# Remove the just-appended lines outside worktrees (they are indented with two spaces but at EOF after worktrees block, so valid actually).
+open(p,'w').write(s)
+PYCFG
+P2_CFG_BEFORE="$(cat "$WS/.sassywares/config.yaml")"
+resolved_start="$("$DETECT" --root "$WS" --worktree-script start)"
+resolved_stop="$("$DETECT" --root "$WS" --worktree-script stop)"
+WS_REAL="$(cd "$WS" && pwd -P)"
+expect "p2 runtime resolver returns start wrapper" "$WS_REAL/scripts/workspace-worktrees/start" "$resolved_start"
+expect "p2 runtime resolver returns stop wrapper" "$WS_REAL/scripts/workspace-worktrees/stop" "$resolved_stop"
+"$DETECT" --root "$WS" --check >"$TMP/p2-check.out" 2>&1; rc=$?
+[ "$rc" -eq 0 ] && pass "p2 start/stop config checks clean" || fail "p2 start/stop config checks clean" "$(cat "$TMP/p2-check.out")"
+# Untouched scaffold fails closed and never claims started.
+"$resolved_start" feat/p2 >/dev/null 2>"$TMP/p2-start-unimpl.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p2 untouched start scaffold fails closed" || fail "p2 untouched start scaffold fails closed"
+# Selector no-match is a refusal (not exit 3, which is reserved for not-run),
+# for both the untouched project scaffold and the built-in wrappers.
+for mode in start stop; do
+  resolved="$resolved_start"
+  [ "$mode" = stop ] && resolved="$resolved_stop"
+  "$resolved" no-such-workspace >/dev/null 2>"$TMP/p2-$mode-scaffold-nomatch.err"; rc=$?
+  expect_rc "f5 scaffold $mode selector no-match is a refusal" 1 "$rc"
+  expect_contains "f5 scaffold $mode no-match preserves diagnostic" "no-such-workspace" "$(cat "$TMP/p2-$mode-scaffold-nomatch.err")"
+  "$WS/.sassywares/workspace/worktree/$mode" no-such-workspace >/dev/null 2>"$TMP/p2-$mode-builtin-nomatch.err"; rc=$?
+  expect_rc "f5 built-in $mode selector no-match is a refusal" 1 "$rc"
+  expect_contains "f5 built-in $mode no-match preserves diagnostic" "no-such-workspace" "$(cat "$TMP/p2-$mode-builtin-nomatch.err")"
+done
+# --worktree-script start/stop is workspace-only and --help states that scope.
+"$DETECT" --root "$REPO_TOP" --worktree-script start >/dev/null 2>"$TMP/p2-repo-resolve.err"; rc=$?
+expect_rc "f5 runtime resolver refuses repo topology" 2 "$rc"
+expect_contains "f5 runtime resolver names workspace-only" "workspace-only" "$(cat "$TMP/p2-repo-resolve.err")"
+help_out="$("$DETECT" --help)"
+expect_contains "f5 detect help lists runtime modes" "start, or stop" "$help_out"
+expect_contains "f5 detect help scopes head to check" "--check [--head BRANCH]" "$help_out"
+expect_not_contains "f5 detect help has no standalone head mode" "detect.sh [--head BRANCH]" "$help_out"
+# Project-owned environment-only stub: no network/listener; env selects the occupied case.
+SENTINEL="$TMP/p2-existing-process"
+printf 'still here\n' > "$SENTINEL"
+cat > "$WS/scripts/workspace-worktrees/start" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+[ "$#" -eq 1 ] || exit 2
+env_block="$("$ROOT/.sassywares/workspace/worktree/list" --env "$1")"
+eval "$env_block"
+printf '%s\n' "${STUB_EVENT:-start}" >> "$ROOT/scripts/workspace-worktrees/runtime.log"
+if [ "${STUB_ENDPOINT_BUSY:-0}" = "1" ]; then
+  printf 'not-run: runtime start — required endpoint occupied; existing process left up\n' >&2
+  exit 3
+fi
+printf '%s|%s|%s\n' "$WW_NAMESPACE" "$WW_WORKING" "$WW_SUPPORTING" > "$ROOT/scripts/workspace-worktrees/started"
+STUB
+cat > "$WS/scripts/workspace-worktrees/stop" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+[ "$#" -eq 1 ] || exit 2
+env_block="$("$ROOT/.sassywares/workspace/worktree/list" --env "$1")"
+eval "$env_block"
+if [ "${STUB_PROVIDER_DOWN:-0}" = "1" ]; then
+  printf 'not-run: runtime stop — provider unavailable; nothing was changed\n' >&2
+  exit 3
+fi
+printf '%s\n' "$WW_NAMESPACE" > "$ROOT/scripts/workspace-worktrees/stopped"
+STUB
+chmod +x "$WS/scripts/workspace-worktrees/start" "$WS/scripts/workspace-worktrees/stop"
+STUB_ENDPOINT_BUSY=1 "$resolved_start" feat/p2 >/dev/null 2>"$TMP/p2-start-busy.err"; rc=$?
+expect_rc "p2 occupied runtime exits blocked/not-run" 3 "$rc"
+expect_contains "p2 blocked runtime reports not-run" "not-run: runtime start" "$(cat "$TMP/p2-start-busy.err")"
+expect "p2 blocked runtime leaves existing process untouched" "still here" "$(cat "$SENTINEL")"
+[ ! -f "$WS/scripts/workspace-worktrees/started" ] && pass "p2 blocked runtime did not claim ready" || fail "p2 blocked runtime did not claim ready"
+"$RESUME" feat/p2 >"$TMP/p2-check-without-dep.out" 2>/dev/null; rc=$?
+expect_rc "p2 unrelated check still works while runtime blocked" 0 "$rc"
+[ ! -f "$WS/scripts/workspace-worktrees/started" ] && pass "p2 create never auto-started runtime" || fail "p2 create never auto-started runtime"
+STUB_ENDPOINT_BUSY=0 "$resolved_start" feat/p2 >/dev/null 2>"$TMP/p2-start-ok.err"; rc=$?
+expect_rc "p2 environment stub start succeeds when endpoint free" 0 "$rc"
+expect_contains "p2 start receives toolbox namespace and selection" "web,lib,extra" "$(cat "$WS/scripts/workspace-worktrees/started")"
+STUB_PROVIDER_DOWN=1 "$resolved_stop" feat/p2 >/dev/null 2>"$TMP/p2-stop-down.err"; rc=$?
+expect_rc "p2 unavailable provider stop is not-run" 3 "$rc"
+expect_contains "p2 blocked stop reports not-run" "not-run: runtime stop" "$(cat "$TMP/p2-stop-down.err")"
+STUB_PROVIDER_DOWN=0 "$resolved_stop" feat/p2 >/dev/null 2>"$TMP/p2-stop-ok.err"; rc=$?
+expect_rc "p2 environment stub stop succeeds" 0 "$rc"
+[ -f "$WS/scripts/workspace-worktrees/stopped" ] && pass "p2 stop receives workspace namespace" || fail "p2 stop receives workspace namespace"
+# Runtime wrappers belong to the project; check never hashes their contents.
+expect_contains "p2 check names project-owned runtime scripts" "worktrees.start: scripts/workspace-worktrees/start" "$(cat "$TMP/p2-check.out")"
+# Repo topology rejects workspace-only runtime keys.
+cat >> "$REPO_TOP/.sassywares/config.yaml" <<YAML
+  start: scripts/start
+  stop: scripts/stop
+YAML
+"$DETECT" --root "$REPO_TOP" --check >"$TMP/p2-repo-rt.out" 2>&1; rc=$?
+[ "$rc" -ne 0 ] && pass "p2 runtime keys are workspace-only drift in repo" || fail "p2 runtime keys are workspace-only drift in repo"
+expect_contains "p2 repo start drift names key" "worktrees.start is workspace-only" "$(cat "$TMP/p2-repo-rt.out")"
+# A workspace runtime script written as a list names the workspace scaffold path.
+cp "$WS/.sassywares/config.yaml" "$TMP/p2-cfg-before-list.bak"
+python3 - "$WS/.sassywares/config.yaml" <<'PYBAD'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+s = s.replace('  start: scripts/workspace-worktrees/start', '  start: [scripts/workspace-worktrees/start]')
+open(p, 'w').write(s)
+PYBAD
+"$DETECT" --root "$WS" --check >"$TMP/p2-bad-shape.out" 2>&1; rc=$?
+[ "$rc" -ne 0 ] && pass "f5 workspace list-shaped script is drift" || fail "f5 workspace list-shaped script is drift"
+expect_contains "f5 workspace script-shape error samples workspace path" "scripts/workspace-worktrees/start" "$(cat "$TMP/p2-bad-shape.out")"
+cp "$TMP/p2-cfg-before-list.bak" "$WS/.sassywares/config.yaml"
 
 if [ "$fails" -eq 0 ]; then printf '\nall workspace-worktree checks passed\n'; else printf '\n%d check(s) failed\n' "$fails"; exit 1; fi

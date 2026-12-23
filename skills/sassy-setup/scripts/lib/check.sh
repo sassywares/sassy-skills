@@ -207,11 +207,17 @@ mode_check() {
       dogfood.recipes|dogfood.recipes.*) ;;      # the map's shape is checked below
       worktrees.enabled|worktrees.prune|worktrees.dir) ;;
       worktrees.groups|worktrees.groups.*|worktrees.copy) ;;
-      worktrees.create|worktrees.remove)
+      worktrees.create|worktrees.remove|worktrees.start|worktrees.stop)
         # A single path, no arguments: the script is the lifecycle, so a command
         # line here would define a second place it lives.
         case "$kvalue" in
-          \[*|\{*) bad "$key is a list or block — write one path: $key: scripts/worktrees/${key##*.}" ;;
+          \[*|\{*)
+            if [[ "$TOPOLOGY" == "workspace" || "$key" == "worktrees.start" || "$key" == "worktrees.stop" ]]; then
+              sample="scripts/workspace-worktrees/${key##*.}"
+            else
+              sample="scripts/worktrees/${key##*.}"
+            fi
+            bad "$key is a list or block — write one path: $key: $sample" ;;
         esac ;;
       tickets.tracker) ;;                      # shape validated below
       tickets.operations) ;;                   # a map, validated below
@@ -774,9 +780,13 @@ mode_check() {
   else
     wt_folder_label=".sassywares/worktree"
   fi
-  for mode in create remove; do
+  for mode in create remove start stop; do
     declared="$(yflat "worktrees${US}${mode}" 2>/dev/null || true)"
     [[ -n "$declared" ]] || continue
+    if [[ ( "$mode" == "start" || "$mode" == "stop" ) && "$TOPOLOGY" != "workspace" ]]; then
+      bad "worktrees.$mode is workspace-only — this folder is '$TOPOLOGY'"
+      continue
+    fi
     if reason="$(wt_script_reason "$declared")"; then
       bad "worktrees.$mode: '$declared' $reason"
     elif [[ -f "$ROOT/${declared#./}" && -x "$ROOT/${declared#./}" ]]; then
@@ -814,7 +824,7 @@ mode_check() {
       "node not found — .sassywares/workspace/worktree is unverified (the skills CLI needs node)" \
       --installed "$ROOT/.sassywares/workspace/worktree" \
       --shipped "$ASSET_WORKSPACE_WORKTREE"
-    for helper in create list resume; do
+    for helper in create list resume expand start stop; do
       [[ -x "$ROOT/.sassywares/workspace/worktree/$helper" ]] \
         || bad "missing or not executable: .sassywares/workspace/worktree/$helper"
     done
@@ -854,8 +864,8 @@ mode_check() {
       elif [[ "$wt_home" == "$wt_primary" || "$wt_home" == "$wt_primary"/* || "$wt_primary" == "$wt_home" || "$wt_primary" == "$wt_home"/* ]]; then
         bad "workspace worktree home '$wt_home' overlaps the primary workspace '$wt_primary' — choose worktrees.dir outside it"
       fi
-      if [[ -z "$(yflat "worktrees${US}create" 2>/dev/null || true)" && -z "$(yflat "worktrees${US}remove" 2>/dev/null || true)" ]]; then
-        note "  worktrees: no create/remove declared — the built-in .sassywares/workspace/worktree create/list/resume scripts are the fallback"
+      if [[ -z "$(yflat "worktrees${US}create" 2>/dev/null || true)" && -z "$(yflat "worktrees${US}remove" 2>/dev/null || true)" && -z "$(yflat "worktrees${US}start" 2>/dev/null || true)" && -z "$(yflat "worktrees${US}stop" 2>/dev/null || true)" ]]; then
+        note "  worktrees: no create/remove/start/stop declared — the built-in .sassywares/workspace/worktree scripts are the fallback"
       fi
       if [[ "$(yflat "commit${US}branch" 2>/dev/null || true)" == "current" ]]; then
         note "  worktrees.enabled with commit.branch: current — a run never cuts a branch, so no run offers a checkout"

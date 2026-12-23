@@ -262,21 +262,33 @@ Setup installs the git mechanics as three scripts plus a shared helper in
 `.sassywares/worktree/create feat/catalog`. It also scaffolds this project's own
 pair at `<home>/worktrees/create` and `remove`, recording them as
 `worktrees.create` and `worktrees.remove`. In a `workspace` that opts in, setup
-installs `.sassywares/workspace/worktree/` (`create`, `list`, `resume`, `_lib.sh`)
-and scaffolds `<home>/workspace-worktrees/create` and `remove` instead. A
-selective workspace root holds linked checkouts for confirmed working repos
-(sharing one feature branch, each from its own base) and detached supporting
-repos, leaves other/excluded repos and every primary checkout untouched, and
-copies only approved `worktrees.copy` root paths as isolated files with a
-baseline under `.sassywares/workspace-worktree/`; `list`/`resume` verify identity
-and baselines. A partial create is reported as `partial`, never ready; retrying
-`create` with the original approved selection verifies existing members and
-completes only the missing ones, preserving edits. Interrupted state and a stale
-lock fail closed; this phase never auto-deletes unknown workspace or lock state
-(manual recovery is deferred to P2). A run offers one only when the user says yes;
-`resume` verifies an existing workspace without changing it. Snapshot refuses a managed root and runs
-from the primary workspace after reconciliation. Workspace teardown, reconciliation,
-and runtime start are not enabled in this phase. `<home>` is probed: the first existing
+installs `.sassywares/workspace/worktree/` (`create`, `list`, `resume`, `expand`,
+`start`, `stop`, `_lib.sh`) and scaffolds `<home>/workspace-worktrees/create`,
+`remove`, `start`, and `stop` instead. A selective workspace root holds linked
+checkouts for confirmed working repos (sharing one feature branch, each from its
+own base) and detached supporting repos, leaves other/excluded repos and every
+primary checkout untouched, and copies only approved `worktrees.copy` root paths
+as isolated files with a baseline under `.sassywares/workspace-worktree/`;
+`list`/`resume` verify identity and baselines. A partial create or expansion is
+reported as `partial`, never ready; retrying with the original approved selection
+verifies existing members and completes only the missing ones, preserving edits.
+Expansion is a read-only preview until confirmed and applied: `expand <branch>
+--promote <repo> --add-working <repo>` shows the proposed branch/base and current
+edits, and only `--apply` promotes an owned supporting checkout in place or adds
+an omitted repo on the shared branch. Occupied refs, foreign checkouts, changed
+bases, and other selections are refused before mutation; an owned lock journal
+under `.sassywares/workspace-worktree/` records progress and reclaims only dead
+same-host locks by moving them aside, never deleting unknown work. Runtime is a
+separate project-owned contract: `worktrees.start` and `worktrees.stop` receive
+the workspace selection and namespace, exit `0` when ready/stopped, exit `3`
+with `not-run: <capability> — <reason>` when the port or provider is unavailable
+(reporting the flow as not-run without blocking checkout or claiming a pass; a
+blocked/not-run flow is not a QA pass — its row stays Pending or Blocked with the
+reason recorded under existing QA ownership), and `create` never starts or stops
+automatically. A run offers one only when the user
+says yes; `resume` verifies an existing workspace without changing it. Snapshot
+refuses a managed root and runs from the primary workspace after reconciliation.
+Workspace teardown and reconciliation remain later-phase seams. `<home>` is probed: the first existing
 of `scripts/`, `bin/`, `tool/`, `tools/`, else `tool/` for a Dart/Flutter stack
 and `scripts/` otherwise. `sassy-worktree` runs the project's pair; those call
 the toolbox when they need git. An absent pair falls back to the built-in

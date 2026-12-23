@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# sassywares:scaffold v1 skill=sassy-setup version=<version> date=<YYYY-MM-DD>
+#
+# workspace-worktrees/start — this workspace's own runtime start contract.
+#
+# Contract: called as `<home>/workspace-worktrees/start <slug-or-branch>` with the
+# workspace already created. Resolve identity through the toolbox's `list --env`
+# so Sassy supplies WT_*/WW_* and this project owns only its stack.
+#   exit 0  — the stack (or the requested capability) is ready
+#   exit 3  — blocked or not run: print a stderr line `not-run: <capability> — <reason>`
+#             and leave any existing process untouched; never report a pass
+#   other   — failure
+# Checkout creation never calls this script, and start never removes or moves
+# worktrees. This file belongs to the project; setup never rewrites it.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+case "${1:-}" in
+  -h|--help)
+    printf 'usage: workspace-worktrees/start <slug-or-branch>\n'
+    printf 'exit 0 ready; exit 3 blocked with stderr line: not-run: <capability> — <reason>\n'
+    exit 0 ;;
+  --version) printf 'workspace-worktrees/start 1\n'; exit 0 ;;
+esac
+[ "$#" -eq 1 ] || { printf '  ✗ start needs one workspace slug or branch\n' >&2; exit 2; }
+
+set +e
+env_block="$("$ROOT/.sassywares/workspace/worktree/list" --env "$1")"
+selector_rc=$?
+set -e
+if [ "$selector_rc" -ne 0 ]; then
+  # list --env uses 3 for no match; start/stop reserve 3 for structured not-run.
+  [ "$selector_rc" -eq 3 ] && exit 1
+  exit "$selector_rc"
+fi
+eval "$env_block"
+
+# --- start or verify this workspace's stack --------------------------------
+# Use $WW_NAMESPACE, $WW_PATH, $WW_WORKING and $WW_SUPPORTING. Do not touch
+# another workspace or a primary checkout. If a required endpoint/provider is
+# occupied or unavailable, keep the existing process up, print one line
+# `not-run: <capability> — <reason>` on stderr, and exit 3. Only exit 0 after
+# the stack is actually ready.
+# ---------------------------------------------------------------------------
+
+printf '  ✗ workspace-worktrees/start is not implemented by this project — no runtime was started\n' >&2
+exit 1
