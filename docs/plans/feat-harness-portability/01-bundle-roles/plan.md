@@ -50,8 +50,8 @@ None.
 
 | Phase | Goal | Status |
 |-------|------|--------|
-| P1 | Deliver the five portable roles with the existing bundle | In progress |
-| P2 | Wire and dispatch missing roles without the legacy distribution | In progress |
+| P1 | Deliver the five portable roles with the existing bundle | Done |
+| P2 | Wire and dispatch missing roles without the legacy distribution | Done |
 
 ## Phases
 
@@ -74,8 +74,8 @@ None.
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P1-Q1 | In disposable project and user installations of the candidate, confirm all five role files match the bundled originals and none requires a second install command. Inspect the candidate npm archive for the same five files. | Manual | Pending | |
-| P1-Q2 | In disposable separate worktrees, verify the grounding paths differ, a matching brief is reusable, and a stale or unsafe brief is not accepted. | Manual | Pending | |
+| P1-Q1 | In disposable project and user installations of the candidate, confirm all five role files match the bundled originals and none requires a second install command. Inspect the candidate npm archive for the same five files. | Manual | Done | User accepted the reported evidence; verification was run by agents, not the user. Actual limited evidence: isolated Skills CLI 1.9.0 project and user installs both matched the five bundled role files with no second install command, and the npm archive contained the same five files. |
+| P1-Q2 | In disposable separate worktrees, verify the grounding paths differ, a matching brief is reusable, and a stale or unsafe brief is not accepted. | Manual | Done | User accepted the reported evidence; verification was run by agents, not the user. Actual limited evidence: the shipped scout snippet in a sandbox fixture gave distinct grounding keys per worktree, reused a matching brief, and refused stale and unsafe briefs. |
 
 ### P2 — Wire and use the bundled roles
 
@@ -97,9 +97,9 @@ None.
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P2-Q1 | In a documented harness and isolated fixture, run setup from clean project and user installs without any legacy agent checkout or registration. Verify the available roster and dispatch a scout plus a consuming role, observing the shared brief and no duplicated role payload. | Manual | Pending | |
-| P2-Q2 | With an existing custom role, a same-name role in another scope, and an older bundled copy, verify setup reports the occupied roles, leaves their file bytes and effective resolution unchanged, and creates only an approved missing definition. Confirm decline, check-only, and a repeat change no agent files. | Manual | Pending | |
-| P2-Q3 | On a fixture where a required capability cannot be established, verify setup reports what is unavailable and writes no speculative wiring. Confirm the workflow does not claim enforcement or independence it cannot provide. | Manual | Pending | |
+| P2-Q1 | In a documented harness and isolated fixture, run setup from clean project and user installs without any legacy agent checkout or registration. Verify the available roster and dispatch a scout plus a consuming role, observing the shared brief and no duplicated role payload. | Manual | Done | User accepted the reported evidence; verification was run by agents, not the user. Earlier isolated Pi 1.8.0 live runs covered both project and user wiring scopes and an actual separate scout → reviewer dispatch with a path-only grounding handoff. |
+| P2-Q2 | With an existing custom role, a same-name role in another scope, and an older bundled copy, verify setup reports the occupied roles, leaves their file bytes and effective resolution unchanged, and creates only an approved missing definition. Confirm decline, check-only, and a repeat change no agent files. | Manual | Done | User accepted the reported evidence and its limits; verification was run by agents, not the user. Earlier Pi live runs covered custom/occupied roles, decline, repeat, and check-only. A verifiably older bundled copy and a final live no-clobber rerun were not exercised; those remain covered by the offline contract only. |
+| P2-Q3 | On a fixture where a required capability cannot be established, verify setup reports what is unavailable and writes no speculative wiring. Confirm the workflow does not claim enforcement or independence it cannot provide. | Manual | Done | User accepted the reported evidence; verification was run by agents, not the user. Earlier Pi live runs stopped when enforced read-only access was unavailable; the final state is covered by the offline contract. |
 
 ## Revisions
 
