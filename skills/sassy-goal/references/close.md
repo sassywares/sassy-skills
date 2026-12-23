@@ -14,7 +14,7 @@ Runs on the last slice's branch after its `mode:check`, before its PR merges, so
    - `gh pr view <url> --json state` for every earlier slice's PR link.
 
    Outside `commit.branch: current`, `state` must be `on-branch` (the last slice's branch) and its PR `OPEN`; every earlier PR must be `MERGED`. Under `commit.branch: current`, `git.repo: workspace`, or `git.repo: none` — or when a slice has no PR link — ask the user to confirm the merges instead. Anything else → stop and say what is due. If the last PR already merged, the status can no longer ride in it: cut a branch from the base, run `mode:close` there, and open a PR for it.
-2. **Two read-only checks, in parallel.** Dispatch both in one turn; neither edits anything:
+2. **Two read-only checks.** Dispatch both — in one turn when the harness documents parallel dispatch, otherwise sequentially; neither edits anything:
    - **Done when** — a `worker` that checks each goal Done-when item against the whole tree, including repo-wide checks, and returns pass / fail per item with `file:line` evidence.
    - **Roll-up** — a `worker` that reads `goal.md` and its slice plans and returns whether every slice is `Done` and every gap a carry-forward entry deferred landed in a later slice's plan or was explicitly accepted, naming each one that did not.
 3. **Resolve every gap.** Present each failure with its evidence, and for each the user picks one:

@@ -10,7 +10,7 @@ A project or workspace that uses the suite. The close-out's sync step handles co
 
 ## Skill
 
-A directory containing `SKILL.md`, discovered by a harness from a project skills directory, a user skills directory, or an installed package. Skills are explicit workflows, not always-on instructions. The model may invoke any of them, and the user can invoke one directly through their harness (the `sassy-setup` skill's `references/harness.md` lists each harness's command).
+A directory containing `SKILL.md`, discovered by a harness from a project skills directory, a user skills directory, or an installed package. Skills are explicit workflows, not always-on instructions. The model may invoke any of them, and the user can invoke one directly through their harness; the `sassy-setup` skill's `references/harness.md` explains how a run consults that harness's documented invocation instead of assuming one.
 
 ## Module
 
@@ -136,9 +136,11 @@ owns the workflow; the scripts in `.sassywares/worktree/` own the git.
   `--force`. It never removes another checkout, never sweeps in the background,
   and leaves the checkout and its branch in place on a refusal or failure.
 
-`create` and `remove` need an agent because the run has to ask permission before
-taking a checkout, report each refusal verbatim, and confirm a set before removing
-several. The orchestration is the skill's; the git is the toolbox's.
+`create` and `remove` are skill-mediated because the run must be able to ask
+the user before taking a checkout, report each refusal verbatim, and confirm a
+set before removing several. Where the running harness cannot provide the
+required interaction, the run stops and names the missing capability instead of
+guessing. The orchestration is the skill's; the git is the toolbox's.
 
 ## Overview
 

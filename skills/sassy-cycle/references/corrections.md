@@ -53,12 +53,12 @@ Re-proving a failed QA row is the caller's step, not another review cycle. When 
 
 ## Dispatch budget
 
-These are agent-dispatch ceilings for the representative paths. They are counts only — no time or cost target. Batched corrections share the worker dispatch while keeping per-correction results.
+These are agent-dispatch ceilings for the representative paths. They are counts only — no time or cost target. Parallel dispatch applies only when the harness documents it; otherwise run the same dispatches sequentially without changing the counts or claiming parallel execution. Batched corrections share the worker dispatch while keeping per-correction results.
 
 | Path | Agents dispatched | Max dispatches |
 |---|---|---|
-| Initial `logic` with intent (unchanged) | worker, then simplifier + reviewer + validator in parallel, then at most one fix worker | 5 |
-| Initial `logic` without intent (unchanged) | worker, then simplifier + reviewer in parallel (validator skipped), then at most one fix worker | 4 |
+| Initial `logic` with intent (unchanged) | worker, then simplifier + reviewer + validator (together when the harness documents it, otherwise sequentially), then at most one fix worker | 5 |
+| Initial `logic` without intent (unchanged) | worker, then simplifier + reviewer (together when the harness documents it, otherwise sequentially; validator skipped), then at most one fix worker | 4 |
 | Initial `surface` (unchanged) | worker, then reviewer, then at most one fix worker | 3 |
 | Initial `none` (unchanged) | worker only | 1 |
 | Ordinary bounded correction(s) | one worker for a compatible batch; no reviewer, simplifier, or validator | 1 per batch |
