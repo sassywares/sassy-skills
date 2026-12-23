@@ -418,8 +418,8 @@ mode_check() {
           if is_suite_skill "$name"; then
             bad "hooks.$kind.$pat.$point: '$name' is one of our skills — hooks are project skills only"
           else
-            hook_skill_path "$name" >/dev/null 2>&1 \
-              || bad "hooks.$kind.$pat.$point: '$name' not found at .agents/skills/$name/SKILL.md"
+            project_skill_resolve "$name" \
+              || bad "hooks.$kind.$pat.$point: $PROJECT_SKILL_REASON"
           fi
         done < <(list_items "$val")
       done

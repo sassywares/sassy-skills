@@ -125,7 +125,7 @@ Both override forms are first-class, per operation:
 
 | Form | Means | Requirement |
 |-------|-------|-------------|
-| `skill:<project-skill> [args…]` | load a skill in the project's `.agents/skills/` | the skill exists; a suite `sassy-*` skill is never an override |
+| `skill:<project-skill> [args…]` | load a project skill in the project's `.agents/skills/`, inside the configured project/workspace root | the skill resolves nearest-first from the project context through that root inclusive; never a personal/harness copy; a suite `sassy-*` skill is never an override |
 | `script:<relative-path>` | execute one file inside the project | the file exists, is executable, and stays inside the project |
 
 Never invent an override, an argument, or a target. If the project raises no
@@ -176,8 +176,11 @@ Create it through `sassy-skill` (`mode:create`), in project scope, following
 that skill's rules and its approval gates — its files are written only after the
 user approves them there. Name it `<project>-<what-it-does>`, where the project
 part is the project's own name and the rest says what the skill does to tickets
-(for example `type-2-ticket` or `type-2-issue-sync`). Then point the operations
-it serves at `skill:<name> [args…]`.
+(for example `type-2-ticket` or `type-2-issue-sync`). Place it at
+`.agents/skills/<name>/SKILL.md` inside the configured project or workspace root,
+or in a nested directory on the run's context path; the bounded resolver never
+searches personal or ancestor scopes. Then point the operations it serves at
+`skill:<name> [args…]`.
 
 ### A path the user supplies
 
@@ -237,8 +240,13 @@ change being proposed to `.sassywares/config.yaml` — never the project's whole
 config — and writes nothing:
 
 ```bash
-bash <sassy-ticket skill>/scripts/ticket-config --root <project> --tracker <name>
+bash <sassy-ticket skill>/scripts/ticket-config --root <project context> --tracker <name>
 ```
+
+`--root` is the same project context `detect.sh` takes: config discovery walks
+up to the nearest `.sassywares/config.yaml`, project-skill resolution walks from
+that context up through that config root inclusive, and relative script paths
+stay rooted at the config root rather than the nested context.
 
 Add one `--op <operation>=<entry>` per override the project raised. To remove an
 override, use `--unset-op <operation>`; entries not named are preserved. An

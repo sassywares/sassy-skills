@@ -383,7 +383,7 @@ refuse() { # refuse <name> <needle> <args…>
     fail "$name — writes nothing" "$(diff -u "$TMP/refuse.before" "$R/.sassywares/config.yaml")"
   fi
 }
-refuse "(f) a suite skill is refused" "is a suite skill" --root "$R" --tracker acme --op 'read=skill:sassy-ship read'
+refuse "(f) a suite skill is refused" "is one of our skills" --root "$R" --tracker acme --op 'read=skill:sassy-ship read'
 refuse "(f) a missing project skill is refused" "not found at .agents/skills" --root "$R" --tracker acme --op 'read=skill:missing read'
 refuse "(f) an absolute script is refused" "must be relative to the project" --root "$R" --tracker acme --op 'read=script:/etc/passwd'
 refuse "(f) an escaping script is refused" "walks outside the project" --root "$R" --tracker acme --op 'read=script:../outside'

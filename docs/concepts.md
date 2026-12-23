@@ -14,7 +14,7 @@ A directory containing `SKILL.md`, discovered by a harness from a project skills
 
 ## Module
 
-One file under `skills/sassy-setup/scripts/lib/`, one per `detect.sh` mode (`check`, `branch`, `sync`, `worktree`, `ticket`) or per shared surface (`common`, `yaml`, `agents-md`, `proposal`). The entry point owns the help header, the argument parse, the guards, the bootstrap paths, the `load` list, and the dispatch, and it is the only file that sets a shell option; a module defines functions at source time and reads the bootstrap paths rather than recomputing them. Each module is loaded by name with the one function its caller is about to use (`load check.sh mode_check`), so a half-copied skill exits 2 naming the file instead of running on with undefined functions.
+One file under `skills/sassy-setup/scripts/lib/`, one per `detect.sh` mode (`check`, `branch`, `sync`, `worktree`, `ticket`, `project`) or per shared surface (`common`, `yaml`, `agents-md`, `proposal`). The entry point owns the help header, the argument parse, the guards, the bootstrap paths, the `load` list, and the dispatch, and it is the only file that sets a shell option; a module defines functions at source time and reads the bootstrap paths rather than recomputing them. Each module is loaded by name with the one function its caller is about to use (`load check.sh mode_check`), so a half-copied skill exits 2 naming the file instead of running on with undefined functions.
 
 ## Write boundary
 
