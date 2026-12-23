@@ -152,11 +152,11 @@ Check reads presence, and the frontmatter `status` when the file exists; it neve
 
 ## What a worktree finding means
 
-`worktrees.create` and `worktrees.remove` are the project's own files, so a check never hashes them and never treats them as suite-owned. Five outcomes:
+`worktrees.create` and `worktrees.remove` are the project's own files, so a check never hashes them and never treats them as suite-owned. The suite-owned toolbox is hashed: `.sassywares/worktree/{_lib.sh,create,list,remove}` in a repo, and `.sassywares/workspace/worktree/{_lib.sh,create,list,resume}` in a workspace. A missing, edited, or stale workspace set is drift naming the differing files and required helpers; a set ahead of the shipped version is drift with its own wording. Workspace tooling is verified even while `worktrees.enabled` is false when installed, so a bad installation is never silently accepted. Workspace-only keys `worktrees.groups` and `worktrees.copy` are drift outside workspace topology, and invalid group/copy entries are drift. Five outcomes:
 
 - **Declared and executable** — a note naming the path. Nothing to do.
 - **Declared but missing or not executable** — an action, never drift:
-  `action: worktree-script — worktrees.create 'scripts/worktrees/create' is missing or not executable — the built-in .sassywares/worktree/create is used instead. Fix: recreate 'scripts/worktrees/create', or remove the 'worktrees.create' key`.
+  `action: worktree-script — worktrees.create 'scripts/worktrees/create' is missing or not executable — the built-in .sassywares/worktree/create (or .sassywares/workspace/worktree/create in a workspace) is used instead. Fix: recreate 'scripts/worktrees/create', or remove the 'worktrees.create' key`.
 - **A wrong shape** — whitespace, an absolute or `~/` path, `..`, a list, or a
   block — is drift: `--check` names the key and the value, and the fix is one
   relative path with no arguments.

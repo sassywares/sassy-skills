@@ -147,6 +147,7 @@ fi
 ASSET_SNAPSHOT="$SKILL_DIR/assets/snapshot"
 ASSET_WORKSPACE="$SKILL_DIR/assets/workspace"
 ASSET_WORKTREE="$SKILL_DIR/assets/worktree"
+ASSET_WORKSPACE_WORKTREE="$SKILL_DIR/assets/workspace-worktree"
 
 # The nearest config wins, walking up. Report where it is if one exists.
 CONFIG=""
@@ -168,7 +169,7 @@ if [[ -n "$CONFIG" ]]; then
     shopt -s nullglob
     NESTED_FOUND=0
     for child in "$ROOT"/*/; do
-      [[ -d "$child/.git" ]] && { NESTED_FOUND=1; break; }
+      [[ -e "$child/.git" ]] && { NESTED_FOUND=1; break; }
     done
     shopt -u nullglob
     [[ "$NESTED_FOUND" -eq 1 ]] || TOPOLOGY="none"
@@ -184,7 +185,7 @@ else
   shopt -s nullglob
   NESTED_FOUND=0
   for child in "$ROOT"/*/; do
-    if [[ -d "$child/.git" ]]; then NESTED_FOUND=1; break; fi
+    if [[ -e "$child/.git" ]]; then NESTED_FOUND=1; break; fi
   done
   shopt -u nullglob
   [[ "$NESTED_FOUND" -eq 1 ]] || TOPOLOGY="none"

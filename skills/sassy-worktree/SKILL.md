@@ -4,10 +4,11 @@ artifact: skill
 generated_by: sassy-worktree@0.19.0
 name: sassy-worktree
 description: >-
-  Run more than one agent, or more than one line of work, in the same repo: a
-  worktree per branch, each with its own derived namespace, created and torn down
-  safely. Use when asked for parallel work, a second checkout, or to see what a
-  worktree looks like, and when a run offers one and the user accepts.
+  Run more than one agent, or more than one line of work, in the same repo or
+  across a workspace: a worktree or selective workspace per branch, each with its
+  own derived namespace, created and torn down safely. Use when asked for parallel
+  work, a second checkout, or to see what a worktree looks like, and when a run
+  offers one and the user accepts.
 argument-hint: "[slug] [mode:list|create|remove]"
 ---
 
@@ -23,23 +24,24 @@ argument-hint: "[slug] [mode:list|create|remove]"
 
 | Mode | Load | It ends with |
 |---|---|---|
-| `list` (default) | `references/list.md` | the table of managed checkouts, as it prints, with each row's state |
-| `create` | `references/create.md` | a ready checkout and its identity, or one reported as real but unprepared |
-| `remove` | `references/remove.md` | a deleted checkout, a surviving branch |
+| `list` (default) | `references/list.md` (repo) or `references/workspace.md` (workspace) | the table of managed checkouts, as it prints, with each row's state |
+| `create` | `references/create.md` (repo) or `references/workspace.md` (workspace) | a ready checkout or selective workspace and its identity, or one reported as real but unprepared |
+| `resume` (workspace only) | `references/workspace.md` | a verified existing workspace and its identity, unchanged |
+| `remove` | `references/remove.md` | a deleted checkout, a surviving branch; workspace teardown is only its P1 seam and refuses |
 
-Resolve the mode: an explicit `mode:` token wins. With none, it is `list` — the only mode that changes nothing; a request to add a checkout is `create`, to delete one is `remove`. Read the one reference for that mode **and only that one**.
+Resolve topology first: `git.repo: workspace` uses the workspace paths (`references/workspace.md` for list, create, and resume; `references/remove.md` still owns the refusal-only seam), while a repo uses the single-repo references. Resolve the mode: an explicit `mode:` token wins. With none, it is `list` — the only mode that changes nothing; a request to add a checkout is `create`, to resume/verify a workspace is `resume`, to delete one is `remove`. Read the one reference for that topology and mode **and only that one**.
 
 ## Hard rules — every mode
 
 | Rule | Requirement |
 |------|-------------|
 | The project's scripts are the entry point | A create or remove step runs `<worktrees.create>` / `<worktrees.remove>` as `detect.sh --worktree-script` resolves them, never the toolbox directly. The resolver's degrade rule is `references/worktree.md`'s; the keys are `references/config.md`'s Lifecycle. |
-| The scripts do the git | Never run `git worktree`, never delete a checkout by hand. `.sassywares/worktree/*` owns all of it. |
-| Repo topology only | `git.repo: workspace` or `none` means no worktrees at all. Say so in one line and stop — never create a checkout inside a nested repo to work around it. |
+| The scripts do the git | Never run `git worktree`, never delete a checkout or workspace by hand. `.sassywares/worktree/*` in a repo or `.sassywares/workspace/worktree/*` in a workspace owns all of it. |
+| Topology is explicit | In `workspace` topology, list/create/resume use the selective workspace toolbox; `none` has no worktrees at all — say so in one line and stop. Never create a checkout inside a nested repo to work around it. |
 | Enabled is permission | `worktrees.enabled: true` lets a run *offer* a checkout. `create` runs on the user's yes, or on a human asking outright — never because the config allowed it. |
 | Ours only | A checkout is managed when it sits under `worktrees.dir` **and** carries `.sassywares/config.yaml`. Never list or remove one that is not — another tool made it, or it was cut before the wiring. `create` says so when that happens. |
 | Names come from the script | `WT_NAMESPACE` is derived once. Never build a database name, a compose project, or a device name by hand. |
-| The identity is the contract | A create must exit `0` **and** print the four `WT_*` lines. Anything else is reported as "checkout is real but unprepared", never filled in from a guess. |
+| The identity is the contract | A repo create must exit `0` **and** print the four `WT_*` lines. A workspace create/resume must exit `0` **and** print the `WT_*` plus `WW_*` lines. Anything else is reported as "checkout is real but unprepared", never filled in from a guess. |
 | Never force on your behalf | `--force` skips the dirty and unpushed checks. Only the user's explicit instruction passes it. |
 | No judgement | This skill says what exists and what is safe to delete. Whether the work is correct is a different question, and not one it answers. |
 | The main checkout is read-only here | Read config from it, list from it, never work in it on a run's behalf. |

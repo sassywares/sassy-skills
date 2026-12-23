@@ -85,7 +85,7 @@ remote_name() {
 nested_repos() {
   local child
   for child in "$ROOT"/*/; do
-    [[ -d "$child/.git" ]] || continue
+    [[ -e "$child/.git" ]] || continue
     printf '%s\n' "$(basename "$child")"
   done
 }

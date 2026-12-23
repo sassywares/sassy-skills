@@ -1,0 +1,546 @@
+#!/usr/bin/env bash
+# Shared helpers for selective workspace checkouts.
+#
+# Installed by sassy-setup under .sassywares/workspace/worktree/. The primary
+# workspace remains authoritative: this helper reads its config and stores only
+# durable identity, member records, and an approved root-file baseline under
+# .sassywares/workspace-worktree/ in each managed workspace.
+#
+# workspace-worktree-version: 1
+
+set -euo pipefail
+
+# shellcheck disable=SC2034
+WW_VERSION="1"
+WW_US=$'\037'
+
+ww_fail() { printf '  ✗ %s\n' "$*" >&2; exit 1; }
+ww_ok()   { printf '  ✓ %s\n' "$*" >&2; }
+
+ww_flat() {
+  awk -v us="$WW_US" '
+    function ind(s,  m) { m = match(s, /^ */); return m ? RLENGTH : 0 }
+    {
+      line = $0; sub(/#.*$/, "", line)
+      if (line ~ /^[[:space:]]*$/) next
+      d = ind(line)
+      body = line; sub(/^[[:space:]]*/, "", body); sub(/[[:space:]]+$/, "", body)
+      if (body ~ /:$/) {
+        key = body; sub(/:$/, "", key); gsub(/"/, "", key)
+        while (sp > 0 && sd[sp] >= d) sp--
+        sd[++sp] = d; sk[sp] = key
+        next
+      }
+      if (body !~ /:/) next
+      key = body; sub(/:.*/, "", key); gsub(/"/, "", key)
+      val = body; sub(/^[^:]*:[[:space:]]*/, "", val); gsub(/^"|"$/, "", val)
+      path = ""
+      for (i = 1; i <= sp; i++) if (sd[i] < d) path = path (path == "" ? "" : us) sk[i]
+      print path (path == "" ? "" : us) key "\t" val
+    }' "${1:-$PRIMARY/.sassywares/config.yaml}" 2>/dev/null
+}
+
+ww_yget_file() { # <file> <dotted-key>
+  ww_flat "$1" | awk -F'\t' -v us="$WW_US" -v k="$2" '
+    BEGIN { gsub(/\./, us, k) }
+    $1 == k { print $2; exit }
+  '
+}
+
+ww_yget() { ww_yget_file "$PRIMARY/.sassywares/config.yaml" "$1"; }
+
+ww_cfg() { # <key-under-worktrees> <default>
+  local v
+  v="$(ww_yget "worktrees.$1" || true)"
+  printf '%s' "${v:-$2}"
+}
+
+ww_canon_dir() {
+  local d="$1"
+  [ -d "$d" ] || return 1
+  (cd "$d" && pwd -P)
+}
+
+ww_find_context() {
+  local dir marker cfg
+  dir="$(pwd -P)"
+  while :; do
+    marker="$dir/.sassywares/workspace-worktree/manifest.tsv"
+    if [ -f "$marker" ] && [ ! -L "$marker" ]; then
+      PRIMARY="$(awk -F'\t' '$1=="primary"{print $2; exit}' "$marker")"
+      [ -n "$PRIMARY" ] || ww_fail "managed workspace marker has no primary root: $marker"
+      PRIMARY="$(ww_canon_dir "$PRIMARY")" || ww_fail "primary workspace no longer exists: $PRIMARY"
+      ROOT="$PRIMARY"
+      return 0
+    fi
+    cfg="$dir/.sassywares/config.yaml"
+    if [ -f "$cfg" ] && [ ! -L "$cfg" ]; then
+      local repo
+      repo="$(ww_yget_file "$cfg" "git.repo" || true)"
+      if [ "$repo" = "workspace" ]; then
+        PRIMARY="$(cd "$dir" && pwd -P)"
+        ROOT="$PRIMARY"
+        return 0
+      fi
+    fi
+    [ "$dir" = "/" ] && break
+    dir="$(dirname "$dir")"
+  done
+  ww_fail "not inside a workspace (no git.repo: workspace config found)"
+}
+
+ww_check_primary() {
+  ww_find_context
+  [ -f "$PRIMARY/.sassywares/config.yaml" ] || ww_fail "no config at $PRIMARY/.sassywares/config.yaml"
+  [ ! -e "$PRIMARY/.git" ] || ww_fail "$PRIMARY is a git repository, not a workspace"
+}
+
+ww_slug() { printf '%s' "$1" | sed -E 's#[/ ]+#-#g; s#[^A-Za-z0-9._-]#-#g'; }
+
+ww_namespace() { # <workspace> <slug>
+  printf '%s-%s' "$(basename "$1")" "$2" \
+    | tr '[:upper:]' '[:lower:]' \
+    | sed -E 's#[^a-z0-9]+#-#g; s#^-+##; s#-+$##'
+}
+
+ww_canon_path() { # canonical absolute path, resolving the existing prefix
+  local p="$1" probe tail="" parent
+  case "$p" in
+    "~")   p="$HOME" ;;
+    "~/"*) p="$HOME/${p#\~/}" ;;
+    /*)    ;;
+    *)     p="$PRIMARY/$p" ;;
+  esac
+  while [ "$p" != "/" ] && [ "${p%/}" != "$p" ]; do p="${p%/}"; done
+  probe="$p"
+  while [ ! -e "$probe" ] && [ "$probe" != "/" ]; do
+    tail="/$(basename "$probe")$tail"
+    probe="$(dirname "$probe")"
+  done
+  if [ -d "$probe" ]; then
+    probe="$(cd "$probe" && pwd -P)"
+  fi
+  if [ "$probe" = "/" ]; then
+    printf '/%s' "${tail#/}"
+  else
+    printf '%s%s' "$probe" "$tail"
+  fi
+}
+
+ww_paths_overlap() { # <a> <b> — canonical paths overlap either way
+  [ "$1" = "$2" ] && return 0
+  case "$1" in "$2"/*) return 0 ;; esac
+  case "$2" in "$1"/*) return 0 ;; esac
+  return 1
+}
+
+ww_dir_parent() {
+  local dir="$1"
+  case "$dir" in
+    "~")   dir="$HOME" ;;
+    "~/"*) dir="$HOME/${dir#\~/}" ;;
+    /*)    ;;
+    *)     dir="$PRIMARY/$dir" ;;
+  esac
+  ww_canon_path "$dir"
+}
+
+ww_workspace_home() {
+  local dir base cand owner
+  dir="$(ww_dir_parent "$(ww_cfg dir "$HOME/.sassywares/worktrees")")"
+  base="$(basename "$PRIMARY")"
+  cand="$dir/$base"
+  if [ -f "$cand/.workspace" ]; then
+    owner="$(cat "$cand/.workspace" 2>/dev/null || true)"
+    if [ "$owner" != "$PRIMARY" ] && [ -n "$owner" ] && [ -d "$owner" ]; then
+      cand="$dir/$base-$(printf '%s' "$PRIMARY" | shasum -a 256 | cut -c1-6)"
+    fi
+  fi
+  printf '%s' "$cand"
+}
+
+ww_check_managed_paths() { # <home> <root>
+  local primary home root
+  primary="$(ww_canon_dir "$PRIMARY")" || ww_fail "primary workspace no longer exists: $PRIMARY"
+  home="$(ww_canon_path "$1")"
+  root="$(ww_canon_path "$2")"
+  if ww_paths_overlap "$home" "$primary"; then
+    ww_fail "workspace worktree home '$home' overlaps the primary workspace '$primary' — choose worktrees.dir outside it"
+  fi
+  if ww_paths_overlap "$root" "$primary"; then
+    ww_fail "workspace root '$root' overlaps the primary workspace '$primary' — choose worktrees.dir outside it"
+  fi
+  case "$root" in
+    "$home"/*) ;;
+    *) ww_fail "workspace root '$root' is outside its managed home '$home'" ;;
+  esac
+}
+
+ww_ensure_home() { # <slug>
+  local slug="$1" dir home root primary
+  dir="$(ww_dir_parent "$(ww_cfg dir "$HOME/.sassywares/worktrees")")"
+  primary="$(ww_canon_dir "$PRIMARY")" || ww_fail "primary workspace no longer exists: $PRIMARY"
+  [ -L "$dir" ] && ww_fail "worktrees.dir '$dir' is a symlink — refused"
+  case "$dir" in
+    "$primary"|"$primary"/*) ww_fail "worktrees.dir '$dir' is inside the primary workspace — choose a path outside it" ;;
+  esac
+  home="$(ww_workspace_home)"
+  root="$home/$slug"
+  ww_check_managed_paths "$home" "$root"
+  [ -L "$home" ] && ww_fail "workspace worktree home '$home' is a symlink — refused"
+  mkdir -p "$dir" "$home"
+  [ ! -L "$dir" ] || ww_fail "worktrees.dir '$dir' is a symlink — refused"
+  [ ! -L "$home" ] || ww_fail "workspace worktree home '$home' is a symlink — refused"
+  local tmp="$home/.workspace.tmp.$$"
+  printf '%s\n' "$primary" > "$tmp"
+  mv "$tmp" "$home/.workspace"
+  printf '%s' "$home"
+}
+
+ww_config_shape_error() { # prints an error for block-shaped groups/copy, else nothing
+  awk '
+    /^worktrees:[[:space:]]*(#.*)?$/ { in_wt=1; sec=""; next }
+    in_wt && /^[^[:space:]]/ { in_wt=0; sec="" }
+    in_wt {
+      line=$0; sub(/#.*/, "", line)
+      if (line ~ /^[[:space:]]*$/) next
+      if (line ~ /^[[:space:]]+groups:[[:space:]]*$/) { sec="groups"; next }
+      if (line ~ /^[[:space:]]+copy:/) {
+        sec="copy"
+        if (line ~ /^[[:space:]]+copy:[[:space:]]*$/) next
+        if (line !~ /^[[:space:]]+copy:[[:space:]]*\[.*\][[:space:]]*$/) {
+          print "worktrees.copy must be an inline list of root paths — write copy: [AGENTS.md, docs/plans]"
+        }
+        next
+      }
+      if (line ~ /^[[:space:]]+[A-Za-z_][A-Za-z0-9_.-]*:/) { sec="" }
+      if (sec=="groups") {
+        if (line ~ /^[[:space:]]*-/) { print "worktrees.groups must be a map of group: [repo, ...], not a block list"; next }
+        if (line ~ /^[[:space:]]+[A-Za-z0-9._-]+:[[:space:]]*$/) { print "worktrees.groups must use inline lists — write <group>: [repo1, repo2]"; next }
+        if (line ~ /^[[:space:]]+[A-Za-z0-9._-]+:/ && line !~ /^[[:space:]]+[A-Za-z0-9._-]+:[[:space:]]*\[.*\][[:space:]]*$/) { print "worktrees.groups must use inline lists — write <group>: [repo1, repo2]"; next }
+      } else if (sec=="copy") {
+        print "worktrees.copy must be an inline list of root paths — write copy: [AGENTS.md, docs/plans]"
+      }
+    }' "$PRIMARY/.sassywares/config.yaml" 2>/dev/null | head -n 1
+}
+
+ww_repos() { # name<TAB>base from repos: in primary config
+  awk '
+    /^[[:space:]]*#/ { next }
+    /^repos:[[:space:]]*$/ { in_repos = 1; next }
+    !in_repos { next }
+    /^[^[:space:]]/ { exit }
+    /^[[:space:]]*$/ { next }
+    {
+      line = $0
+      sub(/^[[:space:]]+/, "", line)
+      dir = line; sub(/:.*/, "", dir)
+      base = line; sub(/^[^:]*:[[:space:]]*/, "", base); sub(/[[:space:]]+#.*$/, "", base)
+      if (dir != "" && base != "") printf "%s\t%s\n", dir, base
+    }
+  ' "$PRIMARY/.sassywares/config.yaml"
+}
+
+ww_repo_known() {
+  local want="$1" n b
+  while IFS=$'\t' read -r n b; do
+    [ "$n" = "$want" ] && return 0
+  done < <(ww_repos)
+  return 1
+}
+
+ww_base_map_file() { # <file> <head>
+  local file="$1" head="$2"
+  [ -f "$file" ] || return 0
+  ww_flat "$file" | awk -F'\t' -v us="$WW_US" -v head="$head" '
+    $1 ~ ("^git" us "base_map" us) {
+      key=$1; sub("^git" us "base_map" us, "", key)
+      val=$2
+      if (key == head) exact=val
+      else if (key == "*") star=val
+      else if (key ~ /\*$/) {
+        stem=key; sub(/\*$/, "", stem)
+        if (index(head, stem) == 1 && length(stem) >= bestlen) { best=val; bestlen=length(stem) }
+      }
+    }
+    END {
+      if (exact != "") print exact
+      else if (best != "") print best
+      else if (star != "") print star
+    }'
+}
+
+ww_repo_base() { # <repo> <head>
+  local repo="$1" head="$2" nested v="" n b
+  nested="$PRIMARY/$repo/.sassywares/config.yaml"
+  v="$(ww_base_map_file "$nested" "$head" || true)"
+  if [ -z "$v" ]; then
+    while IFS=$'\t' read -r n b; do
+      [ "$n" = "$repo" ] && v="$b"
+    done < <(ww_repos)
+  fi
+  printf '%s' "$v"
+}
+
+ww_repo_remote() { # <repo>
+  local repo="$1" nested v=""
+  nested="$PRIMARY/$repo/.sassywares/config.yaml"
+  if [ -f "$nested" ]; then
+    v="$(ww_yget_file "$nested" "git.repo" || true)"
+  fi
+  case "$v" in ""|workspace|none) v=origin ;; esac
+  printf '%s' "$v"
+}
+
+ww_all_configured_bases() {
+  local n b nested
+  while IFS=$'\t' read -r n b; do
+    [ -n "$b" ] && printf '%s\n' "$b"
+  done < <(ww_repos)
+  while IFS=$'\t' read -r n b; do
+    [ -n "$n" ] || continue
+    nested="$PRIMARY/$n/.sassywares/config.yaml"
+    [ -f "$nested" ] || continue
+    ww_flat "$nested" | awk -F'\t' -v us="$WW_US" '
+      {p=split($1,a,us); if (p==3 && a[1]=="git" && a[2]=="base_map" && $2!="") print $2}'
+  done < <(ww_repos)
+}
+
+ww_fetch_base_sha() { # <repo> <remote> <base>
+  local repo="$1" remote="$2" base="$3" ref sha
+  ref="refs/heads/$base"
+  git -C "$PRIMARY/$repo" remote get-url "$remote" >/dev/null 2>&1     || ww_fail "remote '$remote' is not configured in '$repo'"
+  sha="$(git -C "$PRIMARY/$repo" ls-remote --heads "$remote" "$ref" 2>/dev/null | awk -v r="$ref" '$2==r{print $1; exit}')"
+  if [ "${#sha}" -ne 40 ]; then
+    ww_fail "cannot resolve base '$base' from remote '$remote' in '$repo'"
+  fi
+  case "$sha" in *[!0-9a-f]*) ww_fail "cannot resolve base '$base' from remote '$remote' in '$repo'" ;; esac
+  if ! git -C "$PRIMARY/$repo" cat-file -e "$sha^{commit}" 2>/dev/null; then
+    git -C "$PRIMARY/$repo" fetch --quiet --no-tags --no-write-fetch-head --refmap= "$remote" "$ref" 2>/dev/null \
+      || ww_fail "cannot resolve base '$base' from remote '$remote' in '$repo'"
+  fi
+  git -C "$PRIMARY/$repo" cat-file -e "$sha^{commit}" 2>/dev/null \
+    || ww_fail "base '$base' from remote '$remote' in '$repo' did not resolve to a commit"
+  printf '%s' "$sha"
+}
+
+ww_list_items() { # inline [a, b] or scalar
+  local v="$1"
+  v="${v#[}"; v="${v%]}"
+  printf '%s\n' "$v" | tr ',' '\n' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/^"//; s/"$//' | grep -v '^$' || true
+}
+
+ww_groups() {
+  ww_flat "$PRIMARY/.sassywares/config.yaml" \
+    | awk -F'\t' -v us="$WW_US" '{n=split($1,a,us); if (n==3 && a[1]=="worktrees" && a[2]=="groups") print a[3] "\t" $2}'
+}
+
+ww_copy_list() {
+  local v
+  v="$(ww_yget "worktrees.copy" || true)"
+  [ -n "$v" ] || return 0
+  ww_list_items "$v"
+}
+
+ww_unsafe_copy_path() { # <relpath> — prints reason if unsafe, else empty
+  local p="$1" seg base
+  p="${p#./}"
+  [ -n "$p" ] || { printf 'is empty'; return 0; }
+  case "$p" in
+    /*|~*) printf 'is not relative to the workspace root'; return 0 ;;
+    "."|"./"|".sassywares"|".sassywares/"*) printf 'is suite-owned or the root itself'; return 0 ;;
+  esac
+  case "/$p/" in
+    *"/../"*|*"/./"*) printf 'walks outside the workspace'; return 0 ;;
+  esac
+  local oldIFS="$IFS"; IFS='/'
+  for seg in $p; do
+    base="$seg"
+    case "$base" in
+      .git|.gitmodules|node_modules|vendor|dist|build|coverage|target|.cache|.run|tmp|temp|logs|log|secrets|secret|credentials|credential|*.pem|*.key|*.p12|*.pfx|id_rsa*|id_ed25519*|.env|.env.*|*.log|*.sqlite|*.db)
+        IFS="$oldIFS"; printf "contains disallowed path component '%s'" "$base"; return 0 ;;
+    esac
+  done
+  IFS="$oldIFS"
+  return 1
+}
+
+ww_manifest_field() { # <manifest> <key>
+  awk -F'\t' -v k="$2" '$1==k {print $2; exit}' "$1"
+}
+
+ww_manifest_role_list() { # <manifest> <working|supporting>
+  awk -F'\t' -v role="$2" '$1=="role" && $2==role {print $3; exit}' "$1"
+}
+
+ww_manifest_members() { # <manifest> [role]
+  awk -F'\t' -v role="${2:-}" '$1=="member" && (role=="" || $2==role) {print $2 "\t" $3 "\t" $4 "\t" $5 "\t" $6}' "$1"
+}
+
+ww_selection_matches() { # <manifest> <working> <supporting> <excluded>
+  local m="$1"
+  [ "$(ww_manifest_role_list "$m" working)" = "$2" ] \
+    && [ "$(ww_manifest_role_list "$m" supporting)" = "$3" ] \
+    && [ "$(ww_manifest_field "$m" excluded)" = "$4" ]
+}
+
+ww_print_env() { # <root> <branch> <slug> <workspace> <working> <supporting>
+  local ns
+  ns="$(ww_namespace "$4" "$3")"
+  printf 'WT_PATH=%q\nWT_BRANCH=%q\nWT_SLUG=%q\nWT_NAMESPACE=%q\n' "$1" "$2" "$3" "$ns"
+  printf 'WW_ROOT=%q\nWW_PATH=%q\nWW_BRANCH=%q\nWW_SLUG=%q\nWW_NAMESPACE=%q\nWW_WORKSPACE=%q\n' \
+    "$1" "$1" "$2" "$3" "$ns" "$4"
+  printf 'WW_WORKING=%s\nWW_SUPPORTING=%s\n' "$5" "$6"
+}
+
+ww_member_registered() { # <repo> <canonical path> -> prints branch or (detached)
+  git -C "$PRIMARY/$1" worktree list --porcelain 2>/dev/null | awk -v want="$2" '
+    /^worktree /{p=$2}
+    /^branch /{b=$2; sub(/^refs\/heads\//,"",b); if (p==want) {print b; found=1}}
+    /^detached/{if (p==want) {print "(detached)"; found=1}}
+    END {exit found?0:1}
+  '
+}
+
+ww_common_dir() { # <checkout dir>
+  local d="$1" raw
+  raw="$(git -C "$d" rev-parse --git-common-dir 2>/dev/null)" || return 1
+  case "$raw" in
+    /*) ;;
+    *) raw="$d/$raw" ;;
+  esac
+  ww_canon_dir "$raw" 2>/dev/null || return 1
+}
+
+ww_verify_identity() { # <root> <manifest> [expected-branch]
+  local root="$1" manifest="$2" expected_branch="${3:-}" primary m_branch m_slug home canon_root canon_home
+  [ -f "$manifest" ] && [ ! -L "$manifest" ] || ww_fail "managed workspace has no readable manifest: $root"
+  [ -f "$root/.sassywares/workspace-worktree/identity" ] && [ ! -L "$root/.sassywares/workspace-worktree/identity" ] \
+    || ww_fail "managed workspace identity marker is missing or a symlink: $root"
+  [ -d "$root" ] && [ ! -L "$root" ] || ww_fail "managed workspace root is missing or a symlink: $root"
+  canon_root="$(ww_canon_dir "$root")" || ww_fail "cannot resolve workspace root"
+  home="$(ww_workspace_home)"
+  canon_home="$(ww_canon_path "$home")"
+  case "$canon_root" in
+    "$canon_home"/*) ;;
+    *) ww_fail "workspace '$canon_root' is outside this workspace's managed home '$canon_home'" ;;
+  esac
+  primary="$(ww_manifest_field "$manifest" primary)"
+  [ "$primary" = "$PRIMARY" ] || ww_fail "workspace identity belongs to '$primary', not this primary workspace '$PRIMARY'"
+  [ "$(cat "$canon_root/.sassywares/workspace-worktree/identity" 2>/dev/null || true)" = "$PRIMARY" ] \
+    || ww_fail "managed workspace identity marker does not match the primary workspace"
+  m_branch="$(ww_manifest_field "$manifest" branch)"
+  m_slug="$(ww_manifest_field "$manifest" slug)"
+  [ -n "$m_branch" ] && [ -n "$m_slug" ] || ww_fail "managed workspace manifest is incomplete"
+  [ "$(basename "$canon_root")" = "$m_slug" ] || ww_fail "managed workspace slug '$m_slug' does not match its root '$canon_root'"
+  [ -z "$expected_branch" ] || [ "$m_branch" = "$expected_branch" ] \
+    || ww_fail "existing workspace '$canon_root' belongs to a different branch ('$m_branch', not '$expected_branch')"
+  case "$(ww_manifest_field "$manifest" kind)" in workspace-worktree) ;; *) ww_fail "managed workspace manifest has an unknown kind" ;; esac
+  ROOT="$canon_root"
+}
+
+ww_verify_member() { # <root> <role> <repo> <path> <branch> <start-sha>
+  local root="$1" role="$2" repo="$3" path="$4" m_branch="$5" start="$6"
+  local canon_root canon_path top common_actual common_expected branch head primary_repo
+  canon_root="$(ww_canon_dir "$root")" || ww_fail "cannot resolve workspace root"
+  [ -e "$path" ] && [ ! -L "$path" ] || ww_fail "$repo checkout is missing or a symlink: $path"
+  canon_path="$(cd "$path" && pwd -P)" || ww_fail "cannot resolve $repo checkout: $path"
+  [ "$canon_path" = "$canon_root/$repo" ] || ww_fail "$repo path '$canon_path' does not match managed root layout '$canon_root/$repo'"
+  primary_repo="$PRIMARY/$repo"
+  [ -d "$primary_repo" ] || ww_fail "mapped repo '$repo' is missing at $primary_repo"
+  common_expected="$(ww_common_dir "$primary_repo")" || ww_fail "cannot resolve git common dir for primary repo '$repo'"
+  common_actual="$(ww_common_dir "$canon_path")" || ww_fail "$repo checkout at '$path' is not a git checkout"
+  [ "$common_actual" = "$common_expected" ] \
+    || ww_fail "$repo checkout at '$path' is not linked to the primary repo (common dir '$common_actual', expected '$common_expected')"
+  top="$(git -C "$canon_path" rev-parse --show-toplevel 2>/dev/null)" || ww_fail "$repo checkout at '$path' has no git toplevel"
+  top="$(cd "$top" && pwd -P)" || ww_fail "cannot resolve $repo checkout toplevel"
+  [ "$top" = "$canon_path" ] || ww_fail "$repo checkout toplevel '$top' does not match '$canon_path'"
+  branch="$(ww_member_registered "$repo" "$canon_path" || true)"
+  if [ "$role" = "working" ]; then
+    [ "$branch" = "$m_branch" ] || ww_fail "$repo is not on the workspace feature branch '$m_branch' (found '${branch:-unregistered}')"
+  else
+    [ "$branch" = "(detached)" ] || ww_fail "supporting repo '$repo' must stay detached at its base (found '${branch:-unregistered}')"
+    head="$(git -C "$canon_path" rev-parse HEAD 2>/dev/null || true)"
+    [ -n "$start" ] && [ "$head" = "$start" ] \
+      || ww_fail "supporting repo '$repo' HEAD '${head:-unknown}' does not match its recorded base '$start'"
+  fi
+}
+
+ww_verify_workspace() { # <root> <manifest> [allow-partial]
+  local root="$1" manifest="$2" allow_partial="${3:-}" m_branch role repo base start path bsha f relf
+  ww_verify_identity "$root" "$manifest"
+  m_branch="$(ww_manifest_field "$manifest" branch)"
+  if [ "$allow_partial" != "allow-partial" ]; then
+    [ "$(ww_manifest_field "$manifest" status)" = "complete" ] || ww_fail "workspace '$(ww_manifest_field "$manifest" slug)' is partial — not ready; retry create with the original approved members"
+  fi
+  while IFS=$'\t' read -r role repo base start path; do
+    [ -n "$repo" ] || continue
+    [ "$path" = "$ROOT/$repo" ] || ww_fail "$repo path '$path' does not match managed root layout '$ROOT/$repo'"
+    ww_verify_member "$ROOT" "$role" "$repo" "$path" "$m_branch" "$start"
+  done < <(ww_manifest_members "$manifest")
+  while IFS=$'\t' read -r rel sha base_rel; do
+    [ -n "$rel" ] || continue
+    [ -e "$ROOT/$rel" ] && [ ! -L "$ROOT/$rel" ] || ww_fail "approved root file is missing or a symlink: $rel"
+    [ -f "$ROOT/.sassywares/workspace-worktree/baseline/$base_rel" ] && [ ! -L "$ROOT/.sassywares/workspace-worktree/baseline/$base_rel" ] \
+      || ww_fail "baseline for approved root file is missing or a symlink: $rel"
+    bsha="$(shasum -a 256 "$ROOT/.sassywares/workspace-worktree/baseline/$base_rel" | awk '{print $1}')"
+    [ "$bsha" = "$sha" ] || ww_fail "baseline checksum for approved root file '$rel' does not match the manifest"
+  done < <(awk -F'\t' '$1=="file"{print $2 "\t" $3 "\t" $4}' "$manifest")
+  while IFS= read -r relf; do
+    [ -n "$relf" ] || continue
+    awk -F'\t' -v f="$relf" '$1=="file" && $4==f {found=1} END{exit found?0:1}' "$manifest" \
+      || ww_fail "baseline contains an unrecorded file '$relf' — interrupted or tampered state; no files were removed"
+  done < <(cd "$ROOT/.sassywares/workspace-worktree/baseline" 2>/dev/null && find . -type f -print | sed 's#^\./##' | sort || true)
+}
+
+ww_workspace_manifests() {
+  local home root
+  home="$(ww_workspace_home)"
+  [ -d "$home" ] || return 0
+  for root in "$home"/*/; do
+    [ -d "$root" ] || continue
+    root="${root%/}"
+    [ -L "$root" ] && continue
+    [ -f "$root/.sassywares/workspace-worktree/manifest.tsv" ] || continue
+    [ -f "$root/.sassywares/workspace-worktree/identity" ] || continue
+    [ "$(cat "$root/.sassywares/workspace-worktree/identity" 2>/dev/null || true)" = "$PRIMARY" ] || continue
+    printf '%s\n' "$root"
+  done
+}
+
+ww_workspace_record() { # <root> -> slug<TAB>branch<TAB>status<TAB>working<TAB>supporting
+  local root="$1" m="$1/.sassywares/workspace-worktree/manifest.tsv" slug branch status working supporting role repo
+  slug="$(ww_manifest_field "$m" slug)"
+  branch="$(ww_manifest_field "$m" branch)"
+  status="$(ww_manifest_field "$m" status)"
+  working=""; supporting=""
+  while IFS=$'\t' read -r role repo _b _s _p; do
+    if [ "$role" = "working" ]; then working="${working:+$working,}$repo"; elif [ "$role" = "supporting" ]; then supporting="${supporting:+$supporting,}$repo"; fi
+  done < <(ww_manifest_members "$m")
+  printf '%s\t%s\t%s\t%s\t%s' "$slug" "$branch" "$status" "$working" "$supporting"
+}
+
+ww_select_workspaces() { # <slug-or-branch>
+  local want="$1" root rec slug branch count=0 found="" names=""
+  while IFS= read -r root; do
+    [ -n "$root" ] || continue
+    rec="$(ww_workspace_record "$root")"
+    slug="${rec%%$'\t'*}"; rest="${rec#*$'\t'}"; branch="${rest%%$'\t'*}"
+    if [ "$slug" = "$want" ] || [ "$branch" = "$want" ] || [ "$(ww_slug "$branch")" = "$want" ]; then
+      count=$((count + 1)); found="$root"; names="${names:+$names, }$(printf '%s' "$rec" | cut -f1-2 | tr '\t' '/')"
+    fi
+  done < <(ww_workspace_manifests)
+  [ "$count" -gt 0 ] || { printf '  ✗ no workspace worktree for %s\n' "$want" >&2; exit 3; }
+  [ "$count" -eq 1 ] || ww_fail "'$want' matches $count workspace worktrees ($names) — use the branch or a unique slug"
+  printf '%s' "$found"
+}
+
+ww_lock_acquire() { # <home> <slug>
+  local lock="$1/.locks/$2.lock"
+  mkdir -p "$1/.locks"
+  [ -L "$1/.locks" ] && ww_fail "lock directory is a symlink — refused"
+  if ! mkdir "$lock" 2>/dev/null; then
+    ww_fail "another workspace operation is in progress for '$2' (lock: $lock) — try again after it finishes"
+  fi
+  printf '%s' "$lock"
+}

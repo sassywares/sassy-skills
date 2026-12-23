@@ -18,6 +18,11 @@ lives under one directory:
     ├── pull            fetch + fast-forward per repo (tracked)
     ├── checkout-bases  put each repo on its base (tracked)
     ├── _lib.sh         shared helpers; reads `repos:` (tracked)
+    ├── worktree/       optional selective-workspace toolbox (tracked)
+    │   ├── _lib.sh     identity, manifest, verification helpers
+    │   ├── create      create or verified-resume one selective workspace
+    │   ├── list        read-only list and --env identity
+    │   └── resume      verify identity and print WW_*/WT_* values
     ├── .gitignore      exclude patterns for the sync (tracked)
     └── mirror/         the side clone (untracked, self-excluded)
 ```
@@ -41,8 +46,68 @@ lives under one directory:
   mirror needs no line — the script excludes it itself.
 - Do **not** add a `.gitignore` at the project root, and do not modify one that
   exists. A workspace's only ignore file is the one in `workspace/`.
+- **Snapshot refuses a managed root.** The snapshot carries `# snapshot-version: 3`
+  and exits non-zero when `.sassywares/workspace-worktree/identity` exists in its
+  root, saying to snapshot from the primary workspace after reconciliation. Its
+  mirror walker checks `.git` with `-e`/`-L`, so a linked checkout's `.git` file
+  is never copied as a file. `--check` reports an older snapshot as drift.
 - Do **not** run the snapshot during setup. It clones and pushes; that is the
   user's call. Offer `--dry-run` and run it only if they ask.
+- **Selective workspace tooling, only when worktrees were approved.** Copy
+  `assets/workspace-worktree/*` flat into `.sassywares/workspace/worktree/`, make
+  `create`, `list`, and `resume` executable, and scaffold
+  `assets/templates/workspace-worktrees-create` and
+  `workspace-worktrees-remove` new-files-only under
+  `<home>/workspace-worktrees/`, then write those paths as
+  `worktrees.create` / `worktrees.remove`. Show optional `worktrees.groups` and
+  `worktrees.copy` entries and write only approved ones. Installing never
+  creates a managed root, copies a root file, or switches a primary checkout.
+  `--check` verifies the suite-owned `worktree/` set byte for byte and reports a
+  missing, stale, or edited set as drift; the project's `workspace-worktrees/`
+  wrappers are never hashed.
+
+## Selective workspace checkouts
+
+`worktrees.enabled: true` lets a run offer one isolated workspace for a shared
+feature branch. It is permission, not an action: the user confirms the working
+repos, supporting repos, and exclusions every time, and a decline leaves the
+primary workspace and managed homes untouched.
+
+- **One root, no primary movement.** The toolbox places the selective root under
+  `worktrees.dir/<primary-basename>/<branch-slug>/`, outside the primary
+  workspace. Each selected repo is a linked checkout at `<root>/<repo>`, so the
+  original repo's current branch, index, and files stay exactly as they were.
+  Working repos share the feature branch, each cut from its own resolved base
+  (nested `git.base_map` or the root `repos:` entry). Supporting repos are
+  detached at their own base. Omitted and excluded repos have no checkout.
+- **Dependency groups.** `worktrees.groups.<name>: [repo, ...]` names reusable
+  repo sets (confirmed in setup, then selected by `--group`). A missing or
+  unknown group/repo fails closed, as does a branch equal to any configured base.
+- **Approved root files.** `worktrees.copy: [AGENTS.md, docs/plans]` lists
+  relative paths from the primary workspace copied at creation into the managed
+  root with a copy under `.sassywares/workspace-worktree/baseline/` and a
+  checksum row in `manifest.tsv`. Repositories, `.sassywares`, secrets, runtime
+  state, generated paths, symlinks, and disallowed components are refused.
+  Copies are isolated files, never shared writable links; reconciliation belongs
+  to a later phase and no P1 command writes back to the primary workspace.
+- **Durable identity.** The managed root holds `.sassywares/workspace-worktree/`
+  with `identity` (the primary root) and `manifest.tsv` (kind, primary, branch,
+  slug, status, role rows, exclusions, copied-file baselines). The managed copy
+  also carries the authoritative root `.sassywares/config.yaml` so skills run
+  there resolve the same workspace. `list` and `resume` work from the primary
+  workspace or any managed copy, verify every member registration and baseline,
+  and print the same `WT_*` identity plus `WW_*` selection lines. `resume`
+  re-prompts for nothing. An existing branch held elsewhere is refused, never
+  adopted or reset.
+- **Snapshot is primary-only.** `.sassywares/workspace/snapshot` refuses to run
+  inside a managed root (`.sassywares/workspace-worktree/identity`) and never
+  treats a linked checkout's `.git` file as a workspace file. Snapshot from the
+  primary workspace after reconciliation, never from a selective copy.
+- **Lifecycle seams.** `worktrees.create` runs
+  `<home>/workspace-worktrees/create` as the project prepare step.
+  `<home>/workspace-worktrees/remove` is installed as the teardown seam, but P1
+  does not remove or prune grouped workspaces: it exits non-zero without
+  touching a checkout. Group teardown and reconciliation arrive in later phases.
 
 ## The routing block
 

@@ -102,6 +102,9 @@ worktrees:
   dir: ~/.sassywares/worktrees     # parent of the per-repo folder; ~ is allowed here
   create: scripts/worktrees/create  # this project's prepare step; absent = built-in
   remove: scripts/worktrees/remove  # this project's teardown; absent = built-in
+  # groups:                  # workspace only: reusable dependency groups, keyed by repos:
+  #   core: [api, web]
+  # copy: [AGENTS.md, docs/plans]     # workspace only: approved root files copied per managed root
 dogfood:
   enabled: false              # true = sassy-plan writes Mode: Auto QA rows
   recipe: docs/dogfood.md     # the procedure — a project document, reviewed like code
@@ -152,10 +155,12 @@ tickets:                     # optional ticket entry; no block = ticket-less wor
 | `worktrees.enabled` | `false` | `true` lets a run *offer* its own checkout; it asks, or takes one on a `worktree:on` token, and works in this checkout on `worktree:off`. Needs `commit.branch: new` |
 | `worktrees.prune` | `false` | `true` lets `sassy-babysit` remove the managed checkout the run is standing in after it observes the PR merged — including one already merged — but only after every `after_merge` hook succeeded. It never forces, never removes another checkout, and leaves the checkout and branch in place on a refusal or failure. It is not the retired toolbox `prune` and not `git worktree prune`: nothing is classified or swept, only the one checkout this run took. Needs `worktrees.enabled: true` to have a checkout at all |
 | `worktrees.dir` | `~/.sassywares/worktrees` | Parent of the per-repo worktree folder. The one path here that may be absolute or `~/` |
-| `worktrees.create` | absent | The project's own prepare step: one executable path, no arguments. Absent uses the built-in `.sassywares/worktree/create` silently; a declared file that is missing or not executable falls back to it and is an `--check` action naming the key and the file |
-| `worktrees.remove` | absent | The project's own teardown step: one executable path, no arguments. Same silent built-in for an absent key, same action for a declared file that is missing or not executable |
+| `worktrees.create` | absent | The project's own prepare step: one executable path, no arguments. Absent uses the built-in `.sassywares/worktree/create` in a repo or `.sassywares/workspace/worktree/create` in a workspace silently; a declared file that is missing or not executable falls back to it and is an `--check` action naming the key and the file |
+| `worktrees.remove` | absent | The project's own teardown step: one executable path, no arguments. Same silent built-in for an absent key (`.sassywares/worktree/remove` in a repo; the workspace scaffold's teardown seam in P1), same action for a declared file that is missing or not executable |
+| `worktrees.groups` | absent | `workspace` only: map of group name → inline list of `repos:` names (`core: [api, web]`) for reusable dependency groups. Entries must name known repos, with no duplicates; a group is selected when creating a selective workspace. Rejected as drift outside workspace topology |
+| `worktrees.copy` | absent | `workspace` only: inline list of relative root files/dirs copied into a managed workspace at creation, recorded against a baseline and checksum. Repositories, `.sassywares`, secrets, runtime state, generated paths, symlinks, and disallowed path components are refused, as is a mapped repository name. Outside workspace topology it is drift |
 
-Paths are relative to the project root — the folder holding `.sassywares/` — never to the cwd. `worktrees.dir` is the one exception: it may be absolute or start with `~/`, because it names machine-local state, not something a teammate clones. `worktrees.create` and `worktrees.remove` are relative paths and must name executable files.
+Paths are relative to the project root — the folder holding `.sassywares/` — never to the cwd. `worktrees.dir` is the one exception: it may be absolute or start with `~/`, because it names machine-local state, not something a teammate clones. `worktrees.create` and `worktrees.remove` are relative paths and must name executable files. `worktrees.enabled: true` in a workspace means selective workspace checkouts may be offered, never that one is created automatically; `prune` for managed workspace roots is not enabled in P1 and the scaffolded remove seam exits non-zero without touching a checkout.
 
 ## `tickets` — optional ticket entry
 

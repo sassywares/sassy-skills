@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# List managed workspace checkouts, or print one verified workspace's identity.
+#
+# Usage: list [--env <slug-or-branch>] [--path] [--version]
+#        list --version
+#
+# workspace-worktree-version: 1
+set -euo pipefail
+SELF_DIR="$(cd "$(dirname "$0")" && pwd -P)"
+# shellcheck source=/dev/null
+. "$SELF_DIR/_lib.sh"
+
+want=""; env_mode=0; path_mode=0
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --version) printf 'workspace-worktree %s\n' "$WW_VERSION"; exit 0 ;;
+    -h|--help) printf 'Usage: list [--env <slug-or-branch>] [--path] [--version]\n'; exit 0 ;;
+    --env) [ "$#" -ge 2 ] || { printf '  ✗ --env needs a workspace slug or branch\n' >&2; exit 2; }; env_mode=1; want="$2"; shift 2 ;;
+    --env=*) env_mode=1; want="${1#*=}"; shift ;;
+    --path) path_mode=1; shift ;;
+    -*) printf '  ✗ unknown option: %s\n' "$1" >&2; exit 2 ;;
+    *) [ -z "$want" ] || { printf '  ✗ unexpected argument: %s\n' "$1" >&2; exit 2; }; env_mode=1; want="$1"; shift ;;
+  esac
+done
+
+ww_check_primary
+if [ "$env_mode" = 1 ]; then
+  [ -n "$want" ] || { printf '  ✗ no workspace slug or branch given\n' >&2; exit 2; }
+  root="$(ww_select_workspaces "$want")"
+  ww_verify_workspace "$root" "$root/.sassywares/workspace-worktree/manifest.tsv"
+  rec="$(ww_workspace_record "$root")"
+  branch="$(printf '%s' "$rec" | cut -f2)"
+  slug="$(printf '%s' "$rec" | cut -f1)"
+  working="$(printf '%s' "$rec" | cut -f4)"
+  supporting="$(printf '%s' "$rec" | cut -f5)"
+  ww_print_env "$root" "$branch" "$slug" "$(basename "$PRIMARY")" "$working" "$supporting"
+  exit 0
+fi
+
+if [ "$path_mode" = 1 ]; then
+  while IFS= read -r root; do
+    [ -n "$root" ] && printf '%s\n' "$root"
+  done < <(ww_workspace_manifests)
+  exit 0
+fi
+
+printf 'SLUG\tBRANCH\tSTATUS\tWORKING\tSUPPORTING\tPATH\n'
+while IFS= read -r root; do
+  [ -n "$root" ] || continue
+  rec="$(ww_workspace_record "$root")"
+  printf '%s\t%s\n' "$rec" "$root"
+done < <(ww_workspace_manifests)

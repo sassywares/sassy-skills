@@ -76,6 +76,17 @@ there is no second base map to keep in step. They are this project's files:
 extend them freely — just run the snapshot afterwards, since they live in the
 mirrored tree. The `sassy-*` skills do their own git and never call them.
 
+When selective workspace worktrees are enabled, `.sassywares/workspace/worktree/`
+holds the suite-owned toolbox (`create`, `list`, `resume`, `_lib.sh`), and
+`<home>/workspace-worktrees/create` and `remove` are this project's wrappers.
+Create a confirmed selection with `create <branch> --working … --supporting …
+[--group …] [--exclude …]`; it makes linked checkouts in a managed root outside
+this workspace without switching primary checkouts, copies only approved
+`worktrees.copy` paths with a baseline, and prints `WT_*` plus `WW_*` identity.
+`list` and `resume` verify a managed root; snapshot refuses to run from one, so
+snapshot from this primary workspace after reconciliation. P1 installs the
+workspace teardown seam but does not remove or prune managed workspaces yet.
+
 ## Hooks
 
 `hooks.pr` names project skills that run inside the PR pipeline, keyed by the PR's **head** branch: `"*"` for every PR, an exact branch, or a family such as `release/*`, overriding per point (`before_create`, `after_create`, `before_merge`, `after_merge`). An entry is `<skill> <args…>`; the args mean whatever that skill says they mean — `mode:auto` pre-authorizes the step. Hooks are ordinary skills in `.agents/skills/`, which makes them **code**: review them like code, and never point a hook at a copy of a suite skill. Under `commit.branch: current` there is no PR, so these hooks do not run; `hooks.push` (one point, `after_push`, keyed by the pushed branch) runs there instead, right after a successful push. `hooks.work` runs before implementation: one `before_start` point, keyed by the branch `sassy-work` resolved, under either branch policy. Its brief has the branch, base, checkout, plan or brief, and ticket identity when present, but no commit or PR yet, and it may inspect and report without changing the checkout. `hooks.goal` is the same mechanism around a goal, keyed by the goal folder's full name — `<type>-<slug>`, staged or landed — instead of a branch: `before_slice` runs as `sassy-goal` starts a slice and `after_close` after it persists the goal's status. Neither touches the goal itself, every base ends level with its remote, and `current` does not suppress them.

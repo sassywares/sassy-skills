@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# sassywares:scaffold v1 skill=sassy-setup version=<version> date=<YYYY-MM-DD>
+#
+# workspace-worktrees/remove — this workspace's own teardown seam.
+#
+# P1 installs this seam and validates its path, but group teardown/pruning is
+# not enabled in P1. Keep project-specific stop/dispose work in the slots once
+# a later phase ships the toolbox remove operation.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+case "${1:-}" in
+  -h|--help|--version) printf 'workspace-worktrees/remove — teardown seam (not enabled in this phase)\n'; exit 0 ;;
+esac
+
+# --- stop what the selective workspace is running --------------------------
+# Add project-specific stop logic here before a later phase's remove runs.
+# ---------------------------------------------------------------------------
+
+printf '  ✗ workspace teardown is not enabled in this phase — no checkout was removed\n' >&2
+exit 1

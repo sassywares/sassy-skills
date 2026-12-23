@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# sassywares:scaffold v1 skill=sassy-setup version=<version> date=<YYYY-MM-DD>
+#
+# workspace-worktrees/create — this workspace's own "prepare a selective workspace" step.
+#
+# Contract: called as `<home>/workspace-worktrees/create <branch> [--working ...]
+# [--supporting ...] [--group ...] [--exclude ...]`. It must exit 0 and print the
+# WT_* identity block plus the WW_* selection lines on stdout, with narration on
+# stderr. The workspace toolbox performs Git mechanics and copies only the
+# approved nonsecret root files recorded in worktrees.copy.
+#
+# This file belongs to the project. Setup wrote it once and never rewrites it:
+# edit it freely. The slots below are comments on purpose.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+case "${1:-}" in
+  -h|--help|--version) exec "$ROOT/.sassywares/workspace/worktree/create" "$@" ;;
+esac
+
+# --- before the selective workspace exists ---------------------------------
+# Project-specific checks or resource reservations go here. Never start a
+# long-running stack here: checkout creation stays independent of runtime start.
+# ---------------------------------------------------------------------------
+
+block="$("$ROOT/.sassywares/workspace/worktree/create" "$@")"
+printf '%s\n' "$block"
+eval "$block"
+
+# --- after the selective workspace exists ----------------------------------
+# Optional project lifecycle work keyed by $WT_NAMESPACE or $WT_PATH. Keep the
+# root-file baseline and private .sassywares state out of any shared resource.
+# ---------------------------------------------------------------------------

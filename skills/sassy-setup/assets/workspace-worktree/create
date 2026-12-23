@@ -1,0 +1,439 @@
+#!/usr/bin/env bash
+# Create (or safely resume creating) one isolated workspace checkout.
+#
+# Usage:
+#   create <branch> [--working repo,repo] [--supporting repo,repo]
+#                    [--group name[,name]] [--exclude repo,repo]
+#                    [--version]
+#
+# workspace-worktree-version: 1
+
+set -euo pipefail
+SELF_DIR="$(cd "$(dirname "$0")" && pwd -P)"
+# shellcheck source=/dev/null
+. "$SELF_DIR/_lib.sh"
+
+usage() {
+  cat <<'USAGE'
+usage: create <branch> [--working repo,repo] [--supporting repo,repo]
+                       [--group name[,name]] [--exclude repo,repo]
+                       [--version]
+
+Creates one isolated workspace for a shared feature branch. Working repositories
+check out the feature branch from each repository's resolved base; supporting
+repositories are detached at their resolved base. Repositories not selected are
+omitted. The primary workspace's config is authoritative.
+USAGE
+}
+
+[ "${1:-}" = "--version" ] && { printf 'workspace-worktree %s\n' "$WW_VERSION"; exit 0; }
+[ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ] && { usage; exit 0; }
+[ "$#" -gt 0 ] || { usage >&2; exit 2; }
+
+BRANCH=""
+WORKING=""
+SUPPORTING=""
+GROUP_NAMES=""
+EXCLUDED=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --working)   [ "$#" -ge 2 ] || { usage >&2; exit 2; }; WORKING="${WORKING:+$WORKING,}$2"; shift 2 ;;
+    --working=*) WORKING="${WORKING:+$WORKING,}${1#*=}"; shift ;;
+    --supporting)   [ "$#" -ge 2 ] || { usage >&2; exit 2; }; SUPPORTING="${SUPPORTING:+$SUPPORTING,}$2"; shift 2 ;;
+    --supporting=*) SUPPORTING="${SUPPORTING:+$SUPPORTING,}${1#*=}"; shift ;;
+    --group)     [ "$#" -ge 2 ] || { usage >&2; exit 2; }; GROUP_NAMES="${GROUP_NAMES:+$GROUP_NAMES,}$2"; shift 2 ;;
+    --group=*)   GROUP_NAMES="${GROUP_NAMES:+$GROUP_NAMES,}${1#*=}"; shift ;;
+    --exclude)   [ "$#" -ge 2 ] || { usage >&2; exit 2; }; EXCLUDED="${EXCLUDED:+$EXCLUDED,}$2"; shift 2 ;;
+    --exclude=*) EXCLUDED="${EXCLUDED:+$EXCLUDED,}${1#*=}"; shift ;;
+    --version) printf 'workspace-worktree %s\n' "$WW_VERSION"; exit 0 ;;
+    -h|--help) usage; exit 0 ;;
+    -*) printf '  ✗ unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+    *)
+      [ -z "$BRANCH" ] || { printf '  ✗ unexpected argument: %s\n' "$1" >&2; usage >&2; exit 2; }
+      BRANCH="$1"; shift ;;
+  esac
+done
+
+[ -n "$BRANCH" ] || { usage >&2; exit 2; }
+ww_check_primary
+[ "$(ww_cfg enabled false)" = "true" ] || ww_fail "workspace worktrees are not enabled — set worktrees.enabled: true in $PRIMARY/.sassywares/config.yaml after setup approval"
+[ "$(ww_yget git.repo || true)" = "workspace" ] || ww_fail "workspace worktrees require git.repo: workspace in $PRIMARY/.sassywares/config.yaml"
+shape_error="$(ww_config_shape_error || true)"
+[ -z "$shape_error" ] || ww_fail "$shape_error"
+case "$BRANCH" in *$'\t'*|*$'\n'*) ww_fail "branch name contains an unsafe character" ;; esac
+git check-ref-format --branch "$BRANCH" >/dev/null 2>&1 || ww_fail "'$BRANCH' is not a valid branch name"
+[ "${#BRANCH}" -lt 200 ] || ww_fail "branch name is too long for a managed workspace directory"
+SLUG="$(ww_slug "$BRANCH")"
+[ -n "$SLUG" ] || ww_fail "branch name does not produce a usable workspace slug"
+
+# A resume with no new selection verifies and returns the existing selection.
+if [ -z "$WORKING$SUPPORTING$GROUP_NAMES$EXCLUDED" ]; then
+  probe_home="$(ww_workspace_home)"
+  probe_root="$probe_home/$SLUG"
+  probe_manifest="$probe_root/.sassywares/workspace-worktree/manifest.tsv"
+  if [ -f "$probe_manifest" ]; then
+    ww_verify_identity "$probe_root" "$probe_manifest" "$BRANCH"
+    probe_root="$ROOT"
+    probe_manifest="$probe_root/.sassywares/workspace-worktree/manifest.tsv"
+    if [ "$(ww_manifest_field "$probe_manifest" status)" != "complete" ]; then
+      p_working="$(ww_manifest_role_list "$probe_manifest" working)"
+      p_supporting="$(ww_manifest_role_list "$probe_manifest" supporting)"
+      p_excluded="$(ww_manifest_field "$probe_manifest" excluded)"
+      retry_args=""
+      [ -z "$p_working" ] || retry_args="$retry_args --working $p_working"
+      [ -z "$p_supporting" ] || retry_args="$retry_args --supporting $p_supporting"
+      [ -z "$p_excluded" ] || retry_args="$retry_args --exclude $p_excluded"
+      ww_fail "workspace '$SLUG' is partial — not ready; retry create $BRANCH with the original approved members:$retry_args"
+    fi
+    ww_verify_workspace "$probe_root" "$probe_manifest"
+    m_working="$(ww_manifest_members "$probe_manifest" working | cut -f2 | paste -sd, -)"
+    m_supporting="$(ww_manifest_members "$probe_manifest" supporting | cut -f2 | paste -sd, -)"
+    ww_ok "workspace already complete — verified resume"
+    ww_print_env "$probe_root" "$BRANCH" "$SLUG" "$(basename "$PRIMARY")" "$m_working" "$m_supporting"
+    exit 0
+  fi
+  ww_fail "no repositories selected — pass --working/--supporting or a confirmed --group"
+fi
+
+# Expand dependency groups (workspace-owned reusable repo sets).
+if [ -n "$GROUP_NAMES" ]; then
+  while IFS= read -r g; do
+    [ -n "$g" ] || continue
+    g="$(printf '%s' "$g" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+    gv="$(ww_groups | awk -F'\t' -v n="$g" '$1==n{print $2; exit}')"
+    [ -n "$gv" ] || ww_fail "unknown worktrees.groups entry '$g'"
+    while IFS= read -r item; do
+      [ -n "$item" ] || continue
+      ww_repo_known "$item" || ww_fail "group '$g' names repo '$item' which is not in repos:"
+      SUPPORTING="${SUPPORTING:+$SUPPORTING,}$item"
+    done < <(ww_list_items "$gv")
+  done < <(printf '%s\n' "$GROUP_NAMES" | tr ',' '\n')
+fi
+
+# Normalize comma lists; trim spaces and reject duplicates.
+normalize_list() {
+  local raw="$1" dedupe="${2:-}" out="" seen="," item
+  while IFS= read -r item; do
+    item="$(printf '%s' "$item" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+    [ -n "$item" ] || continue
+    case "$seen" in
+      *",$item,"*)
+        if [ "$dedupe" = "dedupe" ]; then continue; fi
+        ww_fail "repo '$item' is listed more than once" ;;
+    esac
+    seen="$seen$item,"
+    out="${out:+$out,}$item"
+  done < <(printf '%s\n' "$raw" | tr ',' '\n')
+  printf '%s' "$out"
+}
+WORKING="$(normalize_list "$WORKING")"
+# Supporting selections can overlap explicitly and through groups; collapse repeats.
+SUPPORTING="$(normalize_list "$SUPPORTING" dedupe)"
+EXCLUDED="$(normalize_list "$EXCLUDED")"
+
+# Working wins over supporting when a group also contains a working repo.
+if [ -n "$WORKING" ] && [ -n "$SUPPORTING" ]; then
+  new_support=""
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    case ",$WORKING," in *",$r,"*) ;; *) new_support="${new_support:+$new_support,}$r" ;; esac
+  done < <(printf '%s\n' "$SUPPORTING" | tr ',' '\n')
+  SUPPORTING="$new_support"
+fi
+
+# Exclusions cannot also be selected.
+while IFS= read -r r; do
+  [ -n "$r" ] || continue
+  case ",$WORKING,$SUPPORTING," in *",$r,"*) ww_fail "repo '$r' is both selected and excluded — confirm one role" ;; esac
+done < <(printf '%s\n' "$EXCLUDED" | tr ',' '\n')
+
+SELECTED="${WORKING}${WORKING:+${SUPPORTING:+,}}${SUPPORTING}"
+[ -n "$SELECTED" ] || ww_fail "no repositories selected — pass --working/--supporting or a confirmed --group"
+
+# Validate every selected repo and exclusion against the workspace inventory.
+while IFS= read -r r; do
+  [ -n "$r" ] || continue
+  ww_repo_known "$r" || ww_fail "repo '$r' is not mapped under repos: in $PRIMARY/.sassywares/config.yaml — add or exclude it explicitly"
+  [ -d "$PRIMARY/$r" ] || ww_fail "mapped repo '$r' does not exist at $PRIMARY/$r"
+  [ ! -L "$PRIMARY/$r" ] || ww_fail "mapped repo '$r' is a symlink — refused"
+  git -C "$PRIMARY/$r" rev-parse --git-dir >/dev/null 2>&1 || ww_fail "mapped repo '$r' is not a git checkout"
+done < <(printf '%s\n' "$SELECTED,$EXCLUDED" | tr ',' '\n')
+
+# Normalize and validate approved copy paths, shape, overlap, and mapped-repo protection before writing anything.
+REPO_NAMES=""
+while IFS=$'\t' read -r r _b; do [ -n "$r" ] && REPO_NAMES="${REPO_NAMES}${r}"$'\n'; done < <(ww_repos)
+COPY_ENTRIES=""
+COPY_SEEN=""
+while IFS= read -r rel; do
+  [ -n "$rel" ] || continue
+  while [ "$rel" != "/" ] && [ "${rel%/}" != "$rel" ]; do rel="${rel%/}"; done
+  reason="$(ww_unsafe_copy_path "$rel" || true)"
+  [ -z "$reason" ] || ww_fail "worktrees.copy entry '$rel' $reason"
+  while IFS= read -r repo_name; do
+    [ -n "$repo_name" ] || continue
+    case "$rel" in
+      "$repo_name"|"$repo_name"/*)
+        ww_fail "worktrees.copy entry '$rel' is a mapped repo (at or beneath '$repo_name') — repositories are never copied; select it as working or supporting instead" ;;
+    esac
+  done <<< "$REPO_NAMES"
+  while IFS= read -r prev; do
+    [ -n "$prev" ] || continue
+    if [ "$rel" = "$prev" ] || [ "${rel#"$prev"/}" != "$rel" ] || [ "${prev#"$rel"/}" != "$prev" ]; then
+      ww_fail "worktrees.copy entries '$prev' and '$rel' overlap — keep only the parent path"
+    fi
+  done <<< "$COPY_SEEN"
+  COPY_SEEN="${COPY_SEEN}${rel}"$'\n'
+  src="$PRIMARY/$rel"
+  [ -e "$src" ] || ww_fail "approved copy path '$rel' does not exist in the primary workspace"
+  [ ! -L "$src" ] || ww_fail "approved copy path '$rel' is a symlink — refused"
+  cur="$PRIMARY"
+  oldIFS="$IFS"; IFS='/'
+  for seg in $rel; do
+    cur="$cur/$seg"
+    [ ! -L "$cur" ] || { IFS="$oldIFS"; ww_fail "approved copy path '$rel' traverses a symlink — refused"; }
+  done
+  IFS="$oldIFS"
+  if [ -d "$src" ]; then
+    bad="$(find "$src" -type l -print -quit 2>/dev/null || true)"
+    [ -z "$bad" ] || ww_fail "approved copy directory '$rel' contains a symlink ($bad) — refused"
+    bad="$(find "$src" \( -name .git -o -name .gitmodules -o -name node_modules -o -name vendor -o -name dist -o -name build -o -name coverage -o -name target -o -name .cache -o -name .run -o -name tmp -o -name temp -o -name logs -o -name log -o -name secrets -o -name secret -o -name credentials -o -name credential -o -name '*.pem' -o -name '*.key' -o -name '*.p12' -o -name '*.pfx' -o -name 'id_rsa*' -o -name 'id_ed25519*' -o -name '.env' -o -name '.env.*' -o -name '*.log' -o -name '*.sqlite' -o -name '*.db' \) -print -quit 2>/dev/null || true)"
+    [ -z "$bad" ] || ww_fail "approved copy directory '$rel' contains disallowed path '$bad' — narrow the approved set"
+    bad="$(find "$src" ! -type f ! -type d -print -quit 2>/dev/null || true)"
+    [ -z "$bad" ] || ww_fail "approved copy directory '$rel' contains an unsupported entry '$bad' — refused"
+    COPY_ENTRIES="${COPY_ENTRIES}copy${WW_US}$rel${WW_US}dir"$'\n'
+  elif [ -f "$src" ]; then
+    COPY_ENTRIES="${COPY_ENTRIES}copy${WW_US}$rel${WW_US}file"$'\n'
+  else
+    ww_fail "approved copy path '$rel' is not a plain file or directory"
+  fi
+done < <(ww_copy_list)
+
+HOME_DIR="$(ww_ensure_home "$SLUG")"
+ROOT="$HOME_DIR/$SLUG"
+MANIFEST_ROOT="$ROOT/.sassywares/workspace-worktree"
+MANIFEST="$MANIFEST_ROOT/manifest.tsv"
+
+LOCK="$(ww_lock_acquire "$HOME_DIR" "$SLUG")"
+STAGING=""
+cleanup() {
+  [ -n "${STAGING:-}" ] && rm -rf "$STAGING"
+  rmdir "$LOCK" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+ROOT_EXISTED=0
+if [ -e "$ROOT" ] || [ -L "$ROOT" ]; then
+  [ -d "$ROOT" ] && [ ! -L "$ROOT" ] || ww_fail "workspace path exists and is not a plain directory: $ROOT"
+  [ -f "$MANIFEST" ] || ww_fail "workspace directory already exists without a managed manifest: $ROOT"
+  ww_verify_identity "$ROOT" "$MANIFEST" "$BRANCH"
+  MANIFEST_ROOT="$ROOT/.sassywares/workspace-worktree"
+  MANIFEST="$MANIFEST_ROOT/manifest.tsv"
+  ROOT_EXISTED=1
+fi
+
+if [ "$ROOT_EXISTED" = "1" ]; then
+  if [ "$(ww_manifest_field "$MANIFEST" status)" = "complete" ]; then
+    ww_verify_workspace "$ROOT" "$MANIFEST"
+    m_working="$(ww_manifest_members "$MANIFEST" working | cut -f2 | paste -sd, -)"
+    m_supporting="$(ww_manifest_members "$MANIFEST" supporting | cut -f2 | paste -sd, -)"
+    if ! ww_selection_matches "$MANIFEST" "$WORKING" "$SUPPORTING" "$EXCLUDED"; then
+      ww_fail "workspace '$SLUG' already exists for '$BRANCH' with a different selection — resume without new selection arguments or use a new branch"
+    fi
+    ww_ok "workspace already complete — verified resume"
+    ww_print_env "$ROOT" "$BRANCH" "$SLUG" "$(basename "$PRIMARY")" "$m_working" "$m_supporting"
+    exit 0
+  fi
+  if ! ww_selection_matches "$MANIFEST" "$WORKING" "$SUPPORTING" "$EXCLUDED"; then
+    m_working="$(ww_manifest_role_list "$MANIFEST" working)"
+    m_supporting="$(ww_manifest_role_list "$MANIFEST" supporting)"
+    m_excluded="$(ww_manifest_field "$MANIFEST" excluded)"
+    retry_args=""
+    [ -z "$m_working" ] || retry_args="$retry_args --working $m_working"
+    [ -z "$m_supporting" ] || retry_args="$retry_args --supporting $m_supporting"
+    [ -z "$m_excluded" ] || retry_args="$retry_args --exclude $m_excluded"
+    ww_fail "workspace '$SLUG' is partial with a different selection — retry create $BRANCH with the original approved members:$retry_args"
+  fi
+  # Rebuild the exact original records from the manifest; never substitute new selection or copies.
+  MEMBER_RECORDS="$(awk -F'\t' -v us="$WW_US" '$1=="member"{print "member" us $2 us $3 us $4 us $5 us $6}' "$MANIFEST")"
+  COPY_ENTRIES="$(awk -F'\t' -v us="$WW_US" '$1=="copy"{print "copy" us $2 us $3}' "$MANIFEST")"
+else
+  # Refuse a feature branch matching any configured repo base, selected or not.
+  while IFS= read -r configured_base; do
+    [ -n "$configured_base" ] || continue
+    [ "$configured_base" != "$BRANCH" ] \
+      || ww_fail "feature branch '$BRANCH' is a configured base branch — choose a new branch"
+  done < <(ww_all_configured_bases)
+
+  # Resolve each selected repo's configured per-head/default base from its actual remote without touching tracking refs.
+  MEMBER_RECORDS=""
+  resolve_member() { # <role> <repo>
+    local role="$1" r="$2" base remote start
+    base="$(ww_repo_base "$r" "$BRANCH")"
+    [ -n "$base" ] || ww_fail "no base resolved for $role repo '$r' — set git.base_map or repos.$r"
+    remote="$(ww_repo_remote "$r")"
+    start="$(ww_fetch_base_sha "$r" "$remote" "$base")"
+    MEMBER_RECORDS="${MEMBER_RECORDS}member${WW_US}${role}${WW_US}${r}${WW_US}${base}${WW_US}${start}${WW_US}-"$'\n'
+  }
+  while IFS= read -r r; do [ -n "$r" ] && resolve_member working "$r"; done < <(printf '%s\n' "$WORKING" | tr ',' '\n')
+  while IFS= read -r r; do [ -n "$r" ] && resolve_member supporting "$r"; done < <(printf '%s\n' "$SUPPORTING" | tr ',' '\n')
+
+  # Stage the complete initial skeleton with status creating, then publish it with one atomic rename.
+  STAGING="$HOME_DIR/.creating-$SLUG.$$"
+  [ ! -e "$STAGING" ] && [ ! -L "$STAGING" ] || ww_fail "workspace staging path already exists: $STAGING"
+  mkdir -p "$STAGING/.sassywares/workspace-worktree/baseline"
+  printf '%s\n' "$PRIMARY" > "$STAGING/.sassywares/workspace-worktree/identity"
+  cp "$PRIMARY/.sassywares/config.yaml" "$STAGING/.sassywares/config.yaml"
+  {
+    printf 'schema\t1\n'
+    printf 'kind\tworkspace-worktree\n'
+    printf 'primary\t%s\n' "$PRIMARY"
+    printf 'workspace\t%s\n' "$(basename "$PRIMARY")"
+    printf 'branch\t%s\n' "$BRANCH"
+    printf 'slug\t%s\n' "$SLUG"
+    printf 'status\tcreating\n'
+    printf 'role\tworking\t%s\n' "$WORKING"
+    printf 'role\tsupporting\t%s\n' "$SUPPORTING"
+    printf 'excluded\t%s\n' "$EXCLUDED"
+    while IFS="$WW_US" read -r kind rel ckind; do
+      [ "$kind" = "copy" ] || continue
+      printf 'copy\t%s\t%s\n' "$rel" "$ckind"
+    done <<< "$COPY_ENTRIES"
+    while IFS="$WW_US" read -r kind role repo base start _path; do
+      [ "$kind" = "member" ] || continue
+      printf 'member\t%s\t%s\t%s\t%s\t%s\n' "$role" "$repo" "$base" "$start" "$ROOT/$repo"
+    done <<< "$MEMBER_RECORDS"
+  } > "$STAGING/.sassywares/workspace-worktree/manifest.tsv"
+  mv "$STAGING" "$ROOT"
+  STAGING=""
+fi
+
+manifest_append() { # stdin rows, appended atomically
+  local tmp="$MANIFEST.tmp.$$"
+  { cat "$MANIFEST"; cat; } > "$tmp"
+  mv "$tmp" "$MANIFEST"
+}
+
+copy_entry_rows() { # <rel>
+  awk -F'\t' -v rel="$1" '$1=="file" && ($4==rel || index($4, rel"/")==1) {print $2 "\t" $3 "\t" $4}' "$MANIFEST"
+}
+
+copy_entry_state() { # <rel> <kind> -> 0 complete, 2 absent, 1 interrupted/tampered
+  local rel="$1" kind="$2" dest="$ROOT/$1" baseline="$MANIFEST_ROOT/baseline/$1" relf sha base_rel bsha f
+  if awk -F'\t' -v rel="$rel" '$1=="copied" && $2==rel {f=1} END{exit f?0:1}' "$MANIFEST"; then
+    [ -e "$dest" ] && [ ! -L "$dest" ] || return 1
+    [ -e "$baseline" ] && [ ! -L "$baseline" ] || return 1
+    if [ "$kind" = "file" ]; then
+      [ -f "$dest" ] && [ -f "$baseline" ] || return 1
+    else
+      [ -d "$dest" ] && [ -d "$baseline" ] || return 1
+    fi
+    while IFS=$'\t' read -r relf sha base_rel; do
+      [ -n "$relf" ] || continue
+      [ -f "$MANIFEST_ROOT/baseline/$base_rel" ] && [ ! -L "$MANIFEST_ROOT/baseline/$base_rel" ] || return 1
+      bsha="$(shasum -a 256 "$MANIFEST_ROOT/baseline/$base_rel" | awk '{print $1}')"
+      [ "$bsha" = "$sha" ] || return 1
+    done < <(copy_entry_rows "$rel")
+    return 0
+  fi
+  [ ! -e "$dest" ] && [ ! -L "$dest" ] || return 1
+  [ ! -e "$baseline" ] && [ ! -L "$baseline" ] || return 1
+  [ -z "$(copy_entry_rows "$rel")" ] || return 1
+  return 2
+}
+
+# Partial retry must verify every existing member and copy state before mutating anything.
+if [ "$ROOT_EXISTED" = "1" ]; then
+  while IFS=$'\t' read -r role repo base start path; do
+    [ -n "$repo" ] || continue
+    [ "$path" = "$ROOT/$repo" ] || ww_fail "$repo path '$path' does not match managed root layout"
+    if [ -e "$path" ] || [ -L "$path" ]; then
+      ww_verify_member "$ROOT" "$role" "$repo" "$path" "$BRANCH" "$start"
+    fi
+  done < <(ww_manifest_members "$MANIFEST")
+  while IFS="$WW_US" read -r tag rel kind; do
+    [ "$tag" = "copy" ] || continue
+    rc=0
+    copy_entry_state "$rel" "$kind" || rc=$?
+    [ "$rc" -ne 1 ] \
+      || ww_fail "interrupted or inconsistent copy state for '$rel' — no files were removed; resolve manually (P2 recovery)"
+  done <<< "$COPY_ENTRIES"
+fi
+
+# Creation order is working first (feature branch), then supporting (detached).
+create_member() { # <role> <repo> <base> <start> <path>
+  local role="$1" repo="$2" base="$3" start="$4" path="$5"
+  if [ -e "$path" ] || [ -L "$path" ]; then
+    ww_verify_member "$ROOT" "$role" "$repo" "$path" "$BRANCH" "$start"
+    ww_ok "$repo already present — kept"
+    return 0
+  fi
+  if [ "$role" = "working" ]; then
+    if git -C "$PRIMARY/$repo" show-ref --verify --quiet "refs/heads/$BRANCH"; then
+      ww_fail "branch '$BRANCH' already exists in '$repo' outside this workspace — refusing to adopt or reset it"
+    fi
+    if git -C "$PRIMARY/$repo" worktree list --porcelain | grep -Fqx "branch refs/heads/$BRANCH"; then
+      ww_fail "branch '$BRANCH' is already checked out in '$repo' — refusing to move it"
+    fi
+    git -C "$PRIMARY/$repo" worktree add --no-track -b "$BRANCH" "$path" "$start" >/dev/null 2>"$MANIFEST_ROOT/last-error"
+  else
+    git -C "$PRIMARY/$repo" worktree add --detach "$path" "$start" >/dev/null 2>"$MANIFEST_ROOT/last-error"
+  fi || { err="$(cat "$MANIFEST_ROOT/last-error" 2>/dev/null || true)"; rm -f "$MANIFEST_ROOT/last-error"; ww_fail "could not create $role checkout for '$repo': ${err:-git worktree add failed}"; }
+  rm -f "$MANIFEST_ROOT/last-error"
+  ww_verify_member "$ROOT" "$role" "$repo" "$path" "$BRANCH" "$start"
+  ww_ok "$role checkout created for $repo"
+}
+
+# Copy approved root files atomically, keeping a baseline copy and per-file checksums.
+copy_approved() {
+  local rel kind dest baseline src f sub relf destf basef tmpd tmpb rows sha rc
+  while IFS="$WW_US" read -r tag rel kind; do
+    [ "$tag" = "copy" ] || continue
+    rc=0
+    copy_entry_state "$rel" "$kind" || rc=$?
+    if [ "$rc" -eq 1 ]; then
+      ww_fail "interrupted or inconsistent copy state for '$rel' — no files were removed; resolve manually (P2 recovery)"
+    fi
+    if [ "$rc" -eq 0 ]; then
+      ww_ok "approved root path $rel already present — kept"
+      continue
+    fi
+    src="$PRIMARY/$rel"; dest="$ROOT/$rel"; baseline="$MANIFEST_ROOT/baseline/$rel"
+    mkdir -p "$(dirname "$dest")" "$(dirname "$baseline")"
+    tmpd="$dest.wwtmp.$$"
+    tmpb="$baseline.wwtmp.$$"
+    rm -rf "$tmpd" "$tmpb"
+    if [ "$kind" = "file" ]; then
+      cp "$src" "$tmpb"
+      cp "$src" "$tmpd"
+      sha="$(shasum -a 256 "$tmpb" | awk '{print $1}')"
+      rows="$(printf 'file\t%s\t%s\t%s' "$rel" "$sha" "$rel")"$'\n'
+    else
+      cp -R "$src" "$tmpb"
+      cp -R "$src" "$tmpd"
+      rows="$(cd "$tmpb" && find . -type f -print | sed 's#^\./##' | sort | while IFS= read -r f; do
+        sha="$(shasum -a 256 "$tmpb/$f" | awk '{print $1}')"
+        printf 'file\t%s\t%s\t%s/%s\n' "$rel/$f" "$sha" "$rel" "$f"
+      done)"
+    fi
+    mv "$tmpb" "$baseline"
+    mv "$tmpd" "$dest"
+    { [ -z "$rows" ] || printf '%s\n' "$rows"; printf 'copied\t%s\n' "$rel"; } | manifest_append
+    ww_ok "copied approved root path $rel (isolated from the primary workspace)"
+  done <<< "$COPY_ENTRIES"
+}
+
+while IFS="$WW_US" read -r kind role repo base start _path; do
+  [ "$kind" = "member" ] || continue
+  create_member "$role" "$repo" "$base" "$start" "$ROOT/$repo"
+done <<< "$MEMBER_RECORDS"
+
+copy_approved
+
+# Verify the full body before certifying completion, then mark complete atomically.
+ww_verify_workspace "$ROOT" "$MANIFEST" allow-partial
+tmp="$MANIFEST.tmp.$$"
+awk -F'\t' -v OFS='\t' '$1=="status"{$2="complete"} {print}' "$MANIFEST" > "$tmp"
+mv "$tmp" "$MANIFEST"
+ww_verify_workspace "$ROOT" "$MANIFEST"
+ww_ok "workspace ready: $ROOT"
+ww_print_env "$ROOT" "$BRANCH" "$SLUG" "$(basename "$PRIMARY")" "$WORKING" "$SUPPORTING"
