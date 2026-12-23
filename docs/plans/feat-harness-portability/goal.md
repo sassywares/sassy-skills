@@ -1,0 +1,103 @@
+---
+type: feat
+status: active
+created: 2026-12-22
+updated: 2026-12-23
+---
+
+# Portable skills and bundled agents
+
+## Intent
+
+Give consumers one Sassy Skills distribution that contains both the workflows and the five roles they use. Keep the workflows and role definitions independent of harnesses; isolate installation, dispatch and user-interface differences behind a shared capability boundary. Move the dependency first, then prove portability suite-wide so the old agent distribution can be retired without stranding users.
+
+## Done when
+
+- G1: The existing full-suite install brings all five canonical role definitions into both project and user scope. Setup completes any missing native wiring from the installed bundle, without a second download or separate agents repo.
+- G2: Shared workflows and role definitions do not depend on a named harness, tool, or model provider. The supported harnesses use the same role, task, and result contracts, and unsupported capabilities are reported accurately.
+- G3: A clean install and an existing installation demonstrate the cutover before the old distribution is retired. The old entry point points users to the new location.
+- G4: After cutover, an independent reviewer or validator subagent traces the migrated workflow end to end and confirms no live instructions point to removed files, tools, install steps, or workflow paths. Findings are resolved before close-out.
+
+## Decisions
+
+- D1: Move `scout`, `worker`, `reviewer`, `simplifier`, and `validator` into Sassy Skills rather than keeping a separate agent install. (User-directed: the roles and workflows belong together.)
+- D2: Keep the existing Agent Skills install command. It delivers the bundle; `sassy-setup` handles missing native wiring, rather than requiring native registration before the terminal installation exits. (User-directed: “the first,” choosing the existing installer plus setup over a new install entry point.)
+- D3: Audit and fix harness dependencies in the skills themselves, not just the agent roster. (User-directed: the workflows and the roles should both be harness-agnostic.)
+- D4: Let the current harness's documentation define subagent dispatch and documented alternatives. The suite supplies role instructions, brief, and expected result; it neither invents a generic runner nor prescribes its own fallback matrix. (User-directed: use the harness's own docs instead of having the suite own alternatives.)
+- D5: Make the cross-repo reference audit its own final slice, performed by a reviewer or validator subagent after cutover. Do not close the goal until its findings are resolved. (User-directed: add a fourth step to review all the threading.)
+
+## Constraints
+
+- Preserve project and user install scopes and a user's control of existing native definitions. The active strategy requires that the suite not depend on a particular harness, model, or provider.
+
+## Landscape
+
+| Domain | What changes | Where | Blast radius |
+|---|---|---|---|
+| Distribution and wiring | Package portable definitions with the skills; replace separate clone/copy/link instructions with setup from the bundle | `README.md`, `skills/sassy-setup/references/init.md`, `skills/sassy-setup/assets/`, `package.json` | Direct installs, vendored consumers and the npm mirror |
+| Dispatch and grounding | Map capabilities to the same role contracts; resolve the conflicting grounding path conventions | `skills/sassy-setup/references/harness.md`, `skills/sassy-scout/SKILL.md`, `sassy-agents` roster and `GROUNDING.md` | Every skill that scouts or delegates |
+| Workflow audit | Localize commands, question tools, project-skill discovery, and scope checks | `skills/sassy-handoff/references/write.md`, `skills/sassy-plan/references/interview.md`, `skills/sassy-skill/`, `skills/sassy-setup/scripts/lib/common.sh`, `skills/sassy-setup/scripts/lockcheck.mjs` | Entry, setup, handoffs and project extensions |
+| Legacy distribution | Provide a migration pointer after the replacement is usable | `sassy-agents` README/repository | Old checkout users, pinned versions and existing links |
+
+## Risks
+
+- A bundled prompt on disk is not evidence of native dispatch. A disposable run with the Skills CLI installed an asset byte-for-byte but did not register a native agent.
+- Scope and permission semantics differ: Pi's subagent extension defaults to user scope unless the caller requests project scope, and the old agents checkout has only Pi and Claude definitions despite the Hermes setup instructions.
+- Documentation may expose an alternative with different guarantees. Do not call a step isolated or independent unless the mechanism actually is; report a missing required capability rather than adding an undocumented substitution.
+
+## Coexistence
+
+Keep the existing distribution available during migration. Do not retire it while a consumer still needs it to start a clean run of the new release. Use the final cutover check to decide when the migration pointer can become authoritative.
+
+## Slice tracking
+
+| ID | Slice | Ships | Depends | Plan | Status |
+|----|-------|-------|---------|------|--------|
+| S1 | Bundle and wire roles | The existing install plus setup can use the complete role roster without `sassy-agents`. | — | [Plan](01-bundle-roles/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/15) | Done |
+| S2 | Finish the workflow portability audit | Shared workflows use capability-based instructions, with representative proof across harnesses. | S1 | — | Pending |
+| S3 | Retire the separate distribution | The old repository directs users to the proved replacement while preserving history and tags. | S2 | — | Pending |
+| S4 | Independently audit the cutover | Every live pointer in the migrated workflow is verified against what actually ships. | S3 | — | Pending |
+
+## Slices
+
+### S1 — Bundle and wire roles
+
+**Ships:** A full-suite install includes the five roles, and setup can wire and use the bundle without cloning or installing the old repo.
+
+**Scope:** Canonical role content, shared grounding, existing installation path, setup and runtime dispatch boundary, and setup documentation.
+
+**Done when:** A fresh project or user installation contains the bundle; setup reports existing, newly wired, conflicting, or unavailable capabilities accurately. An already configured install is safe to rerun and unrelated files remain untouched.
+
+### S2 — Finish the workflow portability audit
+
+**Ships:** Skills and roles say what capabilities they need instead of assuming a provider, harness-specific command, or native tool.
+
+**Scope:** Audit the whole suite, centralize necessary harness handling, and test representative planning, grounding, handoff, and delegated QA behavior.
+
+**Done when:** Two different harnesses with documented delegation mechanisms use the same role and workflow contracts. A harness with missing capabilities gets a truthful result rather than an invented fallback. Project and user scope checks and installing over an existing agent setup are exercised in fixtures.
+
+### S3 — Retire the separate distribution
+
+**Ships:** Existing users have a migration notice at the old repository and the new release's upgrade instructions.
+
+**Scope:** Validate that the old checkout and package are no longer prerequisites, then document migration and preserve old tags and history.
+
+**Done when:** The replacement is released and verified from a clean install, and the legacy notice points to it. Any remote archival happens only after confirming the cutover; no deletion.
+
+### S4 — Independently audit the cutover
+
+**Ships:** A reviewer or validator subagent traces the new workflow from installation through setup, role dispatch, and downstream skill handoffs, and reports every stale or misleading pointer with its file and line.
+
+**Scope:** Audit Markdown, instructions, routing blocks, templates, examples, scripts, tests, and public install/update material in the final tree. Check that references name paths, commands, and capabilities that actually exist in the shipped bundle or documented harness. A clearly historical record or the old repo's migration notice is not an active instruction.
+
+**Done when:** The independent audit is recorded and all findings that misdirect consumers are cleared. No active material still instructs users or agents to use removed wiring. Close the goal only after this evidence is in place.
+
+## Carry-forward
+
+Append-only. One entry per checked slice, added by `mode:check`.
+
+### S1 — 2026-12-23
+- **Changed vs plan:** Nothing material — S1 is done as planned against its full phase set, with no conformance gaps. Packaging delivers the canonical role files, but packaging is not native registration; native wiring remains setup's missing-only job.
+- **New decisions / constraints:** Setup previews additions and writes only approved, genuinely missing definitions; existing or same-name conflicting definitions are left untouched and reported, never overwritten, shadowed, or auto-refreshed. A bundled copy is stale only when its provenance can be verified, not merely because its content differs. Independent context and enforced access are reported as separate properties. Accepted evidence limits: isolated Pi project/user wiring and the fresh scout→reviewer dispatch predate the final wording; final wiring was checked offline only, and no verifiably stale older bundle was exercised live. The user accepted these as evidence limits, not as extra test execution.
+- **Impact on later slices:** S2 still owns two-harness representative proof with these evidence limits in mind; S3 retirement and S4 independent cutover audit are unchanged.
+- **Gaps:** none — validator returned Conforms; no deferred or accepted conformance gaps.

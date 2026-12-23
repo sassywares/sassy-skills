@@ -26,12 +26,18 @@ scopes installed, Claude Code runs the user-scope copy.
 ## Agents
 
 The skills dispatch five subagents by name — `scout`, `worker`, `reviewer`,
-`simplifier`, `validator` — from [sassy-agents](https://github.com/sassywares/sassy-agents),
-one folder per harness (`pi/`, `claude/`, `hermes/`). They live either in the
-harness's user directory (`~/.pi/agent/agents/`, `~/.claude/agents/`,
-`~/.hermes/agents/`, linked by `sassy-agents/scripts/install.sh <harness>`) or
-in this project's `.pi/agents/` / `.claude/agents/` — Hermes has user scope
-only. `sassy-setup` checks for them and offers to install them when missing.
+`simplifier`, `validator`. Their canonical role definitions ship inside the
+installed `sassy-setup` skill under `assets/roles/` as harness-neutral assets
+with the shared grounding contract; they arrive with the suite install and are
+not native registrations by themselves. `sassy-setup` consults the running
+harness's documented definition format, scopes, precedence, and trust gates,
+reports each role as already present, stale, conflicting, unavailable, or
+missing, previews any proposed native definition with its exact destination
+and contents, and writes only explicitly approved roles that are genuinely
+missing. It never overwrites or shadows an existing definition, guesses a path,
+edits harness settings, or chooses a model or provider. Check mode reports and
+never wires; the config check (`detect.sh --check`) validates config and suite
+skills only, not role definitions.
 
 ## Missing skills
 

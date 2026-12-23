@@ -32,10 +32,10 @@ brief as the evidence base; do not re-read the same files ad hoc.
 
 When `scout` is not available in this harness — it is not installed, or the
 harness cannot dispatch from this run — do the same bounded inspection yourself
-inline, over the same surfaces, and say in your answer that it ran inline. Never
-substitute a generic agent, and never use an unavailable scout as a reason to
-ask for a tracker the project already records. The inline inspection writes
-nothing either.
+inline, over the same surfaces, and say in your answer that it ran inline and
+has neither independent context nor enforced read-only access. Never substitute a generic agent, and never use an unavailable scout as a reason to ask for a
+tracker the project already records. The inline inspection writes nothing
+either.
 
 Look for evidence such as:
 
