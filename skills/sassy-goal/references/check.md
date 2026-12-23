@@ -21,7 +21,7 @@ Runs on the slice branch after `sassy-ship`, before the PR merges, so whatever i
    - **Accept** — with the user's reason, recorded in the carry-forward entry.
 
    The slice cannot turn `Done` while any gap is unchosen. Never pick for the user.
-5. **Carry forward.** Append one entry for this slice to Carry-forward per `references/goal-format.md`: what changed versus the plan, new decisions or constraints (they bind later slices), impact on later slices, and each gap deferred (with its slice) or accepted (with its reason). Never edit an earlier entry.
+5. **Carry forward.** Append one entry for this slice to Carry-forward per `references/goal-format.md`: what changed versus the plan, new decisions or constraints (they bind later slices), impact on later slices, and each gap deferred (with its slice) or accepted (with its reason). Never edit an earlier entry. An accepted goal revision stays document-only here too; changes that need future work go to the next slice's plan, never to a `goal.md` worker queue.
 6. **Mark it `Done`** in the slice table, and add the PR link from step 1's `url` to its Plan cell.
 7. **Persist** per the SKILL.md Persisting section — `goal.md` and any fixes, committed on the slice branch and pushed so they merge with the slice.
 8. **Next commands**, in the harness's syntax:

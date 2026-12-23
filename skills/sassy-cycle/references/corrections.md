@@ -26,10 +26,12 @@ A bounded correction needs no permission to use the fast path: choose the path, 
 
 Batch approved bounded fixes when they are safely compatible, so one worker dispatch carries all of them while every correction keeps its own record and result.
 
+- **Revision units come from the scheduler.** `sassy-work`'s revision scheduler (`references/revision-outcomes.md` in that skill) is the sole tiny-batch grouping owner and decides revision grouping before dispatch. A revision worker brief defaults to one coherent confirmed code-reaching revision; only an explicitly scheduled tiny batch of 2–3 eligible ordinary low-risk same-area revisions with no order, dependencies, or conflicting edits may share it. No revision worker brief — implementing or fix — may carry more than three revisions; this caps revisions only, so one coherent revision with four or more items remains one unit with all its items together. A fix brief addresses only its own unit's findings, never another revision unit. Never bundle an unbounded, high-risk, or uncertain-risk revision with another revision. Revisions arriving in a direct, unscheduled call stay singleton units — dispatch one per worker and refuse to widen them into a tiny batch yourself. Non-revision findings and QA corrections keep the batching rules here unchanged, including compatible same-risk high-risk or uncertain batches; the scheduler's revision-only limits do not apply to them.
 - **Approved only.** Batch only accepted corrections — confirmed revisions (`confirmed: true`, or a legacy `open` without the key) that are not blocked, dropped, or waiting on an unresolved prerequisite, or findings the caller/user chose. Never batch unconfirmed, blocked, or dropped work.
 - **Compatible means independent and non-conflicting.** Group corrections when their prerequisites are already resolved, they have no dependency or ordering between them, they do not require overlapping or competing edits, and they share the same escalation class (all ordinary, or a compatible high-risk batch). A dependent correction waits until its prerequisite is applied and then runs in its order; never reorder dependencies to make a batch.
 - **Respect differing risks.** Never mix ordinary low-risk corrections with high-risk or uncertain-risk ones in one dispatch. High-risk and uncertain corrections get focused independent review; compatible ones may share a worker and a focused reviewer only when their risk surface is the same and the reviewer reports per correction. Otherwise dispatch them separately.
 - **Preserve separate outcomes.** The worker receives every item labeled with its finding or revision ID and reports each `fixed`, `applied`, `not fixed`, or `skipped` with a reason. One batch result never collapses two revisions into one outcome, and one correction's failure or expansion never seals, drops, or hides another. If a worker discovers an item needs expansion, stop that item and report `needs-decision` for it; keep its unapproved expansion out of the tree and report any other item separately.
+- **Scoped while siblings edit.** Each worker, reviewer, and fix brief receives only its own unit's paths, hunks, and diff even while unrelated units have edited other scopes. A reviewer or fix pass reviews and fixes its unit's scoped bits independently; it never absorbs sibling work or lets another unit's dirty edits block that scoped review or fix, and it is never the same worker that implemented the unit.
 
 ## Dispatch and review
 
@@ -53,7 +55,7 @@ Re-proving a failed QA row is the caller's step, not another review cycle. When 
 
 ## Dispatch budget
 
-These are agent-dispatch ceilings for the representative paths. They are counts only — no time or cost target. Batched corrections share the worker dispatch while keeping per-correction results.
+These are agent-dispatch ceilings for the representative paths. They are counts only — no time or cost target. Batched corrections share the worker dispatch while keeping per-correction results. These ceilings are unchanged for revision units too: the scheduler's hard cap of 3 revisions per brief is a revision-count cap, not an item cap or extra dispatch, and a focused-review fix brief stays inside its unit and never pulls in another revision unit.
 
 | Path | Agents dispatched | Max dispatches |
 |---|---|---|
@@ -79,4 +81,4 @@ Corrections:
 - R04: expansion; outcome needs-decision; reason: changes the agreed scope ...
 ```
 
-`Dispatches` counts the actual worker, reviewer, simplifier, and validator dispatches. `Path` is `focused-correction` for the fast path, `normal-cycle` when a correction was escalated for uncertain boundedness, and `initial` for the tiered path. `QA to re-prove` lists only failed QA rows this cycle addressed, or `none`.
+`Dispatches` counts the actual worker, reviewer, simplifier, and validator dispatches. `Path` is `focused-correction` for the fast path, `normal-cycle` when a correction was escalated for uncertain boundedness, and `initial` for the tiered path. `QA to re-prove` lists only failed QA rows this cycle addressed, or `none`. For scheduled revisions, report each revision and item outcome separately and include each revision's reserved write scope and any `needs-decision` or held outcome; the cycle never applies, commits, seals, or edits plan/revision files, which stays with the caller's apply-then-seal checkpoint.
