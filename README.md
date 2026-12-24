@@ -112,7 +112,7 @@ Debugging:
 | **`sassy-scout`** | Grounds an area on demand and writes the shared grounding brief other agents read instead of re-exploring. |
 | **`sassy-overview`** | Answers what a project is and how it runs — stack, runner, install, up, down, test, compose, env, wired — by inspecting files, read-only and with the source file for every value. `unknown` when the project hasn't said, and exit `3` so a caller branches instead of guessing. |
 | **`sassy-work`** | The only executor. `mode:ship` (default) runs every phase not `Done` and closes out via `sassy-ship`; `mode:phase` runs one phase and stops at its gate. Both commit at every phase boundary and gate on code approval plus the plan's QA rows, and feedback at a gate becomes a plan revision rather than a pile of edits; accepted revisions are classified by their actual correction and risk, batched when compatible, and reported separately. A correction addressing a failed QA row re-proves only that row, never the whole suite or another review cycle. |
-| **`sassy-worktree`** | One checkout per branch, each with its own derived namespace, so two agents can work in one repo — or one selective workspace for a shared feature branch across a multi-repo workspace — taken when you ask, never because the config allows it. In a repo: `create`, `list`, `remove`. In a workspace: `create` (confirmed working/supporting/exclusion selection, optional dependency groups, isolated approved root copies with baseline), `list`, and verified `resume`, leaving the primary checkouts untouched; workspace teardown is only the P1 seam and refuses. |
+| **`sassy-worktree`** | One checkout per branch, each with its own derived namespace, so two agents can work in one repo — or one selective workspace for a shared feature branch across a multi-repo workspace — taken when you ask, never because the config allows it. In a repo: `create`, `list`, `remove`. In a workspace: `create` (confirmed working/supporting/exclusion selection, optional dependency groups, isolated approved root copies with baseline), `list`, verified `resume`, `expand`, `reconcile` (read-only baseline preview, then approved digest apply; conflicts keep both sides and block snapshot), and guarded group `remove` that requires per-working-repo delivery/hook proof, clean/unpublished-free members, reconciled files, resolved runtime teardown, and `worktrees.prune: true` for auto — never forcing and retaining branch refs. |
 | **`sassy-cycle`** | Runs initial work through the unchanged tiered loop: implement → simplify + review + validate for `logic`, review for `surface`, nothing for mechanical → one fix pass, no verify. Corrections to already-reviewed work — failed QA rows, picked findings, PR threads, goal gaps, accepted revisions — take the focused correction path: classify actual correction and risk, batch safely compatible approved bounded fixes, focused independent reviewer for high-risk or uncertain risk, at most one worker pass after review, scoped escalation, no recursive reviews. |
 | **`sassy-debug`** | Diagnoses a bug, gates the fix, fixes via `sassy-work` (cycle, code approval, commit), then ships. Debug takes no mode and always leaves ship's review gate in place unless you invoke ship yourself with `mode:auto`. |
 | **`sassy-handoff`** | `mode:write` (default) writes a self-contained handoff file to `/tmp/sassywares/handoffs/` and gives you a `sassy-handoff mode:read <path>` command for a fresh session; `mode:read` explains what the handoff did, why, and where things stand now, then asks what to do next. Works in any harness. |
@@ -206,10 +206,10 @@ hooks:
       after_push: []             # right after the push succeeds
 worktrees:                       # parallel checkouts: one per branch in a repo, selective workspace in a workspace
   enabled: false                 # true = a run may offer its own checkout (asks; never automatic)
-  prune: false                   # repo only: remove this run's checkout after a merged PR and its hooks
+  prune: false                   # remove this run's checkout/workspace after merged PRs and hooks prove every member
   dir: ~/.sassywares/worktrees   # parent of the per-project managed folder
   create: scripts/worktrees/create  # this project's prepare step; absent = built-in (.sassywares/workspace/worktree/create in a workspace)
-  remove: scripts/worktrees/remove  # this project's teardown; absent = built-in (workspace teardown refuses in P1)
+  remove: scripts/worktrees/remove  # this project's teardown; absent = built-in guarded workspace remove
   # groups:                      # workspace only: reusable dependency groups of repos: names
   #   core: [api, web]
   # copy: [AGENTS.md, docs/plans]  # workspace only: approved nonsecret root files copied with a baseline
@@ -263,7 +263,7 @@ Setup installs the git mechanics as three scripts plus a shared helper in
 pair at `<home>/worktrees/create` and `remove`, recording them as
 `worktrees.create` and `worktrees.remove`. In a `workspace` that opts in, setup
 installs `.sassywares/workspace/worktree/` (`create`, `list`, `resume`, `expand`,
-`start`, `stop`, `_lib.sh`) and scaffolds `<home>/workspace-worktrees/create`,
+`reconcile`, `deliver`, `remove`, `start`, `stop`, `_lib.sh`) and scaffolds `<home>/workspace-worktrees/create`,
 `remove`, `start`, and `stop` instead. A selective workspace root holds linked
 checkouts for confirmed working repos (sharing one feature branch, each from its
 own base) and detached supporting repos, leaves other/excluded repos and every
@@ -288,7 +288,7 @@ reason recorded under existing QA ownership), and `create` never starts or stops
 automatically. A run offers one only when the user
 says yes; `resume` verifies an existing workspace without changing it. Snapshot
 refuses a managed root and runs from the primary workspace after reconciliation.
-Workspace teardown and reconciliation remain later-phase seams. `<home>` is probed: the first existing
+In a selective workspace, reconcile previews approved `worktrees.copy` files against the baseline, primary and workspace (deterministic digest; conflict preserves both sides and writes nothing). Ship-time reconcile is part of shipping approval; standalone reconcile needs its own yes; snapshot runs only from the original primary workspace after approved reconciliation and never from the managed root or with linked repos. Each working repo ships its own PR/base/hooks and delivery outcome (`deliver`); supporting repos are never shipped. Group prune runs only after all delivered PRs are confirmed merged, hooks succeeded, unchanged members are proven clean at base, supporting repos have no unpublished commits, approved files are reconciled, no member is dirty, runtime teardown succeeds and the primary config opts in (`worktrees.prune: true`). One merged PR never removes the group; unknown/pending/failed outcomes, dirty/unpushed/unreconciled work and failed teardown retain it, local branch refs survive, and a late partial failure is reported for retry without force or sweeping. `<home>` is probed: the first existing
 of `scripts/`, `bin/`, `tool/`, `tools/`, else `tool/` for a Dart/Flutter stack
 and `scripts/` otherwise. `sassy-worktree` runs the project's pair; those call
 the toolbox when they need git. An absent pair falls back to the built-in
@@ -344,12 +344,26 @@ and every `after_merge` hook has succeeded, it removes the managed checkout the
 run is standing in. It runs the project's configured `remove` script with no
 `--force`; a dirty tree, unpushed commits, a failed hook, or another checkout is
 left in place and reported, and the branch always survives. It reads the opt-in
-and the `remove` script from the main checkout's config, the same copy the
+and the `remove` script from the main/primary checkout's config, the same copy the
 worktree toolbox reads, so a stale copy on the branch cannot change what happens.
-`delete-branch:on` runs at merge time, before the cleanup; deleting the remote
-head never turns into a forced removal, and a local branch that is already gone
-leaves the checkout in place. The cleanup is the run's last filesystem action: it
-has to be, because the checkout it removes is the one the run was working in. The
+In a workspace it records that working repo's `merged` delivery proof only from
+the `after_merge` caller's observed PR URL and head SHA with hooks ok, a clean
+checkout at that commit and live `gh pr view` proof of the merged PR's state,
+head, branch, base, repo and local ref — never from the current directory's HEAD.
+It then asks guarded group `remove --auto --apply`; the group is removed only
+when every working repo has that live merged proof or is proven unchanged clean
+at its recorded base, every supporting repo is clean at its recorded base, all
+approved copied files are reconciled, project-owned `worktrees.stop` succeeds,
+no member is dirty or unpublished, and both `worktrees.enabled: true` and
+`worktrees.prune: true` are set in the primary config. A broken toolbox or config
+fails closed instead of reading as prune-off. One merged PR never removes the
+group. `delete-branch:on` runs at merge time, before cleanup; deleting the remote
+head or squash-merging never turns into a forced removal or a guessed match — if
+the delivered commit/branch cannot be proven against the authoritative PR and
+ref, the workspace is retained. Stop and removal progress is recorded in
+primary-owned private state outside the editable workspace, so a late partial
+failure reports exactly what remains and a retry verifies only missing members
+without repeating teardown or undoing delivery; branch refs always survive. The
 default is `false`, and there is no background pass or sweep.
 
 ### Extending the pipeline

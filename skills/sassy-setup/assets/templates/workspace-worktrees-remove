@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 # sassywares:scaffold v1 skill=sassy-setup version=<version> date=<YYYY-MM-DD>
 #
-# workspace-worktrees/remove — this workspace's own teardown seam.
+# workspace-worktrees/remove — this workspace's guarded group teardown.
 #
-# P1 installs this seam and validates its path, but group teardown/pruning is
-# not enabled in P1. Keep project-specific stop/dispose work in the slots once
-# a later phase ships the toolbox remove operation.
+# The suite owns identity, member, delivery-proof, baseline, lock and no-force
+# checkout removal. The project owns runtime teardown through worktrees.stop,
+# which the toolbox invokes before removing any checkout. Keep project-specific
+# stop/dispose work in that slot; this wrapper delegates to the toolbox.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 case "${1:-}" in
-  -h|--help|--version) printf 'workspace-worktrees/remove — teardown seam (not enabled in this phase)\n'; exit 0 ;;
+  -h|--help)
+    printf 'usage: workspace-worktrees/remove <slug-or-branch> [--apply] [--auto] [--repo <repo> --pr <url> --head <sha>]\n'
+    printf 'previews without --apply; --auto also requires worktrees.enabled/prune true; project runtime teardown must resolve via worktrees.stop\n'
+    exit 0 ;;
+  --version) printf 'workspace-worktrees/remove 1\n'; exit 0 ;;
 esac
 
-# --- stop what the selective workspace is running --------------------------
-# Add project-specific stop logic here before a later phase's remove runs.
-# ---------------------------------------------------------------------------
-
-printf '  ✗ workspace teardown is not enabled in this phase — no checkout was removed\n' >&2
-exit 1
+exec "$ROOT/.sassywares/workspace/worktree/remove" "$@"

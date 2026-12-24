@@ -6,7 +6,7 @@
 #                    [--group name[,name]] [--exclude repo,repo]
 #                    [--version]
 #
-# workspace-worktree-version: 2
+# workspace-worktree-version: 3
 
 set -euo pipefail
 SELF_DIR="$(cd "$(dirname "$0")" && pwd -P)"
@@ -159,54 +159,14 @@ while IFS= read -r r; do
   git -C "$PRIMARY/$r" rev-parse --git-dir >/dev/null 2>&1 || ww_fail "mapped repo '$r' is not a git checkout"
 done < <(printf '%s\n' "$SELECTED,$EXCLUDED" | tr ',' '\n')
 
-# Normalize and validate approved copy paths, shape, overlap, and mapped-repo protection before writing anything.
-REPO_NAMES=""
-while IFS=$'\t' read -r r _b; do [ -n "$r" ] && REPO_NAMES="${REPO_NAMES}${r}"$'\n'; done < <(ww_repos)
+# Derive and validate the canonical approved copy surface before writing anything.
+# Capture first so a failed surface check aborts here instead of yielding no rows.
 COPY_ENTRIES=""
-COPY_SEEN=""
-while IFS= read -r rel; do
+SURFACE_ROWS="$(ww_copy_surface)" || exit 1
+while IFS=$'\t' read -r rel kind; do
   [ -n "$rel" ] || continue
-  while [ "$rel" != "/" ] && [ "${rel%/}" != "$rel" ]; do rel="${rel%/}"; done
-  reason="$(ww_unsafe_copy_path "$rel" || true)"
-  [ -z "$reason" ] || ww_fail "worktrees.copy entry '$rel' $reason"
-  while IFS= read -r repo_name; do
-    [ -n "$repo_name" ] || continue
-    case "$rel" in
-      "$repo_name"|"$repo_name"/*)
-        ww_fail "worktrees.copy entry '$rel' is a mapped repo (at or beneath '$repo_name') — repositories are never copied; select it as working or supporting instead" ;;
-    esac
-  done <<< "$REPO_NAMES"
-  while IFS= read -r prev; do
-    [ -n "$prev" ] || continue
-    if [ "$rel" = "$prev" ] || [ "${rel#"$prev"/}" != "$rel" ] || [ "${prev#"$rel"/}" != "$prev" ]; then
-      ww_fail "worktrees.copy entries '$prev' and '$rel' overlap — keep only the parent path"
-    fi
-  done <<< "$COPY_SEEN"
-  COPY_SEEN="${COPY_SEEN}${rel}"$'\n'
-  src="$PRIMARY/$rel"
-  [ -e "$src" ] || ww_fail "approved copy path '$rel' does not exist in the primary workspace"
-  [ ! -L "$src" ] || ww_fail "approved copy path '$rel' is a symlink — refused"
-  cur="$PRIMARY"
-  oldIFS="$IFS"; IFS='/'
-  for seg in $rel; do
-    cur="$cur/$seg"
-    [ ! -L "$cur" ] || { IFS="$oldIFS"; ww_fail "approved copy path '$rel' traverses a symlink — refused"; }
-  done
-  IFS="$oldIFS"
-  if [ -d "$src" ]; then
-    bad="$(find "$src" -type l -print -quit 2>/dev/null || true)"
-    [ -z "$bad" ] || ww_fail "approved copy directory '$rel' contains a symlink ($bad) — refused"
-    bad="$(find "$src" \( -name .git -o -name .gitmodules -o -name node_modules -o -name vendor -o -name dist -o -name build -o -name coverage -o -name target -o -name .cache -o -name .run -o -name tmp -o -name temp -o -name logs -o -name log -o -name secrets -o -name secret -o -name credentials -o -name credential -o -name '*.pem' -o -name '*.key' -o -name '*.p12' -o -name '*.pfx' -o -name 'id_rsa*' -o -name 'id_ed25519*' -o -name '.env' -o -name '.env.*' -o -name '*.log' -o -name '*.sqlite' -o -name '*.db' \) -print -quit 2>/dev/null || true)"
-    [ -z "$bad" ] || ww_fail "approved copy directory '$rel' contains disallowed path '$bad' — narrow the approved set"
-    bad="$(find "$src" ! -type f ! -type d -print -quit 2>/dev/null || true)"
-    [ -z "$bad" ] || ww_fail "approved copy directory '$rel' contains an unsupported entry '$bad' — refused"
-    COPY_ENTRIES="${COPY_ENTRIES}copy${WW_US}$rel${WW_US}dir"$'\n'
-  elif [ -f "$src" ]; then
-    COPY_ENTRIES="${COPY_ENTRIES}copy${WW_US}$rel${WW_US}file"$'\n'
-  else
-    ww_fail "approved copy path '$rel' is not a plain file or directory"
-  fi
-done < <(ww_copy_list)
+  COPY_ENTRIES="${COPY_ENTRIES}copy${WW_US}${rel}${WW_US}${kind}"$'\n'
+done <<< "$SURFACE_ROWS"
 
 HOME_DIR="$(ww_ensure_home "$SLUG")"
 ROOT="$HOME_DIR/$SLUG"
@@ -352,6 +312,20 @@ copy_entry_state() { # <rel> <kind> -> 0 complete, 2 absent, 1 interrupted/tampe
   [ -z "$(copy_entry_rows "$rel")" ] || return 1
   return 2
 }
+
+# Revalidate approved copy surface under the owned lock before any mutation.
+if [ "$ROOT_EXISTED" = "1" ]; then
+  ww_validate_manifest_copy_surface "$MANIFEST" "$ROOT"
+else
+  fresh_entries=""
+  fresh_rows="$(ww_copy_surface)" || exit 1
+  while IFS=$'\t' read -r rel kind; do
+    [ -n "$rel" ] || continue
+    fresh_entries="${fresh_entries}copy${WW_US}${rel}${WW_US}${kind}"$'\n'
+  done <<< "$fresh_rows"
+  [ "$fresh_entries" = "$COPY_ENTRIES" ] \
+    || ww_fail "approved copy surface changed while creating the workspace — re-run create; nothing was written"
+fi
 
 # Partial retry must verify every existing member and copy state, and revalidate
 # every missing member's base and branch availability, before mutating anything.

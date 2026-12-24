@@ -156,9 +156,21 @@ partial or drifted workspace fails rather than being reported ready. Exit codes:
 Approved `worktrees.copy` root paths are copied into the managed root, never
 linked, with a baseline copy and checksum record under
 `.sassywares/workspace-worktree/`. Directories are refused if they contain a
-symlink, repository, secret, runtime, or generated component. No P1 command
-reconciles edits back or removes a workspace; the project-owned remove scaffold
-is only the P1 teardown seam and exits non-zero without touching a checkout.
+symlink, repository, secret, runtime, or generated component. `reconcile`
+previews baseline/primary/workspace hashes and applies only an approved plan
+digest after revalidation; conflicts preserve both sides and write nothing.
+`deliver` records each working repo's verified outcome: `merged` requires the
+`after_merge` caller's observed PR URL and head SHA, `--hooks ok`, a clean
+checkout at that HEAD, and live `gh pr view` proof of the merged PR against the
+primary repo, its base and feature ref — never cwd HEAD. `unchanged` requires a
+clean tree still at its recorded base. `remove` previews (marking deletions in
+its reconciliation rows) or applies guarded group removal only when every
+working/supporting member, live PR/hook proof, reconciliation, and project-owned
+`worktrees.stop` teardown is proven; `--auto` also requires both
+`worktrees.enabled: true` and `worktrees.prune: true`, a broken toolbox fails
+closed instead of reading as prune-off, and progress lives in primary-owned
+private state so partial removal retries safely. It never forces and retains
+branch refs.
 
 The repo `WT_*` contract below still applies to `.sassywares/worktree/`; the
 workspace toolbox adds the `WW_*` lines and uses the managed identity in

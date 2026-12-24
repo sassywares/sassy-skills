@@ -117,6 +117,22 @@ owns the workflow; the scripts in `.sassywares/worktree/` own the git.
   namespace, never starts or stops from `create`, and reports a flow as `not-run`
   when a port or provider is unavailable. Addressing a checkout — a URL, a
   simulator, a window — is the project's business too, and lives in those scripts.
+- **Baseline reconciliation** — `reconcile` previews `apply` / `adopt` /
+  `converged` / `conflict` rows for approved copied root files with a plan
+  digest; only `--apply --plan <digest>` after revalidation writes. Conflicts
+  preserve both sides, write nothing, and block snapshot. Snapshot only the
+  original primary workspace after approved reconciliation; a managed root or
+  linked repo is never a snapshot source or payload.
+- **Workspace delivery proof and prune** — `deliver` records each working repo's
+  outcome (`merged` only from an `after_merge` caller with `--hooks ok`, the
+  observed PR URL and head SHA, a clean checkout at that commit, and live PR/ref
+  proof, `unchanged` only clean at its recorded base, else
+  pending/failed/unknown); supporting repos are never delivered. Guarded
+  `remove`/auto-prune requires every member proven, clean, reconciled, runtime
+  teardown resolved, and both `worktrees.enabled: true` and
+  `worktrees.prune: true` for auto; it retains branch refs, records
+  stop/removal progress in primary-owned private state so partial retries are
+  safe, fails closed on a broken toolbox, and never forces or sweeps.
 - **Selective workspace expansion** — `expand` previews promoting a supporting
   repo to working (in place, preserving edits, requiring its HEAD to descend from
   its recorded base) or adding an omitted repo on the shared branch. Nothing

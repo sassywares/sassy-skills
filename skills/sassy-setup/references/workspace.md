@@ -24,6 +24,9 @@ lives under one directory:
     │   ├── list        read-only list and --env identity
     │   ├── resume      verify identity and print WW_*/WT_* values
     │   ├── expand      preview/apply in-place promotion or added working repos
+    │   ├── reconcile   baseline preview/apply for approved copied root files
+    │   ├── deliver     record a working repo's verified delivery outcome
+    │   ├── remove      guarded group preflight/removal and final auto-prune
     │   ├── start       fail-closed built-in; defers to project-owned runtime
     │   └── stop        fail-closed built-in; defers to project-owned runtime
     ├── .gitignore      exclude patterns for the sync (tracked)
@@ -58,7 +61,8 @@ lives under one directory:
   user's call. Offer `--dry-run` and run it only if they ask.
 - **Selective workspace tooling, only when worktrees were approved.** Copy
   `assets/workspace-worktree/*` flat into `.sassywares/workspace/worktree/`, make
-  `create`, `list`, `resume`, `expand`, `start`, and `stop` executable, and
+  every installed helper executable (`create`, `list`, `resume`, `expand`,
+  `reconcile`, `deliver`, `remove`, `start`, `stop`), and
   scaffold `assets/templates/workspace-worktrees-create`,
   `workspace-worktrees-remove`, `workspace-worktrees-start`, and
   `workspace-worktrees-stop` new-files-only under
@@ -93,8 +97,13 @@ primary workspace and managed homes untouched.
   root with a copy under `.sassywares/workspace-worktree/baseline/` and a
   checksum row in `manifest.tsv`. Repositories, `.sassywares`, secrets, runtime
   state, generated paths, symlinks, and disallowed components are refused.
-  Copies are isolated files, never shared writable links; reconciliation belongs
-  to a later phase and no P1 command writes back to the primary workspace.
+  Copies are isolated files, never shared writable links. Reconciliation uses
+  the baseline to preview `apply`, `adopt`, `converged`, and `conflict` rows with
+  a plan digest; `--apply --plan <digest>` revalidates identity, baseline, both
+  sides and the approved surfaces under the workspace lock before writing.
+  Conflicts preserve both sides and write nothing. Approved changes are applied
+  to the configured copy surface only — never linked repos, secrets, runtime
+  state, or metadata.
 - **Durable identity.** The managed root holds `.sassywares/workspace-worktree/`
   with `identity` (the primary root) and `manifest.tsv` (kind, primary, branch,
   slug, status, role rows, exclusions, copied-file baselines). The managed copy
@@ -118,6 +127,38 @@ primary workspace and managed homes untouched.
   expansion remains `partial`; retrying with the original selection verifies
   existing members and completes only missing work. A dead same-host owned lock
   is moved aside, never silently deleted; unknown state is not erased.
+- **Reconcile and snapshot.** `reconcile <slug-or-branch>` is a read-only preview
+  (or `--check`); `--apply --plan <digest>` revalidates both sides and writes only
+  approved copied surfaces. `apply` carries a workspace change back, `adopt` takes
+  a primary change into the workspace, `converged` updates the baseline, and
+  `conflict` writes nothing and leaves both versions. Ship-time reconcile is part
+  of the shipping approval; standalone reconcile needs its own confirmation. A
+  conflict blocks snapshot. Snapshot only the original primary workspace after
+  approved reconciliation; the managed root always refuses snapshot.
+- **Delivery proof and group prune.** `deliver <slug-or-branch> --repo <repo>
+  --outcome merged|unchanged|pending|failed|unknown` records per-working-repo
+  delivery; `merged` requires `--from after_merge`, `--hooks ok`, a concrete
+  `--pr <url>`, `--checkout <managed checkout>`, and the observed 40-hex
+  `--commit/--head` from the caller. It refuses cwd-derived HEAD, requires a
+  clean checkout at that commit, and proves live PR state, head SHA, branch,
+  base, repo and local ref through `gh pr view --repo …` before recording;
+  `unchanged` requires a clean tree still at the recorded base. Supporting repos
+  are never delivered. `remove <slug-or-branch>` previews; `--apply --auto`
+  (or the cleanup after a merged PR and successful hooks) revalidates identity
+  and manifest under the lock and removes only when every working repo has
+  merged/unchanged proof, all members are clean and unpublished work is absent,
+  approved files are reconciled, no unapproved root paths exist, and project
+  `worktrees.stop` runs successfully. `--auto` requires both
+  `worktrees.enabled: true` and `worktrees.prune: true`; a broken toolbox or
+  config fails closed rather than reading as prune-off. Callers may pass
+  observed `--repo --pr --head` evidence, which must match the delivery record.
+  Stop/removal progress is recorded in primary-owned private state outside the
+  editable workspace, so an interrupted removal retries only verified-missing
+  members and never skips reconcile or teardown from editable status alone.
+  Unknown/pending/failed outcomes, dirty members, conflicts, stale proof,
+  cross-repo identity and unresolved teardown keep the group. It never forces,
+  retains branch refs, and reports a late partial failure so retry removes only
+  what remains.
 - **Runtime contract.** `worktrees.start` and `worktrees.stop` name separate
   project-owned scripts, scaffolded as inert stubs, that receive the workspace
   selection and namespace. Exit `0` means ready/stopped; exit `3` with
@@ -130,9 +171,13 @@ primary workspace and managed homes untouched.
   change nothing.
 - **Lifecycle seams.** `worktrees.create` runs
   `<home>/workspace-worktrees/create` as the project prepare step.
-  `<home>/workspace-worktrees/remove` is installed as the teardown seam, but
-  workspace removal and reconciliation remain later-phase seams: it exits
-  non-zero without touching a checkout.
+  `<home>/workspace-worktrees/remove` delegates to the guarded workspace toolbox
+  remove (preview by default, `--apply`, `--auto` only under
+  `worktrees.enabled: true` and `worktrees.prune: true`); project runtime
+  teardown stays in `worktrees.stop` and is required
+  before any removal. Reconciliation uses the workspace toolbox `reconcile`
+  preview and approved digest apply; conflicts preserve both sides and block
+  snapshot.
 
 ## The routing block
 

@@ -26,7 +26,13 @@ esac
 
 block="$("$ROOT/.sassywares/workspace/worktree/create" "$@")"
 printf '%s\n' "$block"
-eval "$block"
+while IFS= read -r line; do
+  case "$line" in
+    WT_PATH=*|WT_BRANCH=*|WT_SLUG=*|WT_NAMESPACE=*|WW_ROOT=*|WW_PATH=*|WW_BRANCH=*|WW_SLUG=*|WW_NAMESPACE=*|WW_WORKSPACE=*|WW_WORKING=*|WW_SUPPORTING=*)
+      key="${line%%=*}"; value="${line#*=}"
+      printf -v "$key" '%s' "$value" ;;
+  esac
+done <<< "$block"
 
 # --- after the selective workspace exists ----------------------------------
 # Optional project lifecycle work keyed by $WT_NAMESPACE or $WT_PATH. Keep the

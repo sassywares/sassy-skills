@@ -14,6 +14,17 @@
 # worktrees. This file belongs to the project; setup never rewrites it.
 set -euo pipefail
 
+parse_env_block() {
+  local line key val
+  while IFS= read -r line; do
+    case "$line" in
+      WT_PATH=*|WT_BRANCH=*|WT_SLUG=*|WT_NAMESPACE=*|WW_ROOT=*|WW_PATH=*|WW_BRANCH=*|WW_SLUG=*|WW_NAMESPACE=*|WW_WORKSPACE=*|WW_WORKING=*|WW_SUPPORTING=*)
+        key="${line%%=*}"; val="${line#*=}"
+        printf -v "$key" '%s' "$val" ;;
+    esac
+  done <<< "$1"
+}
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 case "${1:-}" in
@@ -34,7 +45,7 @@ if [ "$selector_rc" -ne 0 ]; then
   [ "$selector_rc" -eq 3 ] && exit 1
   exit "$selector_rc"
 fi
-eval "$env_block"
+parse_env_block "$env_block"
 
 # --- start or verify this workspace's stack --------------------------------
 # Use $WW_NAMESPACE, $WW_PATH, $WW_WORKING and $WW_SUPPORTING. Do not touch

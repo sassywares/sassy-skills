@@ -18,7 +18,16 @@ Read the shared sections in `SKILL.md` first. This file is the remove path only.
 
    The project script owns the order in one run, and `references/worktree.md` owns
    the steps and the slots. The skill runs that one command and does not sequence
-   the steps itself.
+   the steps itself. In a workspace, run it without `--apply` first for a read-only
+   preflight, show blockers and obtain confirmation, then run `--apply` (or
+   `--apply --auto` only when the primary config has `worktrees.enabled: true` and `worktrees.prune: true`).
+   Never pass `--auto` on the user's behalf when prune is off, and never call the
+   toolbox directly to bypass a refusal. The workspace remove refuses unless every
+   working repo has proven delivery (observed PR URL/head SHA with `--from after_merge` and live PR proof, or clean unchanged at base), supporting repos are clean at base,
+   approved copies are reconciled, no unapproved root files exist, project
+   `worktrees.stop` resolves and succeeds, and no member is dirty or unpublished.
+   A late partial failure reports the remaining member/path for retry and leaves
+   branch refs intact; never force it.
 3. **Give a refusal verbatim and stop.** The toolbox refuses before touching anything, and the project script passes that through:
    - `not clean — <n> path(s) modified. Commit, discard, or --force.`
    - `<n> commit(s) on '<branch>' are on no remote — push, or --force`
@@ -41,5 +50,6 @@ There is no bulk flag. The plain-language path is the only path:
 | Rule | Requirement |
 |------|-------------|
 | The branch outlives the checkout | Say that the branch survived. A removal the user reads as a data loss is a removal that gets skipped next time. |
+| Workspace removal is group-wide proof | One merged PR or one clean child never permits removing a workspace; report blockers verbatim, keep the group, and require full delivery/hook/reconcile/teardown proof with no force. |
 | A refusal is information | Give dirty, unpushed, or main-checkout verbatim. Never clear the objection yourself and never invent a flag to get past it. |
 | One script run per checkout | Never loop inside the project's script or add a bulk mode. The sequential walk is the design. |

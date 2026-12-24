@@ -824,7 +824,7 @@ mode_check() {
       "node not found — .sassywares/workspace/worktree is unverified (the skills CLI needs node)" \
       --installed "$ROOT/.sassywares/workspace/worktree" \
       --shipped "$ASSET_WORKSPACE_WORKTREE"
-    for helper in create list resume expand start stop; do
+    for helper in create list resume expand start stop reconcile deliver remove; do
       [[ -x "$ROOT/.sassywares/workspace/worktree/$helper" ]] \
         || bad "missing or not executable: .sassywares/workspace/worktree/$helper"
     done

@@ -11,6 +11,7 @@ DETECT="$SETUP/scripts/detect.sh"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-workspace-worktree.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 export HOME="$TMP/home"
+mkdir -p "$HOME"
 fails=0
 pass() { printf 'ok   %s\n' "$1"; }
 fail() { printf 'FAIL %s\n' "$1"; [[ -n "${2:-}" ]] && printf '%s\n' "$2" | sed 's/^/     /'; fails=$((fails + 1)); }
@@ -88,7 +89,9 @@ ROOT="$TMP/worktrees/ws/feat-demo"
 expect "create prints exactly the 12 identity lines" "12" "$(grep -Ec '^(WT|WW)_(PATH|ROOT|BRANCH|SLUG|NAMESPACE|WORKSPACE|WORKING|SUPPORTING)=' "$TMP/out")"
 expect_not_contains "create stdout has no narration" "✓" "$(cat "$TMP/out")"
 expect_contains "create narrates on stderr" "workspace ready" "$(cat "$TMP/err")"
-( eval "$(cat "$TMP/out")"; printf '%s|%s|%s\n' "$WW_PATH" "$WW_WORKING" "$WW_SUPPORTING" > "$TMP/id" )
+( while IFS='=' read -r key value; do
+    case "$key" in WT_PATH|WW_PATH|WW_WORKING|WW_SUPPORTING|WW_ROOT|WW_BRANCH|WW_SLUG|WW_NAMESPACE|WW_WORKSPACE|WT_BRANCH|WT_SLUG|WT_NAMESPACE) printf -v "$key" '%s' "$value" ;; esac
+  done < "$TMP/out"; printf '%s|%s|%s\n' "$WW_PATH" "$WW_WORKING" "$WW_SUPPORTING" > "$TMP/id" )
 ROOT_REAL="$(cd "$ROOT" && pwd -P)"
 expect "identity records paths and selections" "$ROOT_REAL|web|api,lib" "$(cat "$TMP/id")"
 expect "manifest records excluded repo" "extra" "$(awk -F'\t' '$1=="excluded"{print $2}' "$ROOT/.sassywares/workspace-worktree/manifest.tsv")"
@@ -360,14 +363,14 @@ printf '\n# local edit\n' >> "$WS/.sassywares/workspace/worktree/list"
 expect_contains "drift names the edited helper" "workspace/worktree/list differs" "$(cat "$TMP/chk-edit")"
 cp "$ASSETS/list" "$WS/.sassywares/workspace/worktree/list"
 chmod +x "$WS/.sassywares/workspace/worktree/list"
-sed 's/^# workspace-worktree-version: 2/# workspace-worktree-version: 0/' "$ASSETS/_lib.sh" > "$WS/.sassywares/workspace/worktree/_lib.sh"
+sed 's/^# workspace-worktree-version: 3/# workspace-worktree-version: 0/' "$ASSETS/_lib.sh" > "$WS/.sassywares/workspace/worktree/_lib.sh"
 chmod +x "$WS/.sassywares/workspace/worktree/_lib.sh"
 "$DETECT" --root "$WS" --check >"$TMP/chk-stale" 2>&1; rc=$?
 [ "$rc" -ne 0 ] && pass "stale workspace toolbox is drift" || fail "stale workspace toolbox is drift"
 expect_contains "stale drift uses stale wording" "stale" "$(cat "$TMP/chk-stale")"
 cp "$ASSETS/_lib.sh" "$WS/.sassywares/workspace/worktree/_lib.sh"
 chmod +x "$WS/.sassywares/workspace/worktree/_lib.sh"
-sed 's/^# workspace-worktree-version: 2/# workspace-worktree-version: 99/' "$ASSETS/_lib.sh" > "$WS/.sassywares/workspace/worktree/_lib.sh"
+sed 's/^# workspace-worktree-version: 3/# workspace-worktree-version: 99/' "$ASSETS/_lib.sh" > "$WS/.sassywares/workspace/worktree/_lib.sh"
 chmod +x "$WS/.sassywares/workspace/worktree/_lib.sh"
 "$DETECT" --root "$WS" --check >"$TMP/chk-ahead" 2>&1; rc=$?
 [ "$rc" -ne 0 ] && pass "ahead workspace toolbox is drift" || fail "ahead workspace toolbox is drift"
@@ -385,11 +388,12 @@ chmod +x "$ROOT/.sassywares/workspace/snapshot"
 expect_contains "snapshot refusal explains primary" "snapshot from the primary workspace" "$(cat "$TMP/snap.err")"
 [ ! -d "$ROOT/.sassywares/workspace/mirror" ] && pass "refused snapshot wrote no mirror" || fail "refused snapshot wrote no mirror"
 
-# 7. P1 teardown seam refuses, leaves workspace intact and prints nothing extra.
+# 7. P3 remove preview reports blockers read-only and leaves the workspace intact.
 "$REMOVE" feat/demo >"$TMP/rm.out" 2>"$TMP/rm.err"; rc=$?
-[ "$rc" -ne 0 ] && pass "workspace remove seam refuses" || fail "workspace remove seam refuses"
-expect_contains "remove seam says nothing was removed" "no checkout was removed" "$(cat "$TMP/rm.err")"
-[ -d "$ROOT/web" ] && pass "remove seam leaves workspace intact" || fail "remove seam leaves workspace intact"
+expect_rc "workspace remove preview exits 0" 0 "$rc"
+expect_contains "remove preview reports blocked preflight" "preflight: blocked" "$(cat "$TMP/rm.out")"
+expect_contains "remove preview names runtime teardown blocker" "worktrees.stop is not configured" "$(cat "$TMP/rm.out")"
+[ -d "$ROOT/web" ] && pass "remove preview leaves workspace intact" || fail "remove preview leaves workspace intact"
 
 # 8. Workspace-only keys are drift in a repo topology.
 REPO_TOP="$TMP/repo-top"
@@ -768,8 +772,9 @@ cat > "$WS/scripts/workspace-worktrees/start" <<'STUB'
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 [ "$#" -eq 1 ] || exit 2
-env_block="$("$ROOT/.sassywares/workspace/worktree/list" --env "$1")"
-eval "$env_block"
+while IFS='=' read -r key value; do
+  case "$key" in WT_PATH|WT_BRANCH|WT_SLUG|WT_NAMESPACE|WW_ROOT|WW_PATH|WW_BRANCH|WW_SLUG|WW_NAMESPACE|WW_WORKSPACE|WW_WORKING|WW_SUPPORTING) printf -v "$key" '%s' "$value" ;; esac
+done < <("$ROOT/.sassywares/workspace/worktree/list" --env "$1")
 printf '%s\n' "${STUB_EVENT:-start}" >> "$ROOT/scripts/workspace-worktrees/runtime.log"
 if [ "${STUB_ENDPOINT_BUSY:-0}" = "1" ]; then
   printf 'not-run: runtime start — required endpoint occupied; existing process left up\n' >&2
@@ -782,8 +787,9 @@ cat > "$WS/scripts/workspace-worktrees/stop" <<'STUB'
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 [ "$#" -eq 1 ] || exit 2
-env_block="$("$ROOT/.sassywares/workspace/worktree/list" --env "$1")"
-eval "$env_block"
+while IFS='=' read -r key value; do
+  case "$key" in WT_PATH|WT_BRANCH|WT_SLUG|WT_NAMESPACE|WW_ROOT|WW_PATH|WW_BRANCH|WW_SLUG|WW_NAMESPACE|WW_WORKSPACE|WW_WORKING|WW_SUPPORTING) printf -v "$key" '%s' "$value" ;; esac
+done < <("$ROOT/.sassywares/workspace/worktree/list" --env "$1")
 if [ "${STUB_PROVIDER_DOWN:-0}" = "1" ]; then
   printf 'not-run: runtime stop — provider unavailable; nothing was changed\n' >&2
   exit 3
@@ -831,5 +837,416 @@ PYBAD
 [ "$rc" -ne 0 ] && pass "f5 workspace list-shaped script is drift" || fail "f5 workspace list-shaped script is drift"
 expect_contains "f5 workspace script-shape error samples workspace path" "scripts/workspace-worktrees/start" "$(cat "$TMP/p2-bad-shape.out")"
 cp "$TMP/p2-cfg-before-list.bak" "$WS/.sassywares/config.yaml"
+
+# 11. P3 reconcile and guarded group prune. All remotes remain local bare repos;
+# delivery is recorded through the toolbox as a fake GitHub outcome, never a
+# real PR or push.
+cat > "$WS/.sassywares/config.yaml" <<YAML
+git:
+  repo: workspace
+  remote: origin
+  base_map:
+    "*": main
+repos:
+  api: main
+  web: develop
+  lib: main
+  extra: main
+worktrees:
+  enabled: true
+  prune: true
+  dir: $TMP/worktrees
+  create: scripts/workspace-worktrees/create
+  remove: scripts/workspace-worktrees/remove
+  start: scripts/workspace-worktrees/start
+  stop: scripts/workspace-worktrees/stop
+  groups:
+    core: [api, lib]
+  copy: [AGENTS.md, docs/plans]
+YAML
+printf '# second plan\n' > "$WS/docs/plans/b.md"
+CLEANUP="$REPO/skills/sassy-babysit/scripts/cleanup-worktree"
+RECONCILE="$WS/.sassywares/workspace/worktree/reconcile"
+DELIVER="$WS/.sassywares/workspace/worktree/deliver"
+WREMOVE="$WS/.sassywares/workspace/worktree/remove"
+
+# Offline live-PR proof fixture: gh reads per-URL state from FAKE_GH_DIR and
+# fails closed when no record exists. Repo remotes use GitHub URLs so the
+# primary resolution proves owner/name cleanly; no network is touched.
+mkdir -p "$TMP/fake-gh" "$TMP/gh"
+cat > "$TMP/fake-gh/gh" <<'GH'
+#!/usr/bin/env bash
+set -euo pipefail
+[ "${1:-}" = "pr" ] && [ "${2:-}" = "view" ] || exit 1
+url="$3"
+key="$(printf '%s' "$url" | tr '/:' '__')"
+file="${FAKE_GH_DIR:-}/$key"
+[ -f "$file" ] || exit 1
+state="$(cat "$file")"
+IFS=$'\t' read -r st oid href bref merged rurl <<< "$state"
+printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$st" "$oid" "$href" "$bref" "$merged" "$rurl"
+GH
+chmod +x "$TMP/fake-gh/gh"
+export PATH="$TMP/fake-gh:$PATH"
+export FAKE_GH_DIR="$TMP/gh"
+gh_key() { printf '%s' "$1" | tr '/:' '__'; }
+set_pr_state() { # <url> <state> <head-sha> <head-branch> <base> [mergedAt]
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$2" "$3" "$4" "$5" "${6:-2026-01-01T00:00:00Z}" "$1" > "$FAKE_GH_DIR/$(gh_key "$1")"
+}
+WEB_PR="https://github.com/fixture/web/pull/11"
+API_PR="https://github.com/fixture/api/pull/12"
+
+# Fake project-owned runtime teardown (edit only the disposable project file).
+cat > "$WS/scripts/workspace-worktrees/stop" <<'STOP'
+#!/usr/bin/env bash
+[ "${FAKE_STOP_FAIL:-0}" = "1" ] && { printf 'stop failed\n' >&2; exit 1; }
+if [ -n "${FAKE_STOP_DIRTY:-}" ]; then printf 'sabotage\n' >> "$FAKE_STOP_DIRTY"; fi
+printf '%s\n' "${1:-}" >> "${FAKE_STOP_LOG:-/dev/null}"
+exit 0
+STOP
+chmod +x "$WS/scripts/workspace-worktrees/stop"
+export FAKE_STOP_LOG="$TMP/p3-stop.log"
+: > "$FAKE_STOP_LOG"
+
+"$CREATE" feat/p3 --working web,api --supporting lib --exclude extra >"$TMP/p3-create.out" 2>"$TMP/p3-create.err"; rc=$?
+expect_rc "p3 fixture creates complete workspace" 0 "$rc"
+P3ROOT="$TMP/worktrees/ws/feat-p3"
+P3MAN="$P3ROOT/.sassywares/workspace-worktree/manifest.tsv"
+P3META="$P3ROOT/.sassywares/workspace-worktree"
+git_q -C "$WS/web" remote set-url origin https://github.com/fixture/web.git
+git_q -C "$WS/api" remote set-url origin https://github.com/fixture/api.git
+# Offline transport for later fixture fetches despite GitHub-shaped remote URLs;
+# git config --get remote.origin.url still reports the literal GitHub slug.
+git config --global url."$TMP/web.git".insteadOf https://github.com/fixture/web.git
+git config --global url."$TMP/api.git".insteadOf https://github.com/fixture/api.git
+P3_WEB_HEAD="$(git -C "$P3ROOT/web" rev-parse HEAD)"
+P3_API_HEAD="$(git -C "$P3ROOT/api" rev-parse HEAD)"
+P3_TAG_REF="$(git -C "$P3ROOT/web" rev-parse HEAD)"
+api_origin_before="$(git -C "$TMP/api.git" for-each-ref)"
+web_origin_before="$(git -C "$TMP/web.git" for-each-ref)"
+lib_origin_before="$(git -C "$TMP/lib.git" for-each-ref)"
+web_primary_head_before="$(git -C "$WS/web" rev-parse HEAD)"
+
+# Baseline preview is deterministic and read-only; apply requires the digest.
+printf 'worktree edit\n' >> "$P3ROOT/docs/plans/a.md"
+P3_META_BEFORE="$(meta_digest "$P3META")"
+"$RECONCILE" feat/p3 >"$TMP/p3-prev1.out" 2>"$TMP/p3-prev1.err"; rc=$?
+expect_rc "p3 reconcile preview exits 0" 0 "$rc"
+expect_contains "p3 preview classifies one-sided edit as apply" "apply     docs/plans/a.md" "$(cat "$TMP/p3-prev1.out")"
+expect_contains "p3 preview prints a plan digest" "plan digest:" "$(cat "$TMP/p3-prev1.out")"
+P3_DIGEST="$(awk '/^plan digest:/{print $3}' "$TMP/p3-prev1.out")"
+"$RECONCILE" feat/p3 >"$TMP/p3-prev2.out" 2>/dev/null
+expect "p3 preview is deterministic and read-only" "$(cat "$TMP/p3-prev1.out")" "$(cat "$TMP/p3-prev2.out")"
+expect "p3 preview leaves workspace metadata byte-identical" "$P3_META_BEFORE" "$(meta_digest "$P3META")"
+expect "p3 preview leaves primary unchanged" "# plan" "$(cat "$WS/docs/plans/a.md")"
+printf '# plan\n' > "$WS/docs/plans/a.md"
+P3_META_BEFORE="$(meta_digest "$P3META")"
+"$RECONCILE" feat/p3 --apply --plan deadbeef >/dev/null 2>"$TMP/p3-baddigest.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 apply refuses a wrong plan digest" || fail "p3 apply refuses a wrong plan digest"
+expect_contains "p3 wrong digest explains re-preview" "re-preview" "$(cat "$TMP/p3-baddigest.err")"
+expect "p3 wrong digest leaves primary unchanged" "# plan" "$(cat "$WS/docs/plans/a.md")"
+expect "p3 wrong digest leaves workspace metadata byte-identical" "$P3_META_BEFORE" "$(meta_digest "$P3META")"
+"$RECONCILE" feat/p3 --apply --plan "$P3_DIGEST" >"$TMP/p3-apply.out" 2>"$TMP/p3-apply.err"; rc=$?
+expect_rc "p3 reconcile apply exits 0" 0 "$rc"
+expect "p3 apply carries safe change to primary" $'# plan\nworktree edit' "$(cat "$WS/docs/plans/a.md")"
+expect "p3 apply updates baseline" $'# plan\nworktree edit' "$(cat "$P3ROOT/.sassywares/workspace-worktree/baseline/docs/plans/a.md")"
+"$RECONCILE" feat/p3 --check >/dev/null 2>&1; expect_rc "p3 replay check is clean" 0 "$?"
+"$RECONCILE" feat/p3 --apply --plan "$P3_DIGEST" >/dev/null 2>"$TMP/p3-replay.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 stale digest replay is refused" || fail "p3 stale digest replay is refused"
+"$RECONCILE" feat/p3 >"$TMP/p3-prev-after.out" 2>/dev/null
+expect_contains "p3 replay preview has no pending change" "summary: 0 change(s), 0 conflict(s)" "$(cat "$TMP/p3-prev-after.out")"
+
+# Deletion preview is an approved apply row; declining leaves the primary file.
+rm -f "$P3ROOT/docs/plans/b.md"
+"$RECONCILE" feat/p3 >"$TMP/p3-del-prev.out" 2>/dev/null
+expect_contains "p3 deletion preview classifies apply" "apply     docs/plans/b.md" "$(cat "$TMP/p3-del-prev.out")"
+expect_contains "p3 deletion preview names primary deletion" "docs/plans/b.md (delete in primary)" "$(cat "$TMP/p3-del-prev.out")"
+[ -f "$WS/docs/plans/b.md" ] && pass "p3 declined deletion wrote nothing to primary" || fail "p3 declined deletion wrote nothing to primary"
+# Restore workspace b.md to baseline so later conflict/snapshot tests see a clean copy.
+cp "$P3ROOT/.sassywares/workspace-worktree/baseline/docs/plans/b.md" "$P3ROOT/docs/plans/b.md"
+
+# Conflict preserves both sides and writes nothing; snapshot/remove stay blocked.
+printf 'primary conflict\n' >> "$WS/docs/plans/a.md"
+printf 'workspace conflict\n' >> "$P3ROOT/docs/plans/a.md"
+P3_META_BEFORE="$(meta_digest "$P3META")"
+"$RECONCILE" feat/p3 >"$TMP/p3-conflict-prev.out" 2>/dev/null
+expect_contains "p3 conflict preview names conflict" "conflict  docs/plans/a.md" "$(cat "$TMP/p3-conflict-prev.out")"
+P3_CONFLICT_DIGEST="$(awk '/^plan digest:/{print $3}' "$TMP/p3-conflict-prev.out")"
+"$RECONCILE" feat/p3 --apply --plan "$P3_CONFLICT_DIGEST" >/dev/null 2>"$TMP/p3-conflict.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 conflict apply refuses" || fail "p3 conflict apply refuses"
+expect_contains "p3 conflict refusal says both preserved" "both versions were preserved" "$(cat "$TMP/p3-conflict.err")"
+expect "p3 conflict keeps primary version" "primary conflict" "$(tail -n 1 "$WS/docs/plans/a.md")"
+expect "p3 conflict keeps workspace version" "workspace conflict" "$(tail -n 1 "$P3ROOT/docs/plans/a.md")"
+expect "p3 conflict write leaves metadata byte-identical" "$P3_META_BEFORE" "$(meta_digest "$P3META")"
+"$WREMOVE" feat/p3 --apply --auto >/dev/null 2>"$TMP/p3-conflict-remove.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 conflict blocks group removal" || fail "p3 conflict blocks group removal"
+expect_contains "p3 blocked removal names unreconciled" "unreconciled or in conflict" "$(cat "$TMP/p3-conflict-remove.err")"
+expect "p3 blocked removal leaves workspace metadata byte-identical" "$P3_META_BEFORE" "$(meta_digest "$P3META")"
+# Converge both sides to the same content, then apply only the baseline update.
+printf '# converged\n' > "$WS/docs/plans/a.md"
+printf '# converged\n' > "$P3ROOT/docs/plans/a.md"
+"$RECONCILE" feat/p3 >"$TMP/p3-conv.out" 2>/dev/null
+expect_contains "p3 converged preview classifies converged" "converged docs/plans/a.md" "$(cat "$TMP/p3-conv.out")"
+P3_CONV_DIGEST="$(awk '/^plan digest:/{print $3}' "$TMP/p3-conv.out")"
+"$RECONCILE" feat/p3 --apply --plan "$P3_CONV_DIGEST" >/dev/null 2>"$TMP/p3-conv.err"; rc=$?
+expect_rc "p3 converged apply succeeds" 0 "$rc"
+"$RECONCILE" feat/p3 --check >/dev/null 2>&1; expect_rc "p3 reconciled baseline checks clean" 0 "$?"
+
+# Prune off does nothing; merged delivery with failed hooks is refused.
+cp "$WS/.sassywares/config.yaml" "$TMP/p3-config-on.yaml"
+sed 's/^  prune: true$/  prune: false/' "$WS/.sassywares/config.yaml" > "$TMP/p3-config-off.yaml"
+cp "$TMP/p3-config-off.yaml" "$WS/.sassywares/config.yaml"
+(cd "$P3ROOT/web" && "$CLEANUP" feat/p3) >"$TMP/p3-prune-off.out" 2>"$TMP/p3-prune-off.err"; rc=$?
+expect_rc "p3 prune off exits 0" 0 "$rc"
+expect_contains "p3 prune off names the switch" "worktrees.prune is off" "$(cat "$TMP/p3-prune-off.out")"
+[ -d "$P3ROOT/web" ] && pass "p3 prune off leaves workspace intact" || fail "p3 prune off leaves workspace intact"
+cp "$TMP/p3-config-on.yaml" "$WS/.sassywares/config.yaml"
+# Auto prune is also off when worktrees.enabled is false.
+sed 's/^  enabled: true$/  enabled: false/' "$TMP/p3-config-on.yaml" > "$WS/.sassywares/config.yaml"
+"$WREMOVE" feat/p3 --apply --auto >/dev/null 2>"$TMP/p3-auto-disabled.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 auto prune refuses worktrees.enabled false" || fail "p3 auto prune refuses worktrees.enabled false"
+expect_contains "p3 disabled auto names enabled" "worktrees.enabled is not true" "$(cat "$TMP/p3-auto-disabled.err")"
+cp "$TMP/p3-config-on.yaml" "$WS/.sassywares/config.yaml"
+# A broken workspace toolbox fails closed instead of reading as prune-off.
+cp "$WS/.sassywares/workspace/worktree/_lib.sh" "$TMP/p3-lib.bak"
+printf '\nif broken shell syntax then\n' >> "$WS/.sassywares/workspace/worktree/_lib.sh"
+(cd "$P3ROOT/web" && "$CLEANUP" feat/p3) >"$TMP/p3-broken-lib.err" 2>&1; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 broken toolbox refuses cleanup" || fail "p3 broken toolbox refuses cleanup"
+expect_contains "p3 broken toolbox does not report prune off" "broken workspace toolbox or config" "$(cat "$TMP/p3-broken-lib.err")"
+cp "$TMP/p3-lib.bak" "$WS/.sassywares/workspace/worktree/_lib.sh"
+chmod +x "$WS/.sassywares/workspace/worktree/_lib.sh"
+
+set_pr_state "$WEB_PR" MERGED "$P3_WEB_HEAD" feat/p3 develop
+"$DELIVER" feat/p3 --repo web --outcome merged --commit "$P3_WEB_HEAD" --pr "$WEB_PR" --from after_merge --checkout "$P3ROOT/web" --hooks failed >/dev/null 2>"$TMP/p3-hookfail.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 failed hook delivery is refused" || fail "p3 failed hook delivery is refused"
+expect_contains "p3 hook refusal names hooks" "requires --hooks ok" "$(cat "$TMP/p3-hookfail.err")"
+# Live PR proof refusals: missing, wrong head/branch/base/repo and advanced HEAD never record proof.
+rm -f "$FAKE_GH_DIR/$(gh_key "$WEB_PR")"
+"$DELIVER" feat/p3 --repo web --outcome merged --commit "$P3_WEB_HEAD" --pr "$WEB_PR" --from after_merge --checkout "$P3ROOT/web" --hooks ok >/dev/null 2>"$TMP/p3-pr-missing.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 missing PR record refuses merged delivery" || fail "p3 missing PR record refuses merged delivery"
+expect_contains "p3 missing PR names live proof" "cannot read live PR" "$(cat "$TMP/p3-pr-missing.err")"
+set_pr_state "$WEB_PR" MERGED "0000000000000000000000000000000000000000" feat/p3 develop
+"$DELIVER" feat/p3 --repo web --outcome merged --commit "$P3_WEB_HEAD" --pr "$WEB_PR" --from after_merge --checkout "$P3ROOT/web" --hooks ok >/dev/null 2>"$TMP/p3-pr-wronghead.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 wrong PR head refuses merged delivery" || fail "p3 wrong PR head refuses merged delivery"
+expect_contains "p3 wrong PR head names stale proof" "stale or advanced PR proof refused" "$(cat "$TMP/p3-pr-wronghead.err")"
+set_pr_state "$WEB_PR" MERGED "$P3_WEB_HEAD" feat/other develop
+"$DELIVER" feat/p3 --repo web --outcome merged --commit "$P3_WEB_HEAD" --pr "$WEB_PR" --from after_merge --checkout "$P3ROOT/web" --hooks ok >/dev/null 2>"$TMP/p3-pr-wrongbranch.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 wrong PR branch refuses merged delivery" || fail "p3 wrong PR branch refuses merged delivery"
+expect_contains "p3 wrong PR branch names branch" "head branch" "$(cat "$TMP/p3-pr-wrongbranch.err")"
+set_pr_state "$WEB_PR" MERGED "$P3_WEB_HEAD" feat/p3 main
+"$DELIVER" feat/p3 --repo web --outcome merged --commit "$P3_WEB_HEAD" --pr "$WEB_PR" --from after_merge --checkout "$P3ROOT/web" --hooks ok >/dev/null 2>"$TMP/p3-pr-wrongbase.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 wrong PR base refuses merged delivery" || fail "p3 wrong PR base refuses merged delivery"
+expect_contains "p3 wrong PR base names base" "base 'main'" "$(cat "$TMP/p3-pr-wrongbase.err")"
+set_pr_state "$WEB_PR" MERGED "$P3_WEB_HEAD" feat/p3 develop
+"$DELIVER" feat/p3 --repo web --outcome merged --commit "$P3_WEB_HEAD" --pr "$API_PR" --from after_merge --checkout "$P3ROOT/web" --hooks ok >/dev/null 2>"$TMP/p3-pr-cross.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 cross-repo PR refuses merged delivery" || fail "p3 cross-repo PR refuses merged delivery"
+expect_contains "p3 cross-repo proof names repo mismatch" "does not match repo 'web'" "$(cat "$TMP/p3-pr-cross.err")"
+"$DELIVER" feat/p3 --repo web --outcome merged --commit "$P3_WEB_HEAD" --pr "$WEB_PR" --from after_merge --checkout "$P3ROOT/api" --hooks ok >/dev/null 2>"$TMP/p3-wrongcheckout.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 wrong checkout refuses merged delivery" || fail "p3 wrong checkout refuses merged delivery"
+expect_contains "p3 wrong checkout names managed checkout" "is not the managed checkout for 'web'" "$(cat "$TMP/p3-wrongcheckout.err")"
+git_q -C "$P3ROOT/web" commit -q --allow-empty -m "advanced checkout head"
+P3_ADVANCED="$(git -C "$P3ROOT/web" rev-parse HEAD)"
+"$DELIVER" feat/p3 --repo web --outcome merged --commit "$P3_WEB_HEAD" --pr "$WEB_PR" --from after_merge --checkout "$P3ROOT/web" --hooks ok >/dev/null 2>"$TMP/p3-advanced.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 advanced local HEAD refuses merged delivery" || fail "p3 advanced local HEAD refuses merged delivery"
+expect_contains "p3 advanced HEAD names observed commit mismatch" "does not match observed delivered commit" "$(cat "$TMP/p3-advanced.err")"
+git_q -C "$P3ROOT/web" reset -q --hard "$P3_WEB_HEAD"
+"$DELIVER" feat/p3 --repo web --outcome merged --commit "$P3_WEB_HEAD" --pr "$WEB_PR" --from after_merge --checkout "$P3ROOT/web" --hooks ok >/dev/null 2>"$TMP/p3-deliver-web.err"; rc=$?
+expect_rc "p3 web merged delivery recorded after hooks ok" 0 "$rc"
+# First PR merged, second still undelivered: cleanup exits 0 with expected retention and leaves all checkouts.
+(cd "$P3ROOT/web" && "$CLEANUP" feat/p3 --pr "$WEB_PR" --head "$P3_WEB_HEAD" --hooks ok) >"$TMP/p3-first-cleanup.out" 2>"$TMP/p3-first-cleanup.err"; rc=$?
+expect_rc "p3 first merged cleanup reports non-failing retention" 0 "$rc"
+expect_contains "p3 first merged cleanup says retained expected" "retained (expected)" "$(cat "$TMP/p3-first-cleanup.out")"
+[ -d "$P3ROOT/web" ] && [ -d "$P3ROOT/api" ] && [ -d "$P3ROOT/lib" ]   && pass "p3 first merged cleanup left every checkout path" || fail "p3 first merged cleanup left every checkout path"
+[ ! -s "$FAKE_STOP_LOG" ] && pass "p3 first merged cleanup did not run teardown" || fail "p3 first merged cleanup did not run teardown"
+# Pending plus a dirty member is not expected retention: cleanup must fail,
+# report both blockers, and preserve the group.
+printf 'dirty pending\n' >> "$P3ROOT/api/README"
+(cd "$P3ROOT/web" && "$CLEANUP" feat/p3 --pr "$WEB_PR" --head "$P3_WEB_HEAD" --hooks ok) >"$TMP/p3-pending-dirty.out" 2>"$TMP/p3-pending-dirty.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 pending plus dirty cleanup is nonzero" || fail "p3 pending plus dirty cleanup is nonzero"
+expect_contains "p3 pending plus dirty reports pending delivery" "api has no proven delivery" "$(cat "$TMP/p3-pending-dirty.out" "$TMP/p3-pending-dirty.err")"
+expect_contains "p3 pending plus dirty reports dirty member" "api has uncommitted changes" "$(cat "$TMP/p3-pending-dirty.out" "$TMP/p3-pending-dirty.err")"
+[ -d "$P3ROOT/web" ] && [ -d "$P3ROOT/api" ] && [ -d "$P3ROOT/lib" ]   && pass "p3 pending plus dirty cleanup preserved the group" || fail "p3 pending plus dirty cleanup preserved the group"
+git -C "$P3ROOT/api" checkout -- README
+# Direct auto prune still reports the pending blocker non-zero.
+"$WREMOVE" feat/p3 --apply --auto >/dev/null 2>"$TMP/p3-one-merged.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 one merged pending repo keeps group" || fail "p3 one merged pending repo keeps group"
+expect_contains "p3 one merged names missing proof" "api has no proven delivery" "$(cat "$TMP/p3-one-merged.err")"
+[ -d "$P3ROOT/api" ] && [ -d "$P3ROOT/lib" ] && pass "p3 blocked prune removed nothing" || fail "p3 blocked prune removed nothing"
+[ ! -s "$FAKE_STOP_LOG" ] && pass "p3 blocked prune did not run teardown" || fail "p3 blocked prune did not run teardown"
+# Unknown outcome also blocks.
+"$DELIVER" feat/p3 --repo api --outcome unknown >/dev/null 2>&1
+(cd "$P3ROOT/web" && "$CLEANUP" feat/p3 --pr "$WEB_PR" --head "$P3_WEB_HEAD" --hooks ok) >"$TMP/p3-cleanup-unknown.out" 2>"$TMP/p3-cleanup-unknown.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 unknown cleanup is nonzero" || fail "p3 unknown cleanup is nonzero"
+expect_contains "p3 unknown cleanup reports outcome" "outcome is 'unknown'" "$(cat "$TMP/p3-cleanup-unknown.out" "$TMP/p3-cleanup-unknown.err")"
+[ -d "$P3ROOT/web" ] && [ -d "$P3ROOT/api" ] && [ -d "$P3ROOT/lib" ]   && pass "p3 unknown cleanup preserved the group" || fail "p3 unknown cleanup preserved the group"
+"$WREMOVE" feat/p3 --apply --auto >/dev/null 2>"$TMP/p3-unknown.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 unknown delivery keeps group" || fail "p3 unknown delivery keeps group"
+expect_contains "p3 unknown names outcome" "outcome is 'unknown'" "$(cat "$TMP/p3-unknown.err")"
+# A failed delivery outcome is also a hard blocker, not expected retention.
+"$DELIVER" feat/p3 --repo api --outcome failed >/dev/null 2>&1
+(cd "$P3ROOT/web" && "$CLEANUP" feat/p3 --pr "$WEB_PR" --head "$P3_WEB_HEAD" --hooks ok) >"$TMP/p3-cleanup-failed.out" 2>"$TMP/p3-cleanup-failed.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 failed cleanup is nonzero" || fail "p3 failed cleanup is nonzero"
+expect_contains "p3 failed cleanup reports outcome" "outcome is 'failed'" "$(cat "$TMP/p3-cleanup-failed.out" "$TMP/p3-cleanup-failed.err")"
+[ -d "$P3ROOT/web" ] && [ -d "$P3ROOT/api" ] && [ -d "$P3ROOT/lib" ]   && pass "p3 failed cleanup preserved the group" || fail "p3 failed cleanup preserved the group"
+set_pr_state "$API_PR" MERGED "$P3_API_HEAD" feat/p3 main
+"$DELIVER" feat/p3 --repo api --outcome merged --commit "$P3_API_HEAD" --pr "$API_PR" --from after_merge --checkout "$P3ROOT/api" --hooks ok >/dev/null 2>&1
+# Dirty working repo blocks.
+printf 'dirty\n' >> "$P3ROOT/api/README"
+"$WREMOVE" feat/p3 --apply --auto >/dev/null 2>"$TMP/p3-dirty.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 dirty member blocks prune" || fail "p3 dirty member blocks prune"
+expect_contains "p3 dirty blocker names repo" "api has uncommitted changes" "$(cat "$TMP/p3-dirty.err")"
+git -C "$P3ROOT/api" checkout -- README
+# Unpublished supporting commit blocks.
+printf 'unpublished\n' >> "$P3ROOT/lib/README"
+git_q -C "$P3ROOT/lib" commit -aqm "supporting unpublished"
+"$WREMOVE" feat/p3 --apply --auto >/dev/null 2>"$TMP/p3-support.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 unpublished supporting repo blocks prune" || fail "p3 unpublished supporting repo blocks prune"
+expect_contains "p3 supporting blocker names repo" "supporting repo 'lib'" "$(cat "$TMP/p3-support.err")"
+git -C "$P3ROOT/lib" reset -q --hard "$LIB_BASE_SHA"
+# Unreconciled workspace file blocks.
+printf 'unreconciled\n' >> "$P3ROOT/AGENTS.md"
+"$WREMOVE" feat/p3 --apply --auto >/dev/null 2>"$TMP/p3-unrec.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 unreconciled file blocks prune" || fail "p3 unreconciled file blocks prune"
+expect_contains "p3 unreconciled blocker names reconciliation" "unreconciled or in conflict" "$(cat "$TMP/p3-unrec.err")"
+"$RECONCILE" feat/p3 >"$TMP/p3-unrec-prev.out" 2>/dev/null
+P3_UNREC_DIGEST="$(awk '/^plan digest:/{print $3}' "$TMP/p3-unrec-prev.out")"
+"$RECONCILE" feat/p3 --apply --plan "$P3_UNREC_DIGEST" >/dev/null 2>&1
+# Runtime teardown failure blocks and removes nothing.
+FAKE_STOP_FAIL=1 "$WREMOVE" feat/p3 --apply --auto >/dev/null 2>"$TMP/p3-stopfail.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3 failed runtime teardown blocks prune" || fail "p3 failed runtime teardown blocks prune"
+expect_contains "p3 teardown failure says nothing removed" "nothing was removed" "$(cat "$TMP/p3-stopfail.err")"
+[ -d "$P3ROOT/web" ] && pass "p3 teardown failure left workspace intact" || fail "p3 teardown failure left workspace intact"
+# Auto prune via cleanup after merged PR + hooks ok removes only this group, retains branches.
+(cd "$P3ROOT/web" && "$CLEANUP" feat/p3 --pr "$WEB_PR" --head "$P3_WEB_HEAD" --hooks ok) >"$TMP/p3-cleanup.out" 2>"$TMP/p3-cleanup.err"; rc=$?
+expect_rc "p3 cleanup final prune exits 0" 0 "$rc"
+expect_contains "p3 cleanup reports removed workspace" "removed managed workspace" "$(cat "$TMP/p3-cleanup.out")"
+[ ! -e "$P3ROOT" ] && pass "p3 cleanup removed only its managed root" || fail "p3 cleanup removed only its managed root"
+[ "$(git -C "$WS/web" rev-parse --verify refs/heads/feat/p3 2>/dev/null || true)" = "$P3_WEB_HEAD" ] \
+  && pass "p3 prune retained web feature branch ref" || fail "p3 prune retained web feature branch ref"
+[ "$(git -C "$WS/api" rev-parse --verify refs/heads/feat/p3 2>/dev/null || true)" = "$P3_API_HEAD" ] \
+  && pass "p3 prune retained api feature branch ref" || fail "p3 prune retained api feature branch ref"
+expect "p3 prune left primary web HEAD unchanged" "$web_primary_head_before" "$(git -C "$WS/web" rev-parse HEAD)"
+expect "p3 prune never touched api origin refs" "$api_origin_before" "$(git -C "$TMP/api.git" for-each-ref)"
+expect "p3 prune never touched web origin refs" "$web_origin_before" "$(git -C "$TMP/web.git" for-each-ref)"
+expect "p3 prune never touched lib origin refs" "$lib_origin_before" "$(git -C "$TMP/lib.git" for-each-ref)"
+expect_contains "p3 teardown ran with the slug" "feat-p3" "$(cat "$FAKE_STOP_LOG")"
+"$LIST" --env feat/p3 >/dev/null 2>&1; expect_rc "p3 pruned workspace no longer resolves" 3 "$?"
+
+# Snapshot still refuses any managed root before writing a mirror.
+"$CREATE" feat/p3snap --working web >/dev/null 2>"$TMP/p3snap-create.err"; rc=$?
+expect_rc "p3 snapshot fixture creates workspace" 0 "$rc"
+SROOT="$TMP/worktrees/ws/feat-p3snap"
+mkdir -p "$SROOT/.sassywares/workspace"
+cp "$SETUP/assets/snapshot" "$SROOT/.sassywares/workspace/snapshot"
+chmod +x "$SROOT/.sassywares/workspace/snapshot"
+(cd "$SROOT" && ./.sassywares/workspace/snapshot >/dev/null 2>"$TMP/p3snap.err"); rc=$?
+[ "$rc" -ne 0 ] && pass "p3 snapshot guard still refuses managed root" || fail "p3 snapshot guard still refuses managed root"
+expect_contains "p3 snapshot guard names primary/reconcile" "snapshot from the primary workspace after reconciliation" "$(cat "$TMP/p3snap.err")"
+[ ! -d "$SROOT/.sassywares/workspace/mirror" ] && pass "p3 refused snapshot wrote no mirror" || fail "p3 refused snapshot wrote no mirror"
+
+# 12. Unchanged proof requires a clean tree at the recorded base; dirty or advanced work is refused.
+"$CREATE" feat/p3unch --working web >/dev/null 2>"$TMP/p3unch-create.err"; rc=$?
+expect_rc "p3unch fixture creates workspace" 0 "$rc"
+UROOT="$TMP/worktrees/ws/feat-p3unch"
+UBASE="$(git -C "$UROOT/web" rev-parse HEAD)"
+"$DELIVER" feat/p3unch --repo web --outcome unchanged >/dev/null 2>"$TMP/p3unch-ok.err"; rc=$?
+expect_rc "p3unch clean base records unchanged" 0 "$rc"
+printf 'dirty\n' >> "$UROOT/web/README"
+"$DELIVER" feat/p3unch --repo web --outcome unchanged >/dev/null 2>"$TMP/p3unch-dirty.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3unch dirty tree refuses unchanged" || fail "p3unch dirty tree refuses unchanged"
+expect_contains "p3unch dirty names clean requirement" "clean working tree" "$(cat "$TMP/p3unch-dirty.err")"
+rm -f "$UROOT/web/README"
+git_q -C "$UROOT/web" commit -q --allow-empty -m "advanced beyond base"
+"$DELIVER" feat/p3unch --repo web --outcome unchanged >/dev/null 2>"$TMP/p3unch-ahead.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3unch advanced HEAD refuses unchanged" || fail "p3unch advanced HEAD refuses unchanged"
+expect_contains "p3unch advanced names recorded base" "recorded base $UBASE" "$(cat "$TMP/p3unch-ahead.err")"
+git_q -C "$UROOT/web" reset -q --hard "$UBASE"
+"$WREMOVE" feat/p3unch --apply --auto >/dev/null 2>"$TMP/p3unch-remove.err"; rc=$?
+expect_rc "p3unch clean unchanged workspace prunes" 0 "$rc"
+[ ! -e "$UROOT" ] && pass "p3unch prune removed workspace root" || fail "p3unch prune removed workspace root"
+expect "p3unch prune retained web branch" "$UBASE" "$(git -C "$WS/web" rev-parse --verify refs/heads/feat/p3unch)"
+
+# 13. Failed hooks and partial post-stop removal retry safely with private state.
+"$CREATE" feat/p3partial --working web,api >/dev/null 2>"$TMP/p3partial-create.err"; rc=$?
+expect_rc "p3partial fixture creates workspace" 0 "$rc"
+PROOT="$TMP/worktrees/ws/feat-p3partial"
+PWEB_HEAD="$(git -C "$PROOT/web" rev-parse HEAD)"
+PAPI_HEAD="$(git -C "$PROOT/api" rev-parse HEAD)"
+set_pr_state "$WEB_PR" MERGED "$PWEB_HEAD" feat/p3partial develop
+set_pr_state "$API_PR" MERGED "$PAPI_HEAD" feat/p3partial main
+"$DELIVER" feat/p3partial --repo web --outcome merged --commit "$PWEB_HEAD" --pr "$WEB_PR" --from after_merge --checkout "$PROOT/web" --hooks ok >/dev/null 2>&1
+"$DELIVER" feat/p3partial --repo api --outcome merged --commit "$PAPI_HEAD" --pr "$API_PR" --from after_merge --checkout "$PROOT/api" --hooks ok >/dev/null 2>&1
+FAKE_STOP_DIRTY="$PROOT/api/README" "$WREMOVE" feat/p3partial --apply --auto >"$TMP/p3partial-partial.out" 2>"$TMP/p3partial-partial.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3partial post-stop failure exits non-zero" || fail "p3partial post-stop failure exits non-zero"
+expect_contains "p3partial partial result explains retry" "partial removal" "$(cat "$TMP/p3partial-partial.err")"
+[ ! -e "$PROOT/web" ] && [ -d "$PROOT/api" ] && [ -d "$PROOT" ]   && pass "p3partial first attempt removed only the first member" || fail "p3partial first attempt removed only the first member"
+expect "p3partial web branch survived partial failure" "$PWEB_HEAD" "$(git -C "$WS/web" rev-parse --verify refs/heads/feat/p3partial)"
+expect "p3partial api branch survived partial failure" "$PAPI_HEAD" "$(git -C "$WS/api" rev-parse --verify refs/heads/feat/p3partial)"
+[ "$(grep -c '^feat-p3partial$' "$FAKE_STOP_LOG")" = "1" ]   && pass "p3partial stop ran once before partial failure" || fail "p3partial stop ran once before partial failure"
+git_q -C "$PROOT/api" checkout -- README
+"$WREMOVE" feat/p3partial --apply --auto >"$TMP/p3partial-retry.out" 2>"$TMP/p3partial-retry.err"; rc=$?
+expect_rc "p3partial retry completes" 0 "$rc"
+[ ! -e "$PROOT" ] && pass "p3partial retry removed remaining member and root" || fail "p3partial retry removed remaining member and root"
+expect "p3partial web branch survived retry" "$PWEB_HEAD" "$(git -C "$WS/web" rev-parse --verify refs/heads/feat/p3partial)"
+expect "p3partial api branch survived retry" "$PAPI_HEAD" "$(git -C "$WS/api" rev-parse --verify refs/heads/feat/p3partial)"
+[ "$(grep -c '^feat-p3partial$' "$FAKE_STOP_LOG")" = "1" ]   && pass "p3partial retry did not repeat teardown" || fail "p3partial retry did not repeat teardown"
+
+# 14. Forged manifest rows, out-of-scope paths and symlinks refuse before writes.
+: > "$FAKE_STOP_LOG"
+"$CREATE" feat/p3guard --working web >/dev/null 2>"$TMP/p3guard-create.err"; rc=$?
+expect_rc "p3guard fixture creates workspace" 0 "$rc"
+GROOT="$TMP/worktrees/ws/feat-p3guard"
+GMAN="$GROOT/.sassywares/workspace-worktree/manifest.tsv"
+cp "$GMAN" "$TMP/p3guard-manifest.bak"
+cp "$WS/AGENTS.md" "$TMP/p3guard-agents.bak"
+GPRIMARY_BEFORE="$(cat "$WS/AGENTS.md")"
+printf 'copy\tREADME.md\tfile\n' >> "$GMAN"
+GMETA_BEFORE="$(meta_digest "$GROOT/.sassywares/workspace-worktree")"
+"$RECONCILE" feat/p3guard >/dev/null 2>"$TMP/p3guard-forged-rec.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3guard forged copy row refuses reconcile" || fail "p3guard forged copy row refuses reconcile"
+expect_contains "p3guard forged reconcile names surface mismatch" "manifest copy surface does not match" "$(cat "$TMP/p3guard-forged-rec.err")"
+"$WREMOVE" feat/p3guard --apply --auto >"$TMP/p3guard-forged-rm.out" 2>"$TMP/p3guard-forged-rm.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3guard forged copy row refuses removal apply" || fail "p3guard forged copy row refuses removal apply"
+expect_contains "p3guard forged removal names manifest rows" "manifest copy/file rows" "$(cat "$TMP/p3guard-forged-rm.err")"
+expect "p3guard forged refusal left metadata byte-identical" "$GMETA_BEFORE" "$(meta_digest "$GROOT/.sassywares/workspace-worktree")"
+[ -d "$GROOT" ] && [ ! -s "$FAKE_STOP_LOG" ] && pass "p3guard forged refusal changed nothing" || fail "p3guard forged refusal changed nothing"
+cp "$TMP/p3guard-manifest.bak" "$GMAN"
+printf 'file\t.sassywares/config.yaml\t%s\t.sassywares/config.yaml\n' "$(printf '%064d' 0)" >> "$GMAN"
+"$WREMOVE" feat/p3guard >"$TMP/p3guard-meta-rm.out" 2>&1; rc=$?
+expect_rc "p3guard metadata file row preview reports blocked" 0 "$rc"
+expect_contains "p3guard metadata row names suite-owned path" "suite-owned" "$(cat "$TMP/p3guard-meta-rm.out")"
+expect_contains "p3guard metadata row preview says blocked" "preflight: blocked" "$(cat "$TMP/p3guard-meta-rm.out")"
+cp "$TMP/p3guard-manifest.bak" "$GMAN"
+# Primary approved copy path symlink refuses create before mkdir.
+rm -f "$WS/AGENTS.md"
+ln -s "$TMP/p3guard-agents.bak" "$WS/AGENTS.md"
+"$CREATE" feat/p3sym --working web >/dev/null 2>"$TMP/p3sym-create.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3guard primary copy symlink refuses create" || fail "p3guard primary copy symlink refuses create"
+expect_contains "p3guard primary copy symlink names refusal" "approved copy path 'AGENTS.md' is a symlink — refused" "$(cat "$TMP/p3sym-create.err")"
+[ ! -e "$TMP/worktrees/ws/feat-p3sym" ] && pass "p3guard symlink refusal created no root" || fail "p3guard symlink refusal created no root"
+rm -f "$WS/AGENTS.md"
+cp "$TMP/p3guard-agents.bak" "$WS/AGENTS.md"
+# Workspace approved file replaced by symlink refuses reconcile/remove before writes.
+rm -f "$GROOT/AGENTS.md"
+ln -s "$WS/AGENTS.md" "$GROOT/AGENTS.md"
+GMETA_BEFORE="$(meta_digest "$GROOT/.sassywares/workspace-worktree")"
+"$RECONCILE" feat/p3guard >/dev/null 2>"$TMP/p3guard-sym-rec.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3guard workspace symlink refuses reconcile" || fail "p3guard workspace symlink refuses reconcile"
+expect_contains "p3guard workspace symlink names symlink" "symlink" "$(cat "$TMP/p3guard-sym-rec.err")"
+"$WREMOVE" feat/p3guard --apply --auto >"$TMP/p3guard-sym-rm.out" 2>"$TMP/p3guard-sym-rm.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "p3guard workspace symlink refuses removal apply" || fail "p3guard workspace symlink refuses removal apply"
+expect "p3guard symlink refusal left metadata byte-identical" "$GMETA_BEFORE" "$(meta_digest "$GROOT/.sassywares/workspace-worktree")"
+expect "p3guard symlink refusal left primary unchanged" "$GPRIMARY_BEFORE" "$(cat "$WS/AGENTS.md")"
+[ -L "$GROOT/AGENTS.md" ] && [ -d "$GROOT" ] && pass "p3guard symlink refusal did not mutate workspace" || fail "p3guard symlink refusal did not mutate workspace"
+
+# 15. Primary snapshot excludes linked-worktree checkouts carrying a .git file.
+git_q init -q --bare "$TMP/snap-primary.git"
+git_q -C "$WS/web" worktree add -q --detach "$WS/linked-demo" HEAD
+(cd "$WS" && SASSY_WORKSPACE_REMOTE="$TMP/snap-primary.git" SASSY_WORKSPACE_BRANCH=main ./.sassywares/workspace/snapshot -m "snapshot guard" --no-push) >"$TMP/snap-linked.out" 2>"$TMP/snap-linked.err"; rc=$?
+expect_rc "snapshot primary fixture commits mirror" 0 "$rc"
+SNAP_TREE="$(git -C "$WS/.sassywares/workspace/mirror" ls-tree -r --name-only HEAD 2>/dev/null || true)"
+case "$SNAP_TREE" in *linked-demo/*) fail "snapshot excluded .git-file checkout" ;; *) pass "snapshot excludes .git-file linked checkout" ;; esac
+case "$SNAP_TREE" in *".sassywares/config.yaml"*) pass "snapshot still includes workspace glue" ;; *) fail "snapshot still includes workspace glue" ;; esac
+git_q -C "$WS/web" worktree remove --force "$WS/linked-demo" >/dev/null 2>&1 || true
 
 if [ "$fails" -eq 0 ]; then printf '\nall workspace-worktree checks passed\n'; else printf '\n%d check(s) failed\n' "$fails"; exit 1; fi

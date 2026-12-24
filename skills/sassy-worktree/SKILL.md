@@ -9,7 +9,7 @@ description: >-
   own derived namespace, created and torn down safely. Use when asked for parallel
   work, a second checkout, or to see what a worktree looks like, and when a run
   offers one and the user accepts.
-argument-hint: "[slug] [mode:list|create|resume|remove|expand|start|stop]"
+argument-hint: "[slug] [mode:list|create|resume|remove|expand|reconcile|start|stop]"
 ---
 
 # Sassy Worktree
@@ -28,10 +28,11 @@ argument-hint: "[slug] [mode:list|create|resume|remove|expand|start|stop]"
 | `create` | `references/create.md` (repo) or `references/workspace.md` (workspace) | a ready checkout or selective workspace and its identity, or one reported as real but unprepared |
 | `resume` (workspace only) | `references/workspace.md` | a verified existing workspace and its identity, unchanged |
 | `expand` (workspace only) | `references/workspace.md` | a read-only preview, or after confirmation and `--apply`, an in-place promotion or added working repo with edits preserved |
+| `reconcile` (workspace only) | `references/workspace.md` | a deterministic baseline preview; only after confirmation and `--plan <digest>`, approved copied-surface apply with conflicts writing nothing |
 | `start` / `stop` (workspace only) | `references/workspace.md` | ready/stopped through the project's runtime script, or `not-run` when a capability is unavailable |
-| `remove` | `references/remove.md` | a deleted checkout, a surviving branch; workspace teardown is only its P1 seam and refuses |
+| `remove` | `references/remove.md` | a deleted checkout or proven delivered workspace, retaining branch refs; guarded preflight reports blockers and never forces |
 
-Resolve topology first: `git.repo: workspace` uses the workspace paths (`references/workspace.md` for list, create, resume, expand, start, and stop; `references/remove.md` still owns the refusal-only seam), while a repo uses the single-repo references. Resolve the mode: an explicit `mode:` token wins. With none, it is `list` — the only mode that changes nothing; a request to add a checkout is `create`, to resume/verify a workspace is `resume`, to add a working repo or promote a supporting one is `expand`, to start/stop the project's runtime is `start`/`stop`, to delete one is `remove`. Read the one reference for that topology and mode **and only that one**.
+Resolve topology first: `git.repo: workspace` uses the workspace paths (`references/workspace.md` for list, create, resume, expand, reconcile, start, and stop; `references/remove.md` owns guarded removal and group prune), while a repo uses the single-repo references. Resolve the mode: an explicit `mode:` token wins. With none, it is `list` — the only mode that changes nothing; a request to add a checkout is `create`, to resume/verify a workspace is `resume`, to add a working repo or promote a supporting one is `expand`, to preview/apply copied root changes is `reconcile`, to start/stop the project's runtime is `start`/`stop`, to delete one is `remove`. Read the one reference for that topology and mode **and only that one**.
 
 ## Hard rules — every mode
 

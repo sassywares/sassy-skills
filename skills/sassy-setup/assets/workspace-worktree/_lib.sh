@@ -6,12 +6,12 @@
 # durable identity, member records, and an approved root-file baseline under
 # .sassywares/workspace-worktree/ in each managed workspace.
 #
-# workspace-worktree-version: 2
+# workspace-worktree-version: 3
 
 set -euo pipefail
 
 # shellcheck disable=SC2034
-WW_VERSION="2"
+WW_VERSION="3"
 WW_US=$'\037'
 
 ww_fail() { printf '  ✗ %s\n' "$*" >&2; exit 1; }
@@ -357,12 +357,191 @@ ww_unsafe_copy_path() { # <relpath> — prints reason if unsafe, else empty
   for seg in $p; do
     base="$seg"
     case "$base" in
-      .git|.gitmodules|node_modules|vendor|dist|build|coverage|target|.cache|.run|tmp|temp|logs|log|secrets|secret|credentials|credential|*.pem|*.key|*.p12|*.pfx|id_rsa*|id_ed25519*|.env|.env.*|*.log|*.sqlite|*.db)
+      .git|.gitmodules|.sassywares|node_modules|vendor|dist|build|coverage|target|.cache|.run|tmp|temp|logs|log|secrets|secret|credentials|credential|*.pem|*.key|*.p12|*.pfx|id_rsa*|id_ed25519*|.env|.env.*|*.log|*.sqlite|*.db)
         IFS="$oldIFS"; printf "contains disallowed path component '%s'" "$base"; return 0 ;;
     esac
   done
   IFS="$oldIFS"
   return 1
+}
+
+ww_copy_surface() { # canonical approved copy rows: rel<TAB>kind; fails closed on invalid surface
+  local shape repo_names rel src cur seg bad prev kind reason
+  shape="$(ww_config_shape_error || true)"
+  [ -z "$shape" ] || ww_fail "$shape"
+  repo_names="$(ww_repos | cut -f1)"
+  COPY_SURFACE_SEEN=""
+  while IFS= read -r rel; do
+    [ -n "$rel" ] || continue
+    while [ "$rel" != "/" ] && [ "${rel%/}" != "$rel" ]; do rel="${rel%/}"; done
+    reason="$(ww_unsafe_copy_path "$rel" || true)"
+    [ -z "$reason" ] || ww_fail "worktrees.copy entry '$rel' $reason"
+    while IFS= read -r repo_name; do
+      [ -n "$repo_name" ] || continue
+      case "$rel" in
+        "$repo_name"|"$repo_name"/*)
+          ww_fail "worktrees.copy entry '$rel' is a mapped repo (at or beneath '$repo_name') — repositories are never copied; select it as working or supporting instead" ;;
+      esac
+    done <<< "$repo_names"
+    while IFS= read -r prev; do
+      [ -n "$prev" ] || continue
+      if [ "$rel" = "$prev" ] || [ "${rel#"$prev"/}" != "$rel" ] || [ "${prev#"$rel"/}" != "$prev" ]; then
+        ww_fail "worktrees.copy entries '$prev' and '$rel' overlap — keep only the parent path"
+      fi
+    done <<< "$COPY_SURFACE_SEEN"
+    COPY_SURFACE_SEEN="${COPY_SURFACE_SEEN}${rel}"$'\n'
+    src="$PRIMARY/$rel"
+    [ ! -L "$src" ] || ww_fail "approved copy path '$rel' is a symlink — refused"
+    [ -e "$src" ] || ww_fail "approved copy path '$rel' does not exist in the primary workspace"
+    cur="$PRIMARY"
+    oldIFS="$IFS"; IFS='/'
+    for seg in $rel; do
+      [ -n "$seg" ] || { IFS="$oldIFS"; ww_fail "approved copy path '$rel' is empty"; }
+      cur="$cur/$seg"
+      [ ! -L "$cur" ] || { IFS="$oldIFS"; ww_fail "approved copy path '$rel' traverses a symlink — refused"; }
+    done
+    IFS="$oldIFS"
+    if [ -d "$src" ]; then
+      bad="$(find "$src" -type l -print -quit 2>/dev/null || true)"
+      [ -z "$bad" ] || ww_fail "approved copy directory '$rel' contains a symlink ($bad) — refused"
+      while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        reason="$(ww_unsafe_copy_path "$rel/$f" || true)"
+        [ -z "$reason" ] || ww_fail "approved copy directory '$rel' contains disallowed path '$f' ($reason) — narrow the approved set"
+      done < <(cd "$src" && find . -mindepth 1 -print | sed 's#^\./##' | LC_ALL=C sort)
+      bad="$(find "$src" ! -type f ! -type d -print -quit 2>/dev/null || true)"
+      [ -z "$bad" ] || ww_fail "approved copy directory '$rel' contains an unsupported entry '$bad' — refused"
+      kind="dir"
+    elif [ -f "$src" ]; then
+      kind="file"
+    else
+      ww_fail "approved copy path '$rel' is not a plain file or directory"
+    fi
+    printf '%s\t%s\n' "$rel" "$kind"
+  done < <(ww_copy_list)
+}
+
+ww_validate_manifest_copy_surface() { # <manifest> [root] — manifest must match primary-approved surface and safe file rows
+  local manifest="$1" expected actual exp_sorted act_sorted dup bad line tag rel sha base_rel
+  local ctag crel ckind allowed reason
+  expected="$(ww_copy_surface)" || exit 1
+  bad="$(awk -F'\t' '$1=="copy" && (NF!=3 || $2=="" || ($3!="file" && $3!="dir")) {print NR; exit}' "$manifest")"
+  [ -z "$bad" ] || ww_fail "manifest has a malformed copy row at line $bad — refused"
+  dup="$(awk -F'\t' '$1=="copy"{c[$2]++; if (c[$2]>1) {print $2; exit}}' "$manifest")"
+  [ -z "$dup" ] || ww_fail "manifest repeats approved copy path '$dup' — refused"
+  actual="$(awk -F'\t' '$1=="copy"{print $2 "\t" $3}' "$manifest")"
+  exp_sorted="$(printf '%s\n' "$expected" | sed '/^$/d' | LC_ALL=C sort)"
+  act_sorted="$(printf '%s\n' "$actual" | sed '/^$/d' | LC_ALL=C sort)"
+  if [ "$exp_sorted" != "$act_sorted" ]; then
+    ww_fail "manifest copy surface does not match the primary-approved worktrees.copy surface — revalidate/recreate before writing"
+  fi
+  bad="$(awk -F'\t' '$1=="file" && (NF!=4 || $2=="" || $3=="" || $4=="") {print NR; exit}' "$manifest")"
+  [ -z "$bad" ] || ww_fail "manifest has a malformed file row at line $bad — refused"
+  dup="$(awk -F'\t' '$1=="file"{c[$2]++; if (c[$2]>1) {print $2; exit}}' "$manifest")"
+  [ -z "$dup" ] || ww_fail "manifest repeats file row '$dup' — refused"
+  while IFS=$'\t' read -r tag rel sha base_rel; do
+    [ "$tag" = "file" ] || continue
+    case "$rel" in *$'\t'*|*$'\n'*) ww_fail "manifest file row has an unsafe character — refused" ;; esac
+    reason="$(ww_unsafe_copy_path "$rel" || true)"
+    [ -z "$reason" ] || ww_fail "manifest file row '$rel' $reason — refused"
+    [ "$base_rel" = "$rel" ] || ww_fail "manifest file row '$rel' points at a different baseline path '$base_rel' — refused"
+    case "$sha" in *[!0-9a-f]*|"") ww_fail "manifest file row '$rel' has an invalid checksum — refused" ;; esac
+    [ "${#sha}" -eq 64 ] || ww_fail "manifest file row '$rel' has an invalid checksum length — refused"
+    allowed=0
+    while IFS=$'\t' read -r ctag crel ckind; do
+      [ "$ctag" = "copy" ] || continue
+      if [ "$ckind" = "file" ] && [ "$rel" = "$crel" ]; then allowed=1; break; fi
+      if [ "$ckind" = "dir" ]; then
+        case "$rel" in "$crel"/*) allowed=1; break ;; esac
+      fi
+    done < <(awk -F'\t' '$1=="copy"{print $1 "\t" $2 "\t" $3}' "$manifest")
+    [ "$allowed" = "1" ] || ww_fail "manifest file row '$rel' is outside the approved worktrees.copy surface — refused"
+  done < <(awk -F'\t' '$1=="file"{print $1 "\t" $2 "\t" $3 "\t" $4}' "$manifest")
+}
+
+ww_verify_managed_home() { # <home> — verifies a primary-owned managed home, prints canonical path
+  local home="$1" canon owner
+  [ -d "$home" ] && [ ! -L "$home" ] || ww_fail "managed workspace home is missing or a symlink: $home"
+  [ -f "$home/.workspace" ] && [ ! -L "$home/.workspace" ] || ww_fail "managed workspace home marker is missing or a symlink: $home"
+  owner="$(cat "$home/.workspace" 2>/dev/null || true)"
+  [ "$owner" = "$PRIMARY" ] || ww_fail "managed workspace home '$home' belongs to '$owner', not primary '$PRIMARY'"
+  canon="$(ww_canon_dir "$home")" || ww_fail "cannot resolve managed workspace home: $home"
+  printf '%s' "$canon"
+}
+
+ww_github_slug_from_url() { # <remote-url> -> [host/]owner/name, or fail
+  local url="$1" body host path owner name
+  case "$url" in
+    http://*|https://*) body="${url#*://}"; host="${body%%/*}"; path="${body#*/}" ;;
+    ssh://*) body="${url#ssh://}"; body="${body#*@}"; host="${body%%/*}"; path="${body#*/}" ;;
+    *://*) return 1 ;;
+    *@*:*) body="${url#*@}"; host="${body%%:*}"; path="${body#*:}" ;;
+    *) return 1 ;;
+  esac
+  host="${host%%:*}"
+  path="${path#/}"; path="${path%/}"; path="${path%.git}"; path="${path#/}"
+  case "$path" in */*) ;; *) return 1 ;; esac
+  owner="${path%%/*}"; name="${path#*/}"
+  case "$name" in */*|""|"."|"..") return 1 ;; esac
+  case "$host:$owner:$name" in *[!A-Za-z0-9._:@/-]*) return 1 ;; esac
+  [ -n "$host" ] && [ -n "$owner" ] && [ -n "$name" ] || return 1
+  if [ "$host" = "github.com" ]; then
+    printf '%s/%s' "$owner" "$name"
+  else
+    printf '%s/%s/%s' "$host" "$owner" "$name"
+  fi
+}
+
+ww_repo_slug() { # <repo> — GitHub slug unequivocally resolved from the primary repo remote
+  local repo="$1" remote url slug
+  remote="$(ww_repo_remote "$repo")"
+  url="$(git -C "$PRIMARY/$repo" config --get "remote.$remote.url" 2>/dev/null || true)"
+  [ -n "$url" ] || url="$(git -C "$PRIMARY/$repo" remote get-url "$remote" 2>/dev/null || true)"
+  [ -n "$url" ] || ww_fail "repo '$repo' has no readable remote '$remote' — cannot resolve its GitHub repository"
+  slug="$(ww_github_slug_from_url "$url" || true)"
+  [ -n "$slug" ] || ww_fail "remote '$remote' of '$repo' is not a GitHub repository URL — live PR proof is unavailable"
+  printf '%s' "$slug"
+}
+
+ww_pr_url_slug() { # <pr-url> — prints slug, or fails
+  local pr="$1" body host path n
+  case "$pr" in
+    http://*|https://*) body="${pr#*://}"; host="${body%%/*}"; path="${body#*/}" ;;
+    *) return 1 ;;
+  esac
+  host="${host%%:*}"
+  path="${path%%\?*}"; path="${path%%#*}"; path="${path%/}"
+  case "$path" in */*/*/*) ;; *) return 1 ;; esac
+  n="${path##*/}"
+  path="${path%/*}"
+  [ "${path##*/}" = "pull" ] || return 1
+  path="${path%/*}"
+  case "$path" in */*) ;; *) return 1 ;; esac
+  case "$n" in ''|*[!0-9]*) return 1 ;; esac
+  case "$host:$path:$n" in *[!A-Za-z0-9._:@/-]*) return 1 ;; esac
+  if [ "$host" = "github.com" ]; then printf '%s' "$path"; else printf '%s/%s' "$host" "$path"; fi
+}
+
+ww_verify_pr_merged() { # <repo> <commit> <branch> <base> <pr-url> — live PR proof against primary repo
+  local repo="$1" commit="$2" branch="$3" base="$4" pr="$5"
+  local slug pr_slug ref json state oid href bref merged url local_ref
+  [ -n "$pr" ] || ww_fail "merged delivery requires a concrete --pr <url>"
+  slug="$(ww_repo_slug "$repo")"
+  pr_slug="$(ww_pr_url_slug "$pr" || true)"
+  [ -n "$pr_slug" ] || ww_fail "--pr must be a GitHub pull request URL, got '$pr'"
+  [ "$pr_slug" = "$slug" ] || ww_fail "PR repository '$pr_slug' does not match repo '$repo' resolved to '$slug' — cross-repo proof refused"
+  command -v gh >/dev/null 2>&1 || ww_fail "gh is required to verify live merge proof for '$repo'"
+  json="$(gh pr view "$pr" --repo "$slug" --json state,headRefOid,headRefName,baseRefName,mergedAt,url --jq '[.state,.headRefOid,.headRefName,.baseRefName,(.mergedAt // ""),.url] | @tsv' 2>/dev/null)" \
+    || ww_fail "cannot read live PR '$pr' in '$slug' via gh — refusing unproven merge"
+  IFS=$'\t' read -r state oid href bref merged url <<< "$json"
+  [ "$state" = "MERGED" ] || ww_fail "PR '$pr' is '${state:-unknown}', not MERGED"
+  [ -n "$merged" ] && [ "$merged" != "null" ] || ww_fail "PR '$pr' reports MERGED without mergedAt — refusing unproven merge"
+  [ "$oid" = "$commit" ] || ww_fail "PR head '${oid:-missing}' does not match delivered commit '$commit' — stale or advanced PR proof refused"
+  [ "$href" = "$branch" ] || ww_fail "PR head branch '${href:-missing}' does not match workspace branch '$branch'"
+  [ "$bref" = "$base" ] || ww_fail "PR base '${bref:-missing}' does not match recorded base '$base'"
+  [ "$url" = "$pr" ] || ww_fail "PR URL '${url:-missing}' does not match supplied proof '$pr'"
+  local_ref="$(git -C "$PRIMARY/$repo" rev-parse --verify "refs/heads/$branch^{commit}" 2>/dev/null || true)"
+  [ "$local_ref" = "$commit" ] || ww_fail "local feature branch '$branch' in '$repo' is '${local_ref:-missing}', not delivered commit '$commit' — advanced or missing ref refuses merge proof"
 }
 
 ww_manifest_field() { # <manifest> <key>
@@ -385,10 +564,15 @@ ww_selection_matches() { # <manifest> <working> <supporting> <excluded>
 }
 
 ww_print_env() { # <root> <branch> <slug> <workspace> <working> <supporting>
-  local ns
+  local ns v
+  for v in "$1" "$2" "$3" "$4" "$5" "$6"; do
+    case "$v" in *$'\n'*|*$'\r'*) ww_fail "workspace identity contains a line break — refused" ;; esac
+  done
   ns="$(ww_namespace "$4" "$3")"
-  printf 'WT_PATH=%q\nWT_BRANCH=%q\nWT_SLUG=%q\nWT_NAMESPACE=%q\n' "$1" "$2" "$3" "$ns"
-  printf 'WW_ROOT=%q\nWW_PATH=%q\nWW_BRANCH=%q\nWW_SLUG=%q\nWW_NAMESPACE=%q\nWW_WORKSPACE=%q\n' \
+  # One raw KEY=value per line. No shell quoting/eval contract: callers parse
+  # each line with ${line#*=} and validate the known key names.
+  printf 'WT_PATH=%s\nWT_BRANCH=%s\nWT_SLUG=%s\nWT_NAMESPACE=%s\n' "$1" "$2" "$3" "$ns"
+  printf 'WW_ROOT=%s\nWW_PATH=%s\nWW_BRANCH=%s\nWW_SLUG=%s\nWW_NAMESPACE=%s\nWW_WORKSPACE=%s\n' \
     "$1" "$1" "$2" "$3" "$ns" "$4"
   printf 'WW_WORKING=%s\nWW_SUPPORTING=%s\n' "$5" "$6"
 }
@@ -503,6 +687,7 @@ ww_verify_member() { # <root> <role> <repo> <path> <branch> <start-sha> [allow-a
 ww_verify_workspace() { # <root> <manifest> [allow-partial] [allow-ahead-repo]
   local root="$1" manifest="$2" allow_partial="${3:-}" allow_ahead_repo="${4:-}" m_branch role repo base start path bsha f relf allow_promo
   ww_verify_identity "$root" "$manifest"
+  ww_validate_manifest_copy_surface "$manifest" "$root"
   m_branch="$(ww_manifest_field "$manifest" branch)"
   if [ "$allow_partial" != "allow-partial" ]; then
     [ "$(ww_manifest_field "$manifest" status)" = "complete" ] || ww_fail "workspace '$(ww_manifest_field "$manifest" slug)' is partial — not ready; retry create with the original approved members"

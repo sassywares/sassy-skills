@@ -381,6 +381,23 @@ git_q -C "$TPL" worktree add -q --no-track -b feat-x "$TPL_HOME/x-two" origin/ma
 expect_contains "the failed lookup names both matches" "matches 2 worktrees" "$(cat "$TMP/tpl-bad.err")"
 [ -d "$TPL_HOME/x-one" ] && [ -d "$TPL_HOME/x-two" ] \
   && pass "a failed identity lookup touches neither tree" || fail "a failed identity lookup touches neither tree"
+# 15b. The untouched single-repo templates eval the toolbox's %q identity block:
+#      a worktrees.dir containing a space must round-trip through create and
+#      remove, and the template must keep printing exactly the toolbox output.
+printf 'worktrees:\n  enabled: true\n  dir: %s/tpl worktrees\n  create: scripts/worktrees/create\n  remove: scripts/worktrees/remove\n' "$TMP" > "$TPL/.sassywares/config.yaml"
+( cd "$TPL" && ./scripts/worktrees/create feat/spaced --from origin/main >"$TMP/tpl-space-create.out" 2>"$TMP/tpl-space-create.err" ); rc=$?
+expect_rc "the untouched template create works under a spaced worktrees.dir" 0 "$rc"
+( cd "$TPL" && ./.sassywares/worktree/create feat/spaced >"$TMP/tpl-space-direct.out" 2>/dev/null ); rc=$?
+expect_rc "direct toolbox create on the spaced branch exits 0" 0 "$rc"
+expect "the spaced template create matches the toolbox output" "$(cat "$TMP/tpl-space-direct.out")" "$(cat "$TMP/tpl-space-create.out")"
+( eval "$(cat "$TMP/tpl-space-create.out")"; printf '%s\n' "$WT_PATH" > "$TMP/tpl-space-eval.path" )
+expect_contains "the spaced template identity keeps the space when evaluated" "/tpl worktrees/tpl/feat-spaced" "$(cat "$TMP/tpl-space-eval.path")"
+[ -d "$TMP/tpl worktrees/tpl/feat-spaced" ] \
+  && pass "the spaced template create produced the checkout" || fail "the spaced template create produced the checkout"
+( cd "$TPL" && ./scripts/worktrees/remove feat/spaced >"$TMP/tpl-space-rm.out" 2>"$TMP/tpl-space-rm.err" ); rc=$?
+expect_rc "the untouched template remove works under a spaced worktrees.dir" 0 "$rc"
+[ ! -e "$TMP/tpl worktrees/tpl/feat-spaced" ] \
+  && pass "the spaced template remove deleted the checkout" || fail "the spaced template remove deleted the checkout"
 
 # 16. Mutation check. The upstream assertion above is only worth keeping if
 #     removing `--no-track` reproduces the bug; if the mutant comes out untracked
