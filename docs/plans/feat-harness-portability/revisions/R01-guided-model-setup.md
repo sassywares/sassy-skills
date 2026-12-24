@@ -2,12 +2,12 @@
 artifact: revision
 r: 1
 date: 2026-12-25
-status: open
+status: applied
 confirmed: true
 supersedes: []
 depends_on: []
 phases: ["slice table", "decisions"]
-commit: null
+commit: 9ff5a2f4d496f631b0489792cacf3d19bc135b82
 ---
 
 # R01 — Schedule guided model setup before retirement
@@ -35,3 +35,7 @@ This follows approval in principle for a separate guided model setup slice, and 
 
 - **R01-Q2 — Should a team be able to share model guidance, or should it all be personal?** Recommend allowing an optional project recommendation for a role's needs (such as fast scout or stronger reviewer), without model/provider IDs. Concrete choices are personal: across projects or for just this project where documented native precedence supports it safely. People can see which scope wins, switch, or clear their choice; an unsupported scope is reported, not emulated by shadowing definitions or committing pins. Alternative: personal scopes only, without a shared recommendation.
   - Confirmation: “optional shared team guidance” selects the recommendation and completes the earlier qualified yes. The optional shared guidance contains role intent only; actual model/provider choices stay personal. This confirms the goal amendment, not an implementation or a write to anyone's harness settings.
+
+## Recorded
+
+R01.1 added D6 and the pending S5 entry and outline in `9ff5a2f4d496f631b0489792cacf3d19bc135b82`. It superseded S3's Depends value `S2` with `S5`; S2 remains S5's prerequisite and S4 still waits on S3. No existing slice was renumbered, no work or retirement was started, and no harness settings were changed.
