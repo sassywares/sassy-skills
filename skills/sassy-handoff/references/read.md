@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-handoff@0.19.0
+generated_by: sassy-handoff@0.19.4
 ---
 
 # Mode: read — understand a handoff, then ask

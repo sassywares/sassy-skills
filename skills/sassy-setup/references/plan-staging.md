@@ -1,5 +1,5 @@
 ---
-generated_by: sassy-setup@0.19.3
+generated_by: sassy-setup@0.19.4
 suite: sassy-skills
 artifact: reference
 ---

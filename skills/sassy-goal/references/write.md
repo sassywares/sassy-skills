@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-goal@0.19.3
+generated_by: sassy-goal@0.19.4
 ---
 
 # Mode: write — grill and write the goal

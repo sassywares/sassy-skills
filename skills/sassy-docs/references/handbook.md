@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-docs@0.19.0
+generated_by: sassy-docs@0.19.4
 ---
 
 # Mode: handbook — write the team's handover

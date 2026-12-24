@@ -1,4 +1,4 @@
-// generated_by: sassy-setup@0.19.3
+// generated_by: sassy-setup@0.19.4
 // The `skills` CLI's skill-folder hash, as sassy-setup checks it.
 //
 // Two eras are live in the wild and the lock's `version` says which one wrote
