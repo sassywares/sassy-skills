@@ -47,7 +47,7 @@ Initial audit leads: named question tools in `skills/sassy-plan/references/inter
 | P1 | Make user-facing instructions portable | In progress |
 | P2 | Bound project extension discovery | In progress |
 | P3 | Align delegation and guard against regressions | In progress |
-| P4 | Prove the workflow on both harnesses | Pending |
+| P4 | Prove the workflow on both harnesses | In progress |
 
 ## Phases
 
