@@ -117,7 +117,7 @@ Initial audit leads: named question tools in `skills/sassy-plan/references/inter
 
 ### P4 — Two-harness proof
 
-**Goal:** Demonstrate D7 against the same final candidate in Pi and Claude Code.
+**Goal:** Demonstrate D7 in Pi and Claude Code on live candidate `68b311e`, with the exercised paths compared and the offline fixture replayed at integration `e3a29dc` (R01). Record the scope and SHA of each proof; neither verifies the released artifact.
 
 **Why this slice:** Successful packaging or a passing prose test cannot establish that either harness ran the intended role.
 
@@ -141,3 +141,4 @@ Initial audit leads: named question tools in `skills/sassy-plan/references/inter
 
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
+| [R01](revisions/R01-accept-live-evidence.md) | 2026-12-25 | amend | P4 | Accept pre-integration live proof plus the integrated comparison and replay | open |
