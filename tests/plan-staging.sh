@@ -117,6 +117,11 @@ if grep -Fq 'open `artifacts.plans/<type>-<slug>/plan.md`' "$ROOT/skills/sassy-w
 fi
 awk '/^2\. \*\*Re-read the ticket, then resolve the branch/ { branch = NR }
      /\*\*Land or rebind the plan once, before the cycle\./ { land = NR }
-     /^3\. \*\*Run the cycle\./ { cycle = NR }
-     END { exit !(branch && branch < land && land < cycle) }' "$ROOT/skills/sassy-work/SKILL.md"
+     /^3\. \*\*(Schedule already-open revisions, then run the phase cycle|Run the cycle)\./ && !cycle { cycle = NR }
+     END {
+       if (!(branch && land && cycle && branch < land && land < cycle)) {
+         printf "plan-staging: sassy-work order failed: branch=%s land=%s scheduling/cycle=%s (need branch < land < scheduling/cycle)\n", (branch ? branch : "missing"), (land ? land : "missing"), (cycle ? cycle : "missing") > "/dev/stderr"
+         exit 1
+       }
+     }' "$ROOT/skills/sassy-work/SKILL.md"
 printf '%s\n' 'plan-staging: reference checks passed'
