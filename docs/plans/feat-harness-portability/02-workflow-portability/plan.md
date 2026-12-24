@@ -1,6 +1,6 @@
 ---
 type: feat
-status: active
+status: done
 created: 2026-12-23
 updated: 2026-12-25
 goal: ../goal.md
