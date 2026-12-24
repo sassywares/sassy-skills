@@ -44,10 +44,10 @@ Initial audit leads: named question tools in `skills/sassy-plan/references/inter
 
 | Phase | Goal | Status |
 |-------|------|--------|
-| P1 | Make user-facing instructions portable | In progress |
-| P2 | Bound project extension discovery | In progress |
-| P3 | Align delegation and guard against regressions | In progress |
-| P4 | Prove the workflow on both harnesses | In progress |
+| P1 | Make user-facing instructions portable | Done |
+| P2 | Bound project extension discovery | Done |
+| P3 | Align delegation and guard against regressions | Done |
+| P4 | Prove the workflow on both harnesses | Done |
 
 ## Phases
 
@@ -70,8 +70,8 @@ Initial audit leads: named question tools in `skills/sassy-plan/references/inter
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P1-Q1 | In a disposable project, compare a documented invocation with one whose spelling is unknown. Expect the verified command in the first case and just the skill name and arguments in the second. Without a question tool, verify the interview still waits for an answer. | Manual | Pending | |
-| P1-Q2 | Generate project guidance and read a prior handoff in a fresh session. Verify guidance does not mandate a specific harness, reports drift where relevant and waits before continuing. | Manual | Pending | |
+| P1-Q1 | In a disposable project, compare a documented invocation with one whose spelling is unknown. Expect the verified command in the first case and just the skill name and arguments in the second. Without a question tool, verify the interview still waits for an answer. | Manual | Done | User accepted the reported gate evidence: documented and neutral instructions were observed in the handoff runs; both planners waited for confirmation. No separate toggle of question-tool availability is claimed. |
+| P1-Q2 | Generate project guidance and read a prior handoff in a fresh session. Verify guidance does not mandate a specific harness, reports drift where relevant and waits before continuing. | Manual | Done | User accepted the v6 routing and drift fixtures plus fresh-session handoffs with no automatic next step. |
 
 ### P2 — Project-owned extensions
 
@@ -91,8 +91,8 @@ Initial audit leads: named question tools in `skills/sassy-plan/references/inter
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P2-Q1 | In repository and workspace fixtures, put distinct same-name fake skills at nested, root and outside locations. Check that validation and execution select the nearest eligible one, then the root when the nested one is absent. | Manual | Pending | |
-| P2-Q2 | Leave only outside or escaping candidates. Verify both hook and ticket operations stop, with no substitute called. Check project pins and user-scope inventory still report their own states. | Manual | Pending | |
+| P2-Q1 | In repository and workspace fixtures, put distinct same-name fake skills at nested, root and outside locations. Check that validation and execution select the nearest eligible one, then the root when the nested one is absent. | Manual | Done | User accepted project-skill fixtures for nested and root selection in repo and workspace shapes; proof is at the shared resolver/check boundary. |
+| P2-Q2 | Leave only outside or escaping candidates. Verify both hook and ticket operations stop, with no substitute called. Check project pins and user-scope inventory still report their own states. | Manual | Done | User accepted the escaping and outside lookup refusals, ticket no-fallback checks, and separate roster/pin checks on disposable fixtures. |
 
 ### P3 — Portable delegation and regression tests
 
@@ -112,8 +112,8 @@ Initial audit leads: named question tools in `skills/sassy-plan/references/inter
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P3-Q1 | Run the offline checks on a clean copy, then inject a fixed command, a required native tool and an old agent install step separately, including in a new skill. Expect each offending location to be named, and legitimate examples to pass. | Manual | Pending | |
-| P3-Q2 | Inspect the audit record and fixture results. Verify a stale or unsafe brief is not consumed, an inline action is not counted as independent QA, and a missing required permission or capability stops the step. | Manual | Pending | |
+| P3-Q1 | Run the offline checks on a clean copy, then inject a fixed command, a required native tool and an old agent install step separately, including in a new skill. Expect each offending location to be named, and legitimate examples to pass. | Manual | Done | User accepted the D9 guard and seeded mutations in `tests/agent-wiring.sh`, rerun on the integrated tree. |
+| P3-Q2 | Inspect the audit record and fixture results. Verify a stale or unsafe brief is not consumed, an inline action is not counted as independent QA, and a missing required permission or capability stops the step. | Manual | Done | User accepted the grounding and dispatch fixtures and both live enforced-access stops. Ordinary native review was independent with instruction-only access. |
 
 ### P4 — Two-harness proof
 
@@ -133,9 +133,9 @@ Initial audit leads: named question tools in `skills/sassy-plan/references/inter
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P4-Q1 | On each harness, verify isolated project and user installs, approved missing-only wiring, decline and repeat. Confirm existing definitions are unchanged and an ambiguous role does not block unrelated safe additions. | Manual | Pending | |
-| P4-Q2 | On both harnesses, run the same small planning and delegated QA scenario. Verify a fresh scout brief reaches the intended QA role by path, the role loads once, and evidence distinguishes child context from enforced access. Require an unavailable capability and verify an honest stop. | Manual | Pending | |
-| P4-Q3 | Write in Pi and read in Claude Code, then reverse. Check each fresh session reconstructs state, offers locally valid next steps and waits for the user. Confirm the evidence names both runs and the fixtures are cleaned up. | Manual | Pending | |
+| P4-Q1 | On each harness, verify isolated project and user installs, approved missing-only wiring, decline and repeat. Confirm existing definitions are unchanged and an ambiguous role does not block unrelated safe additions. | Manual | Done | User accepted both install scopes per harness and live wiring in Pi user and Claude project scope, with the Pi reviewer retry using an externally rendered exact-byte preview. The full live scope matrix and stale provenance were not established. |
+| P4-Q2 | On both harnesses, run the same small planning and delegated QA scenario. Verify a fresh scout brief reaches the intended QA role by path, the role loads once, and evidence distinguishes child context from enforced access. Require an unavailable capability and verify an honest stop. | Manual | Done | User accepted R01 evidence: both planners reached confirmed staged read-back, native scout and reviewer ran in separate contexts with a path-only brief, and zero children ran when required enforcement was unavailable. |
+| P4-Q3 | Write in Pi and read in Claude Code, then reverse. Check each fresh session reconstructs state, offers locally valid next steps and waits for the user. Confirm the evidence names both runs and the fixtures are cleaned up. | Manual | Done | User accepted R01 evidence: both live handoff directions waited at the next-step choice; owned fixtures and shared files were removed, isolated sign-ins retained. |
 
 ## Revisions
 
