@@ -2,7 +2,7 @@
 type: feat
 status: active
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-25
 goal: ../goal.md
 slice: S2
 ---
@@ -141,4 +141,4 @@ Initial audit leads: named question tools in `skills/sassy-plan/references/inter
 
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
-| [R01](revisions/R01-accept-live-evidence.md) | 2026-12-25 | amend | P4 | Accept pre-integration live proof plus the integrated comparison and replay | open |
+| [R01](revisions/R01-accept-live-evidence.md) | 2026-12-25 | amend | P4 | Accept pre-integration live proof plus the integrated comparison and replay | applied |
