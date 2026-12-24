@@ -62,21 +62,32 @@ It prints exactly one line and writes nothing:
 |--------|---------|
 | `none` | no `tickets.tracker`; do not offer tracker work |
 | `generic<TAB><tracker>` | configured tracker, no override for this operation — use the harness's connected tools |
-| `skill<TAB><tracker><TAB><name><TAB><args…>` | load the project skill `<name>` with those args |
+| `skill<TAB><tracker><TAB><name><TAB><args…>` | resolve the project skill `<name>` with the same context and load its path (below), passing those args |
 | `script<TAB><tracker><TAB><absolute path>` | execute that file directly |
 
-Exit `2` is an unknown operation. Exit `3` is a configured override that cannot
-be used, and stderr names the key. A run that gets `3` stops that operation and
-reports it. It never retries through the generic path: the project said this
-operation belongs to its own code (D18).
+The `--root` argument is the project context (default cwd); config discovery and the project-skill boundary both start there. A `skill:` entry must resolve through the shared project resolver: nearest `.agents/skills/<name>/SKILL.md` walking from that context up through the configured project or workspace root, inclusive, and never above it or into the harness's personal or native skill scopes. A missing, invalid, escaping, unreadable, looping, or malformed directory component or candidate stops the operation and names the skill and boundary.
+
+Exit `2` is an unknown operation. Exit `3` is a configured override that cannot be used, and stderr names the key (or, for an out-of-bound skill, the failing name and boundary). A run that gets `3` stops that operation and reports it. It never retries through the generic path: the project said this operation belongs to its own code (D18).
+
+When the output names a `skill`, load exactly the path printed by:
+
+```bash
+bash <sassy-setup skill>/scripts/detect.sh --root <same project context> --project-skill <name>
+```
+
+Use the same `--root` context as the `--ticket-op` call. Exit `3` stops the operation with the name and boundary; never fall back to the harness's personal or native skill search, a same-named skill elsewhere, or generic tools.
 
 ## Override entries
 
 An entry is one of two forms. The prefix is part of the syntax, not a hint:
 
-- `skill:<project-skill> [args…]` — a skill in the project's `.agents/skills/`.
-  A suite skill is refused, because an override is the project's policy. The
-  name is lowercase letters, numbers, and hyphens. Args are passed verbatim.
+- `skill:<project-skill> [args…]` — a skill in the project's `.agents/skills/`,
+  inside the bounded project root (or a nested directory on the run's context
+  path) and resolved nearest-first as above. A suite skill is refused, because
+  an override is the project's policy. The name is lowercase letters, numbers,
+  and hyphens. Args are passed verbatim. Place a previously out-of-bound skill
+  at `.agents/skills/<name>/SKILL.md` inside the configured root or applicable
+  nested context, keep the configured name, and commit it.
 - `script:<relative-path>` — one executable file inside the project, no
   argument text in the config. A run executes it by path with the payload below;
   nothing is parsed by a shell.

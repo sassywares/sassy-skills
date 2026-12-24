@@ -35,11 +35,11 @@ generated_by: sassy-goal@0.19.3
 
 ## End
 
-Report the absolute path of a new or resumed `goal.md`, the slice table, and the next command in the harness's syntax:
+Report the absolute path of a new or resumed `goal.md`, the slice table, and the next instruction rendered per the `sassy-setup` skill's `references/harness.md`:
 
 ```text
 Goal written to <absolute path>. Start the first slice:
-/sassy-goal <goal path> mode:next
+sassy-goal <goal path> mode:next
 ```
 
 Stop there. Do not plan the first slice in this run.

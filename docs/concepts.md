@@ -10,11 +10,11 @@ A project or workspace that uses the suite. The close-out's sync step handles co
 
 ## Skill
 
-A directory containing `SKILL.md`, discovered by a harness from a project skills directory, a user skills directory, or an installed package. Skills are explicit workflows, not always-on instructions. The model may invoke any of them, and the user can invoke one directly through their harness (the `sassy-setup` skill's `references/harness.md` lists each harness's command).
+A directory containing `SKILL.md`, discovered by a harness from a project skills directory, a user skills directory, or an installed package. Skills are explicit workflows, not always-on instructions. The model may invoke any of them, and the user can invoke one directly through their harness; the `sassy-setup` skill's `references/harness.md` explains how a run consults that harness's documented invocation instead of assuming one.
 
 ## Module
 
-One file under `skills/sassy-setup/scripts/lib/`, one per `detect.sh` mode (`check`, `branch`, `sync`, `worktree`, `ticket`) or per shared surface (`common`, `yaml`, `agents-md`, `proposal`). The entry point owns the help header, the argument parse, the guards, the bootstrap paths, the `load` list, and the dispatch, and it is the only file that sets a shell option; a module defines functions at source time and reads the bootstrap paths rather than recomputing them. Each module is loaded by name with the one function its caller is about to use (`load check.sh mode_check`), so a half-copied skill exits 2 naming the file instead of running on with undefined functions.
+One file under `skills/sassy-setup/scripts/lib/`, one per `detect.sh` mode (`check`, `branch`, `sync`, `worktree`, `ticket`, `project`) or per shared surface (`common`, `yaml`, `agents-md`, `proposal`). The entry point owns the help header, the argument parse, the guards, the bootstrap paths, the `load` list, and the dispatch, and it is the only file that sets a shell option; a module defines functions at source time and reads the bootstrap paths rather than recomputing them. Each module is loaded by name with the one function its caller is about to use (`load check.sh mode_check`), so a half-copied skill exits 2 naming the file instead of running on with undefined functions.
 
 ## Write boundary
 
@@ -140,9 +140,11 @@ owns the workflow; the scripts in `.sassywares/worktree/` own the git.
   `--force`. It never removes another checkout, never sweeps in the background,
   and leaves the checkout and its branch in place on a refusal or failure.
 
-`create` and `remove` need an agent because the run has to ask permission before
-taking a checkout, report each refusal verbatim, and confirm a set before removing
-several. The orchestration is the skill's; the git is the toolbox's.
+`create` and `remove` are skill-mediated because the run must be able to ask
+the user before taking a checkout, report each refusal verbatim, and confirm a
+set before removing several. Where the running harness cannot provide the
+required interaction, the run stops and names the missing capability instead of
+guessing. The orchestration is the skill's; the git is the toolbox's.
 
 ## Overview
 
@@ -197,7 +199,7 @@ A quoted strategy line the work would meet: a Boundary it resists, a Positioning
 
 ## Routing block
 
-The marker-delimited section of a project's `AGENTS.md` — `<!-- sassywares:skills v5 -->` and its close — that `sassy-setup` writes so the suite is visible to an agent nobody told to load a skill: what it is, where each anchor lives, and which gates a run keeps. It is shipped as one asset, `skills/sassy-setup/assets/agents-md.md`, used two ways — the whole file when the project has no `AGENTS.md`, the block alone when it does. Every path in it is rendered from the resolved `artifacts.*` values, and the strategy is named even when the file is absent, with `sassy-strategy` beside it. It is created or appended, never a rewrite: only the bytes between the markers change, and a differing block is a diff the user answers. The marker version is what lets the block move forward — `mode:check` reports a missing or stale block as an exit-0 action, never drift, and `--sync --write` replaces it. In a `workspace` it goes at the root always and into a nested repo only where an `AGENTS.md` already exists.
+The marker-delimited section of a project's `AGENTS.md` — `<!-- sassywares:skills v6 -->` and its close — that `sassy-setup` writes so the suite is visible to an agent nobody told to load a skill: what it is, where each anchor lives, and which gates a run keeps. It is shipped as one asset, `skills/sassy-setup/assets/agents-md.md`, used two ways — the whole file when the project has no `AGENTS.md`, the block alone when it does. Every path in it is rendered from the resolved `artifacts.*` values, and the strategy is named even when the file is absent, with `sassy-strategy` beside it. It is created or appended, never a rewrite: only the bytes between the markers change, and a differing block is a diff the user answers. The marker version is what lets the block move forward — `mode:check` reports a missing or stale block as an exit-0 action, never drift, and `--sync --write` replaces it. In a `workspace` it goes at the root always and into a nested repo only where an `AGENTS.md` already exists.
 
 ## Check finding
 
@@ -249,7 +251,7 @@ A project skill run at a goal's boundaries, declared under `hooks.goal` and keye
 
 ## Work hook
 
-A project skill run once before a `sassy-work` run starts implementing, declared under `hooks.work` and keyed by the resolved branch, with the same exact-branch, family, and `"*"` precedence as `hooks.pr`. `before_start` runs after the branch is resolved and the plan landed, before the first cycle, under either branch policy and on a reused branch; brief and resumed runs run it too, once per invocation rather than once per phase. Its brief carries the resolved branch, base, checkout path, plan path or brief, and the five ticket fields when present; no changed files, commit hash, or PR URL exists yet, so those are absent rather than empty. It is deliberately non-mutating: the hook may inspect and report, but never creates, switches, moves, or removes a checkout, stashes, stages, or commits, and leaves existing uncommitted work alone. External effects are the project hook's own responsibility. `sassy-work` names the resolved entries, or that none is declared, before dispatching them, and its report says what ran or where it stopped; entries are idempotent and fail closed.
+A project skill run once before a `sassy-work` run starts implementing, declared under `hooks.work` and keyed by the resolved branch, with the same exact-branch, family, and `"*"` precedence as `hooks.pr`. Like every project hook and ticket skill, it resolves as the nearest `.agents/skills/<name>/SKILL.md` from the run's context through the configured project or workspace root, inclusive; a missing or unsafe candidate stops the operation and names the skill and boundary rather than falling back to a personal, native, or out-of-bound skill. `before_start` runs after the branch is resolved and the plan landed, before the first cycle, under either branch policy and on a reused branch; brief and resumed runs run it too, once per invocation rather than once per phase. Its brief carries the resolved branch, base, checkout path, plan path or brief, and the five ticket fields when present; no changed files, commit hash, or PR URL exists yet, so those are absent rather than empty. It is deliberately non-mutating: the hook may inspect and report, but never creates, switches, moves, or removes a checkout, stashes, stages, or commits, and leaves existing uncommitted work alone. External effects are the project hook's own responsibility. `sassy-work` names the resolved entries, or that none is declared, before dispatching them, and its report says what ran or where it stopped; entries are idempotent and fail closed.
 
 ## Docs
 

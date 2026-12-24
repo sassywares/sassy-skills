@@ -19,9 +19,10 @@ npx skills experimental_install              # restore exactly what the project 
 ```
 
 Refreshing the suite is your decision — nothing here updates itself. With both
-scopes installed, Claude Code runs the user-scope copy.
+scopes installed, which copy a harness runs follows its documented scope
+precedence and trust rules — check your harness's documentation.
 
-`.agents/skills/` is read by pi and Cursor; Claude Code reads `.claude/skills/` only, which is why those links exist. After any change, reload your harness (`/reload` in pi, a new session in Claude Code and Hermes Agent).
+The installer writes the suite under `.agents/skills/` and creates per-agent links such as `.claude/skills/` where it supports them. Consult your harness's documentation for the directories it discovers, their precedence and trust gates, and how it picks up new or changed skills and agents; no single reload command is assumed (the installed `sassy-setup` skill's `references/harness.md` has the shared rule).
 
 ## Agents
 
@@ -41,7 +42,7 @@ skills only, not role definitions.
 
 ## Missing skills
 
-If a skill tells you another skill is missing, run `npx skills add sassywares/sassy-skills` (add `-g` for user scope, or run `npx skills experimental_install` to restore exactly what the project lock pins) and restart.
+If a skill tells you another skill is missing, run `npx skills add sassywares/sassy-skills` (add `-g` for user scope, or run `npx skills experimental_install` to restore exactly what the project lock pins), then refresh your harness the way its documentation says.
 
 ## Config
 

@@ -8,7 +8,7 @@ generated_by: sassy-goal@0.19.3
 
 Runs on the slice branch after `sassy-ship`, before the PR merges, so whatever it changes rides in the same PR.
 
-1. **Precondition.** Read `goal.md`. If its status is `draft`, stop: a goal still being written has no shipped slice to check, and it goes back to `/sassy-goal <goal path> mode:write`. If the goal is still in the project store, stop: only a landed goal has a shipped slice to check, so point at work on its planned slice rather than validating or editing the staged goal. Then find the slice (`slice:<ID>`, else the one `Shipped`). It must be `Shipped`, its plan must not be `draft` — a shipped slice always has a finished plan — and every phase in its plan's Phase tracking table must be `Done`. Otherwise stop and say what is due — unfinished phases need `sassy-work`, an unshipped slice needs `sassy-ship`.
+1. **Precondition.** Read `goal.md`. If its status is `draft`, stop: a goal still being written has no shipped slice to check, and it goes back to `sassy-goal <goal path> mode:write`. If the goal is still in the project store, stop: only a landed goal has a shipped slice to check, so point at work on its planned slice rather than validating or editing the staged goal. Then find the slice (`slice:<ID>`, else the one `Shipped`). It must be `Shipped`, its plan must not be `draft` — a shipped slice always has a finished plan — and every phase in its plan's Phase tracking table must be `Done`. Otherwise stop and say what is due — unfinished phases need `sassy-work`, an unshipped slice needs `sassy-ship`.
 
    Then dispatch a probe `worker` to run the `sassy-setup` skill's `scripts/detect.sh --branch` (no `--policy`), returning `state` and `head`, and `gh pr view <head> --json state,url,baseRefName`. Outside `commit.branch: current`:
    - `state` must be `on-branch` — the slice branch. Anything else → stop and tell the user to check out the slice branch.
@@ -24,8 +24,8 @@ Runs on the slice branch after `sassy-ship`, before the PR merges, so whatever i
 5. **Carry forward.** Append one entry for this slice to Carry-forward per `references/goal-format.md`: what changed versus the plan, new decisions or constraints (they bind later slices), impact on later slices, and each gap deferred (with its slice) or accepted (with its reason). Never edit an earlier entry. An accepted goal revision stays document-only here too; changes that need future work go to the next slice's plan, never to a `goal.md` worker queue.
 6. **Mark it `Done`** in the slice table, and add the PR link from step 1's `url` to its Plan cell.
 7. **Persist** per the SKILL.md Persisting section — `goal.md` and any fixes, committed on the slice branch and pushed so they merge with the slice.
-8. **Next commands**, in the harness's syntax:
-   - The last slice → `/sassy-goal <goal path> mode:close`, run on this branch before the PR merges.
-   - Otherwise → `/sassy-goal <goal path> mode:next`, once this slice's PR has merged.
+8. **Next instructions**, rendered per the `sassy-setup` skill's `references/harness.md`:
+   - The last slice → `sassy-goal <goal path> mode:close`, run on this branch before the PR merges.
+   - Otherwise → `sassy-goal <goal path> mode:next`, once this slice's PR has merged.
 
-   Persisting ran with `babysit:off`, so end with `/sassy-babysit <PR url>` to watch the updated PR.
+   Persisting ran with `babysit:off`, so end with `sassy-babysit <PR url>` to watch the updated PR.

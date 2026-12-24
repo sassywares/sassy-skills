@@ -84,7 +84,7 @@ must_contain docs/concepts.md '## Project store'
 must_contain skills/sassy-goal/references/goal-format.md '<project store or artifacts.plans>/<type>-<slug>/'
 must_contain skills/sassy-work/SKILL.md 'open a one-phase plan through `sassy-plan` in the project store'
 must_contain skills/sassy-setup/references/plan-staging.md 'A deliberate write to a flat v1 plan still follows the existing shape migration'
-must_contain skills/sassy-setup/assets/agents-md.md '<!-- sassywares:skills v5 -->'
+must_contain skills/sassy-setup/assets/agents-md.md '<!-- sassywares:skills v6 -->'
 must_contain skills/sassy-setup/assets/agents-md.md 'staged privately under'
 must_contain skills/sassy-setup/assets/agents-md.md '`~/.sassywares/plans/<project>/` as `<type>-<slug>/plan.md`'
 must_contain skills/sassy-setup/assets/agents-md.md 'lands under `{{artifacts.plans}}` when work'
@@ -117,6 +117,11 @@ if grep -Fq 'open `artifacts.plans/<type>-<slug>/plan.md`' "$ROOT/skills/sassy-w
 fi
 awk '/^2\. \*\*Re-read the ticket, then resolve the branch/ { branch = NR }
      /\*\*Land or rebind the plan once, before the cycle\./ { land = NR }
-     /^3\. \*\*Run the cycle\./ { cycle = NR }
-     END { exit !(branch && branch < land && land < cycle) }' "$ROOT/skills/sassy-work/SKILL.md"
+     /^3\. \*\*(Schedule already-open revisions, then run the phase cycle|Run the cycle)\./ && !cycle { cycle = NR }
+     END {
+       if (!(branch && land && cycle && branch < land && land < cycle)) {
+         printf "plan-staging: sassy-work order failed: branch=%s land=%s scheduling/cycle=%s (need branch < land < scheduling/cycle)\n", (branch ? branch : "missing"), (land ? land : "missing"), (cycle ? cycle : "missing") > "/dev/stderr"
+         exit 1
+       }
+     }' "$ROOT/skills/sassy-work/SKILL.md"
 printf '%s\n' 'plan-staging: reference checks passed'
