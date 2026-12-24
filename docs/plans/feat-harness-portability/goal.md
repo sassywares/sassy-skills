@@ -54,7 +54,7 @@ Keep the existing distribution available during migration. Do not retire it whil
 | ID | Slice | Ships | Depends | Plan | Status |
 |----|-------|-------|---------|------|--------|
 | S1 | Bundle and wire roles | The existing install plus setup can use the complete role roster without `sassy-agents`. | — | [Plan](01-bundle-roles/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/15) | Done |
-| S2 | Finish the workflow portability audit | Shared workflows use capability-based instructions, with representative proof across harnesses. | S1 | [Plan](02-workflow-portability/plan.md) | Shipped |
+| S2 | Finish the workflow portability audit | Shared workflows use capability-based instructions, with representative proof across harnesses. | S1 | [Plan](02-workflow-portability/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/17) | Done |
 | S3 | Retire the separate distribution | The old repository directs users to the proved replacement while preserving history and tags. | S2 | — | Pending |
 | S4 | Independently audit the cutover | Every live pointer in the migrated workflow is verified against what actually ships. | S3 | — | Pending |
 
@@ -100,4 +100,10 @@ Append-only. One entry per checked slice, added by `mode:check`.
 - **Changed vs plan:** Nothing material — S1 is done as planned against its full phase set, with no conformance gaps. Packaging delivers the canonical role files, but packaging is not native registration; native wiring remains setup's missing-only job.
 - **New decisions / constraints:** Setup previews additions and writes only approved, genuinely missing definitions; existing or same-name conflicting definitions are left untouched and reported, never overwritten, shadowed, or auto-refreshed. A bundled copy is stale only when its provenance can be verified, not merely because its content differs. Independent context and enforced access are reported as separate properties. Accepted evidence limits: isolated Pi project/user wiring and the fresh scout→reviewer dispatch predate the final wording; final wiring was checked offline only, and no verifiably stale older bundle was exercised live. The user accepted these as evidence limits, not as extra test execution.
 - **Impact on later slices:** S2 still owns two-harness representative proof with these evidence limits in mind; S3 retirement and S4 independent cutover audit are unchanged.
+- **Gaps:** none — validator returned Conforms; no deferred or accepted conformance gaps.
+
+### S2 — 2026-12-25
+- **Changed vs plan:** Nothing material in shipped scope — S2 is done as planned against its full phase set with no conformance gaps. An independent native validator graded Conforms on range `2dcbfcdf22c1753f5432c461150f8598c715f9be..1337da882a0f2d5b0fee2c71337674c671891d9a`, checking the plan and R01 plus P1–P4; the validator did not rerun fixtures.
+- **New decisions / constraints:** R01 stays scoped to authenticated live proof at `68b311e` (Pi and Claude Code) plus the integrated path comparison and offline replay at `e3a29dc`; no integrated live proof is claimed, nor a full scope matrix or stale provenance. Ordinary QA remains instruction-only, not enforced access. The known upstream goal-root `plan-format` failure remains because `docs/plans/feat-harness-portability/` has no top-level `plan.md`; it reproduces on untouched `origin/main`. Later released replacement verification and the cutover audit are still required before retiring the old distribution and closing the goal.
+- **Impact on later slices:** S3 retirement waits for released replacement verification from a clean install; S4 cutover audit still verifies every live pointer against the final shipped tree.
 - **Gaps:** none — validator returned Conforms; no deferred or accepted conformance gaps.
