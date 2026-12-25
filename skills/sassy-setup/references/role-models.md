@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-setup@0.19.4
+generated_by: sassy-setup@0.19.5
 ---
 
 # Guided role model setup
