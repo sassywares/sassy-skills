@@ -142,8 +142,8 @@ cat <<'EOF'
 # --- Pull requests --------------------------------------------------------
 pr:
 EOF
-kv babysit true 24 '# true | false — babysit the PR this run opened'
-kv merge false 24 '# true = merge every babysat PR here'
+kv babysit true 24 '# true | false — keep watching through pending checks and reviews'
+kv merge false 24 '# true = merge an eligible PR once ready; false = leave it open'
 kv delete_branch false 24 '# true | false — delete the head branch once merged'
 cat <<'EOF'
 
