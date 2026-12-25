@@ -26,6 +26,8 @@ Give people an opt-in way to inspect, choose, change, and clear models for the b
 - D9: “Use my current model for everything” means follow the active session at dispatch, not pin today's model. Prefer leaving the definitions unpinned where the harness proves that this follows the session; otherwise use only a documented, safely scoped way to follow it or report the option unavailable. Preview and get explicit approval for any affected existing choice before changing it. Do not remove unrelated or managed overrides. (User-approved: “yes” to following the session rather than saving a snapshot of today's model.)
 - D10: An all-role request must preflight all five effective roles. If one cannot safely reach the requested state, make no change, name what blocks it, and offer a separately approved smaller set. If an unexpected write failure or concurrent change occurs after a write, stop, re-inspect, and report the actual partial result; never claim a cross-file transaction or retry or revert blindly. (User-approved: “yes” to stopping rather than applying the available subset without a new approval.)
 
+- D11 (R01): This release is read-only. It inspects effective choices and their sources where verifiable, offers evidence-backed recommendations for unpinned roles, and preserves native defaults and existing pins. It cannot apply, change, clear, or configure follow-session behavior. This supersedes the current-release write and dispatch proof in the original Intent and D2, D5, D6, D8–D10; the original write safeguards remain requirements for deferred work. The parent goal and its retirement gate are not changed here.
+
 ## Constraints
 
 - Preserve the separation between packaging, wiring, independent contexts, and enforced access. No change to role bodies, install scopes, trust or permissions just to make a demonstrated assignment work; no inline substitute for independent QA.
@@ -41,6 +43,8 @@ Give people an opt-in way to inspect, choose, change, and clear models for the b
 - F1: Verification of the published replacement and retirement of the legacy distribution remain S3; the independent cross-repo audit remains S4. (Settled in the parent goal.)
 - F2: Exact example model IDs, native destinations, helper names, and reload operations are evidence-driven implementation details, not portable requirements. Verify the running harness/version, use only documented surfaces, and stop if the behavior cannot be proved. Do not defer the user-visible behavior or proof gates to S3.
 
+- F3 (R01): Private assignment, clearing, follow-session configuration, and live write/coexistence proof wait for a documented native guard that protects the approved state from concurrent edits. The earlier [P3 evidence](p3-evidence.md) records the blocker, not a pass.
+
 ## Assumptions
 
 - None.
@@ -50,8 +54,9 @@ Give people an opt-in way to inspect, choose, change, and clear models for the b
 | Phase | Goal | Status |
 |-------|------|--------|
 | P1 | Discover guided setup and inspect or recommend safely | In progress |
-| P2 | Apply, change, or clear approved private choices | In progress |
-| P3 | Prove team coexistence and migration in both harnesses | Pending |
+| P2 | Apply, change, or clear approved private choices | Withdrawn — R01 |
+| P3 | Prove team coexistence and migration in both harnesses | Withdrawn — R01 |
+| P4 | Narrow the release to read-only guidance and verify it in both harnesses | In progress |
 
 ## Phases
 
@@ -79,6 +84,8 @@ Give people an opt-in way to inspect, choose, change, and clear models for the b
 
 ### P2 — Preview, apply, and clear personal choices
 
+**Status:** Withdrawn — R01. Deferred until a documented guarded native write meets the original safeguards; the QA rows below are historical and unpassed.
+
 **Goal:** A person changes model behavior only in their chosen supported private scope after approving the exact proposal.
 
 **Why this slice:** It closes the loop from a recommendation or direct choice to an observable model at dispatch, and back to the next effective value on clear.
@@ -102,6 +109,8 @@ Give people an opt-in way to inspect, choose, change, and clear models for the b
 
 ### P3 — Prove migration and coexistence
 
+**Status:** Withdrawn — R01. Write-dependent proof remains blocked and unpassed; the separate [evidence report](p3-evidence.md) records the findings.
+
 **Goal:** Establish that teammates can use different model choices without affecting each other or existing installs.
 
 **Why this slice:** Offline assignment and parsing tests cannot prove what real dispatch loads in each representative harness.
@@ -123,7 +132,28 @@ Give people an opt-in way to inspect, choose, change, and clear models for the b
 | P3-Q2 | Repeat the same scenarios in Claude Code with its independently documented mechanics. Verify unsupported private scope is reported rather than emulated if applicable. | Manual | Pending | |
 | P3-Q3 | Compare before/after shared project bytes and native role bodies; check evidence distinguishes live dispatch from offline tests and leaves no owned fixtures or real setting changes. | Manual | Pending | |
 
+### P4 — Verify the read-only release
+
+**Goal:** Deliver only opt-in inspection and recommendations; prove that the guided path cannot be used to change role model choices.
+
+**Work (vertical):**
+- Remove the settings-write route and write-only simulator from the release surface. Explicit apply/change/clear or follow-session configuration requests stop with no preview, write, reinterpretation as wiring, or manual-edit instruction. Existing native inheritance can be explained, not configured. Preserve the original write safeguard in the plan and in Git history.
+- Keep the one-time first-setup invitation, routine-check silence, and optional provider-neutral team docs. Update public docs and focused regression tests. Prove regular skill discovery and scoped inspection/recommendation with isolated fixtures in Pi and Claude Code; record exact candidate, versions, limits, and before/after checks. Never count an explicitly prompted direct file read as skill discovery.
+
+**Review:** logic
+
+**Done when:** P1's read-only acceptance and P4's live checks are proved and approved. The shipped skill never offers or applies a settings write. No original write-related QA is marked passed.
+
+#### QA — P4
+
+| ID | Check | Mode | Status | Notes |
+|----|-------|------|--------|-------|
+| P4-Q1 | In an ordinary scoped Pi session, discover and invoke the installed skill without feeding it file paths. Inspect and request recommendations, confirm honest unknowns and existing-pin preservation, and verify apply/clear requests stop without touching settings. Compare fixture bytes. | Manual | Pending | |
+| P4-Q2 | Repeat the read-only acceptance check in Claude Code, with native skill discovery and a disposable fixture. Record the actual result or quota/capability blocker. | Manual | Pending | |
+| P4-Q3 | Check the before/after role, project, and settings bytes in the disposable fixtures; confirm no legacy or real settings changes, no retained owned fixtures, and that offline guards are not reported as live proof. | Manual | Pending | |
+
 ## Revisions
 
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
+| [R01](revisions/R01-read-only-guidance.md) | 2026-12-25 | scope | P2–P4 | Keep guidance read-only; defer guarded writes and their proof | open |
