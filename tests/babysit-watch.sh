@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Run the shipped foreground waiter against a disposable gh transcript.
+# Caller/merge decisions remain skill instructions, asserted as text below.
+set -euo pipefail
+
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+WATCH="$REPO/skills/sassy-babysit/scripts/watch-pr"
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/babysit-watch.XXXXXX")
+trap 'rm -rf "$TMP"' EXIT
+mkdir "$TMP/bin"
+export TRACE="$TMP/trace" EVENTS="$TMP/events" PR_URL=https://github.example/fixture/repo/pull/1
+export PATH="$TMP/bin:$PATH"
+
+cat > "$TMP/bin/gh" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+# Do not allow any write or a probe of a different PR, even by accident.
+[[ "$#" == 5 && "$1 $2 $3 $4" == "pr view $PR_URL --json" &&
+   "$5" == *,headRefOid,* && "$5" == *,reviewDecision,* && "$5" == *,statusCheckRollup,* ]] || exit 99
+printf 'probe\n' >> "$TRACE"
+read -r event < "$EVENTS"
+tail -n +2 "$EVENTS" > "$EVENTS.next"
+mv "$EVENTS.next" "$EVENTS"
+case "$event" in
+  pending) printf '%s\n' '{"state":"OPEN","headRefOid":"abc","statusCheckRollup":[{"status":"IN_PROGRESS"}]}' ;;
+  ready) printf '%s\n' '{"state":"OPEN","headRefOid":"abc","statusCheckRollup":[{"status":"COMPLETED","conclusion":"SUCCESS"}]}' ;;
+  new-head) printf '%s\n' '{"state":"OPEN","headRefOid":"def","statusCheckRollup":[]}' ;;
+  merged) printf '%s\n' '{"state":"MERGED","headRefOid":"abc","statusCheckRollup":[]}' ;;
+  error) printf '%s\n' 'fixture: API unavailable' >&2; exit 7 ;;
+  *) exit 98 ;;
+esac
+SH
+cat > "$TMP/bin/sleep" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "$#" == 1 && "$1" == 15 ]] || exit 99
+printf 'wait\n' >> "$TRACE"
+SH
+chmod +x "$TMP/bin/gh" "$TMP/bin/sleep"
+
+fixture() {
+  : > "$TRACE"
+  printf '%s\n' "$@" > "$EVENTS"
+}
+expect() {
+  diff -u <(printf '%s\n' "$@") "$TRACE"
+  test ! -s "$EVENTS"
+}
+
+fixture pending
+[[ $("$WATCH" "$PR_URL") == *IN_PROGRESS* ]]
+expect probe
+
+fixture pending pending pending ready
+[[ $("$WATCH" "$PR_URL" --wait) == *SUCCESS* ]]
+expect probe wait probe wait probe wait probe
+
+fixture pending pending pending pending pending
+[[ $("$WATCH" "$PR_URL" --wait) == *IN_PROGRESS* ]]
+expect probe wait probe wait probe wait probe wait probe
+
+fixture pending new-head
+[[ $("$WATCH" "$PR_URL" --wait) == *'"headRefOid":"def"'* ]]
+expect probe wait probe
+
+fixture pending merged
+[[ $("$WATCH" "$PR_URL" --wait) == *'"state":"MERGED"'* ]]
+expect probe wait probe
+
+fixture pending error
+rc=0
+"$WATCH" "$PR_URL" --wait > "$TMP/out" 2> "$TMP/err" || rc=$?
+[[ "$rc" == 7 && ! -s "$TMP/out" ]]
+grep -Fq 'fixture: API unavailable' "$TMP/err"
+expect probe wait probe
+
+: > "$TRACE"
+rc=0
+"$WATCH" --help --wait > "$TMP/out" 2> "$TMP/err" || rc=$?
+[[ "$rc" == 2 && ! -s "$TRACE" ]]
+
+SHIP="$REPO/skills/sassy-ship/SKILL.md"
+CPP="$REPO/skills/sassy-commit-push-pr/SKILL.md"
+BABY="$REPO/skills/sassy-babysit/SKILL.md"
+assert_contains() { grep -Fq -- "$2" "$1" || { printf 'missing in %s: %s\n' "$1" "$2" >&2; exit 1; }; }
+assert_contains "$SHIP" 'keep watching the PR in the foreground until it reaches a stop condition'
+assert_contains "$SHIP" 'Do not inject `checkpoint`'
+assert_contains "$SHIP" 'pending checks are progress, not a final result'
+assert_contains "$SHIP" 'a slice forces `merge:off`'
+assert_contains "$SHIP" 'Pass `merge:off` to each watch unless that PR has its own explicit merge authorization'
+assert_contains "$CPP" 'session, then `pr.babysit`'
+assert_contains "$CPP" 'only if the caller supplied them'
+assert_contains "$BABY" 'run `scripts/watch-pr <PR URL> --wait` in the foreground'
+assert_contains "$BABY" 'only when explicitly requested, run one tick'
+assert_contains "$BABY" 'With `merge:off`, report ready and leave the PR open. With `merge:on`, follow the merge workflow'
+assert_contains "$BABY" 'report merged only after observing `MERGED`'
+
+printf 'babysit-watch: foreground polls, bounded refresh, head and terminal changes, API failure, and caller contracts passed\n'

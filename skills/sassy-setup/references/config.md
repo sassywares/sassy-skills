@@ -133,8 +133,8 @@ tickets:                     # optional ticket entry; no block = ticket-less wor
 | `git.mirror_branch` | `main` | Workspace only: the branch the mirror pushes to |
 | `repos` | `{}` | Workspace only: repo dir name → the base its PRs target |
 | `commit.branch` | `new` | Resolved once per run, before the first change. `new` never commits on a base branch: `sassy-work` and `sassy-debug` cut a branch first. `current` commits where you stand, base branch included, and the close-out pushes it to its upstream with no PR |
-| `pr.babysit` | `true` | Whether close-out babysits the PR it opened |
-| `pr.merge` | `false` | `true` authorizes merging a single babysat PR |
+| `pr.babysit` | `true` | Whether close-out keeps watching the PR it opened until readiness, a real blocker, a terminal PR state, or the watch budget. Pending CI does not end the watch. |
+| `pr.merge` | `false` | What to do at readiness: with `true`, merge a single authorized PR; with `false`, report it ready and leave it open. Does not control whether to keep watching. |
 | `pr.delete_branch` | `false` | Delete the head branch once merged |
 | `hooks.pr.<pattern>.<point>` | `[]` | Project steps, keyed by the PR's head branch |
 | `hooks.goal.<goal-folder>.before_slice` | `[]` | Project steps as `sassy-goal mode:next` picks a slice, keyed by the goal folder's full name, `<type>-<slug>`, staged or landed (see Goal hooks) |
