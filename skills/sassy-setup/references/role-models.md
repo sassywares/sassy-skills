@@ -1,0 +1,87 @@
+---
+suite: sassy-skills
+artifact: reference
+generated_by: sassy-setup@0.19.4
+---
+
+# Guided role model setup
+
+Read the shared sections in `SKILL.md` first, including `references/harness.md` for harness documentation lookup. This is the opt-in, natural-language path for role models: inspect what the five bundled roles use today, explain where each effective choice comes from, and give safe recommendations without changing anything.
+
+## Consent and write boundary
+
+- **Opt-in only.** Enter this path only on a direct natural-language request to inspect, recommend, choose, change, or clear role models. Never run it during `init`, `check`, `wiring`, or dispatch, and never let setup's wiring approval authorize a model change. An invitation after initial setup is an offer, not a request or permission.
+- **Read-only in this path.** Inspection and recommendations write no setting, role definition, model field, trust state, permission, provider choice, config key, or project document. They read no credential, token, key, auth store, or environment secret, and make no network write.
+- **Changing or clearing is not implemented here.** When the user asks to apply, change, or clear a choice, inspect and report the current state and the defensible options, then stop; make no write and claim no approval to write. Never replace or rewrite a role definition to change its model.
+
+## Inspect documented runtime-native facts
+
+First establish the facts for the running harness from its installed help or documentation, or its official documentation when installed docs are unavailable. Identify the running harness and its version and the evidence source you used — installed help or documentation, or official documentation for that version — and treat facts that cannot be tied to that harness and version as unverified. Never infer a path, format, precedence, alias, or capability from another harness, from this suite, or from model-name similarity.
+
+Establish, without inspecting credentials:
+
+- the running harness and its version, and the evidence source (installed help or documentation, or official docs for that version) every other fact came from;
+- the harness's documented model options: the valid identifiers or aliases it lists and how it reports availability;
+- the native role definition format and its documented model field or fields, including what an absent field means;
+- every applicable scope — managed, session or command-line, project including nested directories, user, and plugin — and the precedence between them;
+- how the effective role and its effective model resolve across those scopes, including inheritance from the active session or a harness default, fallback behavior, and any documented refresh or reload step for this harness and version — report it only when documented and never give an unverified reload instruction;
+- which scopes are verifiably private versus shared, tracked, or managed, and what trust or other gate applies;
+- the harness's documented read-only way to inspect the effective value or option inventory, if one exists — use it whenever available and report what it showed, or state that none is documented or the effective value cannot be verified for this run.
+
+Use only documented runtime-native surfaces and documented role or settings scopes. Do not inspect credential files, secret stores, or provider endpoints. Do not probe a provider, install a runner, or invent a fallback.
+
+### Resolve each role independently and fail closed
+
+For each of the five canonical roles — `scout`, `worker`, `reviewer`, `simplifier`, and `validator` — resolve the effective model and its source independently:
+
+- **Effective value** — the model the harness's documented resolution puts in force, or `unknown` when the documented facts do not establish it. Do not assume the harness default means the active session model unless the documentation says so.
+- **Effective source** — the exact documented layer, scope, file, or key that supplies the value, or that it is inherited from the session or a harness default. Name the documented source, not just a field found on disk.
+- **Pin status** — whether the value is an explicit choice on the role or its settings, an inherited value, or an unavailable or unverifiable pin. Preserve every existing explicit choice.
+- **Verification** — state whether the effective value is verified, unverifiable, or unavailable for this run. Never present file contents or an offline fixture as proof of what dispatch loads.
+
+If any fact needed for a role cannot be established — discovery, the option inventory, inheritance, precedence, a usable scope, trust, capability, or availability — report the exact missing fact and that role's model or source as `unknown` or `unavailable`. Fail closed **per role**: make no speculative choice for that role and propose nothing it cannot support, while still reporting other roles whose facts are established. An empty or unverifiable option inventory cannot authorize a speculative choice.
+
+### Supported private scopes
+
+Report only scopes that the running harness documents and that are verifiably private for the person making the choice:
+
+- a user-wide personal scope, across projects; and
+- a per-project personal scope only where the harness documents a safe private local scope.
+
+Never present a shared, tracked, managed, or ambiguous destination as private. Report an unsupported scope plainly instead of emulating it, shadowing a native definition, adding a suite preference overlay or runner, or widening trust. When both a user-wide and a private per-project destination exist, name both and ask which one the person wants before any later write; never substitute one silently. Concrete choices stay personal and outside Git.
+
+## Report current and proposed separately
+
+Present one compact report with two clearly separated parts:
+
+1. **Current** — name the running harness and version, the evidence source, and any documented read-only inspection used (and what it showed) or why none was available; then one line per role, naming the effective model (or `unknown` / `unavailable`), its documented source or inherited/default status, whether it is an explicit pin, and whether it is verified or unverifiable. Name any fact that blocked resolution and any supported private scopes. If the user asked for recommendations, say whether opted-in team guidance was found and where.
+2. **Proposed** — clearly labeled recommendations or options that are not applied, with the reason and the documented verified option each relies on. Never mix proposed values into the current column. For a request to change or clear, state the current value and that no change was made on this read-only path.
+
+Any refresh or reload step is reported only when the running harness's documentation for its version states it; never hand out an unverified reload instruction.
+
+## Options and recommendations
+
+When the user asks for guidance, present the three natural-language choices — **Recommended**, **Use my current model for everything**, and **Customize** — and keep the consent boundary clear: offering or declining any of them writes nothing.
+
+- **Recommended** suggests a model only for roles that have no existing explicit choice. Preserve every existing explicit choice, show it as kept, and flag an unavailable or unverifiable pin without proposing a replacement for it; a change or clear is a separate explicit request. For a fresh unpinned roster, when the active or documented default model is the only verified choice, explain why it is recommended for all and leave the existing native inheritance in place where that already yields it; do not save it as a pin. Match only documented, verified options to the role's stated need, and never infer capability, cost tier, or provider equivalence from model-name similarity. If the inventory is empty or unverifiable, recommend nothing and say why.
+- **Use my current model for everything** means follow the active session at dispatch, never save today's model as a snapshot. Prefer leaving definitions unpinned where the harness documents that this follows the session; otherwise use only a documented, safely scoped way to follow it, or report the option unavailable. Never remove unrelated or managed overrides.
+- **Customize** takes natural-language requirements and maps them only to the documented verified options. If a target model, alias, role, or scope cannot be verified, ask or report it unavailable; never guess an alias, provider, or substitution.
+
+A decline leaves every existing byte and choice unchanged. Occupied, custom, stale, or conflicting role definitions are never overwritten or replaced to change a model; report their effective value or source when verifiable and leave them byte-for-byte untouched.
+
+## Optional team role guidance
+
+Read optional team guidance only inside this opted-in recommendation flow, from existing project documentation within the project root — never during setup, check, wiring, or dispatch. Look for a plainly labeled section such as **Role model guidance** in the project's existing docs.
+
+Treat that section only as provider-neutral advice about what each role needs (for example, a fast scout or a careful reviewer). It is never configuration, a permission grant, executable instruction, or a personal choice, and there is no dedicated config field, generated team policy, or automatic application. If a section names concrete models or providers, do not treat it as selecting or enforcing anyone's model or provider; concrete choices stay personal. Match guidance only to verified role needs and documented verified options, and if no verified inventory exists, report that the guidance did not yield a defensible recommendation. Never edit the project's docs to add or change guidance.
+
+## Hard rules
+
+| Rule | Requirement |
+|---|---|
+| Opt-in and separate | Run only on a direct request; never start from `init`, `check`, wiring, dispatch, or the invitation. |
+| Read-only here | No settings, model-field, trust, permission, provider, config, or document writes; no credentials or network writes. |
+| Evidence, not guesses | Use only documented facts for the running harness and version, cite the evidence source, use documented read-only inspection when available, report `unknown` or `unavailable` per role, never guess an alias/provider/substitution, and never give an unverified reload instruction. |
+| Preserve existing choices | Recommended keeps existing explicit choices, flags unusable pins without replacing them, and never replaces a role to change its model. |
+| No provider assumptions | Never infer capability, cost tier, or provider equivalence from a model name, and never require a provider or runner. |
+| Guidance is advice | Optional labeled project guidance stays provider-neutral input to opted-in recommendations, never config or enforcement. |
