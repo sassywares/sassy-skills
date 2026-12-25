@@ -89,9 +89,9 @@ agents_md_block() {
 }
 
 # agents_md_plan — what --sync --write would do to AGENTS.md:
-# create | append | replace | current | newer | unterminated | mismatch | unreadable
+# create | append | replace | current | newer | unterminated | mismatch | unreadable | compare-error
 agents_md_plan() {
-  local target="$ROOT/AGENTS.md" open_no close_no v cv shipped
+  local target="$ROOT/AGENTS.md" open_no close_no v cv shipped actual expected
   shipped="$(agents_md_shipped_version)"
   [[ -n "$shipped" ]] || { printf 'unreadable'; return; }
   [[ -f "$target" ]] || { printf 'create'; return; }
@@ -104,7 +104,14 @@ agents_md_plan() {
   [[ -n "$v" && "$v" == "$cv" ]] || { printf 'mismatch'; return; }
   if (( 10#$v < 10#$shipped )); then printf 'replace'; return; fi
   if (( 10#$v > 10#$shipped )); then printf 'newer'; return; fi
-  if diff -q <(agents_md_block "$target") <(agents_md_render) >/dev/null 2>&1; then
+  # Compare the extracted text in memory. Reopening /dev/fd for process
+  # substitution can be denied even when both source files are readable.
+  # Both readers emit a newline-terminated marker block; only its final
+  # newline is stripped, equally on both sides, by command substitution.
+  if ! actual="$(agents_md_block "$target")" || ! expected="$(agents_md_render)" ||
+     [[ -z "$actual" || -z "$expected" ]]; then
+    printf 'compare-error'
+  elif [ "$actual" = "$expected" ]; then
     printf 'current'
   else
     printf 'replace'
@@ -155,7 +162,7 @@ agents_md_write() {
 # agents_md_sync DRY — create, append, or replace the block; a second run is a
 # no-op that says so. DRY 1 only reports what a write would do.
 agents_md_sync() {
-  local dry="$1" action shipped v
+  local dry="$1" action shipped v rendered
   action="$(agents_md_plan)"
   shipped="$(agents_md_shipped_version)"
   case "$action" in
@@ -168,7 +175,11 @@ agents_md_sync() {
         esac
         return 0
       fi
-      agents_md_write "$action" "$(agents_md_render)" || { echo "sync: could not write AGENTS.md" >&2; return 1; }
+      if ! rendered="$(agents_md_render)" || [[ -z "$rendered" ]]; then
+        echo "sync: could not render the routing block — AGENTS.md untouched" >&2
+        return 1
+      fi
+      agents_md_write "$action" "$rendered" || { echo "sync: could not write AGENTS.md" >&2; return 1; }
       case "$action" in
         create)  echo "sync: wrote AGENTS.md (routing block v${shipped} created)" >&2 ;;
         append)  echo "sync: wrote AGENTS.md (routing block v${shipped} appended)" >&2 ;;
@@ -187,6 +198,10 @@ agents_md_sync() {
       ;;
     mismatch)
       echo "sync: AGENTS.md routing block markers disagree on the version — fix it by hand, nothing written" >&2
+      ;;
+    compare-error)
+      echo "sync: could not compare the AGENTS.md routing block — AGENTS.md untouched" >&2
+      return 1
       ;;
     *)
       echo "sync: no routing-block asset found — AGENTS.md untouched" >&2

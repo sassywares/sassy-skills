@@ -21,7 +21,9 @@
 #     that a regex `gsub` replacement could not render);
 #   * scoping — `--no-agents` writes only the config and `--agents` only the
 #     block, so a run can honour one diff while fixing the other;
-#   * `--check` notes a missing and a stale block, and never fails the run.
+#   * `--check` reports a missing and a stale block without failing the run;
+#   * comparison — model a sandbox that denies /dev/fd; current and edited
+#     blocks stay distinct, and a failed extraction or render is not a mismatch.
 #
 # Self-contained, offline, bash 3.2.
 set -u
@@ -29,8 +31,10 @@ set -u
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 DETECT="$REPO/skills/sassy-setup/scripts/detect.sh"
 ASSET="$REPO/skills/sassy-setup/assets/agents-md.md"
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-agents-md.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-agents-md.XXXXXX")" || exit 1
 trap 'rm -rf "$TMP"' EXIT
+# The detector resolves the checkout physically; use that same path in shims.
+TMP="$(cd "$TMP" && pwd -P)" || exit 1
 fails=0
 pass() { printf 'ok   %s\n' "$1"; }
 fail() { printf 'FAIL %s\n' "$1"; [[ -n "${2:-}" ]] && printf '%s\n' "$2" | sed 's/^/     /'; fails=$((fails + 1)); }
@@ -290,6 +294,69 @@ bash "$DETECT" --root "$I" --sync --agents --no-agents >/dev/null 2>&1; rc=$?
 expect_rc "(i) --agents with --no-agents fails closed" 2 "$rc"
 bash "$DETECT" --root "$I" --agents >/dev/null 2>&1; rc=$?
 expect_rc "(i) --agents without --sync fails closed" 2 "$rc"
+
+# --- (j) Same-version comparison without process substitution -------------
+# Model the sandbox's diff failure without requiring a macOS sandbox in CI.
+mkdir "$TMP/no-dev-fd"
+REAL_DIFF="$(command -v diff)"; export REAL_DIFF
+cat > "$TMP/no-dev-fd/diff" <<'EOF'
+#!/bin/sh
+for arg do
+  case "$arg" in /dev/fd/*|/proc/self/fd/*) exit 2 ;; esac
+done
+exec "$REAL_DIFF" "$@"
+EOF
+chmod +x "$TMP/no-dev-fd/diff"
+J="$TMP/comparison"; mkproj "$J"
+cp "$B/AGENTS.md" "$J/AGENTS.md"
+cp "$J/AGENTS.md" "$TMP/j-current"
+out="$(PATH="$TMP/no-dev-fd:$PATH" check "$J")"; rc=$?
+expect_rc "(j) --check succeeds without /dev/fd" 0 "$rc"
+expect_contains "(j) an identical block is current without /dev/fd" "agents-md: routing block v6" "$out"
+expect_not_contains "(j) an identical block never gets a replacement offer" "action: agents-md" "$out"
+PATH="$TMP/no-dev-fd:$PATH" sync_with "$J" --agents; rc=$?
+expect_rc "(j) --sync --write succeeds without /dev/fd" 0 "$rc"
+expect_contains "(j) --sync does not replace the identical block" "AGENTS.md is already current" "$(cat "$TMP/err")"
+expect_same_file "(j) an identical block leaves AGENTS.md unchanged" "$TMP/j-current" "$J/AGENTS.md"
+sed 's/DIRECTION\.md/EDITED.md/g' "$TMP/j-current" > "$J/AGENTS.md"
+out="$(PATH="$TMP/no-dev-fd:$PATH" check "$J")"
+expect_contains "(j) a real same-version edit still offers replacement" "routing block v6 differs from this skill's copy" "$out"
+PATH="$TMP/no-dev-fd:$PATH" sync_with "$J" --agents; rc=$?
+expect_rc "(j) an approved real replacement succeeds" 0 "$rc"
+expect_same_file "(j) replacement restores the block and preserves project text" "$TMP/j-current" "$J/AGENTS.md"
+
+# --- (k) Read or render error: neither current nor replace ----------------
+# Fail after producing output too: comparing a failed command's output is unsafe.
+mkdir "$TMP/fail-awk"
+REAL_AWK="$(command -v awk)"; export REAL_AWK
+cat > "$TMP/fail-awk/awk" <<'EOF'
+#!/bin/sh
+for last do :; done
+case "${1:-}:${2:-}:$last" in
+  -v:openre=*:"$FAIL_BLOCK_PATH") "$REAL_AWK" "$@"; exit 2 ;;
+esac
+exec "$REAL_AWK" "$@"
+EOF
+chmod +x "$TMP/fail-awk/awk"
+for failed_path in "$J/AGENTS.md" "$ASSET"; do
+  out="$(PATH="$TMP/fail-awk:$PATH" FAIL_BLOCK_PATH="$failed_path" check "$J")"; rc=$?
+  expect_rc "(k) comparison error is a nonblocking check action (${failed_path##*/})" 0 "$rc"
+  expect_contains "(k) --check names the comparison error (${failed_path##*/})" "action: agents-md — could not compare the AGENTS.md routing block" "$out"
+  expect_not_contains "(k) --check does not claim a mismatch (${failed_path##*/})" "differs from this skill's copy" "$out"
+  expect_not_contains "(k) --check does not claim the block is current (${failed_path##*/})" "agents-md: routing block v6" "$out"
+  expect_not_contains "(k) --check does not give a clean verdict (${failed_path##*/})" "verdict: clean" "$out"
+  PATH="$TMP/fail-awk:$PATH" FAIL_BLOCK_PATH="$failed_path" sync_with "$J" --agents; rc=$?
+  expect_rc "(k) --sync --write --agents fails on comparison error (${failed_path##*/})" 1 "$rc"
+  expect_contains "(k) sync names the error and leaves the file alone (${failed_path##*/})" "could not compare the AGENTS.md routing block — AGENTS.md untouched" "$(cat "$TMP/err")"
+  expect_same_file "(k) a comparison error never overwrites AGENTS.md (${failed_path##*/})" "$TMP/j-current" "$J/AGENTS.md"
+done
+K="$TMP/render-error"; mkproj "$K"
+PATH="$TMP/fail-awk:$PATH" FAIL_BLOCK_PATH="$ASSET" sync_with "$K" --agents; rc=$?
+expect_rc "(k) a failed render refuses to create AGENTS.md" 1 "$rc"
+expect_contains "(k) the refused create names the render failure" "could not render the routing block" "$(cat "$TMP/err")"
+if [[ -e "$K/AGENTS.md" ]]; then
+  fail "(k) a failed render writes no file" "AGENTS.md unexpectedly exists"
+else pass "(k) a failed render writes no file"; fi
 
 printf '\n'
 if (( fails )); then printf '%d failed\n' "$fails"; exit 1; fi

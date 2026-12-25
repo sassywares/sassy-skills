@@ -1185,6 +1185,8 @@ mode_check() {
       act "agents-md" "AGENTS.md has an opening sassywares:skills marker with no matching closing marker — delete both markers, then run: $sync_cmd" ;;
     mismatch)
       act "agents-md" "AGENTS.md routing block markers disagree on the version — delete both markers, then run: $sync_cmd" ;;
+    compare-error)
+      act "agents-md" "could not compare the AGENTS.md routing block — check read access to the file and bundled template, then rerun the check" ;;
     *)
       note "  agents-md: routing-block asset not found — AGENTS.md unchecked" ;;
   esac
