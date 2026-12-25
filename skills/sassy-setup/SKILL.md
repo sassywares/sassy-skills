@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-setup@0.19.5
+generated_by: sassy-setup@0.19.6
 name: sassy-setup
 description: >-
   Detect a project's topology and wire it for the Sassy Skills suite: write

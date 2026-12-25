@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-ship@0.19.4
+generated_by: sassy-ship@0.19.6
 ---
 
 # Target: slice

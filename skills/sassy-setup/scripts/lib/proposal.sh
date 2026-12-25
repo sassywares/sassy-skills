@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.19.5
+# generated_by: sassy-setup@0.19.6
 # lib/proposal.sh — the proposed config, printed by the default mode and merged
 # onto by --check and --sync.
 # Sourced by detect.sh. Never sets shell options; reads the paths it set.
