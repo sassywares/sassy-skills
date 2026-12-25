@@ -2,12 +2,12 @@
 artifact: revision
 r: 1
 date: 2026-12-25
-status: open
+status: applied
 confirmed: true
 supersedes: []
 depends_on: []
 phases: [P1, P2, P3, P4]
-commit: null
+commit: bcddb0a83b289c1bb310a782466849fb834f3564
 ---
 
 # R01 — Workspace lifecycle belongs to individual repositories
@@ -49,3 +49,9 @@ commit: null
 > - Add guarded group removal and final auto-prune under the primary workspace's flag. Prove identity, verify every repo and workspace file, and use the project-owned teardown for runtime resources. Report blockers and post-preflight partial failure without undoing delivery.
 
 > - After offline proof and specific approval for the live run, agree the core-stack member selection and the test operation. Preview the setup changes; keep Knit-specific runtime support in Knit. No test pushes, provider changes, or copying secrets.
+
+## Recorded
+
+- **R01.1 applied.** Workspace members explicitly opt in via `worktrees.repos`. The toolbox owns Git; the primary root hook declares copied files and the primary root and member hooks prepare or tear down only the verified managed workspace. Standalone wrappers retain their contract. Runtime entry points remain in the project, outside Sassy config.
+- **Offline proof.** The disposable workspace fixture verified hook ordering, config check/sync without hook execution, changed copy and lifecycle contracts failing closed, retry without overwriting edits or repeating completed hooks, expansion preparing only additions, and guarded reverse teardown preserving branch refs. Standalone worktree, cleanup, and toolbox-check regression fixtures passed. The focused reviewer’s findings were addressed by the publish-order fix and failure-path fixtures.
+- **Not accepted or shipped.** Manual plan QA remains pending. Knit setup and the live pilot require their own approvals; no Knit checkout, build, service operation, data check, or push was made.

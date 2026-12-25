@@ -2,7 +2,7 @@
 type: feat
 status: active
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 # Workspace worktrees
@@ -164,4 +164,4 @@ Let users set up and manage one isolated workspace per feature across affected r
 
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
-| [R01](revisions/R01-per-repo-lifecycle.md) | 2026-12-25 | amend | P1–P4 | Root and repo-local lifecycle hooks, opt-in members, and project-owned runtime | open |
+| R01 | 2026-12-25 | amend | P1–P4 | Root and repo-local lifecycle hooks, opt-in members, and project-owned runtime | applied |
