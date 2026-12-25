@@ -79,8 +79,8 @@ Give people an opt-in way to inspect, choose, change, and clear models for the b
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P1-Q1 | Do initial setup and then a routine check in a fixture. Initial setup offers optional model help once; check does not prompt, and declining the offer changes no model settings or existing pins. | Manual | Pending | |
-| P1-Q2 | Ask to inspect and recommend models with and without team guidance, with one verified model, and with an unavailable existing pin. The report distinguishes current and proposed choices and sources, recommends only defensible selections, and never proposes a replacement for the pin. | Manual | Pending | |
+| P1-Q1 | Do initial setup and then a routine check in a fixture. Initial setup offers optional model help once; check does not prompt, and declining the offer changes no model settings or existing pins. | Manual | Pending | [Operator lab](p4-evidence.md): reported the prescribed setup and routine-check cases passed; verified fresh fixture gained setup files only and role bytes stayed unchanged. |
+| P1-Q2 | Ask to inspect and recommend models with and without team guidance, with one verified model, and with an unavailable existing pin. The report distinguishes current and proposed choices and sources, recommends only defensible selections, and never proposes a replacement for the pin. | Manual | Pending | [Partial evidence](p4-evidence.md): positive recommendation with team guidance and a user-confirmed native model picker; no-team-guidance and sole-verified-option cases not yet reported. |
 
 ### P2 — Preview, apply, and clear personal choices
 
@@ -148,8 +148,8 @@ Give people an opt-in way to inspect, choose, change, and clear models for the b
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P4-Q1 | In an ordinary scoped Pi session, discover and invoke the installed skill without feeding it file paths. Inspect and request recommendations, confirm honest unknowns and existing-pin preservation, and verify apply/clear requests stop without touching settings. Compare fixture bytes. | Manual | Pending | |
-| P4-Q2 | Repeat the read-only acceptance check in Claude Code, with native skill discovery and a disposable fixture. Record the actual result or quota/capability blocker. | Manual | Pending | |
+| P4-Q1 | In an ordinary scoped Pi session, discover and invoke the installed skill without feeding it file paths. Inspect and request recommendations, confirm honest unknowns and existing-pin preservation, and verify apply/clear requests stop without touching settings. Compare fixture bytes. | Manual | Pending | [Partial evidence](p4-evidence.md): native discovery and refusal observed; verified recommendation/pin cases unproved. |
+| P4-Q2 | Repeat the read-only acceptance check in Claude Code, with native skill discovery and a disposable fixture. Record the actual result or quota/capability blocker. | Manual | Pending | [Confirmed recommendation retest](p4-evidence.md): Claude withheld unverified recommendations, then suggested `haiku` for unpinned `scout` after the operator supplied options from the native picker in that isolated session. Reviewer pin and fixture bytes stayed unchanged. No claim of independent inventory query or dispatch. |
 | P4-Q3 | Check the before/after role, project, and settings bytes in the disposable fixtures; confirm no legacy or real settings changes, no retained owned fixtures, and that offline guards are not reported as live proof. | Manual | Pending | |
 
 ## Revisions
