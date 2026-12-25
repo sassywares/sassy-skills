@@ -6,13 +6,13 @@ generated_by: sassy-setup@0.19.4
 
 # Guided role model setup
 
-Read the shared sections in `SKILL.md` first, including `references/harness.md` for harness documentation lookup. This is the opt-in, natural-language path for role models: inspect what the five bundled roles use today, explain where each effective choice comes from, and give safe recommendations without changing anything.
+Read the shared sections in `SKILL.md` first, including `references/harness.md` for harness documentation lookup. This is the opt-in, natural-language path for inspecting role models, explaining where each effective choice comes from, and giving safe recommendations without changing anything. Choosing, applying, changing, or clearing a choice uses the separate write outcome in `references/role-model-write.md`.
 
 ## Consent and write boundary
 
 - **Opt-in only.** Enter this path only on a direct natural-language request to inspect, recommend, choose, change, or clear role models. Never run it during `init`, `check`, `wiring`, or dispatch, and never let setup's wiring approval authorize a model change. An invitation after initial setup is an offer, not a request or permission.
-- **Read-only in this path.** Inspection and recommendations write no setting, role definition, model field, trust state, permission, provider choice, config key, or project document. They read no credential, token, key, auth store, or environment secret, and make no network write.
-- **Changing or clearing is not implemented here.** When the user asks to apply, change, or clear a choice, inspect and report the current state and the defensible options, then stop; make no write and claim no approval to write. Never replace or rewrite a role definition to change its model.
+- **Inspection and recommendations are read-only.** They write no setting, role definition, model field, trust state, permission, provider choice, config key, or project document. They read no credential, token, key, auth store, or environment secret, and make no network write.
+- **Changing or clearing has a separate write outcome.** When the user asks to apply, change, or clear a choice, do not write on this path: hand off to `references/role-model-write.md` for its combined inspection, preview, separate explicit approval, and write rules. This report is not approval, a recommendation is not approval. Never replace or rewrite a role definition to change its model.
 
 ## Inspect documented runtime-native facts
 
@@ -55,7 +55,7 @@ Never present a shared, tracked, managed, or ambiguous destination as private. R
 Present one compact report with two clearly separated parts:
 
 1. **Current** — name the running harness and version, the evidence source, and any documented read-only inspection used (and what it showed) or why none was available; then one line per role, naming the effective model (or `unknown` / `unavailable`), its documented source or inherited/default status, whether it is an explicit pin, and whether it is verified or unverifiable. Name any fact that blocked resolution and any supported private scopes. If the user asked for recommendations, say whether opted-in team guidance was found and where.
-2. **Proposed** — clearly labeled recommendations or options that are not applied, with the reason and the documented verified option each relies on. Never mix proposed values into the current column. For a request to change or clear, state the current value and that no change was made on this read-only path.
+2. **Proposed** — clearly labeled recommendations or options that are not applied, with the reason and the documented verified option each relies on. Never mix proposed values into the current column. For a request to change or clear, this read-only report shows the current value and options only; no change is made here, and any write follows the separate preview and approval path in `references/role-model-write.md`.
 
 Any refresh or reload step is reported only when the running harness's documentation for its version states it; never hand out an unverified reload instruction.
 
@@ -80,7 +80,7 @@ Treat that section only as provider-neutral advice about what each role needs (f
 | Rule | Requirement |
 |---|---|
 | Opt-in and separate | Run only on a direct request; never start from `init`, `check`, wiring, dispatch, or the invitation. |
-| Read-only here | No settings, model-field, trust, permission, provider, config, or document writes; no credentials or network writes. |
+| Read-only inspection | No settings, model-field, trust, permission, provider, config, or document writes on this inspection/recommendation path; no credentials or network writes. Choosing, changing, or clearing switches to `references/role-model-write.md` and its separate explicit approval. |
 | Evidence, not guesses | Use only documented facts for the running harness and version, cite the evidence source, use documented read-only inspection when available, report `unknown` or `unavailable` per role, never guess an alias/provider/substitution, and never give an unverified reload instruction. |
 | Preserve existing choices | Recommended keeps existing explicit choices, flags unusable pins without replacing them, and never replaces a role to change its model. |
 | No provider assumptions | Never infer capability, cost tier, or provider equivalence from a model name, and never require a provider or runner. |

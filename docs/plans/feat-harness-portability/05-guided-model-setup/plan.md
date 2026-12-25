@@ -50,7 +50,7 @@ Give people an opt-in way to inspect, choose, change, and clear models for the b
 | Phase | Goal | Status |
 |-------|------|--------|
 | P1 | Discover guided setup and inspect or recommend safely | In progress |
-| P2 | Apply, change, or clear approved private choices | Pending |
+| P2 | Apply, change, or clear approved private choices | In progress |
 | P3 | Prove team coexistence and migration in both harnesses | Pending |
 
 ## Phases
