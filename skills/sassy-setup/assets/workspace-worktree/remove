@@ -3,7 +3,7 @@
 #
 # Usage: remove <slug-or-branch> [--apply] [--auto] [--pr <url>] [--commit|--head <sha>] [--version]
 #
-# workspace-worktree-version: 3
+# workspace-worktree-version: 4
 set -euo pipefail
 SELF_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 # shellcheck source=/dev/null
@@ -17,7 +17,7 @@ Without --apply this is a read-only preflight. Removal requires every working
 repo to be proven delivered (merged after successful hooks and live PR proof, or
 unchanged clean at its base), every supporting repo clean and at its recorded
 base, all approved copied files reconciled, no unapproved workspace root files,
-and a resolved project-owned runtime teardown. --auto additionally requires
+and verified project lifecycle paths. Configured remove hooks must succeed. --auto additionally requires
 worktrees.enabled: true and worktrees.prune: true in the primary config.
 --repo with --pr and --commit/--head carries caller-observed evidence (for
 example from sassy-babysit) for that one working repo; when supplied it must
@@ -124,19 +124,6 @@ state_removed_ok() { # <repo>
 
 already_removed() { state_removed_ok "$1"; }
 
-resolve_stop_script() {
-  local declared path
-  declared="$(ww_yget worktrees.stop || true)"
-  [ -n "$declared" ] || { printf 'worktrees.stop is not configured'; return 0; }
-  case "$declared" in *[[:space:]]*|/*|~*) printf "worktrees.stop '%s' is not one relative executable path" "$declared"; return 0 ;; esac
-  case "/$declared/" in *"/../"*) printf "worktrees.stop '%s' walks outside the project" "$declared"; return 0 ;; esac
-  path="$PRIMARY/${declared#./}"
-  if [ ! -f "$path" ] || [ ! -x "$path" ] || [ -L "$path" ]; then
-    printf "worktrees.stop '%s' is missing, not executable, or a symlink" "$declared"; return 0
-  fi
-  printf '%s' "$path"
-}
-
 is_registered() { # <repo> <path>
   git -C "$PRIMARY/$1" worktree list --porcelain 2>/dev/null \
     | awk -v want="$2" '/^worktree /{if ($2==want) {found=1}} END{exit found?0:1}'
@@ -155,12 +142,12 @@ block_pending() { BLOCKERS="${BLOCKERS}${BLOCKERS:+$'\n'}  ✗ $*"; PENDING_BLOC
 
 preflight() { # fills BLOCKERS; read-only
   local role repo base start path branch head clean outcome rec rec_commit rec_pr rec_hooks
-  local want_commit want_pr verify_err stop_desc
+  local want_commit want_pr verify_err hook_error surf_err
   BLOCKERS=""
   PENDING_BLOCKERS=0
   HARD_BLOCKERS=0
   if ! surf_err="$(ww_validate_manifest_copy_surface "$MANIFEST" "$ROOT" 2>&1 >/dev/null)"; then
-    block "manifest copy/file rows do not match the primary-approved worktrees.copy surface or are unsafe: $(printf '%s' "$surf_err" | tr '\n' ' ' | sed 's/  *$//')"
+    block "manifest copy/file rows do not match the primary-approved root create copy surface or are unsafe: $(printf '%s' "$surf_err" | tr '\n' ' ' | sed 's/  *$//')"
   fi
   if [ "$STATUS" = "complete" ]; then
     if ! "$SELF_DIR/reconcile" "$SLUG" --check >/dev/null 2>&1; then
@@ -169,18 +156,18 @@ preflight() { # fills BLOCKERS; read-only
   else
     if ! state_verified; then
       block "workspace is marked removing without verified primary-owned removal state — refusing to trust editable manifest state"
-    elif ! state_has reconciled || ! state_has stop-ok; then
+    elif ! state_has reconciled || ! state_has teardown-ok; then
       block "partial removal state is unverified (reconcile or teardown proof missing) — refusing to skip reconcile or teardown"
     fi
   fi
-  stop_desc="$(resolve_stop_script)"
-  if [ -z "$stop_desc" ] || [ -f "$stop_desc" ]; then
-    :
-  else
-    block "runtime teardown is unresolved: $stop_desc — configure and implement worktrees.stop; never force auto removal"
+  if ! hook_error="$(ww_hook_state "$ROOT" "$BRANCH" @root 2>&1)"; then
+    block "$hook_error"
   fi
   while IFS=$'\t' read -r role repo base start path; do
     [ -n "$repo" ] || continue
+    if ! hook_error="$(ww_hook_state "$ROOT" "$BRANCH" "$repo" 2>&1)"; then
+      block "$hook_error"
+    fi
     if already_removed "$repo"; then
       if [ -e "$path" ] || [ -L "$path" ] || is_registered "$repo" "$path"; then
         block "$repo is recorded removed but still exists or is registered at $path — refusing ambiguous state"
@@ -319,22 +306,24 @@ else
   state_verified || ww_fail "partial removal state is unverified — refusing to continue"
 fi
 
-# Project-owned runtime teardown runs first and must resolve. Once recorded in
-# primary-owned state, a retry after a later partial checkout failure does not
-# repeat it. The editable workspace journal/manifest are never the proof.
-if ! state_has stop-ok; then
-  stop_script="$(resolve_stop_script)"
-  [ -n "$stop_script" ] && [ -f "$stop_script" ] || { ww_fail "runtime teardown is unresolved — nothing was removed"; }
-  if (cd "$PRIMARY" && "$stop_script" "$SLUG"); then
-    ensure_state_dir
-    printf '%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$STATE_DIR/stop-ok"
-    chmod 600 "$STATE_DIR/stop-ok" 2>/dev/null || true
-    ww_journal "$ROOT" "$OP_ID" "stop" "-" "ok" "project-owned teardown"
-  else
-    rc=$?
-    ww_journal "$ROOT" "$OP_ID" "stop" "-" "failed" "exit $rc"
-    ww_fail "project-owned runtime teardown failed (exit $rc) — nothing was removed"
-  fi
+# Run the member hooks in reverse checkout order, then the root hook.
+# Each successful hook is recorded outside the managed checkout. No Git removal
+# starts until every teardown succeeded, and retries skip completed hooks.
+if ! state_has teardown-ok; then
+  working="$(ww_manifest_role_list "$MANIFEST" working)"
+  supporting="$(ww_manifest_role_list "$MANIFEST" supporting)"
+  while IFS=$'\t' read -r role repo base start path; do
+    [ -n "$repo" ] || continue
+    ww_verify_member "$ROOT" "$role" "$repo" "$path" "$BRANCH" "$start"
+    ww_hook_state "$ROOT" "$BRANCH" "$repo"
+    ww_call_hook remove "$ROOT" "$BRANCH" "$repo" "$role" "$working" "$supporting"
+  done < <(ww_manifest_members "$MANIFEST" | awk '{row[NR]=$0} END {for (i=NR;i>0;i--) print row[i]}')
+  ww_verify_identity "$ROOT" "$MANIFEST"
+  ww_hook_state "$ROOT" "$BRANCH" @root
+  ww_call_hook remove "$ROOT" "$BRANCH" @root root "$working" "$supporting"
+  preflight
+  [ -z "$BLOCKERS" ] || { print_preflight >&2; ww_fail "teardown changed the removal preflight — no checkouts were removed"; }
+  (umask 077; printf 'ok\n' > "$STATE_DIR/teardown-ok")
 fi
 
 if [ "$STATUS" = "complete" ]; then
@@ -392,5 +381,5 @@ while IFS=$'\t' read -r role repo _b _s _p; do
     && ww_fail "member '$repo' is still registered at $ROOT_REAL/$repo — root retained"
 done < <(ww_manifest_members "$MANIFEST")
 rm -rf "$root_real"
-rm -rf "$STATE_DIR"
+rm -rf "$STATE_DIR" "$HOME_DIR/.lifecycle/$SLUG"
 printf 'removed workspace %s at %s — local branch refs for %s remain in the primary repositories\n' "$SLUG" "$root_real" "$BRANCH"

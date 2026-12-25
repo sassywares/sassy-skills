@@ -6,7 +6,7 @@
 #                    [--group name[,name]] [--exclude repo,repo]
 #                    [--version]
 #
-# workspace-worktree-version: 3
+# workspace-worktree-version: 4
 
 set -euo pipefail
 SELF_DIR="$(cd "$(dirname "$0")" && pwd -P)"
@@ -58,8 +58,7 @@ done
 ww_check_primary
 [ "$(ww_cfg enabled false)" = "true" ] || ww_fail "workspace worktrees are not enabled — set worktrees.enabled: true in $PRIMARY/.sassywares/config.yaml after setup approval"
 [ "$(ww_yget git.repo || true)" = "workspace" ] || ww_fail "workspace worktrees require git.repo: workspace in $PRIMARY/.sassywares/config.yaml"
-shape_error="$(ww_config_shape_error || true)"
-[ -z "$shape_error" ] || ww_fail "$shape_error"
+ww_config_validate
 case "$BRANCH" in *$'\t'*|*$'\n'*) ww_fail "branch name contains an unsafe character" ;; esac
 git check-ref-format --branch "$BRANCH" >/dev/null 2>&1 || ww_fail "'$BRANCH' is not a valid branch name"
 [ "${#BRANCH}" -lt 200 ] || ww_fail "branch name is too long for a managed workspace directory"
@@ -150,6 +149,11 @@ done < <(printf '%s\n' "$EXCLUDED" | tr ',' '\n')
 SELECTED="${WORKING}${WORKING:+${SUPPORTING:+,}}${SUPPORTING}"
 [ -n "$SELECTED" ] || ww_fail "no repositories selected — pass --working/--supporting or a confirmed --group"
 
+# Validate opt-in before creating the managed home, for both member roles.
+while IFS= read -r r; do
+  [ -z "$r" ] || ww_hook_path "$r" create >/dev/null
+done < <(printf '%s\n' "$SELECTED" | tr ',' '\n')
+
 # Validate every selected repo and exclusion against the workspace inventory.
 while IFS= read -r r; do
   [ -n "$r" ] || continue
@@ -215,6 +219,7 @@ if [ "$ROOT_EXISTED" = "1" ]; then
     [ -z "$m_excluded" ] || retry_args="$retry_args --exclude $m_excluded"
     ww_fail "workspace '$SLUG' is partial with a different selection — retry create $BRANCH with the original approved members:$retry_args"
   fi
+  ww_validate_manifest_copy_surface "$MANIFEST" "$ROOT"
   # Rebuild the exact original records from the manifest; never substitute new selection or copies.
   MEMBER_RECORDS="$(awk -F'\t' -v us="$WW_US" '$1=="member"{print "member" us $2 us $3 us $4 us $5 us $6}' "$MANIFEST")"
   COPY_ENTRIES="$(awk -F'\t' -v us="$WW_US" '$1=="copy"{print "copy" us $2 us $3}' "$MANIFEST")"
@@ -245,14 +250,15 @@ else
   while IFS= read -r r; do [ -n "$r" ] && resolve_member working "$r"; done < <(printf '%s\n' "$WORKING" | tr ',' '\n')
   while IFS= read -r r; do [ -n "$r" ] && resolve_member supporting "$r"; done < <(printf '%s\n' "$SUPPORTING" | tr ',' '\n')
 
-  # Stage the complete initial skeleton with status creating, then publish it with one atomic rename.
+  # Stage the initial skeleton with status partial. Recheck the copy contract
+  # under the lock before publishing with one atomic rename.
   STAGING="$HOME_DIR/.creating-$SLUG.$$"
   [ ! -e "$STAGING" ] && [ ! -L "$STAGING" ] || ww_fail "workspace staging path already exists: $STAGING"
   mkdir -p "$STAGING/.sassywares/workspace-worktree/baseline"
   printf '%s\n' "$PRIMARY" > "$STAGING/.sassywares/workspace-worktree/identity"
   cp "$PRIMARY/.sassywares/config.yaml" "$STAGING/.sassywares/config.yaml"
   {
-    printf 'schema\t1\n'
+    printf 'schema\t2\n'
     printf 'kind\tworkspace-worktree\n'
     printf 'primary\t%s\n' "$PRIMARY"
     printf 'workspace\t%s\n' "$(basename "$PRIMARY")"
@@ -271,6 +277,9 @@ else
       printf 'member\t%s\t%s\t%s\t%s\t%s\n' "$role" "$repo" "$base" "$start" "$ROOT/$repo"
     done <<< "$MEMBER_RECORDS"
   } > "$STAGING/.sassywares/workspace-worktree/manifest.tsv"
+  fresh_rows="$(ww_copy_surface)" || exit 1
+  [ "$fresh_rows" = "$SURFACE_ROWS" ] \
+    || ww_fail "approved copy surface changed while creating the workspace — re-run create; no managed checkout was published"
   mv "$STAGING" "$ROOT"
   STAGING=""
 fi
@@ -313,20 +322,6 @@ copy_entry_state() { # <rel> <kind> -> 0 complete, 2 absent, 1 interrupted/tampe
   return 2
 }
 
-# Revalidate approved copy surface under the owned lock before any mutation.
-if [ "$ROOT_EXISTED" = "1" ]; then
-  ww_validate_manifest_copy_surface "$MANIFEST" "$ROOT"
-else
-  fresh_entries=""
-  fresh_rows="$(ww_copy_surface)" || exit 1
-  while IFS=$'\t' read -r rel kind; do
-    [ -n "$rel" ] || continue
-    fresh_entries="${fresh_entries}copy${WW_US}${rel}${WW_US}${kind}"$'\n'
-  done <<< "$fresh_rows"
-  [ "$fresh_entries" = "$COPY_ENTRIES" ] \
-    || ww_fail "approved copy surface changed while creating the workspace — re-run create; nothing was written"
-fi
-
 # Partial retry must verify every existing member and copy state, and revalidate
 # every missing member's base and branch availability, before mutating anything.
 if [ "$ROOT_EXISTED" = "1" ]; then
@@ -364,6 +359,12 @@ if [ "$ROOT_EXISTED" = "1" ]; then
       || ww_fail "interrupted or inconsistent copy state for '$rel' — no files were removed; resolve manually (P2 recovery)"
   done <<< "$COPY_ENTRIES"
 fi
+
+# Pin all lifecycle paths before cutting any checkout.
+ww_hook_state "$ROOT" "$BRANCH" @root record
+while IFS="$WW_US" read -r kind role repo _base _start _path; do
+  [ "$kind" != member ] || ww_hook_state "$ROOT" "$BRANCH" "$repo" record
+done <<< "$MEMBER_RECORDS"
 
 # Creation order is working first (feature branch), then supporting (detached).
 create_member() { # <role> <repo> <base> <start> <path>
@@ -437,6 +438,16 @@ while IFS="$WW_US" read -r kind role repo base start _path; do
 done <<< "$MEMBER_RECORDS"
 
 copy_approved
+
+ww_verify_workspace "$ROOT" "$MANIFEST" allow-partial
+ww_hook_state "$ROOT" "$BRANCH" @root
+ww_call_hook create "$ROOT" "$BRANCH" @root root "$WORKING" "$SUPPORTING"
+while IFS=$'\t' read -r role repo base start path; do
+  [ -n "$repo" ] || continue
+  ww_verify_member "$ROOT" "$role" "$repo" "$path" "$BRANCH" "$start"
+  ww_hook_state "$ROOT" "$BRANCH" "$repo"
+  ww_call_hook create "$ROOT" "$BRANCH" "$repo" "$role" "$WORKING" "$SUPPORTING"
+done < <(ww_manifest_members "$MANIFEST")
 
 # Verify the full body before certifying completion, then mark complete atomically.
 ww_verify_workspace "$ROOT" "$MANIFEST" allow-partial

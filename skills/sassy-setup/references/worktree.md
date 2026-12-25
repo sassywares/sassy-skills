@@ -56,12 +56,11 @@ directly.
 Setup copies `assets/worktree/*` flat into `.sassywares/worktree/`, makes the
 three scripts executable, and stops. In a workspace that opted in, it copies
 `assets/workspace-worktree/*` flat into `.sassywares/workspace/worktree/` and
-scaffolds `<home>/workspace-worktrees/create`, `remove`, `start`, and `stop` from
-`assets/templates/`; see [`workspace.md`](workspace.md) for the selective
-workspace contract. Runtime start/stop is a separate project-owned contract,
-never automatic from `create`: exit `0` ready/stopped, exit `3` with
-`not-run: <capability> — <reason>` when a port or provider is unavailable. They are tracked: a worktree is a checkout of
-the repo, so every worktree carries the tooling. Setup also scaffolds the
+can scaffold root `create` and `remove` hooks under
+`<home>/workspace-worktrees/`; see [`workspace.md`](workspace.md) for member
+opt-in, hook requirements and independent, project-owned runtime commands.
+In a standalone repo, the toolbox files are tracked so each worktree carries
+them. Setup also scaffolds the
 project's pair under `<home>/worktrees/`, probes `<home>`, and records both paths
 as `worktrees.create` and `worktrees.remove` — [`init.md`](init.md) step 6.
 
@@ -109,8 +108,8 @@ drift and the file is named. Setup overwrites the set without asking, because
 there is no legitimate project edit to preserve. The project's scripts under
 `<home>/worktrees/` are the opposite: wholly the project's, never rewritten.
 
-**The missing-script degrade.** `scripts/detect.sh --worktree-script
-create|remove|start|stop` answers which path a run executes. A declared path is relative to the project
+**Standalone missing-script fallback.** `scripts/detect.sh --worktree-script
+create|remove` answers which path a run executes. A declared path is relative to the project
 root. An absent key falls back to the built-in silently — a project that deleted
 the pair means it. A declared value that is unusable — a missing or non-executable
 file, whitespace or arguments, an absolute or `~/` path, `..`, a list, or a block —
@@ -131,7 +130,8 @@ In `workspace` topology, `worktrees.enabled: true` lets a run offer one managed
 workspace for a shared feature branch. Setup previews it; the user approves or
 declines. Confirming the selection names `--working` repos, `--supporting` repos,
 optional `--group` dependency groups from `worktrees.groups`, and `--exclude`
-repos that must stay out. The toolbox refuses unknown/excluded/duplicate repos,
+repos that must stay out. Only repos listed in `worktrees.repos` may be selected.
+The toolbox refuses unknown/excluded/duplicate repos,
 invalid branches, a feature branch equal to a configured base, an unavailable
 base, or a branch already held outside the managed root. Working repos get the
 shared feature branch (untracked, cut from each repo's own base); supporting
@@ -153,7 +153,7 @@ identity, member registrations, and copied-file baselines before printing; a
 partial or drifted workspace fails rather than being reported ready. Exit codes:
 `0` success, `1` refusal/drift, `2` usage, `3` no matching workspace.
 
-Approved `worktrees.copy` root paths are copied into the managed root, never
+Approved root paths declared with `# sassy-worktree-copy:` in root `create` are copied into the managed root, never
 linked, with a baseline copy and checksum record under
 `.sassywares/workspace-worktree/`. Directories are refused if they contain a
 symlink, repository, secret, runtime, or generated component. `reconcile`
@@ -166,7 +166,7 @@ primary repo, its base and feature ref — never cwd HEAD. `unchanged` requires 
 clean tree still at its recorded base. `remove` previews (marking deletions in
 its reconciliation rows) or applies guarded group removal only when every
 working/supporting member, live PR/hook proof, reconciliation, and project-owned
-`worktrees.stop` teardown is proven; `--auto` also requires both
+member and root `remove` hooks have succeeded; `--auto` also requires both
 `worktrees.enabled: true` and `worktrees.prune: true`, a broken toolbox fails
 closed instead of reading as prune-off, and progress lives in primary-owned
 private state so partial removal retries safely. It never forces and retains

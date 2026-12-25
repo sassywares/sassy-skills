@@ -26,20 +26,17 @@ wt_script_reason() {
 # answers even when the built-in folder has not been installed yet.
 mode_worktree_script() {
   case "$WT_SCRIPT" in
-    create|remove|start|stop) ;;
-    *) echo "unknown --worktree-script: $WT_SCRIPT (expected create, remove, start, or stop)" >&2; exit 2 ;;
+    create|remove) ;;
+    *) echo "unknown --worktree-script: $WT_SCRIPT (expected create or remove)" >&2; exit 2 ;;
   esac
-  if [[ ( "$WT_SCRIPT" == "start" || "$WT_SCRIPT" == "stop" ) && "${TOPOLOGY:-}" != "workspace" ]]; then
-    echo "--worktree-script $WT_SCRIPT is workspace-only (this folder is '${TOPOLOGY:-unknown}')" >&2
-    exit 2
-  fi
   [[ -n "$CONFIG" ]] || { echo "no .sassywares/config.yaml found — run sassy-setup" >&2; exit 1; }
   # The config's folder is the project root, not the .sassywares folder holding
   # the file: declared paths are relative to the project, like every other key.
   # A workspace has its own selective-workspace toolbox beside the workspace
   # helpers; a repo keeps the single-repo toolbox.
   if [[ "${TOPOLOGY:-}" == "workspace" ]]; then
-    builtin_label=".sassywares/workspace/worktree/$WT_SCRIPT"
+    printf '%s\n' "$ROOT/.sassywares/workspace/worktree/$WT_SCRIPT"
+    exit 0
   else
     builtin_label=".sassywares/worktree/$WT_SCRIPT"
   fi

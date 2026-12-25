@@ -274,9 +274,16 @@ leaf_ok() { # PATH VALUE — PATH joined with US, value comment- and quote-strip
       return 0 ;;
     worktrees.create|worktrees.remove)
       ! wt_script_reason "$v" >/dev/null ;;
-    worktrees.start|worktrees.stop)
+    worktrees.repos)
+      [[ "$TOPOLOGY" == "workspace" && "$v" == "{}" ]] ;;
+    worktrees.repos.*)
       [[ "$TOPOLOGY" == "workspace" ]] || return 1
-      ! wt_script_reason "$v" >/dev/null ;;
+      local member="${key#worktrees.repos.}"
+      if [[ "$v" != "{}" ]]; then
+        case "$member" in *.create|*.remove) member="${member%.*}" ;; *) return 1 ;; esac
+        wt_script_reason "$v" >/dev/null && return 1
+      fi
+      repo_names | grep -Fxq -- "$member" ;;
     worktrees.groups|worktrees.groups.*)
       [[ "$TOPOLOGY" == "workspace" ]] || return 1
       [[ "$key" != "worktrees.groups" ]] || return 1
@@ -284,22 +291,6 @@ leaf_ok() { # PATH VALUE — PATH joined with US, value comment- and quote-strip
       while IFS= read -r entry; do
         [[ -n "$entry" ]] || continue
         repo_names | grep -Fxq -- "$entry" || return 1
-      done < <(list_items "$v")
-      return 0 ;;
-    worktrees.copy)
-      [[ "$TOPOLOGY" == "workspace" ]] || return 1
-      case "$v" in \[*\]) ;; *) return 1 ;; esac
-      while IFS= read -r entry; do
-        [[ -n "$entry" ]] || continue
-        entry="${entry#./}"
-        case "$entry" in ""|.|.sassywares|.sassywares/*|/*|~*) return 1 ;; esac
-        escapes_root "$entry" && return 1
-        case "/$entry/" in
-          *"/.git/"*|*"/node_modules/"*|*"/dist/"*|*"/build/"*|*"/.env/"*|*"/secrets/"*|*"/.run/"*|*"/tmp/"*) return 1 ;;
-        esac
-        case "$entry" in
-          .git|*/.*|*.pem|*.key|*.log|*.db|*.sqlite) return 1 ;;
-        esac
       done < <(list_items "$v")
       return 0 ;;
     tickets.tracker)

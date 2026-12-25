@@ -6,12 +6,12 @@
 # durable identity, member records, and an approved root-file baseline under
 # .sassywares/workspace-worktree/ in each managed workspace.
 #
-# workspace-worktree-version: 3
+# workspace-worktree-version: 4
 
 set -euo pipefail
 
 # shellcheck disable=SC2034
-WW_VERSION="3"
+WW_VERSION="4"
 WW_US=$'\037'
 
 ww_fail() { printf '  ✗ %s\n' "$*" >&2; exit 1; }
@@ -197,31 +197,162 @@ ww_ensure_home() { # <slug>
   printf '%s' "$home"
 }
 
-ww_config_shape_error() { # prints an error for block-shaped groups/copy, else nothing
-  awk '
-    /^worktrees:[[:space:]]*(#.*)?$/ { in_wt=1; sec=""; next }
-    in_wt && /^[^[:space:]]/ { in_wt=0; sec="" }
-    in_wt {
-      line=$0; sub(/#.*/, "", line)
-      if (line ~ /^[[:space:]]*$/) next
-      if (line ~ /^[[:space:]]+groups:[[:space:]]*$/) { sec="groups"; next }
-      if (line ~ /^[[:space:]]+copy:/) {
-        sec="copy"
-        if (line ~ /^[[:space:]]+copy:[[:space:]]*$/) next
-        if (line !~ /^[[:space:]]+copy:[[:space:]]*\[.*\][[:space:]]*$/) {
-          print "worktrees.copy must be an inline list of root paths — write copy: [AGENTS.md, docs/plans]"
+# Parse the workspace member map for both setup and the toolbox.
+# Each row is name<US>create<US>remove, including empty fields.
+ww_member_config() {
+  awk -v us="$WW_US" '
+    function err(msg) { print "worktrees.repos: " msg > "/dev/stderr"; failed=1; exit 1 }
+    function finish() { if (repo!="") print repo us create us remove; repo=create=remove=""; nc=nr=0 }
+    function group_error() { print "worktrees.groups must be a map of group: [repo, ...]" > "/dev/stderr"; failed=1; exit 1 }
+    {
+      line=$0; sub(/#.*/, "", line); sub(/[[:space:]]+$/, "", line)
+      if (line=="") next
+      if (line ~ /^[^[:space:]]/) {
+        if (members) finish()
+        wt=(line=="worktrees:"); members=groups=0; top=0; next
+      }
+      if (!wt) next
+      d=match(line, /[^ ]/)-1; body=substr(line,d+1)
+      if (body ~ /^\t/) err("indent with spaces")
+      if (!top) top=d
+      if (d==top) {
+        if (members) finish()
+        members=groups=0
+        if (body=="groups:") groups=1
+        else if (body ~ /^groups:/) group_error()
+        if (body ~ /^(create|remove):/) {
+          key=body; sub(/:.*/, "", key)
+          val=body; sub(/^[^:]*: */, "", val)
+          if (root_hook[key]++ || val=="" || val ~ /^[\[{]/) {
+            print "worktrees." key " must name one relative executable path" > "/dev/stderr"; failed=1; exit 1
+          }
+        }
+        if (body ~ /^repos:/) {
+          if (seen++) err("duplicate map")
+          if (body=="repos:") { members=1; mi=hi=0 }
+          else if (body !~ /^repos: *\{\}$/) err("expected a map of repo names to create/remove scripts or {}")
+        }
+        if (body ~ /^(copy|start|stop):/) {
+          sub(/:.*/, "",body)
+          print "worktrees." body " is retired — use workspace create/remove scripts" > "/dev/stderr"; failed=1; exit 1
         }
         next
       }
-      if (line ~ /^[[:space:]]+[A-Za-z_][A-Za-z0-9_.-]*:/) { sec="" }
-      if (sec=="groups") {
-        if (line ~ /^[[:space:]]*-/) { print "worktrees.groups must be a map of group: [repo, ...], not a block list"; next }
-        if (line ~ /^[[:space:]]+[A-Za-z0-9._-]+:[[:space:]]*$/) { print "worktrees.groups must use inline lists — write <group>: [repo1, repo2]"; next }
-        if (line ~ /^[[:space:]]+[A-Za-z0-9._-]+:/ && line !~ /^[[:space:]]+[A-Za-z0-9._-]+:[[:space:]]*\[.*\][[:space:]]*$/) { print "worktrees.groups must use inline lists — write <group>: [repo1, repo2]"; next }
-      } else if (sec=="copy") {
-        print "worktrees.copy must be an inline list of root paths — write copy: [AGENTS.md, docs/plans]"
+      if (groups && body !~ /^[A-Za-z0-9._-]+: *\[[^][]*\]$/) group_error()
+      if (!members) next
+      if (!mi) mi=d
+      if (d==mi) {
+        finish(); hi=0
+        if (body !~ /^[A-Za-z0-9_.-]+:( *\{\})?$/) err("expected a repo name with a script map or {}")
+        repo=body; sub(/:.*/, "", repo)
+        if (repo=="." || repo==".." || names[repo]++) err("invalid or repeated repo name: " repo)
+        empty=(body ~ /\{\}$/)
+      } else {
+        if (!hi) hi=d
+        if (repo=="" || empty || d!=hi || d<=mi || body !~ /^(create|remove): *[^[:space:]]/) err("expected only create/remove paths for " repo)
+        val=body; sub(/^[^:]*: */, "", val)
+        if (val ~ /^".*"$/) { sub(/^"/,"",val); sub(/"$/,"",val) }
+        if (body ~ /^create:/) { if (nc++) err("repeated create for " repo); create=val }
+        else { if (nr++) err("repeated remove for " repo); remove=val }
       }
-    }' "$PRIMARY/.sassywares/config.yaml" 2>/dev/null | head -n 1
+    }
+    END { if (!failed) finish() }
+  ' "$PRIMARY/.sassywares/config.yaml"
+}
+
+ww_hook_path() { # <@root|repo> <create|remove> -> executable or empty
+  local scope="$1" op="$2" key val rows row rest base cur part
+  if [ "$scope" = "@root" ]; then
+    base="$PRIMARY"; key="worktrees.$op"; val="$(ww_yget "$key" || true)"
+  else
+    ww_repo_known "$scope" || ww_fail "repo '$scope' is not in repos:"
+    rows="$(ww_member_config)" || exit 1
+    row="$(printf '%s\n' "$rows" | awk -F "$WW_US" -v repo="$scope" '$1==repo{print; exit}')"
+    [ -n "$row" ] || ww_fail "repo '$scope' is disabled — not listed in worktrees.repos"
+    base="$PRIMARY/$scope"; key="worktrees.repos.$scope.$op"
+    rest="${row#*"$WW_US"}"
+    if [ "$op" = create ]; then val="${rest%%"$WW_US"*}"; else val="${rest#*"$WW_US"}"; fi
+    [ -d "$base" ] && [ ! -L "$base" ] && [ "$(ww_canon_dir "$base")" = "$base" ] \
+      || ww_fail "primary repo '$scope' is missing or a symlink"
+  fi
+  [ -n "$val" ] || return 0
+  val="${val#./}"
+  case "$val" in ""|/*|~*|*[!A-Za-z0-9_./-]*) ww_fail "$key must name one relative executable path: '$val'" ;; esac
+  case "/$val/" in *"/../"*|*"/./"*|*"//"*) ww_fail "$key has an unsafe path: '$val'" ;; esac
+  cur="$base"; local IFS=/
+  for part in $val; do
+    cur="$cur/$part"
+    [ ! -L "$cur" ] || ww_fail "$key traverses a symlink: '$cur'"
+  done
+  [ -f "$cur" ] && [ -x "$cur" ] || ww_fail "$key is missing or not executable: '$cur'"
+  printf '%s\n' "$cur"
+}
+
+ww_config_validate() { # read-only; no project scripts are executed
+  local rows repo name values seen
+  rows="$(ww_member_config)" || exit 1
+  while IFS="$WW_US" read -r repo _; do
+    [ -n "$repo" ] || continue
+    ww_hook_path "$repo" create >/dev/null
+    ww_hook_path "$repo" remove >/dev/null
+  done <<< "$rows"
+  ww_hook_path @root create >/dev/null
+  ww_hook_path @root remove >/dev/null
+  while IFS=$'\t' read -r name values; do
+    [ -n "$name" ] || continue
+    case "$values" in \[*\]) ;; *) ww_fail "worktrees.groups.$name must use an inline list" ;; esac
+    seen=","
+    while IFS= read -r repo; do
+      [ -n "$repo" ] || continue
+      ww_hook_path "$repo" create >/dev/null
+      case "$seen" in *",$repo,"*) ww_fail "worktrees.groups.$name lists '$repo' twice" ;; esac
+      seen="$seen$repo,"
+    done < <(ww_list_items "$values")
+  done < <(ww_groups)
+}
+
+ww_hook_state() { # <root> <branch> <scope> [record] — outside the editable checkout
+  local root="$1" branch="$2" scope="$3" record="${4:-}" home state expected create remove base
+  home="$(ww_verify_managed_home "$(dirname "$root")")" || ww_fail "cannot verify workspace lifecycle home"
+  state="$home/.lifecycle/$(basename "$root")"
+  base="$state/$scope/contract"
+  create="$(ww_hook_path "$scope" create)" || exit 1
+  remove="$(ww_hook_path "$scope" remove)" || exit 1
+  expected="$(printf '%s\n' "$PRIMARY" "$root" "$branch" "$scope" "$create" "$remove" end)"
+  local dir
+  for dir in "$home/.lifecycle" "$state" "$state/$scope"; do
+    if [ ! -e "$dir" ] && [ ! -L "$dir" ] && [ "$record" = record ]; then
+      (umask 077; mkdir "$dir") 2>/dev/null || [ -d "$dir" ] \
+        || ww_fail "could not initialize workspace lifecycle state: '$dir'"
+    fi
+    [ -d "$dir" ] && [ ! -L "$dir" ] && [ -O "$dir" ] \
+      || ww_fail "workspace lifecycle state is missing or unsafe: '$dir' — retaining '$root'"
+  done
+  if [ "$record" = record ] && [ ! -e "$base" ] && [ ! -L "$base" ]; then
+    (umask 077; set -C; printf '%s\n' "$expected" > "$base") || ww_fail "could not record workspace lifecycle for '$scope'"
+  fi
+  [ ! -L "$state/$scope" ] && [ -f "$base" ] && [ ! -L "$base" ] && [ -O "$base" ] || ww_fail "missing workspace lifecycle record for '$scope'"
+  [ "$(cat "$base")" = "$expected" ] || ww_fail "workspace lifecycle paths for '$scope' changed — restore the approved paths or recover manually"
+  WW_HOOK_CREATE="$create"; WW_HOOK_REMOVE="$remove"; WW_HOOK_STATE="$base"
+}
+
+ww_call_hook() { # <op> <root> <branch> <scope> <role> <working> <supporting>
+  local op="$1" root="$2" branch="$3" scope="$4" role="$5" working="$6" supporting="$7"
+  local path="$root" cwd="$PRIMARY" slug script marker
+  slug="$(basename "$root")"
+  if [ "$scope" != @root ]; then path="$root/$scope"; cwd="$PRIMARY/$scope"; fi
+  if [ "$op" = create ]; then script="$WW_HOOK_CREATE"; else script="$WW_HOOK_REMOVE"; fi
+  [ -n "$script" ] || return 0
+  marker="$WW_HOOK_STATE.$op-ok"
+  if [ -f "$marker" ] && [ ! -L "$marker" ] && [ -O "$marker" ] && [ "$(cat "$marker")" = ok ]; then return 0; fi
+  [ ! -e "$marker" ] && [ ! -L "$marker" ] || ww_fail "unsafe lifecycle completion marker for '$scope'"
+  if ! (cd "$cwd" && WW_PRIMARY="$PRIMARY" WW_ROOT="$root" WW_BRANCH="$branch" \
+      WW_SLUG="$slug" WW_NAMESPACE="$(ww_namespace "$PRIMARY" "$slug")" \
+      WW_REPO="$scope" WW_ROLE="$role" WW_WORKING="$working" WW_SUPPORTING="$supporting" \
+      WW_PATH="$path" "$script") </dev/null >&2; then
+    ww_fail "project-owned $op failed for '$scope' — checkouts and edits retained; retry after correcting the script"
+  fi
+  (umask 077; set -C; printf 'ok\n' > "$marker") || ww_fail "could not record $op completion for '$scope'"
 }
 
 ww_repos() { # name<TAB>base from repos: in primary config
@@ -335,11 +466,11 @@ ww_groups() {
     | awk -F'\t' -v us="$WW_US" '{n=split($1,a,us); if (n==3 && a[1]=="worktrees" && a[2]=="groups") print a[3] "\t" $2}'
 }
 
-ww_copy_list() {
-  local v
-  v="$(ww_yget "worktrees.copy" || true)"
-  [ -n "$v" ] || return 0
-  ww_list_items "$v"
+ww_copy_list() { # read directives from root create without running it
+  local script
+  script="$(ww_hook_path @root create)" || exit 1
+  [ -n "$script" ] || return 0
+  awk '/^# sassy-worktree-copy:/ { sub(/^# sassy-worktree-copy:[ ]*/, ""); sub(/[ ]+$/, ""); print }' "$script"
 }
 
 ww_unsafe_copy_path() { # <relpath> — prints reason if unsafe, else empty
@@ -366,27 +497,28 @@ ww_unsafe_copy_path() { # <relpath> — prints reason if unsafe, else empty
 }
 
 ww_copy_surface() { # canonical approved copy rows: rel<TAB>kind; fails closed on invalid surface
-  local shape repo_names rel src cur seg bad prev kind reason
-  shape="$(ww_config_shape_error || true)"
-  [ -z "$shape" ] || ww_fail "$shape"
+  local copy_list
+  copy_list="$(ww_copy_list)" || exit 1
+  case "$copy_list" in *$'\t'*|*$'\r'*) ww_fail "root create copy directive contains an unsafe character" ;; esac
+  local repo_names rel src cur seg bad prev kind reason
   repo_names="$(ww_repos | cut -f1)"
   COPY_SURFACE_SEEN=""
   while IFS= read -r rel; do
     [ -n "$rel" ] || continue
     while [ "$rel" != "/" ] && [ "${rel%/}" != "$rel" ]; do rel="${rel%/}"; done
     reason="$(ww_unsafe_copy_path "$rel" || true)"
-    [ -z "$reason" ] || ww_fail "worktrees.copy entry '$rel' $reason"
+    [ -z "$reason" ] || ww_fail "root create copy entry '$rel' $reason"
     while IFS= read -r repo_name; do
       [ -n "$repo_name" ] || continue
       case "$rel" in
         "$repo_name"|"$repo_name"/*)
-          ww_fail "worktrees.copy entry '$rel' is a mapped repo (at or beneath '$repo_name') — repositories are never copied; select it as working or supporting instead" ;;
+          ww_fail "root create copy entry '$rel' is a mapped repo (at or beneath '$repo_name') — repositories are never copied; select it as working or supporting instead" ;;
       esac
     done <<< "$repo_names"
     while IFS= read -r prev; do
       [ -n "$prev" ] || continue
       if [ "$rel" = "$prev" ] || [ "${rel#"$prev"/}" != "$rel" ] || [ "${prev#"$rel"/}" != "$prev" ]; then
-        ww_fail "worktrees.copy entries '$prev' and '$rel' overlap — keep only the parent path"
+        ww_fail "root create copy entries '$prev' and '$rel' overlap — keep only the parent path"
       fi
     done <<< "$COPY_SURFACE_SEEN"
     COPY_SURFACE_SEEN="${COPY_SURFACE_SEEN}${rel}"$'\n'
@@ -418,7 +550,7 @@ ww_copy_surface() { # canonical approved copy rows: rel<TAB>kind; fails closed o
       ww_fail "approved copy path '$rel' is not a plain file or directory"
     fi
     printf '%s\t%s\n' "$rel" "$kind"
-  done < <(ww_copy_list)
+  done <<< "$copy_list"
 }
 
 ww_validate_manifest_copy_surface() { # <manifest> [root] — manifest must match primary-approved surface and safe file rows
@@ -433,7 +565,7 @@ ww_validate_manifest_copy_surface() { # <manifest> [root] — manifest must matc
   exp_sorted="$(printf '%s\n' "$expected" | sed '/^$/d' | LC_ALL=C sort)"
   act_sorted="$(printf '%s\n' "$actual" | sed '/^$/d' | LC_ALL=C sort)"
   if [ "$exp_sorted" != "$act_sorted" ]; then
-    ww_fail "manifest copy surface does not match the primary-approved worktrees.copy surface — revalidate/recreate before writing"
+    ww_fail "manifest copy surface does not match the primary-approved root create copy surface — revalidate/recreate before writing"
   fi
   bad="$(awk -F'\t' '$1=="file" && (NF!=4 || $2=="" || $3=="" || $4=="") {print NR; exit}' "$manifest")"
   [ -z "$bad" ] || ww_fail "manifest has a malformed file row at line $bad — refused"
@@ -455,7 +587,7 @@ ww_validate_manifest_copy_surface() { # <manifest> [root] — manifest must matc
         case "$rel" in "$crel"/*) allowed=1; break ;; esac
       fi
     done < <(awk -F'\t' '$1=="copy"{print $1 "\t" $2 "\t" $3}' "$manifest")
-    [ "$allowed" = "1" ] || ww_fail "manifest file row '$rel' is outside the approved worktrees.copy surface — refused"
+    [ "$allowed" = "1" ] || ww_fail "manifest file row '$rel' is outside the approved root create copy surface — refused"
   done < <(awk -F'\t' '$1=="file"{print $1 "\t" $2 "\t" $3 "\t" $4}' "$manifest")
 }
 
@@ -613,6 +745,7 @@ ww_verify_identity() { # <root> <manifest> [expected-branch]
   [ "$primary" = "$PRIMARY" ] || ww_fail "workspace identity belongs to '$primary', not this primary workspace '$PRIMARY'"
   [ "$(cat "$canon_root/.sassywares/workspace-worktree/identity" 2>/dev/null || true)" = "$PRIMARY" ] \
     || ww_fail "managed workspace identity marker does not match the primary workspace"
+  [ "$(ww_manifest_field "$manifest" schema)" = 2 ] || ww_fail "workspace lifecycle schema is older or unknown — retain and recover with its original toolbox"
   m_branch="$(ww_manifest_field "$manifest" branch)"
   m_slug="$(ww_manifest_field "$manifest" slug)"
   [ -n "$m_branch" ] && [ -n "$m_slug" ] || ww_fail "managed workspace manifest is incomplete"
@@ -689,12 +822,14 @@ ww_verify_workspace() { # <root> <manifest> [allow-partial] [allow-ahead-repo]
   ww_verify_identity "$root" "$manifest"
   ww_validate_manifest_copy_surface "$manifest" "$root"
   m_branch="$(ww_manifest_field "$manifest" branch)"
+  if [ "$allow_partial" != allow-partial ]; then ww_hook_state "$ROOT" "$m_branch" @root; fi
   if [ "$allow_partial" != "allow-partial" ]; then
     [ "$(ww_manifest_field "$manifest" status)" = "complete" ] || ww_fail "workspace '$(ww_manifest_field "$manifest" slug)' is partial — not ready; retry create with the original approved members"
   fi
   while IFS=$'\t' read -r role repo base start path; do
     [ -n "$repo" ] || continue
     [ "$path" = "$ROOT/$repo" ] || ww_fail "$repo path '$path' does not match managed root layout '$ROOT/$repo'"
+    if [ "$allow_partial" != allow-partial ]; then ww_hook_state "$ROOT" "$m_branch" "$repo"; fi
     allow_promo=""
     if [ "$role" = "supporting" ] && ww_pending_allows_promotion "$manifest" "$repo"; then
       allow_promo="allow-promotion"

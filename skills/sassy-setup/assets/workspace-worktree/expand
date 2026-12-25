@@ -10,7 +10,7 @@
 # pending record, keeps completed members after a failure, and resumes only the
 # missing work on retry.
 #
-# workspace-worktree-version: 2
+# workspace-worktree-version: 4
 set -euo pipefail
 SELF_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 # shellcheck source=/dev/null
@@ -56,8 +56,7 @@ done
 ww_check_primary
 [ "$(ww_cfg enabled false)" = "true" ] || ww_fail "workspace worktrees are not enabled — set worktrees.enabled: true in $PRIMARY/.sassywares/config.yaml after setup approval"
 [ "$(ww_yget git.repo || true)" = "workspace" ] || ww_fail "workspace worktrees require git.repo: workspace in $PRIMARY/.sassywares/config.yaml"
-shape_error="$(ww_config_shape_error || true)"
-[ -z "$shape_error" ] || ww_fail "$shape_error"
+ww_config_validate
 
 ROOT="$(ww_select_workspaces "$TARGET")"
 MANIFEST="$ROOT/.sassywares/workspace-worktree/manifest.tsv"
@@ -276,6 +275,7 @@ EXPECT_EXCLUDED="$T_EXCLUDED"
 while IFS=$'\t' read -r role repo base start path; do
   [ -n "$repo" ] || continue
   [ "$path" = "$ROOT/$repo" ] || ww_fail "$repo path '$path' does not match managed root layout"
+  ww_hook_state "$ROOT" "$BRANCH" "$repo"
   current_base="$(ww_repo_base "$repo" "$BRANCH")"
   [ "$current_base" = "$base" ] \
     || ww_fail "base identity for '$repo' changed from '$base' to '${current_base:-none}' — refusing to continue"
@@ -297,9 +297,11 @@ else
 fi
 
 # Resolve and preflight every added member before mutation.
+ww_hook_state "$ROOT" "$BRANCH" @root
 TEMP_PENDING_MEMBERS=""
 preflight_added() { # <role> <repo>
   local role="$1" repo="$2" base remote start row
+  ww_hook_path "$repo" create >/dev/null
   row="$(manifest_member_row "$repo")"
   [ -z "$row" ] || return 0
   row="$(pending_member_row "$repo")"
@@ -440,10 +442,12 @@ fi
 # any mutation, in case config or a competing operation changed while waiting.
 while IFS=$'\t' read -r role repo base start path; do
   [ -n "$repo" ] || continue
+  ww_hook_state "$ROOT" "$BRANCH" "$repo"
   current_base="$(ww_repo_base "$repo" "$BRANCH")"
   [ "$current_base" = "$base" ] \
     || ww_fail "base identity for '$repo' changed from '$base' to '${current_base:-none}' — refusing to continue"
 done < <(ww_manifest_members "$MANIFEST")
+ww_hook_state "$ROOT" "$BRANCH" @root
 TEMP_PENDING_MEMBERS=""
 oldIFS="$IFS"; IFS=','; for r in $T_WORKING; do IFS="$oldIFS"; [ -n "$r" ] || continue; preflight_added working "$r"; IFS=','; done; IFS="$oldIFS"
 oldIFS="$IFS"; IFS=','; for r in $T_SUPPORTING; do IFS="$oldIFS"; [ -n "$r" ] || continue; preflight_added supporting "$r"; IFS=','; done; IFS="$oldIFS"
@@ -465,6 +469,10 @@ if [ -z "$PENDING_LINE" ]; then
   manifest_set_status partial
   ww_journal "$ROOT" "$PENDING_OP" "begin" "-" "started" "expand to working=$T_WORKING supporting=$T_SUPPORTING"
 fi
+
+while IFS=$'\t' read -r tag role repo _base _start _path; do
+  [ "$tag" != pending-member ] || ww_hook_state "$ROOT" "$BRANCH" "$repo" record
+done < "$MANIFEST"
 
 # Perform promotions first (in place), then add missing supporting/member rows.
 oldIFS="$IFS"; IFS=','; for r in $T_WORKING; do IFS="$oldIFS"; [ -n "$r" ] || continue
@@ -529,6 +537,16 @@ oldIFS="$IFS"; IFS=','; for r in $T_SUPPORTING; do IFS="$oldIFS"; [ -n "$r" ] ||
   fi
   manifest_append_member supporting "$r" "$base" "$start" "$path"
   IFS=','; done; IFS="$oldIFS"
+
+ww_verify_workspace "$ROOT" "$MANIFEST" allow-partial
+while IFS=$'\t' read -r tag role repo base start path; do
+  [ "$tag" = pending-member ] || continue
+  ww_verify_member "$ROOT" "$role" "$repo" "$path" "$BRANCH" "$start"
+  ww_hook_state "$ROOT" "$BRANCH" "$repo"
+  ww_call_hook create "$ROOT" "$BRANCH" "$repo" "$role" "$T_WORKING" "$T_SUPPORTING"
+done < "$MANIFEST"
+
+ww_verify_workspace "$ROOT" "$MANIFEST" allow-partial
 
 # Verify every target member and baseline before certifying the expansion complete.
 # Remove pending rows and flip status in one atomic manifest replacement so an

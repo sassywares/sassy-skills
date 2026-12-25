@@ -82,18 +82,15 @@ holds the suite-owned toolbox (`create`, `list`, `resume`, `expand`, `start`,
 and `stop` are this project's wrappers. Create a confirmed selection with
 `create <branch> --working … --supporting … [--group …] [--exclude …]`; it makes
 linked checkouts in a managed root outside this workspace without switching
-primary checkouts, copies only approved `worktrees.copy` paths with a baseline,
+primary checkouts, copies only approved paths declared in the root `create` script with a baseline,
 and prints `WT_*` plus `WW_*` identity. `list` and `resume` verify a managed root.
 Preview an expansion with `expand <branch> --promote <repo> --add-working <repo>`
 (read-only, including current edits), confirm it, then re-run with `--apply`;
 occupied refs, foreign checkouts, changed bases, and a different pending selection
-refuse before mutation. Runtime is separate: `worktrees.start` and
-`worktrees.stop` receive the selection and namespace, exit `0` when ready or
-stopped, and exit `3` with `not-run: <capability> — <reason>` when a port or
-provider is unavailable — never claiming a pass or blocking checkout. `create`
-never starts or stops a runtime. Snapshot refuses to run from a managed root, so
-snapshot from this primary workspace after reconciliation. Workspace teardown
-and reconciliation remain later-phase seams.
+refuse before mutation. Runtime is separate: projects own independent start/stop commands, using
+verified identity from `list --env`. `worktrees.repos` enables members;
+configured root and repo-local create/remove hooks prepare and tear down,
+while the workspace toolbox owns Git.
 
 ## Hooks
 

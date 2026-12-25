@@ -1,22 +1,8 @@
 #!/usr/bin/env bash
-# sassywares:scaffold v1 skill=sassy-setup version=<version> date=<YYYY-MM-DD>
-#
-# workspace-worktrees/remove — this workspace's guarded group teardown.
-#
-# The suite owns identity, member, delivery-proof, baseline, lock and no-force
-# checkout removal. The project owns runtime teardown through worktrees.stop,
-# which the toolbox invokes before removing any checkout. Keep project-specific
-# stop/dispose work in that slot; this wrapper delegates to the toolbox.
+# sassywares:scaffold v2 skill=sassy-setup version=<version> date=<YYYY-MM-DD>
+# Workspace root teardown hook. Runs after member hooks and successful group
+# preflight, but before Git removal. Do not call a Git remove entry point.
+# Stop/dispose only resources proven to belong to WW_NAMESPACE and WW_ROOT.
+# Return nonzero if ownership or teardown cannot be established.
 set -euo pipefail
-
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-
-case "${1:-}" in
-  -h|--help)
-    printf 'usage: workspace-worktrees/remove <slug-or-branch> [--apply] [--auto] [--repo <repo> --pr <url> --head <sha>]\n'
-    printf 'previews without --apply; --auto also requires worktrees.enabled/prune true; project runtime teardown must resolve via worktrees.stop\n'
-    exit 0 ;;
-  --version) printf 'workspace-worktrees/remove 1\n'; exit 0 ;;
-esac
-
-exec "$ROOT/.sassywares/workspace/worktree/remove" "$@"
+: "${WW_ROOT:?run through the workspace worktree toolbox}"

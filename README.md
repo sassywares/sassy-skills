@@ -263,12 +263,14 @@ Setup installs the git mechanics as three scripts plus a shared helper in
 pair at `<home>/worktrees/create` and `remove`, recording them as
 `worktrees.create` and `worktrees.remove`. In a `workspace` that opts in, setup
 installs `.sassywares/workspace/worktree/` (`create`, `list`, `resume`, `expand`,
-`reconcile`, `deliver`, `remove`, `start`, `stop`, `_lib.sh`) and scaffolds `<home>/workspace-worktrees/create`,
-`remove`, `start`, and `stop` instead. A selective workspace root holds linked
-checkouts for confirmed working repos (sharing one feature branch, each from its
+`reconcile`, `deliver`, `remove`, `_lib.sh`) and scaffolds root `create` and `remove`
+hooks under `<home>/workspace-worktrees/`. `worktrees.repos` explicitly enables
+members (`web: {}` for Git only); its optional hooks are relative to each repo.
+A required repo that is not enabled blocks the selection rather than falling
+back to its primary checkout. A selective workspace root holds linked checkouts for confirmed working repos (sharing one feature branch, each from its
 own base) and detached supporting repos, leaves other/excluded repos and every
-primary checkout untouched, and copies only approved `worktrees.copy` root paths
-as isolated files with a baseline under `.sassywares/workspace-worktree/`;
+primary checkout untouched, and copies only approved root paths declared with
+`# sassy-worktree-copy: <path>` in the root create script as isolated files with a baseline under `.sassywares/workspace-worktree/`;
 `list`/`resume` verify identity and baselines. A partial create or expansion is
 reported as `partial`, never ready; retrying with the original approved selection
 verifies existing members and completes only the missing ones, preserving edits.
@@ -279,18 +281,16 @@ an omitted repo on the shared branch. Occupied refs, foreign checkouts, changed
 bases, and other selections are refused before mutation; an owned lock journal
 under `.sassywares/workspace-worktree/` records progress and reclaims only dead
 same-host locks by moving them aside, never deleting unknown work. Runtime is a
-separate project-owned contract: `worktrees.start` and `worktrees.stop` receive
-the workspace selection and namespace, exit `0` when ready/stopped, exit `3`
-with `not-run: <capability> — <reason>` when the port or provider is unavailable
-(reporting the flow as not-run without blocking checkout or claiming a pass; a
-blocked/not-run flow is not a QA pass — its row stays Pending or Blocked with the
-reason recorded under existing QA ownership), and `create` never starts or stops
-automatically. A run offers one only when the user
-says yes; `resume` verifies an existing workspace without changing it. Snapshot
+separate: projects start and stop explicitly using the verified selection and
+namespace from `list --env`; there are no runtime config keys. Create hooks
+prepare only; guarded removal runs member teardown hooks then root teardown.
+An unavailable endpoint leaves dependent QA not run, never passed.
+A new managed workspace requires the user's yes; `resume` verifies an
+existing workspace without changing it. Snapshot
 refuses a managed root and runs from the primary workspace after reconciliation.
-In a selective workspace, reconcile previews approved `worktrees.copy` files against the baseline, primary and workspace (deterministic digest; conflict preserves both sides and writes nothing). Ship-time reconcile is part of shipping approval; standalone reconcile needs its own yes; snapshot runs only from the original primary workspace after approved reconciliation and never from the managed root or with linked repos. Each working repo ships its own PR/base/hooks and delivery outcome (`deliver`); supporting repos are never shipped. Group prune runs only after all delivered PRs are confirmed merged, hooks succeeded, unchanged members are proven clean at base, supporting repos have no unpublished commits, approved files are reconciled, no member is dirty, runtime teardown succeeds and the primary config opts in (`worktrees.prune: true`). One merged PR never removes the group; unknown/pending/failed outcomes, dirty/unpushed/unreconciled work and failed teardown retain it, local branch refs survive, and a late partial failure is reported for retry without force or sweeping. `<home>` is probed: the first existing
+In a selective workspace, reconcile previews approved root copies against the baseline, primary and workspace (deterministic digest; conflict preserves both sides and writes nothing). Ship-time reconcile is part of shipping approval; standalone reconcile needs its own yes; snapshot runs only from the original primary workspace after approved reconciliation and never from the managed root or with linked repos. Each working repo ships its own PR/base/hooks and delivery outcome (`deliver`); supporting repos are never shipped. Group prune runs only after all delivered PRs are confirmed merged, hooks succeeded, unchanged members are proven clean at base, supporting repos have no unpublished commits, approved files are reconciled, no member is dirty, runtime teardown succeeds and the primary config opts in (`worktrees.prune: true`). One merged PR never removes the group; unknown/pending/failed outcomes, dirty/unpushed/unreconciled work and failed teardown retain it, local branch refs survive, and a late partial failure is reported for retry without force or sweeping. `<home>` is probed: the first existing
 of `scripts/`, `bin/`, `tool/`, `tools/`, else `tool/` for a Dart/Flutter stack
-and `scripts/` otherwise. `sassy-worktree` runs the project's pair; those call
+and `scripts/` otherwise. For a standalone repo, `sassy-worktree` runs the project's pair; those call
 the toolbox when they need git. An absent pair falls back to the built-in
 silently; a declared file that is gone or not executable warns, naming the key
 and the file, then falls back — never a silent success when a key declares one.
@@ -353,7 +353,7 @@ head, branch, base, repo and local ref — never from the current directory's HE
 It then asks guarded group `remove --auto --apply`; the group is removed only
 when every working repo has that live merged proof or is proven unchanged clean
 at its recorded base, every supporting repo is clean at its recorded base, all
-approved copied files are reconciled, project-owned `worktrees.stop` succeeds,
+approved copied files are reconciled, configured member and root remove hooks succeed,
 no member is dirty or unpublished, and both `worktrees.enabled: true` and
 `worktrees.prune: true` are set in the primary config. A broken toolbox or config
 fails closed instead of reading as prune-off. One merged PR never removes the

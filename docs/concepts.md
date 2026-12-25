@@ -112,11 +112,10 @@ owns the workflow; the scripts in `.sassywares/worktree/` own the git.
   `<home>/worktrees/remove`, named by `worktrees.create` and `worktrees.remove`.
   They are the lifecycle; the `sassy-setup` skill's `references/worktree.md` owns
   their order, slots, and degrade rule, and `.sassywares/worktree/` ships only the
-  git mechanics. In a workspace, `worktrees.start` and `worktrees.stop` name a
-  separate project-owned runtime contract that receives the selection and
-  namespace, never starts or stops from `create`, and reports a flow as `not-run`
-  when a port or provider is unavailable. Addressing a checkout — a URL, a
-  simulator, a window — is the project's business too, and lives in those scripts.
+  Git mechanics. A workspace instead uses one Git coordinator and optional
+  root and repo-local create/remove hooks. `worktrees.repos` enables members
+  explicitly; independent runtime commands remain with the project.
+
 - **Baseline reconciliation** — `reconcile` previews `apply` / `adopt` /
   `converged` / `conflict` rows for approved copied root files with a plan
   digest; only `--apply --plan <digest>` after revalidation writes. Conflicts

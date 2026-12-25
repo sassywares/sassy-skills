@@ -52,8 +52,14 @@ chmod +x "$WS/.sassywares/workspace/worktree"/*
 mkdir -p "$WS/scripts/workspace-worktrees"
 cp "$SETUP/assets/templates/workspace-worktrees-create" "$WS/scripts/workspace-worktrees/create"
 cp "$SETUP/assets/templates/workspace-worktrees-remove" "$WS/scripts/workspace-worktrees/remove"
-cp "$SETUP/assets/templates/workspace-worktrees-start" "$WS/scripts/workspace-worktrees/start"
-cp "$SETUP/assets/templates/workspace-worktrees-stop" "$WS/scripts/workspace-worktrees/stop"
+ROOT_HOOK="$WS/scripts/workspace-worktrees/create"
+printf '# sassy-worktree-copy: AGENTS.md\n# sassy-worktree-copy: docs/plans\n' >> "$ROOT_HOOK"
+cp "$ROOT_HOOK" "$TMP/root-create"
+copy_paths() {
+  cp "$TMP/root-create" "$ROOT_HOOK"
+  awk '!/^# sassy-worktree-copy:/' "$TMP/root-create" > "$ROOT_HOOK"
+  printf '# sassy-worktree-copy: %s\n' "$@" >> "$ROOT_HOOK"
+}
 chmod +x "$WS/scripts/workspace-worktrees"/*
 cp "$SETUP/assets/snapshot" "$WS/.sassywares/workspace/snapshot"
 cat > "$WS/.sassywares/config.yaml" <<YAML
@@ -72,14 +78,18 @@ worktrees:
   dir: $TMP/worktrees
   create: scripts/workspace-worktrees/create
   remove: scripts/workspace-worktrees/remove
+  repos:
+    api: {}
+    web: {}
+    lib: {}
+    extra: {}
   groups:
     core: [api, lib]
-  copy: [AGENTS.md, docs/plans]
 YAML
 CREATE="$WS/.sassywares/workspace/worktree/create"
 LIST="$WS/.sassywares/workspace/worktree/list"
 RESUME="$WS/.sassywares/workspace/worktree/resume"
-REMOVE="$WS/scripts/workspace-worktrees/remove"
+REMOVE="$WS/.sassywares/workspace/worktree/remove"
 
 cd "$WS" || exit 1
 # 1. Confirmed selection creates isolated checkouts and prints identity only.
@@ -204,13 +214,18 @@ worktrees:
   dir: $TMP/worktrees
   create: scripts/workspace-worktrees/create
   remove: scripts/workspace-worktrees/remove
+  repos:
+    api: {}
+    web: {}
+    lib: {}
+    extra: {}
   groups:
     core: [api, lib]
-  copy: [web]
 YAML
+copy_paths web
 "$DETECT" --root "$WS" --check >"$TMP/chk-copy" 2>&1; rc=$?
 [ "$rc" -ne 0 ] && pass "check rejects copying a mapped repo" || fail "check rejects copying a mapped repo"
-expect_contains "copy repo drift names it" "worktrees.copy entry 'web' is a mapped repo" "$(cat "$TMP/chk-copy")"
+expect_contains "copy repo drift names it" "root create copy entry 'web' is a mapped repo" "$(cat "$TMP/chk-copy")"
 # Restore full valid config.
 cat > "$WS/.sassywares/config.yaml" <<YAML
 git:
@@ -228,20 +243,24 @@ worktrees:
   dir: $TMP/worktrees
   create: scripts/workspace-worktrees/create
   remove: scripts/workspace-worktrees/remove
+  repos:
+    api: {}
+    web: {}
+    lib: {}
+    extra: {}
   groups:
     core: [api, lib]
-  copy: [AGENTS.md, docs/plans]
 YAML
-
+cp "$TMP/root-create" "$ROOT_HOOK"
 cp "$WS/.sassywares/config.yaml" "$TMP/base-config.yaml"
-restore_config() { cp "$TMP/base-config.yaml" "$WS/.sassywares/config.yaml"; }
+restore_config() { cp "$TMP/base-config.yaml" "$WS/.sassywares/config.yaml"; cp "$TMP/root-create" "$ROOT_HOOK"; }
 
 # 4b. Setup proposed block is a read-only workspace preview and disabled refuses.
 cfg_before="$(shasum -a 256 "$WS/.sassywares/config.yaml" | awk '{print $1}')"
 "$DETECT" --root "$WS" >"$TMP/proposal.out" 2>&1; rc=$?
 expect_rc "setup proposal exits 0" 0 "$rc"
 expect_contains "proposal previews commented groups" "# groups:" "$(cat "$TMP/proposal.out")"
-expect_contains "proposal previews commented copy" "# copy: [AGENTS.md, docs/plans]" "$(cat "$TMP/proposal.out")"
+expect_contains "proposal previews member opt-in" "#   web: {}" "$(cat "$TMP/proposal.out")"
 expect_contains "proposal names workspace lifecycle wrappers" "# create: scripts/workspace-worktrees/create" "$(cat "$TMP/proposal.out")"
 expect "setup proposal is read-only" "$cfg_before" "$(shasum -a 256 "$WS/.sassywares/config.yaml" | awk '{print $1}')"
 sed 's/^  enabled: true$/  enabled: false/' "$TMP/base-config.yaml" > "$WS/.sassywares/config.yaml"
@@ -255,8 +274,8 @@ restore_config
 WS_REAL="$(cd "$WS" && pwd -P)"
 resolved_create="$("$DETECT" --root "$WS" --worktree-script create)"
 resolved_remove="$("$DETECT" --root "$WS" --worktree-script remove)"
-expect "lifecycle resolver returns workspace create wrapper" "$WS_REAL/scripts/workspace-worktrees/create" "$resolved_create"
-expect "lifecycle resolver returns workspace remove wrapper" "$WS_REAL/scripts/workspace-worktrees/remove" "$resolved_remove"
+expect "lifecycle resolver returns workspace create toolbox" "$WS_REAL/.sassywares/workspace/worktree/create" "$resolved_create"
+expect "lifecycle resolver returns workspace remove toolbox" "$WS_REAL/.sassywares/workspace/worktree/remove" "$resolved_remove"
 "$resolved_create" feat/wrapped --working web --supporting api >"$TMP/wrap.out" 2>"$TMP/wrap.err"; rc=$?
 expect_rc "lifecycle wrapper invokes workspace toolbox" 0 "$rc"
 expect "lifecycle wrapper prints 12 identity lines" "12" "$(grep -Ec '^(WT|WW)_(PATH|ROOT|BRANCH|SLUG|NAMESPACE|WORKSPACE|WORKING|SUPPORTING)=' "$TMP/wrap.out")"
@@ -274,7 +293,7 @@ expect_contains "overlap refusal names overlap" "overlaps the primary workspace"
 restore_config
 
 # 4e. Copy protections: beneath repo, block shapes, overlap, and unsafe directory entries.
-sed 's#^  copy: .*#  copy: [web/docs]#' "$TMP/base-config.yaml" > "$WS/.sassywares/config.yaml"
+copy_paths web/docs
 "$DETECT" --root "$WS" --check >"$TMP/chk-beneath" 2>&1; rc=$?
 [ "$rc" -ne 0 ] && pass "check rejects copy beneath mapped repo" || fail "check rejects copy beneath mapped repo"
 expect_contains "copy beneath drift names repo" "is a mapped repo (at or beneath 'web')" "$(cat "$TMP/chk-beneath")"
@@ -297,30 +316,27 @@ worktrees:
   groups:
     - api
     - lib
-  copy:
-    - AGENTS.md
 YAML
 "$DETECT" --root "$WS" --check >"$TMP/chk-shape" 2>&1; rc=$?
 [ "$rc" -ne 0 ] && pass "check rejects block-shaped groups/copy" || fail "check rejects block-shaped groups/copy"
 expect_contains "shape drift names groups" "worktrees.groups must be a map" "$(cat "$TMP/chk-shape")"
-expect_contains "shape drift names copy" "worktrees.copy must be an inline list" "$(cat "$TMP/chk-shape")"
 "$CREATE" feat/shape --working api >/dev/null 2>"$TMP/shape.err"; rc=$?
 [ "$rc" -ne 0 ] && pass "runtime rejects block-shaped groups/copy" || fail "runtime rejects block-shaped groups/copy"
 expect_contains "runtime shape refusal names shape" "worktrees.groups must be a map" "$(cat "$TMP/shape.err")"
 restore_config
-sed 's#^  copy: .*#  copy: [docs, docs/plans]#' "$TMP/base-config.yaml" > "$WS/.sassywares/config.yaml"
+copy_paths docs docs/plans
 "$DETECT" --root "$WS" --check >"$TMP/chk-ovcopy" 2>&1; rc=$?
 [ "$rc" -ne 0 ] && pass "check rejects overlapping copy paths" || fail "check rejects overlapping copy paths"
-expect_contains "copy overlap drift names overlap" "overlaps worktrees.copy entry" "$(cat "$TMP/chk-ovcopy")"
+expect_contains "copy overlap drift names overlap" "overlap — keep only the parent path" "$(cat "$TMP/chk-ovcopy")"
 "$CREATE" feat/ovcopy --working api >/dev/null 2>"$TMP/ovcopy.err"; rc=$?
 [ "$rc" -ne 0 ] && pass "runtime rejects overlapping copy paths" || fail "runtime rejects overlapping copy paths"
 restore_config
 mkdir -p "$WS/badcopy"
 printf 'secret\n' > "$WS/badcopy/secret.key"
-sed 's#^  copy: .*#  copy: [badcopy]#' "$TMP/base-config.yaml" > "$WS/.sassywares/config.yaml"
+copy_paths badcopy
 "$DETECT" --root "$WS" --check >"$TMP/chk-baddir" 2>&1; rc=$?
 [ "$rc" -ne 0 ] && pass "check rejects unsafe directory entry" || fail "check rejects unsafe directory entry"
-expect_contains "unsafe dir drift names entry" "disallowed secret/runtime/generated or repository path" "$(cat "$TMP/chk-baddir")"
+expect_contains "unsafe dir drift names entry" "contains disallowed path" "$(cat "$TMP/chk-baddir")"
 "$CREATE" feat/baddir --working api >/dev/null 2>"$TMP/baddir.err"; rc=$?
 [ "$rc" -ne 0 ] && pass "runtime rejects unsafe directory entry" || fail "runtime rejects unsafe directory entry"
 expect_contains "unsafe dir refusal names entry" "contains disallowed path" "$(cat "$TMP/baddir.err")"
@@ -363,14 +379,14 @@ printf '\n# local edit\n' >> "$WS/.sassywares/workspace/worktree/list"
 expect_contains "drift names the edited helper" "workspace/worktree/list differs" "$(cat "$TMP/chk-edit")"
 cp "$ASSETS/list" "$WS/.sassywares/workspace/worktree/list"
 chmod +x "$WS/.sassywares/workspace/worktree/list"
-sed 's/^# workspace-worktree-version: 3/# workspace-worktree-version: 0/' "$ASSETS/_lib.sh" > "$WS/.sassywares/workspace/worktree/_lib.sh"
+sed 's/^# workspace-worktree-version: 4/# workspace-worktree-version: 0/' "$ASSETS/_lib.sh" > "$WS/.sassywares/workspace/worktree/_lib.sh"
 chmod +x "$WS/.sassywares/workspace/worktree/_lib.sh"
 "$DETECT" --root "$WS" --check >"$TMP/chk-stale" 2>&1; rc=$?
 [ "$rc" -ne 0 ] && pass "stale workspace toolbox is drift" || fail "stale workspace toolbox is drift"
 expect_contains "stale drift uses stale wording" "stale" "$(cat "$TMP/chk-stale")"
 cp "$ASSETS/_lib.sh" "$WS/.sassywares/workspace/worktree/_lib.sh"
 chmod +x "$WS/.sassywares/workspace/worktree/_lib.sh"
-sed 's/^# workspace-worktree-version: 3/# workspace-worktree-version: 99/' "$ASSETS/_lib.sh" > "$WS/.sassywares/workspace/worktree/_lib.sh"
+sed 's/^# workspace-worktree-version: 4/# workspace-worktree-version: 99/' "$ASSETS/_lib.sh" > "$WS/.sassywares/workspace/worktree/_lib.sh"
 chmod +x "$WS/.sassywares/workspace/worktree/_lib.sh"
 "$DETECT" --root "$WS" --check >"$TMP/chk-ahead" 2>&1; rc=$?
 [ "$rc" -ne 0 ] && pass "ahead workspace toolbox is drift" || fail "ahead workspace toolbox is drift"
@@ -392,7 +408,7 @@ expect_contains "snapshot refusal explains primary" "snapshot from the primary w
 "$REMOVE" feat/demo >"$TMP/rm.out" 2>"$TMP/rm.err"; rc=$?
 expect_rc "workspace remove preview exits 0" 0 "$rc"
 expect_contains "remove preview reports blocked preflight" "preflight: blocked" "$(cat "$TMP/rm.out")"
-expect_contains "remove preview names runtime teardown blocker" "worktrees.stop is not configured" "$(cat "$TMP/rm.out")"
+expect_contains "remove preview names missing delivery" "no proven delivery outcome" "$(cat "$TMP/rm.out")"
 [ -d "$ROOT/web" ] && pass "remove preview leaves workspace intact" || fail "remove preview leaves workspace intact"
 
 # 8. Workspace-only keys are drift in a repo topology.
@@ -406,12 +422,13 @@ git:
 worktrees:
   groups:
     core: [web]
-  copy: [AGENTS.md]
+  repos:
+    web: {}
 YAML
 "$DETECT" --root "$REPO_TOP" --check >"$TMP/chk-repo" 2>&1; rc=$?
 [ "$rc" -ne 0 ] && pass "workspace-only keys drift in repo" || fail "workspace-only keys drift in repo"
-expect_contains "groups repo drift" "worktrees.groups is workspace-only" "$(cat "$TMP/chk-repo")"
-expect_contains "copy repo drift" "worktrees.copy is workspace-only" "$(cat "$TMP/chk-repo")"
+expect_contains "groups repo drift" "worktrees.groups.core is workspace-only" "$(cat "$TMP/chk-repo")"
+expect_contains "member map repo drift" "worktrees.repos.web is workspace-only" "$(cat "$TMP/chk-repo")"
 
 # 9. Nested config base_map and actual remote override workspace repos rung,
 # without updating the primary repo's tracking refs or files.
@@ -720,123 +737,14 @@ expect "f3 list entry has empty supporting field" "complete|web,lib,extra|" "$(a
 expect "f3 list shows lib promoted" "feat/f3" "$(git -C "$F3ROOT/lib" rev-parse --abbrev-ref HEAD)"
 expect "f3 list shows extra added" "feat/f3" "$(git -C "$F3ROOT/extra" rev-parse --abbrev-ref HEAD)"
 
-# Runtime start/stop is project-owned, separate from create, and blocked means not-run.
-cat >> "$WS/.sassywares/config.yaml" <<YAML
-  start: scripts/workspace-worktrees/start
-  stop: scripts/workspace-worktrees/stop
-YAML
-# Rebuild config cleanly (append above would nest under wrong indentation), then verify resolver.
-python3 - "$WS/.sassywares/config.yaml" <<'PYCFG'
-import sys
-p=sys.argv[1]
-s=open(p).read()
-# Remove the just-appended lines outside worktrees (they are indented with two spaces but at EOF after worktrees block, so valid actually).
-open(p,'w').write(s)
-PYCFG
-P2_CFG_BEFORE="$(cat "$WS/.sassywares/config.yaml")"
-resolved_start="$("$DETECT" --root "$WS" --worktree-script start)"
-resolved_stop="$("$DETECT" --root "$WS" --worktree-script stop)"
-WS_REAL="$(cd "$WS" && pwd -P)"
-expect "p2 runtime resolver returns start wrapper" "$WS_REAL/scripts/workspace-worktrees/start" "$resolved_start"
-expect "p2 runtime resolver returns stop wrapper" "$WS_REAL/scripts/workspace-worktrees/stop" "$resolved_stop"
-"$DETECT" --root "$WS" --check >"$TMP/p2-check.out" 2>&1; rc=$?
-[ "$rc" -eq 0 ] && pass "p2 start/stop config checks clean" || fail "p2 start/stop config checks clean" "$(cat "$TMP/p2-check.out")"
-# Untouched scaffold fails closed and never claims started.
-"$resolved_start" feat/p2 >/dev/null 2>"$TMP/p2-start-unimpl.err"; rc=$?
-[ "$rc" -ne 0 ] && pass "p2 untouched start scaffold fails closed" || fail "p2 untouched start scaffold fails closed"
-# Selector no-match is a refusal (not exit 3, which is reserved for not-run),
-# for both the untouched project scaffold and the built-in wrappers.
-for mode in start stop; do
-  resolved="$resolved_start"
-  [ "$mode" = stop ] && resolved="$resolved_stop"
-  "$resolved" no-such-workspace >/dev/null 2>"$TMP/p2-$mode-scaffold-nomatch.err"; rc=$?
-  expect_rc "f5 scaffold $mode selector no-match is a refusal" 1 "$rc"
-  expect_contains "f5 scaffold $mode no-match preserves diagnostic" "no-such-workspace" "$(cat "$TMP/p2-$mode-scaffold-nomatch.err")"
-  "$WS/.sassywares/workspace/worktree/$mode" no-such-workspace >/dev/null 2>"$TMP/p2-$mode-builtin-nomatch.err"; rc=$?
-  expect_rc "f5 built-in $mode selector no-match is a refusal" 1 "$rc"
-  expect_contains "f5 built-in $mode no-match preserves diagnostic" "no-such-workspace" "$(cat "$TMP/p2-$mode-builtin-nomatch.err")"
-done
-# --worktree-script start/stop is workspace-only and --help states that scope.
-"$DETECT" --root "$REPO_TOP" --worktree-script start >/dev/null 2>"$TMP/p2-repo-resolve.err"; rc=$?
-expect_rc "f5 runtime resolver refuses repo topology" 2 "$rc"
-expect_contains "f5 runtime resolver names workspace-only" "workspace-only" "$(cat "$TMP/p2-repo-resolve.err")"
-help_out="$("$DETECT" --help)"
-expect_contains "f5 detect help lists runtime modes" "start, or stop" "$help_out"
-expect_contains "f5 detect help scopes head to check" "--check [--head BRANCH]" "$help_out"
-expect_not_contains "f5 detect help has no standalone head mode" "detect.sh [--head BRANCH]" "$help_out"
-# Project-owned environment-only stub: no network/listener; env selects the occupied case.
-SENTINEL="$TMP/p2-existing-process"
-printf 'still here\n' > "$SENTINEL"
-cat > "$WS/scripts/workspace-worktrees/start" <<'STUB'
-#!/usr/bin/env bash
-set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-[ "$#" -eq 1 ] || exit 2
-while IFS='=' read -r key value; do
-  case "$key" in WT_PATH|WT_BRANCH|WT_SLUG|WT_NAMESPACE|WW_ROOT|WW_PATH|WW_BRANCH|WW_SLUG|WW_NAMESPACE|WW_WORKSPACE|WW_WORKING|WW_SUPPORTING) printf -v "$key" '%s' "$value" ;; esac
-done < <("$ROOT/.sassywares/workspace/worktree/list" --env "$1")
-printf '%s\n' "${STUB_EVENT:-start}" >> "$ROOT/scripts/workspace-worktrees/runtime.log"
-if [ "${STUB_ENDPOINT_BUSY:-0}" = "1" ]; then
-  printf 'not-run: runtime start — required endpoint occupied; existing process left up\n' >&2
-  exit 3
-fi
-printf '%s|%s|%s\n' "$WW_NAMESPACE" "$WW_WORKING" "$WW_SUPPORTING" > "$ROOT/scripts/workspace-worktrees/started"
-STUB
-cat > "$WS/scripts/workspace-worktrees/stop" <<'STUB'
-#!/usr/bin/env bash
-set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-[ "$#" -eq 1 ] || exit 2
-while IFS='=' read -r key value; do
-  case "$key" in WT_PATH|WT_BRANCH|WT_SLUG|WT_NAMESPACE|WW_ROOT|WW_PATH|WW_BRANCH|WW_SLUG|WW_NAMESPACE|WW_WORKSPACE|WW_WORKING|WW_SUPPORTING) printf -v "$key" '%s' "$value" ;; esac
-done < <("$ROOT/.sassywares/workspace/worktree/list" --env "$1")
-if [ "${STUB_PROVIDER_DOWN:-0}" = "1" ]; then
-  printf 'not-run: runtime stop — provider unavailable; nothing was changed\n' >&2
-  exit 3
-fi
-printf '%s\n' "$WW_NAMESPACE" > "$ROOT/scripts/workspace-worktrees/stopped"
-STUB
-chmod +x "$WS/scripts/workspace-worktrees/start" "$WS/scripts/workspace-worktrees/stop"
-STUB_ENDPOINT_BUSY=1 "$resolved_start" feat/p2 >/dev/null 2>"$TMP/p2-start-busy.err"; rc=$?
-expect_rc "p2 occupied runtime exits blocked/not-run" 3 "$rc"
-expect_contains "p2 blocked runtime reports not-run" "not-run: runtime start" "$(cat "$TMP/p2-start-busy.err")"
-expect "p2 blocked runtime leaves existing process untouched" "still here" "$(cat "$SENTINEL")"
-[ ! -f "$WS/scripts/workspace-worktrees/started" ] && pass "p2 blocked runtime did not claim ready" || fail "p2 blocked runtime did not claim ready"
-"$RESUME" feat/p2 >"$TMP/p2-check-without-dep.out" 2>/dev/null; rc=$?
-expect_rc "p2 unrelated check still works while runtime blocked" 0 "$rc"
-[ ! -f "$WS/scripts/workspace-worktrees/started" ] && pass "p2 create never auto-started runtime" || fail "p2 create never auto-started runtime"
-STUB_ENDPOINT_BUSY=0 "$resolved_start" feat/p2 >/dev/null 2>"$TMP/p2-start-ok.err"; rc=$?
-expect_rc "p2 environment stub start succeeds when endpoint free" 0 "$rc"
-expect_contains "p2 start receives toolbox namespace and selection" "web,lib,extra" "$(cat "$WS/scripts/workspace-worktrees/started")"
-STUB_PROVIDER_DOWN=1 "$resolved_stop" feat/p2 >/dev/null 2>"$TMP/p2-stop-down.err"; rc=$?
-expect_rc "p2 unavailable provider stop is not-run" 3 "$rc"
-expect_contains "p2 blocked stop reports not-run" "not-run: runtime stop" "$(cat "$TMP/p2-stop-down.err")"
-STUB_PROVIDER_DOWN=0 "$resolved_stop" feat/p2 >/dev/null 2>"$TMP/p2-stop-ok.err"; rc=$?
-expect_rc "p2 environment stub stop succeeds" 0 "$rc"
-[ -f "$WS/scripts/workspace-worktrees/stopped" ] && pass "p2 stop receives workspace namespace" || fail "p2 stop receives workspace namespace"
-# Runtime wrappers belong to the project; check never hashes their contents.
-expect_contains "p2 check names project-owned runtime scripts" "worktrees.start: scripts/workspace-worktrees/start" "$(cat "$TMP/p2-check.out")"
-# Repo topology rejects workspace-only runtime keys.
-cat >> "$REPO_TOP/.sassywares/config.yaml" <<YAML
-  start: scripts/start
-  stop: scripts/stop
-YAML
-"$DETECT" --root "$REPO_TOP" --check >"$TMP/p2-repo-rt.out" 2>&1; rc=$?
-[ "$rc" -ne 0 ] && pass "p2 runtime keys are workspace-only drift in repo" || fail "p2 runtime keys are workspace-only drift in repo"
-expect_contains "p2 repo start drift names key" "worktrees.start is workspace-only" "$(cat "$TMP/p2-repo-rt.out")"
-# A workspace runtime script written as a list names the workspace scaffold path.
-cp "$WS/.sassywares/config.yaml" "$TMP/p2-cfg-before-list.bak"
-python3 - "$WS/.sassywares/config.yaml" <<'PYBAD'
-import sys
-p = sys.argv[1]
-s = open(p).read()
-s = s.replace('  start: scripts/workspace-worktrees/start', '  start: [scripts/workspace-worktrees/start]')
-open(p, 'w').write(s)
-PYBAD
-"$DETECT" --root "$WS" --check >"$TMP/p2-bad-shape.out" 2>&1; rc=$?
-[ "$rc" -ne 0 ] && pass "f5 workspace list-shaped script is drift" || fail "f5 workspace list-shaped script is drift"
-expect_contains "f5 workspace script-shape error samples workspace path" "scripts/workspace-worktrees/start" "$(cat "$TMP/p2-bad-shape.out")"
-cp "$TMP/p2-cfg-before-list.bak" "$WS/.sassywares/config.yaml"
+# Runtime commands are project-owned, outside the suite resolver.
+"$DETECT" --root "$WS" --worktree-script start >"$TMP/p2-start.out" 2>&1; rc=$?
+expect_rc "suite resolver does not dispatch runtime commands" 2 "$rc"
+printf '  start: scripts/workspace-worktrees/start\n' >> "$WS/.sassywares/config.yaml"
+"$DETECT" --root "$WS" --check >"$TMP/p2-start-check.out" 2>&1; rc=$?
+[ "$rc" -ne 0 ] && pass "retired runtime key drifts" || fail "retired runtime key drifts"
+expect_contains "retired runtime key names migration" "worktrees.start is retired" "$(cat "$TMP/p2-start-check.out")"
+restore_config
 
 # 11. P3 reconcile and guarded group prune. All remotes remain local bare repos;
 # delivery is recorded through the toolbox as a fake GitHub outcome, never a
@@ -858,11 +766,13 @@ worktrees:
   dir: $TMP/worktrees
   create: scripts/workspace-worktrees/create
   remove: scripts/workspace-worktrees/remove
-  start: scripts/workspace-worktrees/start
-  stop: scripts/workspace-worktrees/stop
+  repos:
+    api: {}
+    web: {}
+    lib: {}
+    extra: {}
   groups:
     core: [api, lib]
-  copy: [AGENTS.md, docs/plans]
 YAML
 printf '# second plan\n' > "$WS/docs/plans/b.md"
 CLEANUP="$REPO/skills/sassy-babysit/scripts/cleanup-worktree"
@@ -897,14 +807,13 @@ WEB_PR="https://github.com/fixture/web/pull/11"
 API_PR="https://github.com/fixture/api/pull/12"
 
 # Fake project-owned runtime teardown (edit only the disposable project file).
-cat > "$WS/scripts/workspace-worktrees/stop" <<'STOP'
+cat > "$WS/scripts/workspace-worktrees/remove" <<'STOP'
 #!/usr/bin/env bash
 [ "${FAKE_STOP_FAIL:-0}" = "1" ] && { printf 'stop failed\n' >&2; exit 1; }
-if [ -n "${FAKE_STOP_DIRTY:-}" ]; then printf 'sabotage\n' >> "$FAKE_STOP_DIRTY"; fi
-printf '%s\n' "${1:-}" >> "${FAKE_STOP_LOG:-/dev/null}"
+printf '%s\n' "$WW_SLUG" >> "${FAKE_STOP_LOG:-/dev/null}"
 exit 0
 STOP
-chmod +x "$WS/scripts/workspace-worktrees/stop"
+chmod +x "$WS/scripts/workspace-worktrees/remove"
 export FAKE_STOP_LOG="$TMP/p3-stop.log"
 : > "$FAKE_STOP_LOG"
 
@@ -1114,7 +1023,7 @@ P3_UNREC_DIGEST="$(awk '/^plan digest:/{print $3}' "$TMP/p3-unrec-prev.out")"
 # Runtime teardown failure blocks and removes nothing.
 FAKE_STOP_FAIL=1 "$WREMOVE" feat/p3 --apply --auto >/dev/null 2>"$TMP/p3-stopfail.err"; rc=$?
 [ "$rc" -ne 0 ] && pass "p3 failed runtime teardown blocks prune" || fail "p3 failed runtime teardown blocks prune"
-expect_contains "p3 teardown failure says nothing removed" "nothing was removed" "$(cat "$TMP/p3-stopfail.err")"
+expect_contains "p3 teardown failure says checkouts retained" "checkouts and edits retained" "$(cat "$TMP/p3-stopfail.err")"
 [ -d "$P3ROOT/web" ] && pass "p3 teardown failure left workspace intact" || fail "p3 teardown failure left workspace intact"
 # Auto prune via cleanup after merged PR + hooks ok removes only this group, retains branches.
 (cd "$P3ROOT/web" && "$CLEANUP" feat/p3 --pr "$WEB_PR" --head "$P3_WEB_HEAD" --hooks ok) >"$TMP/p3-cleanup.out" 2>"$TMP/p3-cleanup.err"; rc=$?
@@ -1176,14 +1085,23 @@ set_pr_state "$WEB_PR" MERGED "$PWEB_HEAD" feat/p3partial develop
 set_pr_state "$API_PR" MERGED "$PAPI_HEAD" feat/p3partial main
 "$DELIVER" feat/p3partial --repo web --outcome merged --commit "$PWEB_HEAD" --pr "$WEB_PR" --from after_merge --checkout "$PROOT/web" --hooks ok >/dev/null 2>&1
 "$DELIVER" feat/p3partial --repo api --outcome merged --commit "$PAPI_HEAD" --pr "$API_PR" --from after_merge --checkout "$PROOT/api" --hooks ok >/dev/null 2>&1
-FAKE_STOP_DIRTY="$PROOT/api/README" "$WREMOVE" feat/p3partial --apply --auto >"$TMP/p3partial-partial.out" 2>"$TMP/p3partial-partial.err"; rc=$?
+mkdir -p "$TMP/fail-remove-bin"
+cat > "$TMP/fail-remove-bin/git" <<'FAILREMOVE'
+#!/usr/bin/env bash
+if [ "${3:-}" = worktree ] && [ "${4:-}" = remove ] && [[ "${5:-}" == */api ]]; then
+  printf 'fixture: Git removal blocked\n' >&2
+  exit 1
+fi
+exec "$REAL_GIT" "$@"
+FAILREMOVE
+chmod +x "$TMP/fail-remove-bin/git"
+REAL_GIT="$(command -v git)" PATH="$TMP/fail-remove-bin:$PATH" "$WREMOVE" feat/p3partial --apply --auto >"$TMP/p3partial-partial.out" 2>"$TMP/p3partial-partial.err"; rc=$?
 [ "$rc" -ne 0 ] && pass "p3partial post-stop failure exits non-zero" || fail "p3partial post-stop failure exits non-zero"
 expect_contains "p3partial partial result explains retry" "partial removal" "$(cat "$TMP/p3partial-partial.err")"
 [ ! -e "$PROOT/web" ] && [ -d "$PROOT/api" ] && [ -d "$PROOT" ]   && pass "p3partial first attempt removed only the first member" || fail "p3partial first attempt removed only the first member"
 expect "p3partial web branch survived partial failure" "$PWEB_HEAD" "$(git -C "$WS/web" rev-parse --verify refs/heads/feat/p3partial)"
 expect "p3partial api branch survived partial failure" "$PAPI_HEAD" "$(git -C "$WS/api" rev-parse --verify refs/heads/feat/p3partial)"
 [ "$(grep -c '^feat-p3partial$' "$FAKE_STOP_LOG")" = "1" ]   && pass "p3partial stop ran once before partial failure" || fail "p3partial stop ran once before partial failure"
-git_q -C "$PROOT/api" checkout -- README
 "$WREMOVE" feat/p3partial --apply --auto >"$TMP/p3partial-retry.out" 2>"$TMP/p3partial-retry.err"; rc=$?
 expect_rc "p3partial retry completes" 0 "$rc"
 [ ! -e "$PROOT" ] && pass "p3partial retry removed remaining member and root" || fail "p3partial retry removed remaining member and root"
@@ -1238,6 +1156,155 @@ expect_contains "p3guard workspace symlink names symlink" "symlink" "$(cat "$TMP
 expect "p3guard symlink refusal left metadata byte-identical" "$GMETA_BEFORE" "$(meta_digest "$GROOT/.sassywares/workspace-worktree")"
 expect "p3guard symlink refusal left primary unchanged" "$GPRIMARY_BEFORE" "$(cat "$WS/AGENTS.md")"
 [ -L "$GROOT/AGENTS.md" ] && [ -d "$GROOT" ] && pass "p3guard symlink refusal did not mutate workspace" || fail "p3guard symlink refusal did not mutate workspace"
+
+# R01: the root and member lifecycle is ordered, scoped and retryable.
+cp "$WS/.sassywares/config.yaml" "$TMP/r01-config"
+cp "$ROOT_HOOK" "$TMP/r01-root-create"
+cp "$WS/scripts/workspace-worktrees/remove" "$TMP/r01-root-remove"
+export WW_TEST_LOG="$TMP/r01.log"
+: > "$WW_TEST_LOG"
+R01_ROOT="$TMP/worktrees/ws/feat-r01"
+cat > "$TMP/r01-hook" <<'HOOK'
+#!/usr/bin/env bash
+set -euo pipefail
+[ "$#" -eq 0 ]
+op="${0##*/}"
+if [ "$WW_REPO" = '@root' ]; then
+  [ "$PWD" = "$WW_PRIMARY" ] && [ "$WW_PATH" = "$WW_ROOT" ] && [ "$WW_ROLE" = root ]
+  [ -e "$WW_ROOT/web/.git" ] && [ -f "$WW_ROOT/AGENTS.md" ]
+else
+  [ "$PWD" = "$WW_PRIMARY/$WW_REPO" ] && [ "$WW_PATH" = "$WW_ROOT/$WW_REPO" ]
+  [ -f "$WW_PATH/.git" ]
+fi
+[ "$WW_BRANCH" = feat/r01 ] && [ "$WW_SLUG" = feat-r01 ] && [ -n "$WW_NAMESPACE" ]
+# A hook can read stdin without consuming the coordinator's member rows.
+[ -z "$(cat)" ]
+printf '%s:%s:%s:%s/%s\n' "$op" "$WW_REPO" "$WW_ROLE" "$WW_WORKING" "$WW_SUPPORTING" >> "$WW_TEST_LOG"
+[ "${WW_TEST_FAIL:-}" != "$op:$WW_REPO" ]
+HOOK
+for r in api web lib; do
+  mkdir -p "$WS/$r/scripts/r01"
+  for op in create remove; do cp "$TMP/r01-hook" "$WS/$r/scripts/r01/$op"; chmod +x "$WS/$r/scripts/r01/$op"; done
+done
+cp "$TMP/r01-hook" "$ROOT_HOOK"
+printf '# sassy-worktree-copy: AGENTS.md\n# sassy-worktree-copy: docs/plans\n' >> "$ROOT_HOOK"
+cp "$TMP/r01-hook" "$WS/scripts/workspace-worktrees/remove"
+awk '
+  /^    (web|api|lib): \{\}$/ {
+    sub(/ \{\}$/, "")
+    print
+    print "      create: scripts/r01/create"
+    print "      remove: scripts/r01/remove"
+    next
+  }
+  /^    extra: \{\}$/ { next }
+  {print}
+' "$TMP/r01-config" > "$WS/.sassywares/config.yaml"
+"$DETECT" --root "$WS" --check >"$TMP/r01-check.out" 2>&1; rc=$?
+expect_rc "r01 setup checks validate root and repo-relative hooks" 0 "$rc"
+[ ! -s "$WW_TEST_LOG" ] && pass "r01 setup never ran hooks" || fail "r01 setup never ran hooks"
+cp "$WS/.sassywares/config.yaml" "$TMP/r01-config-good"
+awk '/^worktrees:$/ {print; print "  start: scripts/retired"; print "  stop: scripts/retired"; print "  copy: [AGENTS.md]"; next} {print}' \
+  "$TMP/r01-config-good" > "$WS/.sassywares/config.yaml"
+"$DETECT" --root "$WS" --sync --write --no-agents >"$TMP/r01-sync.out" 2>&1; rc=$?
+expect_rc "r01 config sync writes successfully" 0 "$rc"
+[ "$(grep -c -F 'create: scripts/r01/create' "$WS/.sassywares/config.yaml")" -eq 3 ] \
+  && [ "$(grep -c -F 'remove: scripts/r01/remove' "$WS/.sassywares/config.yaml")" -eq 3 ] \
+  && pass "r01 sync preserves all configured member hooks" || fail "r01 sync preserves all configured member hooks"
+! grep -Eq '^  (start|stop|copy):' "$WS/.sassywares/config.yaml" \
+  && pass "r01 sync retires old workspace keys" || fail "r01 sync retires old workspace keys"
+"$DETECT" --root "$WS" --check >"$TMP/r01-sync-check.out" 2>&1; rc=$?
+expect_rc "r01 sync result passes configuration check" 0 "$rc"
+[ ! -s "$WW_TEST_LOG" ] && pass "r01 sync never ran hooks" || fail "r01 sync never ran hooks"
+cp "$TMP/r01-config-good" "$WS/.sassywares/config.yaml"
+awk '$0 == "  repos:" {$0="  repos: [web]"} $0=="  groups:" {p=1} $0 !~ /^    / || p' \
+  "$TMP/r01-config-good" > "$WS/.sassywares/config.yaml"
+"$DETECT" --root "$WS" --check >"$TMP/r01-bad-repos.out" 2>&1; rc=$?
+[ "$rc" -ne 0 ] && pass "r01 malformed allowlist drifts" || fail "r01 malformed allowlist drifts"
+expect_contains "r01 malformed allowlist names schema" "worktrees.repos" "$(cat "$TMP/r01-bad-repos.out")"
+cp "$TMP/r01-config-good" "$WS/.sassywares/config.yaml"
+mkdir -p "$TMP/fake-r01"
+cat > "$TMP/fake-r01/git" <<'FAKE'
+#!/usr/bin/env bash
+if [ "${3:-}" = ls-remote ]; then
+  printf '# sassy-worktree-copy: changed.md\n' >> "$WW_TEST_ROOT_SCRIPT"
+fi
+exec "$REAL_GIT" "$@"
+FAKE
+chmod +x "$TMP/fake-r01/git"
+cp "$ROOT_HOOK" "$TMP/r01-copy-before"
+printf '# newly declared\n' > "$WS/changed.md"
+PATH="$TMP/fake-r01:$PATH" REAL_GIT="$REAL_GIT" WW_TEST_ROOT_SCRIPT="$ROOT_HOOK" \
+  "$CREATE" feat/r01-surface --working web >"$TMP/r01-race.out" 2>"$TMP/r01-race.err"; rc=$?
+[ "$rc" -ne 0 ] && [ ! -e "$TMP/worktrees/ws/feat-r01-surface" ] \
+  && pass "r01 changed copy surface did not publish a workspace" || fail "r01 changed copy surface did not publish a workspace"
+expect_contains "r01 changed copy surface refusal is explicit" "approved copy surface changed" "$(cat "$TMP/r01-race.err")"
+cp "$TMP/r01-copy-before" "$ROOT_HOOK"
+rm "$WS/changed.md"
+"$CREATE" feat/r01-disabled --working web --supporting extra >/dev/null 2>"$TMP/r01-disabled.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "r01 a required disabled supporting repo refuses" || fail "r01 a required disabled supporting repo refuses"
+expect_contains "r01 refusal names the missing opt-in" "repo 'extra' is disabled" "$(cat "$TMP/r01-disabled.err")"
+[ ! -e "$TMP/worktrees/ws/feat-r01-disabled" ] && pass "r01 disabled selection writes no workspace" || fail "r01 disabled selection writes no workspace"
+
+WW_TEST_FAIL=create:api "$CREATE" feat/r01 --working web --supporting api >"$TMP/r01-fail.out" 2>"$TMP/r01-fail.err"; rc=$?
+[ "$rc" -ne 0 ] && [ ! -s "$TMP/r01-fail.out" ] && pass "r01 failed prep emits no ready identity" || fail "r01 failed prep emits no ready identity"
+expect_contains "r01 failed prep names its member" "project-owned create failed for 'api'" "$(cat "$TMP/r01-fail.err")"
+expect "r01 root then working then supporting prep" $'create:@root:root:web/api\ncreate:web:working:web/api\ncreate:api:supporting:web/api' "$(cat "$WW_TEST_LOG")"
+printf 'preserve me\n' > "$R01_ROOT/web/r01-edit"
+"$CREATE" feat/r01 --working web --supporting api >/dev/null 2>"$TMP/r01-retry.err"; rc=$?
+expect_rc "r01 prep retry finishes original selection" 0 "$rc"
+expect "r01 skips successful root and member hooks on retry" $'create:@root:root:web/api\ncreate:web:working:web/api\ncreate:api:supporting:web/api\ncreate:api:supporting:web/api' "$(cat "$WW_TEST_LOG")"
+expect "r01 retry retains managed edits" "preserve me" "$(cat "$R01_ROOT/web/r01-edit")"
+R01_MAN="$R01_ROOT/.sassywares/workspace-worktree/manifest.tsv"
+cp "$R01_MAN" "$TMP/r01-manifest"
+awk -F'\t' -v OFS='\t' '$1=="schema" {$2=1} {print}' "$TMP/r01-manifest" > "$R01_MAN"
+"$RESUME" feat/r01 >/dev/null 2>"$TMP/r01-schema.err"; rc=$?
+[ "$rc" -ne 0 ] && pass "r01 old lifecycle schema refused before readiness" || fail "r01 old lifecycle schema refused before readiness"
+expect_contains "r01 old schema names refusal" "workspace lifecycle schema is older or unknown" "$(cat "$TMP/r01-schema.err")"
+cp "$TMP/r01-manifest" "$R01_MAN"
+
+"$EXPAND" feat/r01 --promote api --add-working lib >/dev/null 2>"$TMP/r01-preview.err"; rc=$?
+expect_rc "r01 expand preview succeeds without creating or invoking hooks" 0 "$rc"
+expect "r01 preview did not run hooks" 4 "$(wc -l < "$WW_TEST_LOG" | tr -d ' ')"
+[ ! -e "$R01_ROOT/lib" ] && pass "r01 expand preview wrote no checkout" || fail "r01 expand preview wrote no checkout"
+"$EXPAND" feat/r01 --promote api --add-working lib --apply >/dev/null 2>"$TMP/r01-expand.err"; rc=$?
+expect_rc "r01 expansion creates requested member" 0 "$rc"
+expect "r01 expansion ran one additional hook" 5 "$(wc -l < "$WW_TEST_LOG" | tr -d ' ')"
+expect "r01 only new member gets expanded selection" "create:lib:working:web,api,lib/" "$(tail -1 "$WW_TEST_LOG")"
+rm "$R01_ROOT/web/r01-edit"
+for r in web api lib; do
+  "$DELIVER" feat/r01 --repo "$r" --outcome unchanged >/dev/null 2>"$TMP/r01-deliver.err"
+  expect_rc "r01 $r unchanged delivery recorded" 0 "$?"
+done
+: > "$WW_TEST_LOG"
+cp "$WS/web/scripts/r01/remove" "$WS/web/scripts/r01/alternate"
+awk '/^    web:$/ {p=1} p && /^      remove:/ {sub(/\/remove$/, "/alternate"); p=0} {print}' \
+  "$TMP/r01-config-good" > "$WS/.sassywares/config.yaml"
+"$WREMOVE" feat/r01 --apply >"$TMP/r01-path-drift.out" 2>"$TMP/r01-path-drift.err"; rc=$?
+[ "$rc" -ne 0 ] && [ ! -s "$WW_TEST_LOG" ] && [ -f "$R01_ROOT/web/.git" ] \
+  && pass "r01 changed member hook path blocks all teardown" || fail "r01 changed member hook path blocks all teardown"
+expect_contains "r01 path drift identifies recorded contract" "workspace lifecycle paths for 'web' changed" "$(cat "$TMP/r01-path-drift.err")"
+cp "$TMP/r01-config-good" "$WS/.sassywares/config.yaml"
+"$WREMOVE" feat/r01 >"$TMP/r01-preflight.out" 2>"$TMP/r01-preflight.err"; rc=$?
+expect_rc "r01 removal preview exits 0" 0 "$rc"
+[ ! -s "$WW_TEST_LOG" ] && pass "r01 removal preview did not run teardown" || fail "r01 removal preview did not run teardown"
+WW_TEST_FAIL=remove:api "$WREMOVE" feat/r01 --apply >/dev/null 2>"$TMP/r01-remove.err"; rc=$?
+[ "$rc" -ne 0 ] && [ -f "$R01_ROOT/lib/.git" ] && [ -f "$R01_ROOT/api/.git" ] && [ -f "$R01_ROOT/web/.git" ] \
+  && pass "r01 failed teardown leaves every checkout" || fail "r01 failed teardown leaves every checkout"
+expect "r01 teardown starts in reverse checkout order" $'remove:lib:working:web,api,lib/\nremove:api:working:web,api,lib/' "$(cat "$WW_TEST_LOG")"
+"$WREMOVE" feat/r01 --apply >/dev/null 2>"$TMP/r01-remove-retry.err"; rc=$?
+expect_rc "r01 teardown retry removes workspace" 0 "$rc"
+expect "r01 skips successful teardown and root runs last" $'remove:lib:working:web,api,lib/\nremove:api:working:web,api,lib/\nremove:api:working:web,api,lib/\nremove:web:working:web,api,lib/\nremove:@root:root:web,api,lib/' "$(cat "$WW_TEST_LOG")"
+[ ! -e "$R01_ROOT" ] && [ ! -e "$TMP/worktrees/ws/.lifecycle/feat-r01" ] \
+  && pass "r01 removes only the managed root and its lifecycle records" || fail "r01 removes only the managed root and its lifecycle records"
+for r in web api lib; do
+  expect "r01 $r primary stayed on main" main "$(git -C "$WS/$r" branch --show-current)"
+  git -C "$WS/$r" show-ref --verify --quiet refs/heads/feat/r01
+  expect_rc "r01 $r feature ref preserved" 0 "$?"
+done
+cp "$TMP/r01-config" "$WS/.sassywares/config.yaml"
+cp "$TMP/r01-root-create" "$ROOT_HOOK"
+cp "$TMP/r01-root-remove" "$WS/scripts/workspace-worktrees/remove"
 
 # 15. Primary snapshot excludes linked-worktree checkouts carrying a .git file.
 git_q init -q --bare "$TMP/snap-primary.git"

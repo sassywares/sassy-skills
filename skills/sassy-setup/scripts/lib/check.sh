@@ -206,19 +206,16 @@ mode_check() {
       dogfood.enabled|dogfood.recipe|dogfood.reports|dogfood.timeout|dogfood.keep) ;;
       dogfood.recipes|dogfood.recipes.*) ;;      # the map's shape is checked below
       worktrees.enabled|worktrees.prune|worktrees.dir) ;;
-      worktrees.groups|worktrees.groups.*|worktrees.copy) ;;
-      worktrees.create|worktrees.remove|worktrees.start|worktrees.stop)
-        # A single path, no arguments: the script is the lifecycle, so a command
-        # line here would define a second place it lives.
-        case "$kvalue" in
-          \[*|\{*)
-            if [[ "$TOPOLOGY" == "workspace" || "$key" == "worktrees.start" || "$key" == "worktrees.stop" ]]; then
-              sample="scripts/workspace-worktrees/${key##*.}"
-            else
-              sample="scripts/worktrees/${key##*.}"
-            fi
-            bad "$key is a list or block — write one path: $key: $sample" ;;
-        esac ;;
+      worktrees.groups|worktrees.groups.*|worktrees.repos|worktrees.repos.*|worktrees.copy|worktrees.start|worktrees.stop)
+        if [[ "$TOPOLOGY" != workspace ]]; then
+          bad "$key is workspace-only or retired — this folder is '$TOPOLOGY'"
+        fi ;;
+      worktrees.create|worktrees.remove)
+        if [[ "$TOPOLOGY" != workspace ]]; then
+          case "$kvalue" in
+            \[*|\{*) bad "$key is a list or block — write one path: $key: scripts/worktrees/${key##*.}" ;;
+          esac
+        fi ;;
       tickets.tracker) ;;                      # shape validated below
       tickets.operations) ;;                   # a map, validated below
       tickets.operations.*) ;;                 # entries validated below
@@ -640,135 +637,18 @@ mode_check() {
     note "  worktrees.prune with worktrees.enabled: false — no run takes a checkout, so nothing is cleaned up"
   fi
 
-  # Dependency groups and approved root-file copies are workspace-only. A repo
-  # has no workspace-level repository selection to group or copy from.
-  wt_groups_declared=0
-  if yaml_flat "$CONFIG" 2>/dev/null | grep -q "^worktrees${US}groups${US}"; then
-    wt_groups_declared=1
-  fi
-  wt_groups_scalar="$(yflat "worktrees${US}groups" 2>/dev/null || true)"
-  wt_copy_raw="$(yflat "worktrees${US}copy" 2>/dev/null || true)"
-  wt_shape_bad="$(awk '
-    /^worktrees:[[:space:]]*(#.*)?$/ { in_wt=1; sec=""; next }
-    in_wt && /^[^[:space:]]/ { in_wt=0; sec="" }
-    in_wt {
-      line=$0; sub(/#.*/, "", line)
-      if (line ~ /^[[:space:]]*$/) next
-      if (line ~ /^[[:space:]]+groups:[[:space:]]*$/) { sec="groups"; next }
-      if (line ~ /^[[:space:]]+copy:/) {
-        sec="copy"
-        if (line ~ /^[[:space:]]+copy:[[:space:]]*$/) next
-        if (line !~ /^[[:space:]]+copy:[[:space:]]*\[.*\][[:space:]]*$/ && !copy_bad) {
-          print "worktrees.copy must be an inline list of root paths — write copy: [AGENTS.md, docs/plans]"; copy_bad=1
-        }
-        next
-      }
-      if (line ~ /^[[:space:]]+[A-Za-z_][A-Za-z0-9_.-]*:/) { sec="" }
-      if (sec=="groups") {
-        if (line ~ /^[[:space:]]*-/ && !groups_bad) { print "worktrees.groups must be a map of group: [repo, ...], not a block list"; groups_bad=1; next }
-        if (line ~ /^[[:space:]]+[A-Za-z0-9._-]+:[[:space:]]*$/ && !groups_bad) { print "worktrees.groups must use inline lists — write <group>: [repo1, repo2]"; groups_bad=1; next }
-        if (line ~ /^[[:space:]]+[A-Za-z0-9._-]+:/ && line !~ /^[[:space:]]+[A-Za-z0-9._-]+:[[:space:]]*\[.*\][[:space:]]*$/ && !groups_bad) { print "worktrees.groups must use inline lists — write <group>: [repo1, repo2]"; groups_bad=1; next }
-      } else if (sec=="copy") {
-        if (!copy_bad) { print "worktrees.copy must be an inline list of root paths — write copy: [AGENTS.md, docs/plans]"; copy_bad=1 }
-      }
-    }' "$CONFIG" 2>/dev/null || true)"
-  if [[ "$TOPOLOGY" != "workspace" ]]; then
-    (( wt_groups_declared )) || [[ -n "$wt_groups_scalar" ]] \
-      && bad "worktrees.groups is workspace-only — this folder is '$TOPOLOGY'"
-    [[ -z "$wt_copy_raw" ]] || bad "worktrees.copy is workspace-only — this folder is '$TOPOLOGY'"
-  else
-    while IFS= read -r shape_line; do
-      [[ -n "$shape_line" ]] && bad "$shape_line"
-    done <<< "$wt_shape_bad"
-    [[ -z "$wt_groups_scalar" ]] || bad "worktrees.groups must be a map of group: [repo, ...], not a scalar"
-    while IFS=$'\t' read -r gpath gval; do
-      [[ -n "$gpath" ]] || continue
-      gname="${gpath##*$US}"
-      case "$gname" in
-        ""|*[!A-Za-z0-9._-]*) bad "worktrees.groups group name '$gname' must be a simple name"; continue ;;
-      esac
-      case "$gval" in
-        \[*\]) ;;
-        *) bad "worktrees.groups.$gname must be an inline list of repos — write $gname: [repo1, repo2]"; continue ;;
-      esac
-      seen_groups=","
-      while IFS= read -r gr; do
-        [[ -n "$gr" ]] || continue
-        if ! repo_names | grep -Fxq -- "$gr"; then
-          bad "worktrees.groups.$gname names repo '$gr', which is not in repos:"
-        fi
-        case "$seen_groups" in *",$gr,"*) bad "worktrees.groups.$gname lists '$gr' twice" ;; esac
-        seen_groups="$seen_groups$gr,"
-      done < <(list_items "$gval")
-    done < <(yaml_flat "$CONFIG" | awk -F'\t' -v us="$US" '{n=split($1,a,us); if (n==3 && a[1]=="worktrees" && a[2]=="groups") print $1 "\t" $2}')
-    if [[ -n "$wt_copy_raw" ]]; then
-      copy_seen=""
-      while IFS= read -r cpath; do
-        [[ -n "$cpath" ]] || continue
-        while [[ "$cpath" != "/" && "${cpath%/}" != "$cpath" ]]; do cpath="${cpath%/}"; done
-        cpath="${cpath#./}"
-        reason_copy=""
-        case "$cpath" in
-          ""|.|.sassywares|.sassywares/*) reason_copy="is suite-owned or the root itself" ;;
-          /*|~*) reason_copy="is not relative to the workspace root" ;;
-        esac
-        if [[ -z "$reason_copy" ]] && escapes_root "$cpath"; then reason_copy="walks outside the workspace"; fi
-        if [[ -z "$reason_copy" ]]; then
-          while IFS= read -r rname; do
-            [[ -n "$rname" ]] || continue
-            case "$cpath" in
-              "$rname"|"$rname"/*)
-                reason_copy="is a mapped repo (at or beneath '$rname') — repositories are never copied; select it as working or supporting instead" ;;
-            esac
-            [[ -z "$reason_copy" ]] || break
-          done < <(repo_names)
-        fi
-        if [[ -z "$reason_copy" ]]; then
-          while IFS= read -r prev_copy; do
-            [[ -n "$prev_copy" ]] || continue
-            if [[ "$cpath" == "$prev_copy" || "${cpath#"$prev_copy"/}" != "$cpath" || "${prev_copy#"$cpath"/}" != "$prev_copy" ]]; then
-              reason_copy="overlaps worktrees.copy entry '$prev_copy' — keep only the parent path"
-              break
-            fi
-          done <<< "$copy_seen"
-        fi
-        copy_seen="${copy_seen}${cpath}"$'\n'
-        if [[ -z "$reason_copy" ]]; then
-          old_ifs="$IFS"; IFS='/'
-          for seg in $cpath; do
-            case "$seg" in
-              .git|.gitmodules|node_modules|vendor|dist|build|coverage|target|.cache|.run|tmp|temp|logs|log|secrets|secret|credentials|credential|*.pem|*.key|*.p12|*.pfx|id_rsa*|id_ed25519*|.env|.env.*|*.log|*.sqlite|*.db)
-                reason_copy="contains disallowed secret/runtime/generated component '$seg'" ;;
-            esac
-            [[ -z "$reason_copy" ]] || break
-          done
-          IFS="$old_ifs"
-        fi
-        if [[ -z "$reason_copy" ]]; then
-          cur="$ROOT"
-          old_ifs="$IFS"; IFS='/'
-          for seg in $cpath; do
-            cur="$cur/$seg"
-            if [[ -L "$cur" ]]; then reason_copy="traverses a symlink"; break; fi
-          done
-          IFS="$old_ifs"
-        fi
-        if [[ -z "$reason_copy" && ! -e "$ROOT/$cpath" ]]; then reason_copy="does not exist"; fi
-        if [[ -z "$reason_copy" && -d "$ROOT/$cpath" ]]; then
-          if [[ -n "$(find "$ROOT/$cpath" -type l -print -quit 2>/dev/null || true)" ]]; then
-            reason_copy="contains a symlink"
-          elif [[ -n "$(find "$ROOT/$cpath" \( -name .git -o -name .gitmodules -o -name node_modules -o -name vendor -o -name dist -o -name build -o -name coverage -o -name target -o -name .cache -o -name .run -o -name tmp -o -name temp -o -name logs -o -name log -o -name secrets -o -name secret -o -name credentials -o -name credential -o -name '*.pem' -o -name '*.key' -o -name '*.p12' -o -name '*.pfx' -o -name 'id_rsa*' -o -name 'id_ed25519*' -o -name '.env' -o -name '.env.*' -o -name '*.log' -o -name '*.sqlite' -o -name '*.db' \) -print -quit 2>/dev/null || true)" ]]; then
-            reason_copy="contains a disallowed secret/runtime/generated or repository path"
-          elif [[ -n "$(find "$ROOT/$cpath" ! -type f ! -type d -print -quit 2>/dev/null || true)" ]]; then
-            reason_copy="contains an unsupported entry (not a plain file or directory)"
-          fi
-        fi
-        if [[ -n "$reason_copy" ]]; then
-          bad "worktrees.copy entry '$cpath' $reason_copy"
-        else
-          note "  worktrees.copy: $cpath (approved root path)"
-        fi
-      done < <(list_items "$wt_copy_raw")
+  if [[ "$TOPOLOGY" == "workspace" ]]; then
+    if wt_findings="$(
+      exec 2>&1
+      PRIMARY="$ROOT"
+      . "$ASSET_WORKSPACE_WORKTREE/_lib.sh" || exit 1
+      ww_config_validate && ww_copy_surface
+    )"; then
+      while IFS=$'\t' read -r rel kind; do
+        [[ -z "$rel" ]] || note "  workspace root create copy: $rel ($kind)"
+      done <<< "$wt_findings"
+    else
+      bad "workspace lifecycle: $wt_findings"
     fi
   fi
 
@@ -780,13 +660,10 @@ mode_check() {
   else
     wt_folder_label=".sassywares/worktree"
   fi
-  for mode in create remove start stop; do
+  for mode in create remove; do
+    [[ "$TOPOLOGY" != "workspace" ]] || continue
     declared="$(yflat "worktrees${US}${mode}" 2>/dev/null || true)"
     [[ -n "$declared" ]] || continue
-    if [[ ( "$mode" == "start" || "$mode" == "stop" ) && "$TOPOLOGY" != "workspace" ]]; then
-      bad "worktrees.$mode is workspace-only — this folder is '$TOPOLOGY'"
-      continue
-    fi
     if reason="$(wt_script_reason "$declared")"; then
       bad "worktrees.$mode: '$declared' $reason"
     elif [[ -f "$ROOT/${declared#./}" && -x "$ROOT/${declared#./}" ]]; then
@@ -824,7 +701,7 @@ mode_check() {
       "node not found — .sassywares/workspace/worktree is unverified (the skills CLI needs node)" \
       --installed "$ROOT/.sassywares/workspace/worktree" \
       --shipped "$ASSET_WORKSPACE_WORKTREE"
-    for helper in create list resume expand start stop reconcile deliver remove; do
+    for helper in create list resume expand reconcile deliver remove; do
       [[ -x "$ROOT/.sassywares/workspace/worktree/$helper" ]] \
         || bad "missing or not executable: .sassywares/workspace/worktree/$helper"
     done
@@ -863,9 +740,6 @@ mode_check() {
         bad "worktrees.dir '$wt_dir' is inside the primary workspace '$wt_primary' — choose a path outside it"
       elif [[ "$wt_home" == "$wt_primary" || "$wt_home" == "$wt_primary"/* || "$wt_primary" == "$wt_home" || "$wt_primary" == "$wt_home"/* ]]; then
         bad "workspace worktree home '$wt_home' overlaps the primary workspace '$wt_primary' — choose worktrees.dir outside it"
-      fi
-      if [[ -z "$(yflat "worktrees${US}create" 2>/dev/null || true)" && -z "$(yflat "worktrees${US}remove" 2>/dev/null || true)" && -z "$(yflat "worktrees${US}start" 2>/dev/null || true)" && -z "$(yflat "worktrees${US}stop" 2>/dev/null || true)" ]]; then
-        note "  worktrees: no create/remove/start/stop declared — the built-in .sassywares/workspace/worktree scripts are the fallback"
       fi
       if [[ "$(yflat "commit${US}branch" 2>/dev/null || true)" == "current" ]]; then
         note "  worktrees.enabled with commit.branch: current — a run never cuts a branch, so no run offers a checkout"

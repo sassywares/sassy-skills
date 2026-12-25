@@ -25,7 +25,7 @@ Read the shared sections in `SKILL.md` first. This file is the remove path only.
    toolbox directly to bypass a refusal. The workspace remove refuses unless every
    working repo has proven delivery (observed PR URL/head SHA with `--from after_merge` and live PR proof, or clean unchanged at base), supporting repos are clean at base,
    approved copies are reconciled, no unapproved root files exist, project
-   `worktrees.stop` resolves and succeeds, and no member is dirty or unpublished.
+   configured member and root `remove` hooks resolve and succeed, and no member is dirty or unpublished.
    A late partial failure reports the remaining member/path for retry and leaves
    branch refs intact; never force it.
 3. **Give a refusal verbatim and stop.** The toolbox refuses before touching anything, and the project script passes that through:

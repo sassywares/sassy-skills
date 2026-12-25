@@ -232,10 +232,12 @@ When the workspace has `worktrees.enabled: true`, the run offers one selective
 workspace after resolving the branch name and before cutting any primary
 checkout. It proposes the working repos (affected), supporting repos (required
 dependencies), dependency groups from `worktrees.groups`, and exclusions
-(unrelated repos), then waits for the user's yes. On decline, or `worktree:off`,
-apply the branch to the primary checkouts exactly as above and cut nothing in a
-managed root. On yes, pass the confirmed selection to the project's workspace
-create script: working repos get the shared feature branch cut untracked from
+(unrelated repos), then waits for the user's yes. Check all working and
+supporting members against `worktrees.repos`: an absent required repo blocks
+the proposed selection, never silently uses its primary checkout. On decline
+or `worktree:off`, apply the branch to the primary checkouts exactly as above
+and cut nothing in a managed root. On yes, pass the selection to the workspace
+toolbox: working repos get the shared feature branch cut untracked from
 each repo's own base; supporting repos are detached at their own base; excluded
 and omitted repos are untouched. Every repo's own base rule still applies, and a
 branch equal to any configured base, an unavailable base, an unknown/excluded

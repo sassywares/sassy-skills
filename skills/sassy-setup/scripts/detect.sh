@@ -15,8 +15,7 @@
 #                                    resolve the branch decision for this run
 #   detect.sh [--root DIR] --worktree-script MODE
 #                                    print the absolute path of the create,
-#                                    remove, start, or stop script a run
-#                                    executes (start/stop are workspace-only)
+#                                    or remove entry point a run executes
 #   detect.sh [--root DIR] --ticket-op OPERATION
 #                                    resolve one ticket operation: none,
 #                                    generic, a project skill, or a script
@@ -38,7 +37,7 @@
 # --worktree-script MODE asks one question: which path does a run execute? The
 # config's worktrees.<mode> when it names an executable file, else the built-in
 # .sassywares/worktree/<mode> (workspace topology: workspace/worktree/<mode>;
-# start/stop are accepted only there and never silently fall back in a repo). A
+# workspace lifecycle hooks are dispatched inside the guarded toolbox). A
 # declared path that is gone warns on stderr and falls back; an absent key falls
 # back silently. It never writes and never creates a directory, so it answers
 # even before setup has installed one.

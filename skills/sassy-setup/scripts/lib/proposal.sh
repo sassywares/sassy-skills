@@ -198,11 +198,8 @@ cat <<'EOF'
 # supporting repos are detached at theirs, and unrelated repos are omitted.
 # create: and remove: name this project's own lifecycle scripts.
 #
-# Workspace-only extras (ignored in a repo or none topology):
-#   groups: reusable dependency groups, each an inline list of repos in repos:
-#   copy: approved nonsecret root files/dirs to copy into each workspace with a
-#         baseline; repositories, secrets, runtime state, and generated files
-#         are never copied. Paths are relative to the primary workspace.
+# Workspace only: worktrees.repos opts each repository in explicitly.
+# Root copy declarations belong to the root create script, not this config.
 worktrees:
 EOF
 kv enabled false 34 '# true = a run may offer its own checkout'
@@ -210,13 +207,15 @@ kv prune false 34 "# true = remove this run's checkout after a merged PR and its
 kv dir '~/.sassywares/worktrees' 34 '# parent of the per-repo folder; ~ is allowed'
 if [[ "$TOPOLOGY" == "workspace" ]]; then
   cat <<'EOF'
-  # create: scripts/workspace-worktrees/create   # this workspace's lifecycle wrapper
-  # remove: scripts/workspace-worktrees/remove   # this workspace's teardown seam
-  # start: scripts/workspace-worktrees/start     # project-owned runtime start (separate from create)
-  # stop: scripts/workspace-worktrees/stop       # project-owned runtime stop (separate from remove)
+  # create: scripts/workspace-worktrees/create   # prepare the managed root
+  # remove: scripts/workspace-worktrees/remove   # tear down its own resources
+  # repos:
+  #   api:
+  #     create: scripts/worktrees/prepare-workspace
+  #     remove: scripts/worktrees/dispose-workspace
+  #   web: {}                   # enable Git checkout only
   # groups:
-  #   core: [api, web]            # confirmed reusable dependency group
-  # copy: [AGENTS.md, docs/plans] # approved root files; never secrets/repos/runtime
+  #   core: [api, web]          # enabled repositories only
 EOF
 else
   cat <<'EOF'

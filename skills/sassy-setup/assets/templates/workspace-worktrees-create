@@ -1,40 +1,13 @@
 #!/usr/bin/env bash
-# sassywares:scaffold v1 skill=sassy-setup version=<version> date=<YYYY-MM-DD>
+# sassywares:scaffold v2 skill=sassy-setup version=<version> date=<YYYY-MM-DD>
+# Workspace root preparation hook. Called only by the toolbox, after isolated
+# checkouts and approved root copies exist. Never call a Git create entry point.
 #
-# workspace-worktrees/create — this workspace's own "prepare a selective workspace" step.
+# To copy and baseline an approved nonsecret root path, add a literal directive:
+# Example (not active): # sassy-worktree-copy: AGENTS.md
 #
-# Contract: called as `<home>/workspace-worktrees/create <branch> [--working ...]
-# [--supporting ...] [--group ...] [--exclude ...]`. It must exit 0 and print the
-# WT_* identity block plus the WW_* selection lines on stdout, with narration on
-# stderr. The workspace toolbox performs Git mechanics and copies only the
-# approved nonsecret root files recorded in worktrees.copy.
-#
-# This file belongs to the project. Setup wrote it once and never rewrites it:
-# edit it freely. The slots below are comments on purpose.
+# WW_ROOT / WW_PATH is the managed workspace; WW_PRIMARY is its primary root.
+# WW_BRANCH, WW_SLUG, WW_NAMESPACE, WW_WORKING and WW_SUPPORTING are provided.
+# Add only workspace-owned preparation here. Do not start the runtime.
 set -euo pipefail
-
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-
-case "${1:-}" in
-  -h|--help|--version) exec "$ROOT/.sassywares/workspace/worktree/create" "$@" ;;
-esac
-
-# --- before the selective workspace exists ---------------------------------
-# Project-specific checks or resource reservations go here. Never start a
-# long-running stack here: checkout creation stays independent of runtime start.
-# ---------------------------------------------------------------------------
-
-block="$("$ROOT/.sassywares/workspace/worktree/create" "$@")"
-printf '%s\n' "$block"
-while IFS= read -r line; do
-  case "$line" in
-    WT_PATH=*|WT_BRANCH=*|WT_SLUG=*|WT_NAMESPACE=*|WW_ROOT=*|WW_PATH=*|WW_BRANCH=*|WW_SLUG=*|WW_NAMESPACE=*|WW_WORKSPACE=*|WW_WORKING=*|WW_SUPPORTING=*)
-      key="${line%%=*}"; value="${line#*=}"
-      printf -v "$key" '%s' "$value" ;;
-  esac
-done <<< "$block"
-
-# --- after the selective workspace exists ----------------------------------
-# Optional project lifecycle work keyed by $WT_NAMESPACE or $WT_PATH. Keep the
-# root-file baseline and private .sassywares state out of any shared resource.
-# ---------------------------------------------------------------------------
+: "${WW_ROOT:?run through the workspace worktree toolbox}"

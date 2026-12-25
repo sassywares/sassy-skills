@@ -59,21 +59,13 @@ lives under one directory:
   is never copied as a file. `--check` reports an older snapshot as drift.
 - Do **not** run the snapshot during setup. It clones and pushes; that is the
   user's call. Offer `--dry-run` and run it only if they ask.
-- **Selective workspace tooling, only when worktrees were approved.** Copy
-  `assets/workspace-worktree/*` flat into `.sassywares/workspace/worktree/`, make
-  every installed helper executable (`create`, `list`, `resume`, `expand`,
-  `reconcile`, `deliver`, `remove`, `start`, `stop`), and
-  scaffold `assets/templates/workspace-worktrees-create`,
-  `workspace-worktrees-remove`, `workspace-worktrees-start`, and
-  `workspace-worktrees-stop` new-files-only under
-  `<home>/workspace-worktrees/`, then write those paths as
-  `worktrees.create`, `worktrees.remove`, `worktrees.start`, and
-  `worktrees.stop`. Show optional `worktrees.groups` and `worktrees.copy`
-  entries and write only approved ones. Installing never creates a managed root,
-  copies a root file, or switches a primary checkout. `--check` verifies the
-  suite-owned `worktree/` set byte for byte and reports a missing, stale, or
-  edited set as drift; the project's `workspace-worktrees/` wrappers are never
-  hashed.
+- **Selective worktree setup is opt-in.** Preview the suite-owned toolbox install
+  at `.sassywares/workspace/worktree/`, optional root create/remove scaffolds
+  under `<home>/workspace-worktrees/`, enabled repos and repo-local hook paths,
+  dependency groups, and any root copy declarations. Ask before writing; never
+  overwrite project scripts or assume a repo's standalone wrapper is a hook.
+  `--check` validates configuration without executing hooks and hashes only the
+  suite toolbox. Setup itself creates no checkouts and starts no services.
 
 ## Selective workspace checkouts
 
@@ -91,8 +83,10 @@ primary workspace and managed homes untouched.
   detached at their own base. Omitted and excluded repos have no checkout.
 - **Dependency groups.** `worktrees.groups.<name>: [repo, ...]` names reusable
   repo sets (confirmed in setup, then selected by `--group`). A missing or
-  unknown group/repo fails closed, as does a branch equal to any configured base.
-- **Approved root files.** `worktrees.copy: [AGENTS.md, docs/plans]` lists
+  unknown group or a dependency not enabled in `worktrees.repos` fails closed,
+  as does a branch equal to any configured base.
+- **Approved root files.** Literal `# sassy-worktree-copy: AGENTS.md` lines in
+  the trusted root create script (one per path) declare approved
   relative paths from the primary workspace copied at creation into the managed
   root with a copy under `.sassywares/workspace-worktree/baseline/` and a
   checksum row in `manifest.tsv`. Repositories, `.sassywares`, secrets, runtime
@@ -107,8 +101,9 @@ primary workspace and managed homes untouched.
 - **Durable identity.** The managed root holds `.sassywares/workspace-worktree/`
   with `identity` (the primary root) and `manifest.tsv` (kind, primary, branch,
   slug, status, role rows, exclusions, copied-file baselines). The managed copy
-  also carries the authoritative root `.sassywares/config.yaml` so skills run
-  there resolve the same workspace. `list` and `resume` work from the primary
+  also carries a copy of the root `.sassywares/config.yaml` so skills run
+  there resolve the same workspace. Lifecycle hooks and prune policy are
+  resolved from the primary, not the managed copy. `list` and `resume` work from the primary
   workspace or any managed copy, verify every member registration and baseline,
   and print the same `WT_*` identity plus `WW_*` selection lines. `resume`
   re-prompts for nothing. An existing branch held elsewhere is refused, never
@@ -148,7 +143,7 @@ primary workspace and managed homes untouched.
   and manifest under the lock and removes only when every working repo has
   merged/unchanged proof, all members are clean and unpublished work is absent,
   approved files are reconciled, no unapproved root paths exist, and project
-  `worktrees.stop` runs successfully. `--auto` requires both
+  member and root `remove` hooks succeed. `--auto` requires both
   `worktrees.enabled: true` and `worktrees.prune: true`; a broken toolbox or
   config fails closed rather than reading as prune-off. Callers may pass
   observed `--repo --pr --head` evidence, which must match the delivery record.
@@ -159,25 +154,19 @@ primary workspace and managed homes untouched.
   cross-repo identity and unresolved teardown keep the group. It never forces,
   retains branch refs, and reports a late partial failure so retry removes only
   what remains.
-- **Runtime contract.** `worktrees.start` and `worktrees.stop` name separate
-  project-owned scripts, scaffolded as inert stubs, that receive the workspace
-  selection and namespace. Exit `0` means ready/stopped; exit `3` with
-  `not-run: <capability> — <reason>` means the port or provider is unavailable —
-  report the flow as not-run without blocking checkout or claiming a pass. A
-  blocked or not-run flow is never a pass: leave any dependent QA row `Pending`
-  or `Blocked` under existing QA ownership and record the reason, rather than
-  marking it passed from this runtime step. `create` never starts or stops a
-  runtime. If the keys are absent, the built-in `start`/`stop` fail closed and
-  change nothing.
-- **Lifecycle seams.** `worktrees.create` runs
-  `<home>/workspace-worktrees/create` as the project prepare step.
-  `<home>/workspace-worktrees/remove` delegates to the guarded workspace toolbox
-  remove (preview by default, `--apply`, `--auto` only under
-  `worktrees.enabled: true` and `worktrees.prune: true`); project runtime
-  teardown stays in `worktrees.stop` and is required
-  before any removal. Reconciliation uses the workspace toolbox `reconcile`
-  preview and approved digest apply; conflicts preserve both sides and block
-  snapshot.
+- **Lifecycle.** The toolbox owns Git. After creating and verifying the
+  selected checkouts and baselined copies it calls the root `create` hook, then
+  the member `create` hooks. Expansion prepares only newly added members;
+  promotion does not rerun prep. Before Git removal, the toolbox preflights the
+  group, runs member `remove` hooks in reverse checkout order and then the root
+  `remove` hook. Configured paths are pinned in private state outside the managed
+  root, and successful hooks are skipped on retry. Hook failures leave checkouts
+  in place; hooks must tolerate a retry after interruption.
+- **Runtime stays with the project.** No start/stop config keys. The project
+  can use verified `list --env` identity for explicit runtime commands.
+  Create hooks never start services. Remove hooks tear down only resources
+  they can prove belong to the workspace. Unavailable runtime checks stay
+  not run/Pending or Blocked; they never become a pass.
 
 ## The routing block
 

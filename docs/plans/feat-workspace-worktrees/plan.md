@@ -24,7 +24,7 @@ Let users set up and manage one isolated workspace per feature across affected r
 
 - D7: Separate checkout availability from integration readiness. An unavailable provider-approved origin or occupied fixed port blocks only the dependent flow or test, not creation, coding, or unrelated checks. Identify the blocker and report the check as not run; never silently stop another app, change a provider allowlist, or claim a pass. The user can explicitly free the endpoint and retry. (user-approved; Knit example: `docs/handbooks/real-stack-ui-test-harness-handbook.md:62–64`)
 
-- D8: Creating the worktree leaves it ready to edit without starting services. Starting the selected runtime is a separate user action through a workspace-level, project-owned entry point; Sassy supplies the workspace identity and selected repos rather than encoding the project's stack. (user-approved)
+- D8 (R01): Create hooks prepare the managed checkout without starting services. The project owns its separate runtime commands and reads verified workspace identity and selection from the toolbox. There are no Sassy runtime keys.
 
 - D9: Expand an existing workspace on user confirmation, either by promoting a supporting checkout in place or by adding an omitted repo as a working repo. Show the proposed feature branch and existing edits before changing anything. A branch held elsewhere is a conflict, never an implicit move; leave both checkouts intact. Do not require rebuilding the workspace or restarting services just to expand Git scope. (user-approved)
 
@@ -82,6 +82,8 @@ Let users set up and manage one isolated workspace per feature across affected r
 
 **Review:** logic
 
+**R01:** Only entries in `worktrees.repos` enable member checkouts. The workspace toolbox owns Git, reads copy declarations from the trusted root create script without running it, and calls the root and repo-local scripts against verified managed paths. Standalone wrappers are unchanged.
+
 **Done when:** One normal run can preview and confirm a selective workspace, land an approved plan there, list it and resume it, without moving primary branches, starting services or copying disallowed files.
 
 #### QA — P1
@@ -99,7 +101,7 @@ Let users set up and manage one isolated workspace per feature across affected r
 **Work (vertical):**
 - Support confirmed in-place promotion and adding an omitted working repo. Preview existing edits and refuse a branch held elsewhere without moving it.
 - Keep valid members after partial failures and allow verified retries. Exercise unavailable refs, collisions, concurrent attempts, identity drift and interruption; never overwrite edits or clean up a different checkout.
-- Expose one project-owned workspace start/stop path separate from checkout creation. Pass confirmed workspace identity and selection; document how a project reports blocked capabilities and how QA records a required test as not run.
+- **R01**, superseding “Expose one project-owned workspace start/stop path separate from checkout creation.” The project owns independent runtime commands; no `worktrees.start` or `worktrees.stop` keys. Use verified identity and selection from `list --env` and report blocked dependent checks as not run.
 - Test a partial create, an interrupted expansion, retry idempotence and a fixed-endpoint blocker using disposable fixtures.
 
 **Review:** logic
@@ -122,7 +124,7 @@ Let users set up and manage one isolated workspace per feature across affected r
 **Work (vertical):**
 - Implement standalone and ship-time reconciliation preview, baseline comparison, additions/deletions and conflict handling. Validate again before applying under approval. Snapshot the primary workspace only; prevent selective roots and linked repos from becoming snapshot sources or payload.
 - Ship only affected working repos separately, retaining per-repo bases and hook order. Track the complete set of delivery outcomes, distinguish unchanged members from missing or pending results, and suppress per-repo prune of grouped members.
-- Add guarded group removal and final auto-prune under the primary workspace's flag. Prove identity, verify every repo and workspace file, and use the project-owned teardown for runtime resources. Report blockers and post-preflight partial failure without undoing delivery.
+- Add guarded group removal and final auto-prune under the primary workspace's flag. Prove identity, verify every repo and workspace file, and run each configured member `remove` then the root `remove` before touching Git checkouts (R01). Report blockers and post-preflight partial failure without undoing delivery.
 - Test simultaneous root-file edits, unchanged and divergent cases, repeated reconciliation, snapshot exclusions, one PR merged while another is open, failures/unknown in hooks or merge state, and dirty, unpublished or unreconciled work; test disabled and enabled prune separately without contacting real providers.
 
 **Review:** logic
@@ -143,7 +145,7 @@ Let users set up and manage one isolated workspace per feature across affected r
 **Why this slice:** A runnable stack and a test write prove more than separate directories or health checks alone.
 
 **Work (vertical):**
-- After offline proof and specific approval for the live run, agree the core-stack member selection and the test operation. Preview the setup changes; keep Knit-specific runtime support in Knit. No test pushes, provider changes, or copying secrets.
+- After offline proof and specific approval for the live run, agree the core-stack member selection and the test operation. Preview the revised R01 setup before touching Knit; the earlier setup preview is superseded. Keep independent runtime commands in Knit. No test pushes, provider changes, or copying secrets.
 - Observe the primary stack and a selective worktree stack running concurrently. Perform one controlled local test write through the worktree runtime and prove its effect is absent in the primary stack. Check that stopping the worktree runtime leaves the primary one working.
 - Exercise the unavailable fixed-endpoint case without changing provider settings; prove the integration is reported as not run and that unrelated work continues. Clean up only approved pilot state and report both successes and blocked paths.
 
@@ -162,3 +164,4 @@ Let users set up and manage one isolated workspace per feature across affected r
 
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
+| [R01](revisions/R01-per-repo-lifecycle.md) | 2026-12-25 | amend | P1–P4 | Root and repo-local lifecycle hooks, opt-in members, and project-owned runtime | open |
