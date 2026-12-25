@@ -75,12 +75,14 @@ Give people an opt-in way to inspect, choose, change, and clear models for the b
 
 **Done when:** A person can find the opt-in path, see effective or unknown values with sources, and get a recommendation without a write or a provider assumption.
 
+**QA amendment — R02:** The no-team-guidance and sole-verified-option scenarios in P1-Q2 are deferred for this review PR, recorded as not run. All other acceptance criteria remain in place.
+
 #### QA — P1
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
 | P1-Q1 | Do initial setup and then a routine check in a fixture. Initial setup offers optional model help once; check does not prompt, and declining the offer changes no model settings or existing pins. | Manual | Pending | [Operator lab](p4-evidence.md): reported the prescribed setup and routine-check cases passed; verified fresh fixture gained setup files only and role bytes stayed unchanged. |
-| P1-Q2 | Ask to inspect and recommend models with and without team guidance, with one verified model, and with an unavailable existing pin. The report distinguishes current and proposed choices and sources, recommends only defensible selections, and never proposes a replacement for the pin. | Manual | Pending | [Partial evidence](p4-evidence.md): positive recommendation with team guidance and a user-confirmed native model picker; no-team-guidance and sole-verified-option cases not yet reported. |
+| P1-Q2 | Ask to inspect and recommend models with and without team guidance, with one verified model, and with an unavailable existing pin. The report distinguishes current and proposed choices and sources, recommends only defensible selections, and never proposes a replacement for the pin. | Manual | Pending | [Partial evidence](p4-evidence.md): positive recommendation with team guidance and a user-confirmed native model picker. No-team-guidance and sole-verified-option: **Not run — deferred (R02)**. No other case is waived. |
 
 ### P2 — Preview, apply, and clear personal choices
 
@@ -157,3 +159,4 @@ Give people an opt-in way to inspect, choose, change, and clear models for the b
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
 | [R01](revisions/R01-read-only-guidance.md) | 2026-12-25 | scope | P2–P4 | Keep guidance read-only; defer guarded writes and their proof | applied |
+| [R02](revisions/R02-defer-qa-cases.md) | 2026-12-25 | amend | P1 | Defer two manual QA cases for the review PR, not as passes | open |
