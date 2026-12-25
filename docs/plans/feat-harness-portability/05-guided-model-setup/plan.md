@@ -159,4 +159,4 @@ Give people an opt-in way to inspect, choose, change, and clear models for the b
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
 | [R01](revisions/R01-read-only-guidance.md) | 2026-12-25 | scope | P2–P4 | Keep guidance read-only; defer guarded writes and their proof | applied |
-| [R02](revisions/R02-defer-qa-cases.md) | 2026-12-25 | amend | P1 | Defer two manual QA cases for the review PR, not as passes | open |
+| [R02](revisions/R02-defer-qa-cases.md) | 2026-12-25 | amend | P1 | Defer two manual QA cases for the review PR, not as passes | applied |
