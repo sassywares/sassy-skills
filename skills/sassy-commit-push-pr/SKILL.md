@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-commit-push-pr@0.19.0
+generated_by: sassy-commit-push-pr@0.19.6
 name: sassy-commit-push-pr
 description: >-
   Commit, push, and open a PR, then babysit it by default. Use when asked to
@@ -16,7 +16,7 @@ argument-hint: "[PR ref] [branch:new|current] [base:<branch>] [babysit:on|off] [
 - **Full** (default): commit, push, open or update the PR, then babysit it.
 - **Description-only** — the user wants just a description (or a pasted PR ref): compose it, print it, apply only if asked.
 
-**Options.** `branch:new|current` selects the branch policy below. `babysit:on|off` (default `on`) controls the closing babysit. `checkpoint` bounds that babysit to a single tick. `merge:on|off` and `delete-branch:on|off` (both default `off`) are forwarded unchanged to `sassy-babysit`.
+**Options.** `branch:new|current` selects the branch policy below. Resolve `babysit:on|off` from the caller, session, then `pr.babysit` (default `on`). Only an explicit `checkpoint` bounds an enabled watch to a single tick. `merge:on|off` and `delete-branch:on|off` are forwarded unchanged when supplied; `sassy-babysit` resolves their defaults.
 
 **Config.** Resolve `.sassywares/config.yaml` (nearest, walking up) per the `sassy-setup` skill's `references/config.md`. `commit.branch` seeds the branch policy, `pr.*` seeds the babysit options, and `hooks.pr` supplies the `before_create` / `after_create` steps for this run's head. Precedence is explicit token > session instruction > config > skill default, and a token is explicit only when the **caller** supplied it; never pass this skill's own default as a token.
 
@@ -52,7 +52,7 @@ Only an exit-0 empty list means "no open PR". A non-zero exit means **unknown** 
 ## Steps
 
 1. **Commit** — follow `sassy-commit` with the branch choice from the policy above (named files only, outcome-stating message). Honor an `exclude:<paths>` token if present.
-2. **`before_create` hooks.** Resolve `before_create` for the head branch (`base_map` decides the base, the head is the branch you are on); empty means skip. Split each entry on the first whitespace — the first token is the skill, the rest are its args. Run each name in declared order, one `worker` per hook, whose task is *read `<repo>/.agents/skills/<name>/SKILL.md` and follow it* plus a brief: plan path, changed files, artifact paths, base, branch, and the commit hash. This point runs **after** the commit, so a hook may write and commit its own artifacts — push whatever ends up on the branch. A missing skill or a `blocked` result stops the run and names the hook; a `needs-decision` result comes back to you to present.
+2. **`before_create` hooks.** Resolve `before_create` for the head branch (`base_map` decides the base, the head is the branch you are on); empty means skip. Split each entry on the first whitespace — the first token is the skill, the rest are its args. Run each name in declared order, one `worker` per hook. Resolve each name from this run's project context through the configured root with `detect.sh --root <context> --project-skill <name>` and give the worker that returned path to read and follow — never a personal or harness-discovered skill — plus a brief: plan path, changed files, artifact paths, base, branch, and the commit hash. This point runs **after** the commit, so a hook may write and commit its own artifacts — push whatever ends up on the branch. A missing or unsafe skill, a resolution error naming the skill and boundary, or a `blocked` result stops the run and names the hook; a `needs-decision` result comes back to you to present.
 3. **Pre-push gate** — resolve any pre-push or review-ready requirement from the project's active instructions. Only evidence valid for the exact commit being sent satisfies it; otherwise stop and report what is missing. If none, proceed.
 4. **Push** — `git push -u origin <branch>` for a new branch, else `git push`. Re-verify branch and remote first, and re-check that the branch is ahead of origin after any hook commits.
 5. **Compose the PR title and body**
@@ -61,4 +61,4 @@ Only an exit-0 empty list means "no open PR". A non-zero exit means **unknown** 
    - If no PR exists, compose fresh; if one does, edit its body, and its title too when the title is not conventional.
 6. **Apply** — re-check PR presence. With a matching PR: `gh pr edit <url> --body-file <path>`, adding `--title <title>` when step 5 rewrote the title. With none: `gh pr create --base <base> --title <title> --body-file <path>`. Always pass the body via `--body-file`, never stdin, and always name the base. The body file lives in `/tmp/sassywares/prs/` (per `references/harness.md`), named `<UTC timestamp>-<branch>-<4 hex>.md`.
 7. **`after_create` hooks.** Only when this run **created** the PR — an update does not fire them, say so in one line. Same resolution and ordering as step 2, with the PR URL added to the brief. These must leave the tree clean: anything they write is reported, not committed.
-8. **Babysit** — with `babysit:on` (default), load `sassy-babysit` and follow it for the PR just opened or updated, forwarding `checkpoint`, `merge:`, and `delete-branch:` unchanged. Report the PR URL and the babysit status; for a continuous watch beyond this run, point the user at `sassy-babysit`. With `babysit:off`, report the PR URL only.
+8. **Babysit** — when enabled, load `sassy-babysit` and watch the PR just opened or updated in the foreground until its stop condition. Forward `checkpoint`, `merge:`, and `delete-branch:` only if the caller supplied them. Pending checks are progress, not a reason to stop. Report the PR URL and the babysit outcome. With babysit disabled, report the PR URL only.

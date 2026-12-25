@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-setup@0.19.0
+generated_by: sassy-setup@0.19.7
 ---
 
 # Harness conventions
@@ -31,6 +31,10 @@ Consult the running harness's documentation — installed help or docs, or its o
 - which tool or permission restrictions are actually enforced by the harness, and how they apply to a role.
 
 If any fact needed for a role cannot be established, that capability is **unavailable**: write nothing and do not guess. Never edit harness settings, trust state, permissions, model, or provider to make a role load.
+
+### Model choices stay separate from wiring
+
+For a direct request to inspect or recommend role models, follow the separate guided path in `references/role-models.md`; it never inherits setup's wiring approval and writes nothing. A request to set, apply, change, clear, or configure follow-session behavior stops with no preview, write, scope broadening, rerouting to init or repair, or hand-edit instruction; existing inheritance may be explained observationally, and a mixed request may be offered a separate read-only inspection without implying approval. The same documentation-only rule applies: identify the running harness and version and the evidence source, use a documented read-only inspection when available, and establish the harness's documented option inventory, native role model field, applicable scopes, precedence, inheritance, trust gates, effective source, availability, and private scopes from the running harness's own documentation first. Report each role's effective value and source or `unknown` / `unavailable`, fail closed per role, never give an unverified reload instruction, and never read credentials or infer a provider, alias, capability, or scope from another harness or a model name. Read optional provider-neutral team guidance from existing project docs only when recommendations were requested, never as configuration or a permission grant.
 
 ### Resolve the effective role and classify it
 
@@ -73,17 +77,15 @@ Before dispatch, establish that the effective role is the current canonical defi
 - **Agent not installed** — stop and point at `sassy-setup`, which wires the current bundle's genuinely missing role for the running harness when its documented mechanism is available. Never substitute a generic agent silently. The one exception is a bounded inline fallback that the calling skill itself names for a read-only step — ticket setup's `scout` evidence is that case, defined in its `references/configure.md`. It is not a general licence: without that explicit fallback in the calling skill, an uninstalled agent is still a stop.
 - **Cannot dispatch** — you are yourself a subagent and the harness does not let subagents dispatch, or the harness has no documented dispatch mechanism. Run that step inline with the same brief and constraints only when the calling workflow does not require independent context or enforced access; say in your result that it ran inline and that it is neither independent context nor enforced access. Never call an inline step independent review or validation. If the workflow requires either property, stop and report the required capability unavailable. Never skip the step.
 
-## Commands the user types
+## Instructions for the user
 
-A command the user chooses to run themselves — installing or updating the suite, reloading the harness — is written out in their harness's own words:
+Consult the running harness's documentation before writing a command, reload step, next-step instruction, or discovery claim for the user. That documentation is the only authority for invocation spelling, reload behavior, skill discovery, and available question mechanisms; never infer them from another harness, from a suite asset, or from a guess.
 
-| Harness | Invoke a skill | Pick up new or changed skills and agents |
-|---|---|---|
-| pi | `/skill:<name> <args>` | `/reload` |
-| Claude Code | `/<name> <args>` | restart the session |
-| Hermes Agent | `/sassy-plan <args>` | a new session for the `/` menu; a skill is read from disk on every load, so a changed file takes effect immediately |
-
-For any other harness, give the skill name and its arguments and let the user invoke it their way.
+- **Invocation.** When the running harness's own documentation verifies how to invoke a skill by name with arguments in this environment, render one fenced, copyable command in that spelling with the skill name and arguments in place. When that spelling is not verified, give the skill name and its arguments without a prefix (`sassy-<name> <arguments>`) and let the user invoke it their way. Never invent a slash prefix or copy another harness's command. A verified example is presentation for that harness, not a required syntax for any other.
+- **Unknown spelling is not a missing capability.** An unverified invocation spelling limits only the copyable command. It never makes the skill unavailable and never excuses skipping a step. Report a missing capability only when the workflow requires something the harness does not document or provide — dispatch, a blocking answer, independent context, enforced read-only access, write access, or a required tool. Name the missing capability; never present a spelling gap as unavailable.
+- **Reload.** Give the reload step the running harness documents for picking up new or changed skills and agents — a command, a fresh session, immediate re-read from disk, or another documented refresh. If no reload step is documented, say the change must be picked up as the harness documents and that you cannot confirm it yet; never guess a reload command or claim an unconfirmed refresh loaded.
+- **Discovery.** Before telling the user a skill or native agent definition is available, consult the running harness's documentation for the scopes and directories it discovers, their precedence and trust gates, and whether a refresh is needed. Files on disk are not proof the harness lists or loads them; never infer what this harness will discover from another harness or from the installer's storage paths. Project extension lookup for hooks and ticket overrides is the suite's own `.agents/skills/` contract in the `sassy-setup` skill's `references/config.md`, not the harness's personal or native skill search.
+- **Questions.** A request for a decision blocks until the user answers, with or without a dedicated question tool. Use a blocking question tool only when the running harness documents one that waits for the answer; otherwise give numbered options or an open question in chat, recommendation first, and stop there. A prompt that does not wait, silence, or a non-answer is not a decision; never continue on an assumption. A question tool never replaces a workflow's explicit approval gate, and a missing question tool never waives one or turns it into an automatic yes. When guidance reports drift or a pending decision, show it and wait for the user's answer before continuing.
 
 Everything else is the agent's work. When a fix needs a command, offer it in plain words ("want me to move your glossary to `docs/concepts.md`?"), wait for the yes, say what you will change, run it yourself, and report the outcome. Never print a flag, an option, a mode, or one of this suite's script paths for the person to type — not even as a fix line. They answer in their own words; they never have to learn the suite's control surface.
 

@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-plan@0.19.1
+generated_by: sassy-plan@0.19.4
 ---
 
 # Interview protocol
@@ -47,7 +47,7 @@ Decisions the user made earlier in the conversation with the trade-off in view e
 
 - **One question per turn**, the one that unblocks the most of the tree. Parents before children: do not ask how revocation works before you know who can invite.
 - **Recommend every time.** State your answer and the one reason that matters here. The user confirms in a word or overrides.
-- **Prefer a choice when real options exist.** Use the harness's blocking question tool if it has one (`AskUserQuestion` in Claude Code, `ask_user` in pi); otherwise give numbered options in chat. Put your recommendation first and say so. Use an open question when the answer is a story — evidence, current workaround, who the user is — or when you could not write 2–4 distinct, defensible options without padding.
+- **Prefer a choice when real options exist.** Follow the blocking-question rule in the `sassy-setup` skill's `references/harness.md`. Put your recommendation first and say so. Use an open question when the answer is a story — evidence, current workaround, who the user is — or when you could not write 2–4 distinct, defensible options without padding.
 - **Be concrete.** Name the scenario. "When the invitee's email already belongs to a member of another workspace, do we merge, reject, or add a second membership?" — not "what about existing users?".
 - **Explore first.** Anything the repo can answer, look up. Show the found answer and its citation as settled ground so the user can object; do not spend a turn on it.
 

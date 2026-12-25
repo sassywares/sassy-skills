@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-ship@0.19.0
+generated_by: sassy-ship@0.19.6
 ---
 
 # Target: brief

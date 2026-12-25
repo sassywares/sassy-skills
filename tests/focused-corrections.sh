@@ -251,7 +251,7 @@ Report the cycle's chosen path and reason per revision, its risk, any escalation
 
 ## Representative harness cases and expected dispatch counts
 
-1. **Initial implementation stays tiered (logic).** On `P2` with `Review: logic`, verify one worker, then simplifier + reviewer + validator in parallel when an intent reference exists, then at most one fix worker; at most 5 dispatches, no verify. Without an intent reference the validator is skipped (simplifier + reviewer only), at most 4 dispatches. A `surface` initial unit uses worker + reviewer + at most one fix = at most 3; `none` uses 1 worker.
+1. **Initial implementation stays tiered (logic).** On `P2` with `Review: logic`, verify one worker, then simplifier + reviewer + validator together — in parallel when the harness documents parallel dispatch, otherwise sequentially — when an intent reference exists, then at most one fix worker; at most 5 dispatches, no verify. Without an intent reference the validator is skipped (simplifier + reviewer only), at most 4 dispatches. A `surface` initial unit uses worker + reviewer + at most one fix = at most 3; `none` uses 1 worker.
 2. **Compatible ordinary bounded batch (R02 + R04).** Send both confirmed, independent low-risk revisions together. Verify one worker dispatch carries both, each revision keeps its own recorded result and seal, no reviewer/simplifier/validator runs, and the reported path is focused-correction with reason. Expected: 1 worker dispatch for the batch.
 3. **High-risk bounded correction (R03, permissions) plus uncertain risk (R06 if bounded).** Verify one worker, one focused independent reviewer (not the worker, not the full three-agent pass), then at most one worker pass for reviewer findings; at most 3 dispatches total per correction/compatible same-risk batch. Reviewer findings left open are reported without a second reviewer; no simplifier or validator. Do not batch R03 with R02/R04 (differing risks).
 4. **Uncertain risk treated as high-risk.** A bounded correction whose risk cannot be classified gets the same focused reviewer and one-pass ceiling (at most 3 dispatches), no recursive review.
@@ -293,7 +293,8 @@ sed_i() { # expression, file
 # Prose contract across the cycle, callers, docs, and project instructions.
 # ---------------------------------------------------------------------------
 contains 'cycle description names focused path' skills/sassy-cycle/SKILL.md 'bounded corrections to already-reviewed work take a focused fast path'
-contains 'cycle keeps initial logic tier unchanged' skills/sassy-cycle/SKILL.md 'The `simplifier`, `reviewer`, and `validator` run in parallel.'
+contains 'cycle keeps initial logic tier unchanged' skills/sassy-cycle/SKILL.md 'The `simplifier`, `reviewer`, and `validator` run together — in parallel when the harness documents parallel dispatch, otherwise sequentially; never claim parallel execution without that documentation.'
+missing 'cycle no unconditional parallel claim' skills/sassy-cycle/SKILL.md 'The `simplifier`, `reviewer`, and `validator` run in parallel.'
 contains 'cycle dispatches corrections reference once' skills/sassy-cycle/SKILL.md '`references/corrections.md` only'
 contains 'cycle fast path does not run initial tier' skills/sassy-cycle/SKILL.md 'a correction never runs the initial tiered quality pass unless the reference escalates it'
 contains 'cycle defines bounded normal fallback' skills/sassy-cycle/SKILL.md 'one that cannot be established bounded runs as a normal cycle at the tier its own files earn'

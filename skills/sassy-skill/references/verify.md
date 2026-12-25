@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-skill@0.19.0
+generated_by: sassy-skill@0.19.4
 ---
 
 # Mode: verify — read, judge, report, change nothing
@@ -27,7 +27,7 @@ Walk the shared **Self-check checklist** item by item. For each, the evidence is
 
 ## 3. Run the skill, if it is installed
 
-Reload the harness, confirm it lists the skill with no load warning, then invoke it (syntax per the `sassy-setup` skill's `references/harness.md`). Quote what it did. If it cannot be invoked here — different harness, uninstalled, needs credentials — say that plainly instead of implying a pass.
+Reload the harness using the step its documentation defines, confirm it lists the skill with no load warning, then invoke it using the running harness's documented invocation spelling (see the `sassy-setup` skill's `references/harness.md` for the lookup rule). Quote what it did. If it cannot be invoked here — different harness, uninstalled, needs credentials — say that plainly instead of implying a pass.
 
 ## 4. Report in one shape
 

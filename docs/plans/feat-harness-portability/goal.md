@@ -2,7 +2,7 @@
 type: feat
 status: active
 created: 2026-12-22
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 # Portable skills and bundled agents
@@ -25,6 +25,7 @@ Give consumers one Sassy Skills distribution that contains both the workflows an
 - D3: Audit and fix harness dependencies in the skills themselves, not just the agent roster. (User-directed: the workflows and the roles should both be harness-agnostic.)
 - D4: Let the current harness's documentation define subagent dispatch and documented alternatives. The suite supplies role instructions, brief, and expected result; it neither invents a generic runner nor prescribes its own fallback matrix. (User-directed: use the harness's own docs instead of having the suite own alternatives.)
 - D5: Make the cross-repo reference audit its own final slice, performed by a reviewer or validator subagent after cutover. Do not close the goal until its findings are resolved. (User-directed: add a fourth step to review all the threading.)
+- D6: Ship opt-in guided model setup before retirement (R01). A project may share optional, provider-neutral role guidance, never concrete model/provider assignments. People own their choices across projects or for one project where their harness safely supports private project settings. Keep actual choices out of Git, preserve existing pins unless explicitly changed, and leave native defaults in effect when no choice is made. Show the effective choice and its source, preview assignments before writing, and let users change or clear them without reinstalling. Do not invent scope precedence or substitute a provider or model when a choice cannot be verified.
 
 ## Constraints
 
@@ -54,9 +55,10 @@ Keep the existing distribution available during migration. Do not retire it whil
 | ID | Slice | Ships | Depends | Plan | Status |
 |----|-------|-------|---------|------|--------|
 | S1 | Bundle and wire roles | The existing install plus setup can use the complete role roster without `sassy-agents`. | — | [Plan](01-bundle-roles/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/15) | Done |
-| S2 | Finish the workflow portability audit | Shared workflows use capability-based instructions, with representative proof across harnesses. | S1 | — | Pending |
-| S3 | Retire the separate distribution | The old repository directs users to the proved replacement while preserving history and tags. | S2 | — | Pending |
+| S2 | Finish the workflow portability audit | Shared workflows use capability-based instructions, with representative proof across harnesses. | S1 | [Plan](02-workflow-portability/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/17) | Done |
+| S3 | Retire the separate distribution | The old repository directs users to the proved replacement while preserving history and tags. | S5 | — | Pending |
 | S4 | Independently audit the cutover | Every live pointer in the migrated workflow is verified against what actually ships. | S3 | — | Pending |
+| S5 | Guide role model setup | Users can choose role models without editing native files or imposing their choices on teammates. | S2 | [Plan](05-guided-model-setup/plan.md) | Planned |
 
 ## Slices
 
@@ -92,6 +94,14 @@ Keep the existing distribution available during migration. Do not retire it whil
 
 **Done when:** The independent audit is recorded and all findings that misdirect consumers are cleared. No active material still instructs users or agents to use removed wiring. Close the goal only after this evidence is in place.
 
+### S5 — Guide role model setup
+
+**Ships:** An opt-in way to inspect, choose, change, or clear role models in natural language: Recommended, Use my current model for everything, or Customize.
+
+**Scope:** Use only model choices and private settings the harness can verify. Optional team guidance describes what roles need (for example, a fast scout), not what model or provider anyone must use. Keep concrete assignments personal and preserve native defaults and existing pins unless the user explicitly approves exact changes. If private project settings are unavailable, say so and offer a supported scope or leave defaults in place.
+
+**Done when:** Pi and Claude Code demonstrate approved assignments at dispatch, no change on decline, inspection and clearing of a choice, and preservation of existing pins on migration. Different users of the same project can keep separate effective choices without changing shared settings; where a private project scope is unavailable, the workflow reports that rather than emulating it. Retirement still requires clean-install proof of the released replacement.
+
 ## Carry-forward
 
 Append-only. One entry per checked slice, added by `mode:check`.
@@ -101,3 +111,15 @@ Append-only. One entry per checked slice, added by `mode:check`.
 - **New decisions / constraints:** Setup previews additions and writes only approved, genuinely missing definitions; existing or same-name conflicting definitions are left untouched and reported, never overwritten, shadowed, or auto-refreshed. A bundled copy is stale only when its provenance can be verified, not merely because its content differs. Independent context and enforced access are reported as separate properties. Accepted evidence limits: isolated Pi project/user wiring and the fresh scout→reviewer dispatch predate the final wording; final wiring was checked offline only, and no verifiably stale older bundle was exercised live. The user accepted these as evidence limits, not as extra test execution.
 - **Impact on later slices:** S2 still owns two-harness representative proof with these evidence limits in mind; S3 retirement and S4 independent cutover audit are unchanged.
 - **Gaps:** none — validator returned Conforms; no deferred or accepted conformance gaps.
+
+### S2 — 2026-12-25
+- **Changed vs plan:** Nothing material in shipped scope — S2 is done as planned against its full phase set with no conformance gaps. An independent native validator graded Conforms on range `2dcbfcdf22c1753f5432c461150f8598c715f9be..1337da882a0f2d5b0fee2c71337674c671891d9a`, checking the plan and R01 plus P1–P4; the validator did not rerun fixtures.
+- **New decisions / constraints:** R01 stays scoped to authenticated live proof at `68b311e` (Pi and Claude Code) plus the integrated path comparison and offline replay at `e3a29dc`; no integrated live proof is claimed, nor a full scope matrix or stale provenance. Ordinary QA remains instruction-only, not enforced access. The known upstream goal-root `plan-format` failure remains because `docs/plans/feat-harness-portability/` has no top-level `plan.md`; it reproduces on untouched `origin/main`. Later released replacement verification and the cutover audit are still required before retiring the old distribution and closing the goal.
+- **Impact on later slices:** S3 retirement waits for released replacement verification from a clean install; S4 cutover audit still verifies every live pointer against the final shipped tree.
+- **Gaps:** none — validator returned Conforms; no deferred or accepted conformance gaps.
+
+## Revisions
+
+| R | Date | Class | Target | Summary | Status |
+|---|------|-------|--------|---------|--------|
+| [R01](revisions/R01-guided-model-setup.md) | 2026-12-25 | scope | Slice order and D6 | Add guided model setup and optional shared role guidance before retirement | applied |

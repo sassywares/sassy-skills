@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-handoff@0.19.0
+generated_by: sassy-handoff@0.19.4
 ---
 
 # Mode: read — understand a handoff, then ask
@@ -31,6 +31,6 @@ generated_by: sassy-handoff@0.19.0
    **Open questions and risks:** carried over verbatim when present.
    ```
 
-4. **Ask what to do next.** Offer the file's **Next steps** as the options, in its order, with the exact skill invocation each one implies; add "something else" for the user's own direction. When step 2 found drift that changes the picture, say how it affects each option. Then stop and wait.
+4. **Ask what to do next.** Offer the file's **Next steps** as the options, in its order, with the portable skill name and arguments each one implies; render each instruction for this harness per the `sassy-setup` skill's `references/harness.md`. An older handoff may contain a command in its writer's harness syntax: use its skill name and arguments for this harness, never copy a prefix this harness does not document. Add "something else" for the user's own direction. When step 2 found drift that changes the picture, say how it affects each option. Then stop and wait.
 
-5. **On the answer**, do what the user chose. A skill invocation means loading that skill per `references/harness.md` with the arguments the file named.
+5. **On the answer**, do what the user chose. A skill invocation means loading that skill per the `sassy-setup` skill's `references/harness.md` with the arguments the file named.

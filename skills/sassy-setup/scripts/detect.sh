@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# generated_by: sassy-setup@0.19.0
+# generated_by: sassy-setup@0.19.7
 # Detect project topology and emit a proposed .sassywares/config.yaml.
 #
 # Read-only. Writes nothing. sassy-setup runs this, asks the few questions the
@@ -19,6 +19,13 @@
 #   detect.sh [--root DIR] --ticket-op OPERATION
 #                                    resolve one ticket operation: none,
 #                                    generic, a project skill, or a script
+#   detect.sh [--root DIR] --project-skill NAME
+#                                    print the in-bound project skill path a
+#                                    run loads: nearest .agents/skills/NAME/
+#                                    SKILL.md from this context through the
+#                                    config root, inclusive; exit 3 naming the
+#                                    failing name and boundary when missing or
+#                                    unsafe
 #   detect.sh [--root DIR] --sync [--write] [--agents|--no-agents]
 #                                    merge the existing config onto the template
 #                                    and print it (or write it with --write)
@@ -45,6 +52,10 @@
 # falls back: none means no tracker is configured, generic means the harness's
 # connected tools, and a configured skill|script override must be usable or the
 # command exits 3 naming the key. It never executes the target.
+# --project-skill NAME answers where a project-owned hook or ticket skill loads.
+# The walk starts at this context and stops at the config root, inclusive; it
+# never searches above that root or the harness's personal skill scopes. Missing,
+# invalid, or escaping candidates exit 3 naming the skill and boundary.
 # --sync is the one mode that writes. It starts from the same proposal the
 # default mode prints, then keeps every line the current file declares and
 # --check accepts — value and same-line trailing comment, byte for byte — and
@@ -65,6 +76,7 @@ POLICY_ARG=""
 NAME_ARG=""
 WT_SCRIPT=""
 TICKET_OP=""
+PROJECT_SKILL=""
 CHECK=0
 BRANCH=0
 SYNC=0
@@ -88,6 +100,8 @@ while (( $# )); do
     --worktree-script=*) WT_SCRIPT="${1#*=}" ;;
     --ticket-op)   shift; [[ $# -ge 1 ]] || { echo "missing OPERATION after --ticket-op" >&2; exit 2; }; TICKET_OP="$1" ;;
     --ticket-op=*) TICKET_OP="${1#*=}" ;;
+    --project-skill)   shift; [[ $# -ge 1 ]] || { echo "missing NAME after --project-skill" >&2; exit 2; }; PROJECT_SKILL="$1" ;;
+    --project-skill=*) PROJECT_SKILL="${1#*=}" ;;
     --branch) BRANCH=1 ;;
     --check)  CHECK=1 ;;
     --sync)   SYNC=1 ;;
@@ -129,8 +143,11 @@ START="${ROOT_ARG:-$PWD}"
 [[ -z "$WT_SCRIPT" ]] || (( ! CHECK && ! BRANCH && ! SYNC )) \
   || { echo "--worktree-script is a mode of its own; run it apart from --check, --branch, and --sync" >&2; exit 2; }
 # --ticket-op is the same shape: it answers one question and returns.
-[[ -z "$TICKET_OP" ]] || { (( ! CHECK && ! BRANCH && ! SYNC )) && [[ -z "$WT_SCRIPT" ]]; } \
-  || { echo "--ticket-op is a mode of its own; run it apart from --check, --branch, --sync, and --worktree-script" >&2; exit 2; }
+[[ -z "$TICKET_OP" ]] || { (( ! CHECK && ! BRANCH && ! SYNC )) && [[ -z "$WT_SCRIPT" && -z "$PROJECT_SKILL" ]]; } \
+  || { echo "--ticket-op is a mode of its own; run it apart from --check, --branch, --sync, --worktree-script, and --project-skill" >&2; exit 2; }
+# --project-skill is the same shape: one read-only path answer and return.
+[[ -z "$PROJECT_SKILL" ]] || { (( ! CHECK && ! BRANCH && ! SYNC )) && [[ -z "$WT_SCRIPT" && -z "$TICKET_OP" ]]; } \
+  || { echo "--project-skill is a mode of its own; run it apart from --check, --branch, --sync, --worktree-script, and --ticket-op" >&2; exit 2; }
 # Absolute, or the walk-up loop below re-reads "." forever.
 START="$(cd "$START" && pwd -P)"
 
@@ -226,6 +243,7 @@ load common.sh is_suite_skill
 load yaml.sh yaml_flat
 load worktree.sh mode_worktree_script
 load ticket.sh mode_ticket_op
+load project.sh mode_project_skill
 load agents-md.sh merged_config
 load proposal.sh emit_proposal
 load check.sh mode_check
@@ -237,6 +255,7 @@ load sync.sh mode_sync
 # before any mode, then exactly one of --check, --branch, --sync runs, and the
 # proposal is the fall-through default.
 if [[ -n "$WT_SCRIPT" ]]; then mode_worktree_script; fi
+if [[ -n "$PROJECT_SKILL" ]]; then mode_project_skill "$PROJECT_SKILL"; fi
 if [[ -n "$TICKET_OP" ]]; then mode_ticket_op "$TICKET_OP"; fi
 
 resolve_artifacts

@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.19.0
+# generated_by: sassy-setup@0.19.7
 # lib/proposal.sh — the proposed config, printed by the default mode and merged
 # onto by --check and --sync.
 # Sourced by detect.sh. Never sets shell options; reads the paths it set.
@@ -142,8 +142,8 @@ cat <<'EOF'
 # --- Pull requests --------------------------------------------------------
 pr:
 EOF
-kv babysit true 24 '# true | false — babysit the PR this run opened'
-kv merge false 24 '# true = merge every babysat PR here'
+kv babysit true 24 '# true | false — keep watching through pending checks and reviews'
+kv merge false 24 '# true = merge an eligible PR once ready; false = leave it open'
 kv delete_branch false 24 '# true | false — delete the head branch once merged'
 cat <<'EOF'
 
@@ -153,8 +153,9 @@ cat <<'EOF'
 # the branch — the branch the PR comes from, never the one it targets — or by the
 # goal folder's full name (staged or landed) for hooks.goal. `"*"` is the default; a name overrides per point, and
 # `release/*` matches a family. Each entry is `<skill> <args…>`, resolved at
-# .agents/skills/<name>/SKILL.md; args are passed to the skill verbatim. Declared
-# order, one worker each, missing skill fails closed.
+# .agents/skills/<name>/SKILL.md from the run's context through the configured
+# root inclusive (never above it or a personal scope); args are passed verbatim.
+# Declared order, one worker each, missing or unsafe skill fails closed.
 hooks:
   pr:
     "*":

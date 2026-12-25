@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-docs@0.19.0
+generated_by: sassy-docs@0.19.4
 ---
 
 # Mode: review — keep the documents true
@@ -39,7 +39,7 @@ One question per claim: **is this still true, and does it still describe everyth
 
 A document silent about a user-visible change fails this audit exactly like a wrong sentence does. Silence is the commoner bug and the harder one to see, because nothing looks broken.
 
-**The strategy row is report-only.** `artifacts.strategy` is authored and revised only by `sassy-strategy`, so this mode never edits it and never raises a finding from its content. Report by name, with `/sassy-strategy` as the fix: a `draft` (unsettled, not enforced), an `updated` far behind the work the scope covers, or a Track with no commits behind it. A missing file is not a finding — a project without a strategy has not broken anything. The rules are the `sassy-setup` skill's `references/anchors.md`.
+**The strategy row is report-only.** `artifacts.strategy` is authored and revised only by `sassy-strategy`, so this mode never edits it and never raises a finding from its content. Report by name, with `sassy-strategy` as the fix: a `draft` (unsettled, not enforced), an `updated` far behind the work the scope covers, or a Track with no commits behind it. A missing file is not a finding — a project without a strategy has not broken anything. The rules are the `sassy-setup` skill's `references/anchors.md`.
 
 ## 4. Fix or name
 

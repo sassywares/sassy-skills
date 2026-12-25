@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.19.0
+# generated_by: sassy-setup@0.19.7
 # lib/check.sh — the --check mode: validate the config against the tree.
 # Sourced by detect.sh. Never sets shell options; reads the paths it set.
 
@@ -422,8 +422,8 @@ mode_check() {
           if is_suite_skill "$name"; then
             bad "hooks.$kind.$pat.$point: '$name' is one of our skills — hooks are project skills only"
           else
-            hook_skill_path "$name" >/dev/null 2>&1 \
-              || bad "hooks.$kind.$pat.$point: '$name' not found at .agents/skills/$name/SKILL.md"
+            project_skill_resolve "$name" \
+              || bad "hooks.$kind.$pat.$point: $PROJECT_SKILL_REASON"
           fi
         done < <(list_items "$val")
       done
@@ -1244,7 +1244,7 @@ mode_check() {
   # The routing block: AGENTS.md is what an agent reads before any skill is
   # invoked. A missing or stale block is an action, never drift — the config is
   # complete without it, and --sync --write is the updater.
-  shipped_agents="$(agents_md_shipped_version)"
+  if ! shipped_agents="$(agents_md_shipped_version)"; then shipped_agents=""; fi
   case "$(agents_md_plan)" in
     create)
       act "agents-md" "AGENTS.md is missing — --sync --write would create it with routing block v${shipped_agents}" ;;
@@ -1265,6 +1265,8 @@ mode_check() {
       act "agents-md" "AGENTS.md has an opening sassywares:skills marker with no matching closing marker — delete both markers, then run: $sync_cmd" ;;
     mismatch)
       act "agents-md" "AGENTS.md routing block markers disagree on the version — delete both markers, then run: $sync_cmd" ;;
+    compare-error)
+      act "agents-md" "could not compare the AGENTS.md routing block — check read access to the file and bundled template, then rerun the check" ;;
     *)
       note "  agents-md: routing-block asset not found — AGENTS.md unchecked" ;;
   esac

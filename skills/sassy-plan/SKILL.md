@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-plan@0.19.1
+generated_by: sassy-plan@0.19.4
 name: sassy-plan
 description: >-
   Grill the user relentlessly about a piece of work, walking every branch of
@@ -54,7 +54,7 @@ When entry settled a ticket, write its identity into the plan's frontmatter — 
 
 A caller that owns where the plan goes — `sassy-goal` planning a slice, for one — passes `out:<path>`. Grill exactly as usual and skip the picker entirely: the plan is written to the staging equivalent of that path as the grill runs, and the staged path is returned to the caller. The caller owns the name and the frontmatter's `type`, `goal`, and `slice` keys; the path it passes wins over every naming rule in the format. Do not offer `sassy-work`; the caller hands those over. Anything the caller passes as settled enters the ledger as settled, with its provenance, and is never re-asked.
 
-The draft discipline is unchanged under `out:`: the file is opened at its staged path as `draft`, appended to as branches settle, and flipped to `active` only on the confirmed read-back. **If the caller is a goal slice, read the parent `goal.md`'s `status` first and refuse a `draft` goal** — a goal still being written has no settled slice boundary to plan against. Report it and send the caller back to `/sassy-goal <goal path> mode:write`.
+The draft discipline is unchanged under `out:`: the file is opened at its staged path as `draft`, appended to as branches settle, and flipped to `active` only on the confirmed read-back. **If the caller is a goal slice, read the parent `goal.md`'s `status` first and refuse a `draft` goal** — a goal still being written has no settled slice boundary to plan against. Report it and send the caller back to `sassy-goal <goal path> mode:write`.
 
 ## Attach sketch reference — `mode:attach-sketch`
 
@@ -73,7 +73,7 @@ An executor's gate hands feedback back here: `sassy-plan <plan path> mode:revise
 1. **Resolve the plan** per the `sassy-setup` skill's `references/plan-resolution.md`, migrating a flat one first if this write path found it that way. A `draft` plan is not revisable. A `done` plan stays `done` while revisions are unconfirmed, open, blocked, or dropped; it reopens to `active` only in the edit that applies an accepted amendment.
 2. **Follow the revision contract.** Open each revision immediately as `status: open` and `confirmed: false` before asking or editing, then classify and interview or take the short path exactly as `references/revision-format.md` says. Never edit `plan.md` for an unconfirmed revision; record confirmation in the revision first.
 3. **Apply only cleared items to `plan.md`.** Append to a `Done when`, add a decision or a line that quotes what it supersedes, advance or annotate a `## Sketches` reference without changing approved requirements (plan-only), or mark a phase `Withdrawn — R<nn>`. Never delete a line or a phase, and never replace one without quoting it in the revision. Each split revision applies, blocks, or drops independently. If the plan has no `## Revisions` index (a migrated legacy plan), append the index from `references/plan-format.md` first.
-4. **Record and return.** Keep the `## Revisions` index in step with the folder, set `updated` when the plan changes, and seal `applied` or `dropped` in exactly one edit with `commit` and `## Recorded` or its reason; `blocked` is not sealed and uses `## Blocked`. Return every revision path with its status/outcome and the phases it touches. The executor reads the `confirmed` marker, processes confirmed independent revisions, and never implements an unconfirmed, blocked, dropped, or unresolved-dependency revision. A revision touching a `Done` phase is consequential, so put its question to the user.
+4. **Record and return.** Keep the `## Revisions` index in step with the folder, set `updated` when the plan changes, and leave an applied revision `open` with `confirmed: true` after applying its cleared document edits; the executor commits those exact edits as the applying commit and then seals `applied` in the single seal checkpoint naming that hash (if `mode:revise` is called after the applying commit already exists, seal `applied` there with that actual hash). Seal `dropped` in one edit with its reason and `commit: null`; `blocked` is not sealed and uses `## Blocked`. Return every revision path with its status/outcome and the phases it touches. The executor reads the `confirmed` marker, processes confirmed independent revisions, and never implements an unconfirmed, blocked, dropped, or unresolved-dependency revision. A revision touching a `Done` phase is consequential, so put its question to the user.
 
 ## The picker
 

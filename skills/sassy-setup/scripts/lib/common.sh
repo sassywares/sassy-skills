@@ -1,14 +1,42 @@
-# generated_by: sassy-setup@0.19.0
+# generated_by: sassy-setup@0.19.7
 # lib/common.sh — topology and config helpers, the suite roster predicate, and
 # the functions that resolve the paths the proposal and the check read.
 # Sourced by detect.sh. Never sets shell options; ROOT, CONFIG, and START are
 # the entry point's to set, and this file only reads them.
+
+# Read the suite roster (one name per line) into SUITE_ROSTER, comma-joined.
+# Returns non-zero when the file is absent or carries no names, so callers can
+# report the sassy-* fallback instead of silently treating it as a full roster.
+load_suite_roster() { # <roster-file>
+  local file="$1" line
+  SUITE_ROSTER=""
+  [[ -r "$file" ]] || return 1
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line//[$'\r\t '/]/}"
+    [[ -n "$line" ]] && SUITE_ROSTER="${SUITE_ROSTER:+$SUITE_ROSTER,}$line"
+  done < "$file"
+  [[ -n "$SUITE_ROSTER" ]]
+}
 
 is_suite_skill() {
   if [[ -n "$SUITE_ROSTER" ]]; then
     case ",$SUITE_ROSTER," in *",$1,"*) return 0 ;; *) return 1 ;; esac
   fi
   [[ "$1" == sassy-* ]]
+}
+
+# One wording for the suite-skill refusal shared by the check, the ticket
+# resolver, and ticket-config, so the three never judge or describe an entry
+# differently.
+ticket_suite_skill_reason() { # <name>
+  printf "'%s' is one of our skills — an override names a project skill" "$1"
+}
+
+ticket_project_skill_reason() {
+  case "$PROJECT_SKILL_KIND" in
+    missing|unsafe) printf 'project skill %s' "$PROJECT_SKILL_REASON" ;;
+    *) printf '%s' "$PROJECT_SKILL_REASON" ;;
+  esac
 }
 
 config_value() {
@@ -45,16 +73,185 @@ legacy_check_block() { # [FILE]
   ' "${1:-$CONFIG}"
 }
 
-hook_skill_path() { # $1 hook skill name — nearest .agents/skills/<name>/SKILL.md
-  local name="$1" dir="$ROOT"
+# The one project-extension resolver. It walks from the applicable project
+# context (START) up through the configured project/workspace root (ROOT),
+# inclusive, and never above it. The nearest eligible .agents/skills/<name>/
+# SKILL.md wins. A present but escaping or unreadable candidate stops the walk
+# rather than falling through to a parent, another search scope, or "/".
+# PROJECT_SKILL_KIND is missing|unsafe|invalid on failure; PROJECT_SKILL_REASON
+# names the skill and the boundary for callers that report it.
+PROJECT_SKILL_PATH=""
+PROJECT_SKILL_KIND=""
+PROJECT_SKILL_REASON=""
+
+project_skill_resolve() { # <skill name>
+  local name="$1" real_root real_start dir candidate target link parent real_parent
+  local hops=0 rel comp probe comp_target comp_link real_comp comp_hops disp missing
+  PROJECT_SKILL_PATH=""
+  PROJECT_SKILL_KIND=""
+  PROJECT_SKILL_REASON=""
+
+  # A safe single path component. Hooks allow the broader name shape (for
+  # example tap2_verify); ticket overrides still narrow it to lowercase
+  # hyphenated names in their own contract before calling this resolver.
+  if [[ ! "$name" =~ ^[A-Za-z0-9._-]+$ ]] || [[ "$name" == "." || "$name" == ".." ]]; then
+    PROJECT_SKILL_KIND="invalid"
+    PROJECT_SKILL_REASON="skill name '$name' is not a safe single path component (letters, numbers, dots, hyphens, underscores; not '.' or '..')"
+    return 1
+  fi
+  # The suite roster is authoritative: a project may own a skill that merely
+  # starts with sassy-, while a roster member is never a project extension.
+  if is_suite_skill "$name"; then
+    PROJECT_SKILL_KIND="invalid"
+    PROJECT_SKILL_REASON="$(ticket_suite_skill_reason "$name")"
+    return 1
+  fi
+
+  real_root="$(cd "${ROOT:-}" 2>/dev/null && pwd -P)" || {
+    PROJECT_SKILL_KIND="unsafe"
+    PROJECT_SKILL_REASON="'$name' has no project root boundary to resolve within"
+    return 1
+  }
+  real_start="$(cd "${START:-$ROOT}" 2>/dev/null && pwd -P)" || {
+    PROJECT_SKILL_KIND="unsafe"
+    PROJECT_SKILL_REASON="'$name' cannot be resolved because project context '${START:-$ROOT}' is not readable"
+    return 1
+  }
+  case "$real_start/" in
+    "$real_root"/*) ;;
+    *)
+      PROJECT_SKILL_KIND="unsafe"
+      PROJECT_SKILL_REASON="'$name' cannot be resolved because project context $real_start is outside project root $real_root"
+      return 1 ;;
+  esac
+
+  dir="$real_start"
   while :; do
-    if [[ -f "$dir/.agents/skills/$name/SKILL.md" ]]; then
-      printf '%s' "$dir/.agents/skills/$name/SKILL.md"
+    # Inspect each directory component before probing the leaf. An existing
+    # malformed, escaping, looping, or unsearchable component stops the walk;
+    # it never silently falls through to a parent ancestor. Only a component
+    # that is absent at this level lets the nearest-first walk continue.
+    if [[ ! -x "$dir" ]]; then
+      PROJECT_SKILL_KIND="unsafe"
+      PROJECT_SKILL_REASON="'$name' cannot be searched because $dir is not searchable within project root $real_root (searched from $real_start)"
+      return 1
+    fi
+    rel=""
+    missing=0
+    for comp in .agents skills "$name"; do
+      rel="${rel:+$rel/}$comp"
+      probe="$dir/$rel"
+      if [[ ! -e "$probe" && ! -L "$probe" ]]; then missing=1; break; fi
+      comp_target="$probe"
+      comp_hops=0
+      while [[ -L "$comp_target" ]]; do
+        comp_hops=$((comp_hops + 1))
+        disp="$rel"
+        [[ "$rel" == ".agents/skills/$name" ]] && disp="$disp/SKILL.md"
+        if [[ "$comp_hops" -gt 40 ]]; then
+          PROJECT_SKILL_KIND="unsafe"
+          PROJECT_SKILL_REASON="'$name' at $disp has a symlink loop or too many links (project root $real_root)"
+          return 1
+        fi
+        comp_link="$(readlink "$comp_target")" || {
+          PROJECT_SKILL_KIND="unsafe"
+          PROJECT_SKILL_REASON="'$name' at $disp has an unreadable symlink (project root $real_root)"
+          return 1
+        }
+        case "$comp_link" in
+          /*) comp_target="$comp_link" ;;
+          *) comp_target="$(dirname "$comp_target")/$comp_link" ;;
+        esac
+      done
+      disp="$rel"
+      [[ "$rel" == ".agents/skills/$name" ]] && disp="$disp/SKILL.md"
+      if [[ ! -L "$probe" && ! -d "$probe" ]]; then
+        PROJECT_SKILL_KIND="unsafe"
+        PROJECT_SKILL_REASON="'$name' at $disp is not a directory within project root $real_root (searched from $real_start)"
+        return 1
+      fi
+      real_comp="$(cd "$comp_target" 2>/dev/null && pwd -P)" || {
+        PROJECT_SKILL_KIND="unsafe"
+        PROJECT_SKILL_REASON="'$name' at $disp has no readable directory within project root $real_root (searched from $real_start)"
+        return 1
+      }
+      case "$real_comp/" in
+        "$real_root"/*) ;;
+        *)
+          PROJECT_SKILL_KIND="unsafe"
+          PROJECT_SKILL_REASON="'$name' at $disp resolves outside project root $real_root (searched from $real_start)"
+          return 1 ;;
+      esac
+      if [[ ! -d "$real_comp" || ! -x "$real_comp" ]]; then
+        PROJECT_SKILL_KIND="unsafe"
+        PROJECT_SKILL_REASON="'$name' at $disp is not a readable, searchable directory within project root $real_root (searched from $real_start)"
+        return 1
+      fi
+    done
+    if [[ "$missing" -eq 1 ]]; then
+      [[ "$dir" == "$real_root" ]] && break
+      dir="$(dirname "$dir")"
+      continue
+    fi
+    candidate="$dir/.agents/skills/$name/SKILL.md"
+    if [[ -e "$candidate" || -L "$candidate" ]]; then
+      parent="$(dirname "$candidate")"
+      real_parent="$(cd "$parent" 2>/dev/null && pwd -P)" || {
+        PROJECT_SKILL_KIND="unsafe"
+        PROJECT_SKILL_REASON="'$name' at .agents/skills/$name/SKILL.md has no readable parent folder within project root $real_root (searched from $real_start)"
+        return 1
+      }
+      target="$real_parent/$(basename "$candidate")"
+      while [[ -L "$target" ]]; do
+        hops=$((hops + 1))
+        if [[ "$hops" -gt 40 ]]; then
+          PROJECT_SKILL_KIND="unsafe"
+          PROJECT_SKILL_REASON="'$name' at .agents/skills/$name/SKILL.md has a symlink loop or too many links (project root $real_root)"
+          return 1
+        fi
+        link="$(readlink "$target")" || {
+          PROJECT_SKILL_KIND="unsafe"
+          PROJECT_SKILL_REASON="'$name' at .agents/skills/$name/SKILL.md has an unreadable symlink (project root $real_root)"
+          return 1
+        }
+        case "$link" in
+          /*) target="$link" ;;
+          *) target="$(dirname "$target")/$link" ;;
+        esac
+      done
+      real_parent="$(cd "$(dirname "$target")" 2>/dev/null && pwd -P)" || {
+        PROJECT_SKILL_KIND="unsafe"
+        PROJECT_SKILL_REASON="'$name' at .agents/skills/$name/SKILL.md has no readable parent folder within project root $real_root (searched from $real_start)"
+        return 1
+      }
+      target="$real_parent/$(basename "$target")"
+      case "$target" in
+        "$real_root"/*) ;;
+        *)
+          PROJECT_SKILL_KIND="unsafe"
+          PROJECT_SKILL_REASON="'$name' at .agents/skills/$name/SKILL.md resolves outside project root $real_root (searched from $real_start)"
+          return 1 ;;
+      esac
+      if [[ ! -f "$target" || ! -r "$target" ]]; then
+        PROJECT_SKILL_KIND="unsafe"
+        PROJECT_SKILL_REASON="'$name' at .agents/skills/$name/SKILL.md is not a readable regular file within project root $real_root (searched from $real_start)"
+        return 1
+      fi
+      PROJECT_SKILL_PATH="$candidate"
       return 0
     fi
-    [[ "$dir" == "/" ]] && return 1
+    [[ "$dir" == "$real_root" ]] && break
     dir="$(dirname "$dir")"
   done
+
+  PROJECT_SKILL_KIND="missing"
+  PROJECT_SKILL_REASON="'$name' not found at .agents/skills/$name/SKILL.md within project root $real_root (searched from $real_start)"
+  return 1
+}
+
+hook_skill_path() { # $1 hook skill name — nearest in-bound .agents/skills/<name>/SKILL.md
+  project_skill_resolve "$1" || return 1
+  printf '%s' "$PROJECT_SKILL_PATH"
 }
 
 # The flattened-config reader (lib/yaml.sh) joins paths with a unit

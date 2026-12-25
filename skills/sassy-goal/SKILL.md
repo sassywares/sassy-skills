@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-goal@0.19.0
+generated_by: sassy-goal@0.19.4
 name: sassy-goal
 description: >-
   Run a large project or major feature that one plan cannot hold — a migration,
@@ -21,7 +21,7 @@ argument-hint: "<idea | goal path> [mode:write|revise|next|check|close] [slice:<
 
 **One slice ships at a time, and every slice ships something complete.** A slice is its own plan → work → ship. It never leaves a half-built layer behind for a later slice to finish.
 
-**The user drives every step.** Each mode ends by printing the next command; nothing chains on its own. This skill never implements: code changes belong to `sassy-work`, and `sassy-cycle`.
+**The user drives every step.** Each mode ends by printing the next instruction, rendered for this harness per the `sassy-setup` skill's `references/harness.md`; nothing chains on its own. This skill never implements: code changes belong to `sassy-work`, and `sassy-cycle`.
 
 **Config.** Resolve `.sassywares/config.yaml` (nearest, walking up) per the `sassy-setup` skill's `references/config.md`. Precedence: explicit token > session instruction > config > skill default. New goals and slice plans use the project store in the `sassy-setup` skill's `references/plan-staging.md`; read it before resolving or creating a goal. `artifacts.plans` is their delivery location; `git.repo` and `commit.branch` decide how check and close persist. `hooks.goal.<goal-folder>` decides the project steps `mode:next` and `mode:close` fire — keyed by the goal folder's full name, `<type>-<slug>`.
 

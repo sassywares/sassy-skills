@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-skill@0.19.0
+generated_by: sassy-skill@0.19.4
 ---
 
 # Mode: create — write a new skill
@@ -48,6 +48,6 @@ Plain English, no filler. Where the skill returns a result, give the shape of th
 ## 5. Place and install
 
 - **Project:** `<repo>/.agents/skills/<name>/`, prefixed with the project so it cannot collide with a suite skill or a harness built-in; then commit it.
-- **User:** `~/.agents/skills/<name>/` (plus a `~/.claude/skills/<name>` link for Claude Code). Nothing gates it, so check it actually works before trusting it.
+- **User:** `~/.agents/skills/<name>/` (for example, Claude Code's documented user scope is `~/.claude/skills/`; check the running harness's documentation for the scopes it discovers and any link it needs). Nothing gates it, so check it actually works before trusting it.
 
 Then run the skill's Verification section: reload, no load warning, invoking it behaves. A skill that has never been invoked has not been written.

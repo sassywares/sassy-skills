@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.19.0
+# generated_by: sassy-setup@0.19.7
 # lib/ticket.sh — the optional ticket tracker and its per-operation overrides.
 # Sourced by detect.sh. Never sets shell options; reads CONFIG, ROOT, and the
 # bootstrap paths it set.
@@ -51,10 +51,14 @@ ticket_override_reason() { # <entry>
       [[ -n "$name" ]] || { printf 'names no skill after skill:'; return 0; }
       [[ "$name" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] \
         || { printf "skill name '%s' is not lowercase letters, numbers, and hyphens" "$name"; return 0; }
-      is_suite_skill "$name" \
-        && { printf "'%s' is one of our skills — an override names a project skill" "$name"; return 0; }
-      hook_skill_path "$name" >/dev/null 2>&1 \
-        || { printf "project skill '%s' not found at .agents/skills/%s/SKILL.md" "$name" "$name"; return 0; }
+      if is_suite_skill "$name"; then
+        ticket_suite_skill_reason "$name"
+        return 0
+      fi
+      if ! project_skill_resolve "$name"; then
+        ticket_project_skill_reason
+        return 0
+      fi
       return 0 ;;
     script:*)
       path="${entry#script:}"

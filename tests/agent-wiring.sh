@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# Offline checks for the P2 shared agent-wiring and dispatch contract:
+# Offline checks for the shared agent-wiring, dispatch, and portability contract:
 #   - prose assertions over the shipped setup/harness/cycle/ticket text,
+#   - a structural guard scanning every live text file under skills/, including
+#     roles, scripts, assets, extensionless files, and new skills, for hard-coded
+#     harness commands, native tool requirements, and obsolete agent-install steps,
+#     with seeded disposable fixtures,
 #   - a disposable Git fixture proving the real bundled config check is
 #     check-only and does not inspect or write role definitions,
-#   - an optional --scaffold fixture for live Manual QA only.
+#   - an optional --scaffold fixture for live Manual QA only (P2).
 # The script does not run a harness transport, native registration, or live
 # dispatch; those are recorded separately as Manual QA (P2-Q1/Q2/Q3).
 set -uo pipefail
@@ -53,6 +57,89 @@ init_repo() { # init_repo <dir> <bare-origin>
   git -C "$dir" config user.email fixture@example.invalid || return 1
   git -C "$dir" config user.name "Fixture" || return 1
   git -C "$dir" remote add origin "$origin" || return 1
+}
+
+# D9 structural guard. Every live text file under skills/ is shared
+# instruction or runnable/template tooling, including roles, scripts, assets,
+# extensionless files, and any newly added skill. The patterns reject a
+# universal slash/CLI invocation or fixed resume command, a required native
+# tool, and an old separate agent-install step. Report relative file:line so a
+# failure is actionable. Historical docs and consumer guides outside skills/ are
+# not scanned, and installer-owned paths stay outside these patterns.
+#
+# The fixed-command class is intentionally lexical: it catches slash commands
+# plus the plain claude/codex/pi resume, continue, and session spellings below
+# (including flags before the subcommand). Aliases, wrapper scripts, arbitrary
+# option values, other harnesses, and invented subcommands are outside its
+# limit. A line is exempt only when that same line carries both an explicit
+# example marker and a documentation attribution; an adjacent unlabelled
+# instruction never inherits the exemption.
+FIXED_CMD='(^|[[:space:]`(])/(sassy-[a-z0-9-]+|agents|reload|plugins?|skills|commands|mcp)\b|\bclaude[[:space:]]+(-[^[:space:]`]+[[:space:]]+)*(mcp|agents|plugin|plugins|--resume|-r|--continue|-c)\b|\bpi[[:space:]]+(-[^[:space:]`]+[[:space:]]+)*(agents|install|mcp|--resume|-r|--continue|-c|--session(-id)?)\b|\bcodex[[:space:]]+(-[^[:space:]`]+[[:space:]]+)*((exec[[:space:]]+)?resume|--resume)\b'
+NATIVE_TOOL='\b(Read|Write|Edit|MultiEdit|Grep|Glob|Bash|Task|Agent|Skill|WebFetch|WebSearch|NotebookEdit|TodoWrite|AskUserQuestion|ExitPlanMode)[[:space:]]+tool\b|`(Read|Write|Edit|MultiEdit|Grep|Glob|Bash|Task|Agent|Skill|WebFetch|WebSearch|NotebookEdit|TodoWrite|AskUserQuestion|ExitPlanMode)`|\b(TodoWrite|NotebookEdit|WebFetch|WebSearch|MultiEdit|AskUserQuestion|ExitPlanMode)\b|\bmcp__[A-Za-z0-9_]+|\bfunctions\.[A-Za-z_][A-Za-z0-9_]*|\b(Use|Call|Invoke|Requires?|Must use|Must call)[[:space:]]+(the[[:space:]]+)?(Read|Write|Edit|MultiEdit|Grep|Glob|Bash|Task|Agent|Skill|WebFetch|WebSearch|NotebookEdit|TodoWrite|AskUserQuestion)\b'
+OLD_INSTALL='install\.sh\b|~/\.hermes\b|HERMES_[A-Za-z_]+|\bcurl\b[^|]*\|[[:space:]]*(sh|bash)\b|\bwget\b[^|]*\|[[:space:]]*(sh|bash)\b|\bgit[[:space:]]+clone\b[^[:space:]]*[[:space:]]+[^[:space:]]*sassy-agents\b|\b(install|setup|clone|add|download)[^[:space:]]*[[:space:]]+[^[:space:]]*sassy-agents\b|\bsassy-agents\b[^[:space:]]*[[:space:]]+(install|setup)\b'
+EXAMPLE_MARKER='(^|[^[:alnum:]])(for example|example|e\.g\.)([^[:alnum:]]|$)'
+EXAMPLE_DOCS='(^|[^[:alnum:]])(documentation|docs|documented)([^[:alnum:]]|$)'
+is_labelled_example() { # is_labelled_example <line>
+  printf '%s\n' "$1" | grep -Eiq -- "$EXAMPLE_MARKER" \
+    && printf '%s\n' "$1" | grep -Eiq -- "$EXAMPLE_DOCS"
+}
+portability_scan() { # portability_scan <root> <out>; 0 clean, 1 findings, 2 error
+  local root="$1" out="$2"
+  : > "$out" || return 2
+  (
+    cd "$root" || exit 2
+    while IFS= read -r file; do
+      # Skip binary files and files with no text content.
+      grep -Iq . "$file" || continue
+      while IFS= read -r match; do
+        num="${match%%:*}"
+        text="${match#*:}"
+        is_labelled_example "$text" && continue
+        for spec in "fixed-command:$FIXED_CMD" "native-tool:$NATIVE_TOOL" "obsolete-install:$OLD_INSTALL"; do
+          category="${spec%%:*}"
+          pattern="${spec#*:}"
+          if printf '%s\n' "$text" | grep -Eq -- "$pattern"; then
+            printf '%s:%s: [%s] %s\n' "$file" "$num" "$category" "$text"
+          fi
+        done
+      done < <(grep -nE -e "$FIXED_CMD" -e "$NATIVE_TOOL" -e "$OLD_INSTALL" "$file" || true)
+    done < <(find skills -type f | LC_ALL=C sort)
+  ) >> "$out" || return 2
+  [ ! -s "$out" ] || return 1
+}
+make_skill_fixture() { # make_skill_fixture <dir>
+  mkdir -p "$1" && cp -R "$REPO/skills" "$1/skills"
+}
+write_new_skill() { # write_new_skill <file> <line-8> [line-10]
+  mkdir -p "$(dirname "$1")" || return 1
+  {
+    printf '%s\n' \
+      '---' \
+      'name: sassy-new' \
+      'description: Fixture skill for portability regression checks.' \
+      '---' \
+      '' \
+      '# Fixture skill' \
+      '' \
+      "$2"
+    if [ -n "${3:-}" ]; then printf '\n%s\n' "$3"; fi
+    printf '\n%s\n' 'Follow the sassy-setup harness reference before dispatch.'
+  } > "$1"
+}
+scan_fixture_case() { # scan_fixture_case <name> <fixture-root> <file:line> <category>
+  local name="$1" root="$2" loc="$3" cat="$4" out
+  out="$TMP/scan-${name// /-}.out"
+  local rc=0
+  portability_scan "$root" "$out" || rc=$?
+  if [ "$rc" -ne 1 ]; then
+    fail "$name" "expected one finding (exit 1), got exit $rc: $(cat "$out")"
+  elif [ "$(grep -c . "$out")" -ne 1 ]; then
+    fail "$name" "expected one finding, got: $(cat "$out")"
+  elif ! grep -Fq -- "$loc: [$cat]" "$out"; then
+    fail "$name" "expected $loc: [$cat], got: $(cat "$out")"
+  else
+    pass "$name -> $(cat "$out")"
+  fi
 }
 
 # --- Shared setup contract -------------------------------------------------
@@ -251,6 +338,138 @@ lacks "harness reference does not name legacy distribution repo" "$HARNESS" "sas
 lacks_re "README has no pre-wiring sassy-agents fallback" "$REPO/README.md" "still handles the running harness's agent definitions from sassy-agents|until bundled wiring ships|installs the harness subagent definitions from sassy-agents"
 lacks_re "glossary has no pre-wiring sassy-agents fallback" "$REPO/docs/concepts.md" "still installs the running harness's definitions from"
 lacks_re "asset README has no pre-wiring sassy-agents fallback" "$ASSET_README" "Until setup wires missing native definitions"
+
+# --- D9 portability regression guard and seeded fixtures --------------------
+has "harness conditions parallel dispatch on documented capability" "$HARNESS" \
+  '"In parallel" means several dispatches in one turn when the harness documents that; otherwise run them sequentially and do not claim parallel execution.'
+has "cycle conditions parallel dispatch on documented capability" "$CYCLE" \
+  'in parallel when the harness documents parallel dispatch, otherwise sequentially; never claim parallel execution without that documentation'
+has "corrections condition parallel dispatch on documented capability" \
+  "$REPO/skills/sassy-cycle/references/corrections.md" \
+  'Parallel dispatch applies only when the harness documents it'
+has "goal close conditions parallel dispatch on documented capability" \
+  "$REPO/skills/sassy-goal/references/close.md" \
+  'in one turn when the harness documents parallel dispatch, otherwise sequentially'
+lacks "glossary no longer claims a harness command list" "$REPO/docs/concepts.md" \
+  "lists each harness's command"
+has "glossary defers invocation to harness documentation" "$REPO/docs/concepts.md" \
+  "explains how a run consults that harness's documented invocation"
+has "glossary makes worktree orchestration capability-based" "$REPO/docs/concepts.md" \
+  'skill-mediated because the run must be able to ask'
+has "sassy-skill defers reload to running harness documentation" \
+  "$REPO/skills/sassy-skill/SKILL.md" \
+  "Reloading applies changes; consult the running harness's documentation for its reload step, as the \`sassy-setup\` skill's \`references/harness.md\` requires."
+lacks "sassy-skill no longer claims per-harness commands in reference" \
+  "$REPO/skills/sassy-skill/SKILL.md" "the command per harness is in"
+lacks "sassy-skill no longer puts reload commands in the shared reference" \
+  "$REPO/skills/sassy-skill/SKILL.md" "Reload the harness (command per"
+has "sassy-skill delegates harness lookup without claiming a command list" \
+  "$REPO/skills/sassy-skill/SKILL.md" \
+  "Config resolution, harness documentation lookup, and branch policy"
+has "verify defers reload to running harness documentation" \
+  "$REPO/skills/sassy-skill/references/verify.md" \
+  "Reload the harness using the step its documentation defines"
+lacks "verify no longer claims invocation syntax comes from the reference" \
+  "$REPO/skills/sassy-skill/references/verify.md" "syntax per the"
+
+CLEAN_SCAN="$TMP/clean-portability.out"
+rc=0
+portability_scan "$REPO" "$CLEAN_SCAN" || rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "clean suite passes the D9 portability guard"
+else
+  fail "clean suite passes the D9 portability guard" "exit $rc: $(cat "$CLEAN_SCAN")"
+fi
+if grep -Fq -- '~/.claude/skills/sassy-*' "$INIT" \
+  && grep -Fq -- 'disable-model-invocation' "$REPO/skills/sassy-skill/SKILL.md" \
+  && grep -Fq -- 'PI_CODING_AGENT' "$HARNESS"; then
+  pass "clean scan includes legitimate examples and installer-owned paths"
+else
+  fail "clean scan includes legitimate examples and installer-owned paths" "expected example fixture lines missing"
+fi
+
+POS="$TMP/portability-positive"
+if make_skill_fixture "$POS"; then
+  write_new_skill "$POS/skills/sassy-new/SKILL.md" \
+    'Example (Claude Code documentation): `claude --resume` is a fixed CLI spelling; installer-owned paths such as `.agents/skills/<name>/`, `~/.claude/skills/sassy-*`, `.claude/skills/`, and `skills-lock.json` stay factual.'
+  rc=0
+  portability_scan "$POS" "$TMP/scan-positive.out" || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    pass "new skill with labelled command example and installer paths passes"
+  else
+    fail "new skill with labelled command example and installer paths passes" "exit $rc: $(cat "$TMP/scan-positive.out")"
+  fi
+else
+  fail "positive fixture copy" "could not copy skills"
+fi
+
+BOUNDARY="$TMP/portability-example-boundary"
+if make_skill_fixture "$BOUNDARY"; then
+  write_new_skill "$BOUNDARY/skills/sassy-new/SKILL.md" \
+    'Example (Claude Code documentation): `claude --resume` is a fixed CLI spelling, not a suite requirement.' \
+    'Run `claude --resume` to continue the session.'
+  scan_fixture_case "labelled example does not exempt an adjacent unlabelled command" \
+    "$BOUNDARY" "skills/sassy-new/SKILL.md:10" "fixed-command"
+else
+  fail "labelled example boundary fixture" "could not copy skills"
+fi
+
+for spec in \
+  "fixed slash command|Run /sassy-plan to start the workflow.|fixed-command" \
+  "fixed claude resume command|Use claude --resume to continue the session.|fixed-command" \
+  "fixed claude short resume command|Resume with claude -r <session> after the interruption.|fixed-command" \
+  "fixed claude continue command|Use claude --continue to reopen the latest session.|fixed-command" \
+  "fixed codex resume command|Use codex resume to pick up the last session.|fixed-command" \
+  "fixed codex exec resume command|Continue with codex exec resume <session>.|fixed-command" \
+  "fixed pi session command|Continue with pi --session <id> in the other checkout.|fixed-command" \
+  "fixed pi resume command|Resume with pi --resume in the same directory.|fixed-command" \
+  "fixed pi continue command|Use pi --continue to reopen the most recent session.|fixed-command" \
+  "required native tool|Use the Read tool to inspect each file.|native-tool" \
+  "old agent install step|Run install.sh to register the five roles.|obsolete-install"
+do
+  IFS='|' read -r label suspect category <<< "$spec"
+  FIXTURE="$TMP/portability-${label// /-}"
+  if make_skill_fixture "$FIXTURE"; then
+    write_new_skill "$FIXTURE/skills/sassy-new/SKILL.md" "$suspect"
+    scan_fixture_case "new skill seeded with $label" "$FIXTURE" \
+      "skills/sassy-new/SKILL.md:8" "$category"
+  else
+    fail "new skill seeded with $label" "could not copy skills"
+  fi
+done
+
+ROLE_FIXTURE="$TMP/portability-role"
+if make_skill_fixture "$ROLE_FIXTURE"; then
+  ROLE_FILE="$ROLE_FIXTURE/skills/sassy-setup/assets/roles/worker.md"
+  printf '%s\n' 'Use the Read tool before reporting.' >> "$ROLE_FILE"
+  ROLE_LINE="$(grep -nF 'Use the Read tool' "$ROLE_FILE" | cut -d: -f1)"
+  scan_fixture_case "existing role asset seeded with native tool" "$ROLE_FIXTURE" \
+    "skills/sassy-setup/assets/roles/worker.md:$ROLE_LINE" "native-tool"
+else
+  fail "existing role asset seeded with native tool" "could not copy skills"
+fi
+
+EXEC_FIXTURE="$TMP/portability-executable"
+if make_skill_fixture "$EXEC_FIXTURE"; then
+  EXEC_FILE="$EXEC_FIXTURE/skills/sassy-setup/assets/snapshot"
+  printf '%s\n' 'Run codex resume to continue the workspace run.' >> "$EXEC_FILE"
+  EXEC_LINE="$(grep -nF 'Run codex resume' "$EXEC_FILE" | cut -d: -f1)"
+  scan_fixture_case "executable extensionless asset seeded with fixed command" "$EXEC_FIXTURE" \
+    "skills/sassy-setup/assets/snapshot:$EXEC_LINE" "fixed-command"
+else
+  fail "executable extensionless asset seeded with fixed command" "could not copy skills"
+fi
+
+ASSET_FIXTURE="$TMP/portability-html-asset"
+if make_skill_fixture "$ASSET_FIXTURE"; then
+  ASSET_FILE="$ASSET_FIXTURE/skills/sassy-sketch/assets/sample-components.html"
+  printf '%s\n' 'Use the Read tool to inspect each file.' >> "$ASSET_FILE"
+  ASSET_LINE="$(grep -nF 'Use the Read tool' "$ASSET_FILE" | cut -d: -f1)"
+  scan_fixture_case "generated HTML asset seeded with native tool" "$ASSET_FIXTURE" \
+    "skills/sassy-sketch/assets/sample-components.html:$ASSET_LINE" "native-tool"
+else
+  fail "generated HTML asset seeded with native tool" "could not copy skills"
+fi
 
 # --- Real bundled check is check-only on a disposable fixture --------------
 FIX="$TMP/check-fixture"

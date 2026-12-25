@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.19.0
+# generated_by: sassy-setup@0.19.7
 # lib/agents-md.sh — the AGENTS.md routing block and the template merge.
 # Sourced by detect.sh. Never sets shell options; reads the paths it set. The
 # merge starts from emit_proposal (lib/proposal.sh) from inside a function body,
@@ -15,11 +15,39 @@ AGENTS_ASSET="$SKILL_DIR/assets/agents-md.md"
 AGENTS_OPEN_RE='^<!-- sassywares:skills v[0-9][0-9]* -->$'
 AGENTS_CLOSE_RE='^<!-- /sassywares:skills v[0-9][0-9]* -->$'
 
-agents_md_open_no() { grep -n -E "$AGENTS_OPEN_RE" "$1" 2>/dev/null | head -n 1 | cut -d: -f1; }
-agents_md_close_no() { grep -n -E "$AGENTS_CLOSE_RE" "$1" 2>/dev/null | head -n 1 | cut -d: -f1; }
-agents_md_version() { sed -n 's/^<!-- sassywares:skills v\([0-9][0-9]*\) -->$/\1/p' "$1" 2>/dev/null | head -n 1; }
+# Each scanner distinguishes a clean scan with no match (exit 0, empty output)
+# from a read failure (nonzero). grep exits 1 for no match and 2 for an error;
+# sed exits nonzero only for an error. Never pipe the scanner into head/cut:
+# pipefail would lose the difference, or a partial output would hide the error.
+agents_md_open_no() {
+  local out rc
+  if out="$(grep -n -E "$AGENTS_OPEN_RE" "$1" 2>/dev/null)"; then rc=0; else rc=$?; fi
+  (( rc == 1 )) && return 0
+  (( rc == 0 )) || return 1
+  out="${out%%$'\n'*}"
+  printf '%s' "${out%%:*}"
+}
+agents_md_close_no() {
+  local out rc
+  if out="$(grep -n -E "$AGENTS_CLOSE_RE" "$1" 2>/dev/null)"; then rc=0; else rc=$?; fi
+  (( rc == 1 )) && return 0
+  (( rc == 0 )) || return 1
+  out="${out%%$'\n'*}"
+  printf '%s' "${out%%:*}"
+}
+agents_md_version() {
+  local out rc
+  if out="$(sed -n 's/^<!-- sassywares:skills v\([0-9][0-9]*\) -->$/\1/p' "$1" 2>/dev/null)"; then rc=0; else rc=$?; fi
+  (( rc == 0 )) || return 1
+  printf '%s' "${out%%$'\n'*}"
+}
 agents_md_shipped_version() { agents_md_version "$AGENTS_ASSET"; }
-agents_md_close_version() { sed -n 's/^<!-- \/sassywares:skills v\([0-9][0-9]*\) -->$/\1/p' "$1" 2>/dev/null | head -n 1; }
+agents_md_close_version() {
+  local out rc
+  if out="$(sed -n 's/^<!-- \/sassywares:skills v\([0-9][0-9]*\) -->$/\1/p' "$1" 2>/dev/null)"; then rc=0; else rc=$?; fi
+  (( rc == 0 )) || return 1
+  printf '%s' "${out%%$'\n'*}"
+}
 
 # agents_md_artifact KEY DEFAULT — the configured path, else the default this
 # detector already resolved. Relative to the project root, like every artifact.
@@ -89,22 +117,32 @@ agents_md_block() {
 }
 
 # agents_md_plan — what --sync --write would do to AGENTS.md:
-# create | append | replace | current | newer | unterminated | mismatch | unreadable
+# create | append | replace | current | newer | unterminated | mismatch | unreadable | compare-error
 agents_md_plan() {
-  local target="$ROOT/AGENTS.md" open_no close_no v cv shipped
-  shipped="$(agents_md_shipped_version)"
+  local target="$ROOT/AGENTS.md" open_no close_no v cv shipped actual expected
+  if ! shipped="$(agents_md_shipped_version)"; then
+    if [[ -e "$AGENTS_ASSET" ]]; then printf 'compare-error'; else printf 'unreadable'; fi
+    return
+  fi
   [[ -n "$shipped" ]] || { printf 'unreadable'; return; }
   [[ -f "$target" ]] || { printf 'create'; return; }
-  open_no="$(agents_md_open_no "$target")"
+  if ! open_no="$(agents_md_open_no "$target")"; then printf 'compare-error'; return; fi
   [[ -n "$open_no" ]] || { printf 'append'; return; }
-  close_no="$(agents_md_close_no "$target")"
+  if ! close_no="$(agents_md_close_no "$target")"; then printf 'compare-error'; return; fi
   if [[ -z "$close_no" ]] || (( close_no < open_no )); then printf 'unterminated'; return; fi
-  v="$(agents_md_version "$target")"
-  cv="$(agents_md_close_version "$target")"
+  if ! v="$(agents_md_version "$target")"; then printf 'compare-error'; return; fi
+  if ! cv="$(agents_md_close_version "$target")"; then printf 'compare-error'; return; fi
   [[ -n "$v" && "$v" == "$cv" ]] || { printf 'mismatch'; return; }
   if (( 10#$v < 10#$shipped )); then printf 'replace'; return; fi
   if (( 10#$v > 10#$shipped )); then printf 'newer'; return; fi
-  if diff -q <(agents_md_block "$target") <(agents_md_render) >/dev/null 2>&1; then
+  # Compare the extracted text in memory. Reopening /dev/fd for process
+  # substitution can be denied even when both source files are readable.
+  # Both readers emit a newline-terminated marker block; only its final
+  # newline is stripped, equally on both sides, by command substitution.
+  if ! actual="$(agents_md_block "$target")" || ! expected="$(agents_md_render)" ||
+     [[ -z "$actual" || -z "$expected" ]]; then
+    printf 'compare-error'
+  elif [ "$actual" = "$expected" ]; then
     printf 'current'
   else
     printf 'replace'
@@ -115,7 +153,7 @@ agents_md_plan() {
 # file is replaced through a temp in the project root, so a failure never leaves
 # a half-written AGENTS.md.
 agents_md_write() {
-  local action="$1" rendered="$2" target="$ROOT/AGENTS.md" tmp mode rendered_file
+  local action="$1" rendered="$2" target="$ROOT/AGENTS.md" tmp mode rendered_file last
   case "$target" in "$ROOT"/*) ;; *) echo "sync: refusing to write outside the project root: $target" >&2; return 1 ;; esac
   tmp="$(mktemp "$ROOT/.AGENTS.md.XXXXXX")" || return 1
   case "$action" in
@@ -123,10 +161,15 @@ agents_md_write() {
       printf '%s\n' "$rendered" > "$tmp"
       ;;
     append)
-      cat "$target" > "$tmp"
+      # Never ignore a failed copy: conditional errexit leaves it running with a
+      # partial temp and the install would replace the project's file.
+      if ! cat "$target" > "$tmp"; then rm -f "$tmp"; return 1; fi
       # Every byte the file already carried is kept; only a separator is added.
-      if [[ -n "$(tail -c 1 "$target")" ]]; then printf '\n' >> "$tmp"; fi
-      printf '\n%s\n' "$rendered" >> "$tmp"
+      if ! last="$(tail -c 1 "$target")"; then rm -f "$tmp"; return 1; fi
+      if [[ -n "$last" ]]; then
+        if ! printf '\n' >> "$tmp"; then rm -f "$tmp"; return 1; fi
+      fi
+      if ! printf '\n%s\n' "$rendered" >> "$tmp"; then rm -f "$tmp"; return 1; fi
       ;;
     replace)
       # The rendered block is passed as a file, not -v: awk's -v would try to
@@ -155,9 +198,9 @@ agents_md_write() {
 # agents_md_sync DRY — create, append, or replace the block; a second run is a
 # no-op that says so. DRY 1 only reports what a write would do.
 agents_md_sync() {
-  local dry="$1" action shipped v
+  local dry="$1" action shipped v rendered
   action="$(agents_md_plan)"
-  shipped="$(agents_md_shipped_version)"
+  if ! shipped="$(agents_md_shipped_version)"; then shipped=""; fi
   case "$action" in
     create|append|replace)
       if (( dry )); then
@@ -168,7 +211,11 @@ agents_md_sync() {
         esac
         return 0
       fi
-      agents_md_write "$action" "$(agents_md_render)" || { echo "sync: could not write AGENTS.md" >&2; return 1; }
+      if ! rendered="$(agents_md_render)" || [[ -z "$rendered" ]]; then
+        echo "sync: could not render the routing block — AGENTS.md untouched" >&2
+        return 1
+      fi
+      agents_md_write "$action" "$rendered" || { echo "sync: could not write AGENTS.md" >&2; return 1; }
       case "$action" in
         create)  echo "sync: wrote AGENTS.md (routing block v${shipped} created)" >&2 ;;
         append)  echo "sync: wrote AGENTS.md (routing block v${shipped} appended)" >&2 ;;
@@ -187,6 +234,10 @@ agents_md_sync() {
       ;;
     mismatch)
       echo "sync: AGENTS.md routing block markers disagree on the version — fix it by hand, nothing written" >&2
+      ;;
+    compare-error)
+      echo "sync: could not compare the AGENTS.md routing block — AGENTS.md untouched" >&2
+      return 1
       ;;
     *)
       echo "sync: no routing-block asset found — AGENTS.md untouched" >&2
@@ -368,20 +419,19 @@ function under_accepted(P,   a) {
   for (a = 1; a <= na; a++) if (index(aorder[a], P us) == 1) return 1
   return 0
 }
-# The operations map is one scalar per operation. A scalar in place of the map,
-# a key where an operation scalar belongs, or a path below an operation is a
-# shape the merge must not carry forward just because a sibling (the tracker)
-# is accepted. --check and --ticket-op reject the same shapes.
-function ticket_bad(cp, kind,   n, a) {
-  n = split(cp, a, us)
-  if (a[1] != "tickets" || a[2] != "operations") return 0
-  if (n == 2 && kind == "leaf") return 1
-  if (n == 3 && kind == "key") return 1
-  if (n > 3) return 1
-  return 0
-}
 function emit_acc(P, d) { o++; oraw[o] = acc[P]; okind[o] = "leaf"; odepth[o] = d; opath[o] = P; emitted[P] = 1 }
-function emit_block(P,   i, j, e, a, keep, m, opP) {
+# Keep an existing hooks or tickets block verbatim. The merge must never drop
+# an unresolved entry (including one whose skill is visible only from a nested
+# context the current sync does not stand in) or turn an operation generic.
+function emit_cblock(top,   j) {
+  for (j = cbs[top]; j <= cbe[top]; j++) {
+    if (ckind[j] == "key") { outfk(crawl[j], cdepth[j], cpath[j]); emitted[cpath[j]] = 1 }
+    else if (ckind[j] == "leaf") { outfl(crawl[j], cdepth[j], cpath[j]); emitted[cpath[j]] = 1 }
+    else outf(crawl[j])
+  }
+  cdone[top] = 1
+}
+function emit_block(P,   i, j, e, a) {
   b0 = 0
   for (i = 1; i <= cn; i++) if (ckind[i] == "key" && cpath[i] == P) { b0 = i; break }
   if (b0 == 0) { warn[++nw] = P; return }
@@ -392,17 +442,6 @@ function emit_block(P,   i, j, e, a, keep, m, opP) {
     break
   }
   for (j = b0; j <= e; j++) {
-    if (ticket_bad(cpath[j], ckind[j])) continue
-    # An operations map whose every entry was malformed is empty, not a value;
-    # keep the key only when at least one flat override survives.
-    opP = "tickets" us "operations"
-    if (ckind[j] == "key" && cpath[j] == opP) {
-      keep = 0
-      for (m = b0; m <= e; m++) {
-        if (ckind[m] == "leaf" && index(cpath[m], opP us) == 1 && !ticket_bad(cpath[m], ckind[m])) { keep = 1; break }
-      }
-      if (!keep) continue
-    }
     if (ckind[j] == "key") outfk(crawl[j], cdepth[j], cpath[j])
     else if (ckind[j] == "leaf") outfl(crawl[j], cdepth[j], cpath[j])
     else outf(crawl[j])
@@ -478,9 +517,40 @@ FILENAME == propf {
   next
 }
 END {
+  # Locate existing active hooks/tickets blocks once, so the merge can carry
+  # them over verbatim wherever the proposal puts its corresponding section.
+  for (i = 1; i <= cn; i++) {
+    if ((ckind[i] == "key" || ckind[i] == "leaf") && cdepth[i] == 0 && (cpath[i] == "hooks" || cpath[i] == "tickets")) {
+      top = cpath[i]
+      if (ckind[i] == "leaf") { cbs[top] = i; cbe[top] = i; hascb[top] = 1; continue }
+      e = i
+      for (j = i + 1; j <= cn; j++) {
+        if (ckind[j] == "key" || ckind[j] == "leaf") {
+          if (cdepth[j] <= cdepth[i]) break
+          e = j
+        } else if (ckind[j] == "comment" && crawl[j] ~ /^#[ \t]*---/) {
+          break
+        } else {
+          e = j
+        }
+      }
+      cbs[top] = i; cbe[top] = e; hascb[top] = 1
+    }
+  }
   i = 1
   while (i <= pn) {
     if (pkind[i] == "blank" || pkind[i] == "comment") { outf(praw[i]); i++; continue }
+    if ((pkind[i] == "key" || pkind[i] == "example_key") && pdepth[i] == 0 \
+        && (ppath[i] in hascb) && !(ppath[i] in cdone)) {
+      emit_cblock(ppath[i])
+      j = i + 1
+      while (j <= pn) {
+        if (pkind[j] == "key" && pdepth[j] == 0) break
+        if (pkind[j] == "comment" && praw[j] ~ /^#[ \t]*---/) break
+        j++
+      }
+      i = j; continue
+    }
     if (pkind[i] == "example_key") {
       j = i + 1
       while (j <= pn && (pkind[j] == "example_key" || pkind[j] == "example_leaf") && pdepth[j] > pdepth[i]) j++
@@ -572,6 +642,11 @@ sync_phrase() { # MERGED -> what --sync --write would do, for the check's note
     [[ -n "$p" ]] || continue
     grep -qxF "$p" <<< "$acc_paths" && continue
     grep -qxF "$p" <<< "$merged_paths" || continue
+    # A preserved unresolved hooks/tickets line is byte-identical; it is not
+    # a replacement, even though --check still reports its drift.
+    merged_raw="$(printf '%s\n' "$merged" | leaf_lines /dev/stdin \
+      | awk -F'\t' -v p="$p" '$1 == p { print $2; exit }')"
+    [[ "$merged_raw" == "$raw" ]] && continue
     replaced="${replaced:+$replaced, }${p//$US/.}"
   done < <(leaf_lines "$CONFIG")
   if [[ -z "$added" && -z "$replaced" ]]; then printf 'refresh the comments'; return; fi

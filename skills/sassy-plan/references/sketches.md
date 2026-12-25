@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-plan@0.19.1
+generated_by: sassy-plan@0.19.4
 ---
 
 # Sketches
@@ -27,7 +27,7 @@ Ground the app UI where the grounding brief shows it: reuse the project's existi
 
 ## Feedback and the plan record
 
-The sketch is display-only; the decision happens in chat. Ask with the blocking question tool when there is one: "A, B, C, or a mix — and what feels off?" Record the exact approved copy and behavior in the plan's own text as a decision in the ledger, citing the sketch only as its visual aid (`D7: Inline invite form, option B of the sketch`). The board is optional and never the source of requirements, approval, or build input.
+The sketch is display-only; the decision happens in chat. Ask per the blocking-question rule in the `sassy-setup` skill's `references/harness.md`: "A, B, C, or a mix — and what feels off?" Record the exact approved copy and behavior in the plan's own text as a decision in the ledger, citing the sketch only as its visual aid (`D7: Inline invite form, option B of the sketch`). The board is optional and never the source of requirements, approval, or build input.
 
 - **During the draft.** If the user asks to keep a board while the plan is still being grilled, invoke `sassy-sketch mode:keep` with `plan:<this-plan-path>`. It locks the original under `<plan-directory>/sketches/` and returns a relative link (`sketches/<file>.html`). Append the link to the draft through the ledger allowance in `references/plan-format.md`; no revision exists for a draft.
 - **First attachment to an active plan.** A kept board whose reference changes no approved requirement or decision is a reference-only attachment. `sassy-plan` alone records it through the exact entry `sassy-plan <resolved plan.md> mode:attach-sketch sketch:<relative-link>` and the first-attachment allowance in `references/plan-format.md`: validate the safe relative `sketches/<file>.html` link and plan state, then append the optional `## Sketches` section/link and set `updated`, with no revision file, no index row, no phase/status reset, no code change, and no implementation or QA dispatch. A `draft` uses the normal draft ledger append; a `done` plan, an already attached active plan, or real feedback uses `mode:revise`.

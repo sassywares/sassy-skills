@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-setup@0.19.0
+generated_by: sassy-setup@0.19.7
 ---
 
 # Project config
@@ -138,8 +138,8 @@ tickets:                     # optional ticket entry; no block = ticket-less wor
 | `git.mirror_branch` | `main` | Workspace only: the branch the mirror pushes to |
 | `repos` | `{}` | Workspace only: repo dir name → the base its PRs target |
 | `commit.branch` | `new` | Resolved once per run, before the first change. `new` never commits on a base branch: `sassy-work` and `sassy-debug` cut a branch first. `current` commits where you stand, base branch included, and the close-out pushes it to its upstream with no PR |
-| `pr.babysit` | `true` | Whether close-out babysits the PR it opened |
-| `pr.merge` | `false` | `true` authorizes merging a single babysat PR |
+| `pr.babysit` | `true` | Whether close-out keeps watching the PR it opened until readiness, a real blocker, a terminal PR state, or the watch budget. Pending CI does not end the watch. |
+| `pr.merge` | `false` | What to do at readiness: with `true`, merge a single authorized PR; with `false`, report it ready and leave it open. Does not control whether to keep watching. |
 | `pr.delete_branch` | `false` | Delete the head branch once merged |
 | `hooks.pr.<pattern>.<point>` | `[]` | Project steps, keyed by the PR's head branch |
 | `hooks.goal.<goal-folder>.before_slice` | `[]` | Project steps as `sassy-goal mode:next` picks a slice, keyed by the goal folder's full name, `<type>-<slug>`, staged or landed (see Goal hooks) |
@@ -176,7 +176,18 @@ can serve any of the five operations — they are not interchangeable in syntax:
 `skill:<project-skill> [args…]` loads a project skill, and
 `script:<relative-path>` executes one executable file inside the project. There
 is no shell evaluation of the value, no credential belongs here, and an
-unusable override is drift — never a silent fallback.
+unusable override is drift — never a silent fallback. A project skill resolves
+through the same bounded resolver as hooks: from the run's project context up
+through the configured project or workspace root, inclusive, nearest
+`.agents/skills/<name>/SKILL.md` first; never search above that root or the
+harness's personal or native skill scopes. A missing, invalid, or escaping
+skill stops the operation and names the skill and boundary. To execute a
+resolved `skill:` entry, pass the same context to
+`detect.sh --root <project> --project-skill <name>` and load the path it prints,
+never a skill found by harness name search. To bring an out-of-bounds
+extension inside the boundary, place it at `.agents/skills/<name>/SKILL.md` in
+the configured root or in a nested directory on the context path (see Hooks →
+Contract).
 
 [`tickets.md`](tickets.md) owns the five operations, the JSON request/result
 contract, the approval gates, and the fail-closed rules. Setting the block up
@@ -448,15 +459,19 @@ in review, and commented when it is deliberate.
 
 ### Contract
 
-- **Resolution**: `<repo>/.agents/skills/<name>/SKILL.md`, nearest walking up.
-- **Names**: a skill the project owns, never one of ours.
+Place a project extension inside the boundary at `.agents/skills/<name>/SKILL.md` in the configured project or workspace root, or in a nested directory on the run's project-context path (for a workspace repo `fe` invoked from `fe/`, `fe/.agents/skills/<name>/SKILL.md`). A skill in `~/.agents/skills`, a harness personal scope, or an ancestor above the configured root is out of bounds and never substitutes; move or place it inside the root or the applicable nested directory and keep the configured name. Commit it so every clone resolves it.
+
+- **Resolution**: `.agents/skills/<name>/SKILL.md`, walked from the run's project context (`--root`, default cwd) up through the configured project or workspace root, inclusive, nearest first. Never search above that root or the harness's personal or native skill scopes. A present but malformed, unsearchable, looping, escaping, or invalid directory component or candidate stops the walk instead of falling through to an ancestor.
+- **One resolver**: `detect.sh --root <context> --project-skill <name>` prints the path a run loads, and `--check`, `--ticket-op`, and `ticket-config` validate through the same resolver with the same context and root. A missing or unsafe skill is reported by name and boundary and stops the run — no substitute, no fallback.
+- **Execution**: before loading a hook, resolve each name with `detect.sh --root <same project context> --project-skill <name>`, load exactly the path it prints, and pass the entry's args verbatim. A non-zero exit stops and reports the name and boundary; never load a same-named personal, native, or out-of-bound skill.
+- **Names**: one safe single path component — letters, numbers, dots, hyphens, and underscores, not `.` or `..`, with no slash. Safe non-roster names that start with `sassy-` (for example `sassy-project-tool`) and names such as `tap2_verify` are allowed. A name in the suite roster is never a hook; roster membership comes from `assets/roster`, falling back to the `sassy-*` prefix only when that roster is missing. Ticket overrides keep their narrower lowercase letters, numbers, and hyphens skill-name grammar.
 - **Order**: declared order, one worker each, sequential.
 - **Brief**: plan path, changed files, artifact paths, base, branch, commit hash,
   and the PR URL where one exists. `after_push` has no PR and also gets the
   pushed hash and the upstream.
 - **Result**: `done`, `blocked`, or `needs-decision`; a decision comes back to the
   orchestrator, which holds the gate.
-- **Fail closed**: a missing skill or a `blocked` result stops the pipeline.
+- **Fail closed**: a missing or unsafe skill, or a `blocked` result, stops the pipeline; a post-merge hook that fails also prevents `worktrees.prune` cleanup.
 - **Writes**: `before_start` is non-mutating by design — it may inspect and report, but never creates, switches, moves, or removes a checkout, stashes, stages, or commits, and it leaves existing uncommitted work unchanged. External effects are the project hook's responsibility. `before_create` may also commit, because it runs after the
   pipeline's commit. `after_push` may commit and push the checked-out head and
   push tags, never forcing, opening or merging a PR, or touching another branch.
@@ -756,7 +771,7 @@ over-quota note are [`dogfood.md`](dogfood.md)'s *Reports* section.
   `git.mirror_branch` and `repos` are workspace-only too.
 - `hooks` is allowed only with the four points under `hooks.pr`, `after_push`
   under `hooks.push`, and `before_slice`/`after_close` under `hooks.goal`, each
-  a list of skill names that resolve to `.agents/skills/<name>/SKILL.md`.
+  a list of skill names that resolve to `.agents/skills/<name>/SKILL.md` inside the bounded project root, from the run's context through the configured project or workspace root inclusive; escaping, unreadable, or out-of-bound entries are drift.
   `hooks.worktree` is gone and is reported as an error, never ignored.
 - `worktrees.create` and `worktrees.remove` are one path each, relative to the
   project root and naming an executable file. In a workspace both are declared

@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-scout@0.19.0
+generated_by: sassy-scout@0.19.3
 name: sassy-scout
 description: >-
   Scout an area of the repo on demand and write the shared grounding brief other

@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-handoff@0.19.0
+generated_by: sassy-handoff@0.19.4
 name: sassy-handoff
 description: >-
   Hand work between sessions in any harness. mode:write (default) writes a
@@ -15,7 +15,7 @@ argument-hint: "[mode:write|read] [goal for the next session | handoff file path
 
 # Sassy Handoff
 
-**Outcome:** in `write`, a handoff file a fresh session can act on with no access to this one, plus the command that continues from it. In `read`, a grounded summary of that file — what was done, why, and the current state — and the user's choice of what happens next. This skill never starts or replaces a session; the user does.
+**Outcome:** in `write`, a handoff file a fresh session can act on with no access to this one, plus the continuation instruction rendered for the reader. In `read`, a grounded summary of that file — what was done, why, and the current state — and the user's choice of what happens next. This skill never starts or replaces a session; the user does.
 
 **Harness.** Commands you hand the user, and the temp-file rules, follow the `sassy-setup` skill's `references/harness.md`.
 
@@ -23,7 +23,7 @@ argument-hint: "[mode:write|read] [goal for the next session | handoff file path
 
 | Mode | Load | It ends with |
 |---|---|---|
-| `write` (default) | `references/write.md` | a handoff file on disk and the continue command |
+| `write` (default) | `references/write.md` | a handoff file on disk and the continue instruction |
 | `read` | `references/read.md` | a summary and a question to the user — nothing changed |
 
 Resolve the mode: an explicit `mode:write` or `mode:read` wins. With no mode, an argument that is a path to an existing handoff file is `read`; anything else is `write`. Read the one reference for that mode **and only that one**.
@@ -55,7 +55,7 @@ Settled choices (`D1: …`) with the reason, so the next session does not reopen
 `path:line` — why it matters. Pointers, not contents.
 
 ## Next steps
-1. The first concrete action, including the exact skill invocation when one applies.
+1. The first concrete action, including the portable skill name and arguments when one applies — never a slash prefix or harness-specific command.
 
 ## Open questions and risks
 Anything unresolved, and anything the next session must not do.

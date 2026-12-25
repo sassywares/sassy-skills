@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# generated_by: sassy-babysit@0.19.6
+# Read one GitHub PR snapshot, or wait in the foreground for a change.
+set -euo pipefail
+
+if [ "$#" -lt 1 ] || [ "$#" -gt 2 ] ||
+   [[ "$1" != https://*/pull/* && "$1" != http://*/pull/* ]] ||
+   { [ "$#" -eq 2 ] && [ "$2" != --wait ]; }; then
+  printf 'usage: watch-pr <PR URL> [--wait]\n' >&2
+  exit 2
+fi
+
+snapshot() {
+  gh pr view "$1" --json state,isDraft,headRefOid,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup,updatedAt
+}
+
+first=$(snapshot "$1")
+latest=$first
+if [ "${2-}" = --wait ]; then
+  # Return even if nothing changes: a full tick must re-read review threads
+  # and evaluate the watch budget, neither of which this snapshot can prove.
+  for poll in 1 2 3 4; do
+    sleep 15
+    latest=$(snapshot "$1")
+    if [ "$latest" != "$first" ]; then break; fi
+  done
+fi
+printf '%s\n' "$latest"

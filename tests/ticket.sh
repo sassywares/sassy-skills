@@ -215,10 +215,12 @@ expect_contains "(k2) scalar operations is drift" "drift: tickets.operations mus
 bash "$DETECT" --root "$P" --sync --write --no-agents >/dev/null 2>&1
 SYNCED="$(cat "$P/.sassywares/config.yaml")"
 expect_contains "(k2) sync keeps the configured tracker" "  tracker: linear" "$SYNCED"
-expect_not_contains "(k2) sync does not keep the scalar operations value" "  operations: skill:proj-ticket read" "$SYNCED"
+expect_contains "(k2) sync preserves the unresolved scalar operations value" "  operations: skill:proj-ticket read" "$SYNCED"
 check "$P"
-expect_rc "(k2) the scalar config is clean after sync" 0 "$CRC"
-expect_not_contains "(k2) the scalar sync leaves no drift" "drift:" "$COUT"
+expect_contains "(k2) the scalar config still reports drift after sync" "drift: tickets.operations must be a map" "$COUT"
+op "$P" read
+expect_rc "(k2) scalar operations still exits 3 after sync" 3 "$RC"
+expect_contains "(k2) scalar stop still explains the no-fallback rule" "never falls back to generic tools" "$ERR"
 
 # A malformed operations map is broken even when the tracker pair is incomplete:
 # the resolver must not read it as "no tracker, no override" and use generic tools.
@@ -247,11 +249,13 @@ expect_contains "(k2) nested operations is drift" "not a nested block" "$COUT"
 bash "$DETECT" --root "$P" --sync --write --no-agents >/dev/null 2>&1
 SYNCED="$(cat "$P/.sassywares/config.yaml")"
 expect_contains "(k2) sync keeps the configured tracker" "  tracker: linear" "$SYNCED"
-expect_not_contains "(k2) sync does not keep the nested override" "      skill: proj-ticket read" "$SYNCED"
-expect_not_contains "(k2) sync drops the empty operations key" "  operations:" "$SYNCED"
+expect_contains "(k2) sync preserves the nested override" "      skill: proj-ticket read" "$SYNCED"
+expect_contains "(k2) sync preserves the operations key" "  operations:" "$SYNCED"
 check "$P"
-expect_rc "(k2) the nested config is clean after sync" 0 "$CRC"
-expect_not_contains "(k2) the nested sync leaves no drift" "drift:" "$COUT"
+expect_contains "(k2) the nested config still reports drift after sync" "not a nested block" "$COUT"
+op "$P" read
+expect_rc "(k2) nested operations still exits 3 after sync" 3 "$RC"
+expect_contains "(k2) nested stop still explains no fallback" "never falls back to generic tools" "$ERR"
 
 # (o) existing configs: a missing Tickets block is a template action, never
 # drift, and a configured tracker that the sync has written is clean.

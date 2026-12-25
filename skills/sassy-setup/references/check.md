@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-setup@0.19.0
+generated_by: sassy-setup@0.19.7
 ---
 
 # Mode: check — verify an existing setup, write nothing
@@ -54,7 +54,7 @@ Two hard rules, for every run:
 - **Never re-rank the class the check assigned.** The report chooses their words, never a different class. If a finding reads like drift, it is drift; if it has a fix to offer, it is an action; if it is their own choice, it is a note.
 - **Keep role status and config findings apart.** Role inventory is its own block; it neither adds to nor changes the config verdict/action tally, and its missing-role offer appears exactly once, never duplicated or contradicted elsewhere in the report.
 
-**The offer convention.** A finding is a sentence about their project followed by an offer — "your glossary is still at `CONCEPTS.md`, the old path — want me to move it?" — unless it is a decision already made, which is named without one. The agent offers, the user says yes, and then — because a check run never writes — the agent opens a setup run that shows exactly that one change, writes only it, and reports the outcome. It never hands the person a flag to type or a script path to run. The only commands written out are a harness's own reload step (`/reload` in pi) and a public command the user may choose themselves (`npx skills add … -g`).
+**The offer convention.** A finding is a sentence about their project followed by an offer — "your glossary is still at `CONCEPTS.md`, the old path — want me to move it?" — unless it is a decision already made, which is named without one. The agent offers, the user says yes, and then — because a check run never writes — the agent opens a setup run that shows exactly that one change, writes only it, and reports the outcome. It never hands the person a flag to type or a script path to run. The only commands written out are the reload step the running harness documents (per `references/harness.md`) and a public command the user may choose themselves (`npx skills add … -g`).
 
 **Reconciliation.** The report's last sentence says in plain words what was found and what was left alone. It reconciles against the findings, never against notes: notes are not counted by the verdict line at all, so a clean run that printed them does not mean nothing was found. Where there is a verdict line, the count and names must match it exactly — a mismatch means the report is wrong, not the check — and the line itself is never shown. A drift run prints no verdict line, so its **Broken** bullets reconcile against the `drift:` lines the run did print.
 
@@ -121,11 +121,15 @@ non-repo root has no ignored checkout, so `scripts/ticket-observe` refuses to
 write there and the check has nothing to judge. Ownership and the append-only
 rules are in [`tickets.md`](tickets.md).
 
+## What a routing-block read or comparison error means
+
+If reading or scanning an existing `AGENTS.md` or the bundled template fails — including its markers, version, or block — or copying the existing file for an append fails, the check reports an `agents-md` action without calling the block stale or suggesting replacement. Report that it could not be checked and offer to rerun once the file and template can be read. Sync leaves `AGENTS.md` untouched and exits nonzero on that error.
+
 ## What the template action means
 
 A config can match the tree and still be behind the shipped template: a block, a key, a comment layer, or a commented example that a later version added is missing, so the next reader gets a thinner file than [`config.md`](config.md) documents. `--check` prints it as an action — `action: template — --sync --write would add worktrees, dogfood and refresh the comments (values the check accepts stay)` — and still exits `0`. It is never drift: every value the file declares is valid.
 
-The fix is `bash scripts/detect.sh --root <path> --sync --write`, which merges the template onto the file; a project that declined the block takes the same merge with `--no-agents` (config only, `AGENTS.md` untouched), and `--agents` syncs only the block. It keeps the line of every leaf whose value the check treats as valid — value and same-line trailing comment, byte for byte — so a project's `"*": main  # confirmed: …` stays exactly as written, and takes every block, key, comment, and example the file lacks from the proposal. A malformed value is not accepted, so it is replaced, the same judgement the check makes. Without `--write` it is a dry run that prints the merged file and writes nothing; a second run reports `already current` and touches nothing.
+The fix is `bash scripts/detect.sh --root <path> --sync --write`, which merges the template onto the file; a project that declined the block takes the same merge with `--no-agents` (config only, `AGENTS.md` untouched), and `--agents` syncs only the block. It keeps the line of every leaf whose value the check treats as valid — value and same-line trailing comment, byte for byte — so a project's `"*": main  # confirmed: …` stays exactly as written, and takes every block, key, comment, and example the file lacks from the proposal. Existing `hooks` and `tickets` blocks are carried over verbatim, including unresolved entries and entries visible only from a nested context: the merge never drops a required hook, deletes an override, or turns an operation generic, and the check keeps reporting that drift afterward. Other unrelated keys are preserved. Without `--write` it is a dry run that prints the merged file and writes nothing; a second run reports `already current` and touches nothing.
 
 Report the action and the offer in plain words — "your config is behind the shipped template — want me to bring it up to date?" — and a check run never runs the sync itself. When the person says yes, a setup run shows the merge and writes that one change, then reports it.
 

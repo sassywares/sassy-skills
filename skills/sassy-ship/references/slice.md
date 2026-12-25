@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-ship@0.19.0
+generated_by: sassy-ship@0.19.6
 ---
 
 # Target: slice
@@ -24,4 +24,4 @@ Forward `merge:off` whatever `pr.merge` says or the caller asks for. Never merge
 
 ## Closing report
 
-End with the `sassy-goal <goal path> mode:check` command in the harness's syntax, and say in one line that the goal's own `status: done` is still `mode:close`'s to write once every slice is `Done`. When the run carried a ticket, add its one-line closeout result, with the prepared update only when it is incomplete.
+End with the next instruction for `sassy-goal <goal path> mode:check` rendered per the `sassy-setup` skill's `references/harness.md`, and say in one line that the goal's own `status: done` is still `mode:close`'s to write once every slice is `Done`. When the run carried a ticket, add its one-line closeout result, with the prepared update only when it is incomplete.

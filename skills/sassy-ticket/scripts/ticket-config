@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# generated_by: sassy-ticket@0.19.0
+# generated_by: sassy-ticket@0.19.4
 # ticket-config — preview or write the project's ticket configuration.
 #
 # `sassy-ticket mode:config` runs this twice: once without --write to show only
@@ -11,10 +11,15 @@
 #                 [--op <operation>=<entry>]... [--unset-op <operation>]...
 #                 [--write]
 #
-# Without --write it prints the proposed config addition or change on stdout and
-# writes nothing; the rest of the file is never shown. With --write it writes
-# the merged config and prints one summary line. Exit 2 is a usage error; exit 3
-# is a value or an existing config this cannot safely write.
+# --root is the project context, exactly like detect.sh: config discovery walks
+# upward from it to the nearest .sassywares/config.yaml, and project-skill
+# resolution walks from that context up through that config root inclusive.
+# The config written and relative script paths are rooted at the config root,
+# never re-rooted to a nested context. Without --write it prints the proposed
+# config addition or change on stdout and writes nothing; the rest of the file
+# is never shown. With --write it writes the merged config and prints one
+# summary line. Exit 2 is a usage error; exit 3 is a value or an existing config
+# this cannot safely write.
 
 set -u
 
@@ -24,7 +29,8 @@ usage: ticket-config --root <project> [--tracker <name>]
                      [--op <operation>=<entry>]... [--unset-op <operation>]...
                      [--write]
 
-  --root <project>      the project holding .sassywares/config.yaml
+  --root <project>      the project context; the nearest .sassywares/config.yaml
+                        at or above it is read and written
   --tracker <name>      the tracker the user has already chosen (a label)
   --op <op>=<entry>     set one operation: skill:<project-skill> [args…]
                         or script:<relative-path>
@@ -64,9 +70,34 @@ done
 
 [ -n "$ROOT" ] || die_usage "--root is required"
 [ -d "$ROOT" ] || die_value "'$ROOT' is not a directory"
-ROOT="$(cd "$ROOT" && pwd -P)" || die_value "'$ROOT' cannot be resolved"
-CONFIG="$ROOT/.sassywares/config.yaml"
-[ -f "$CONFIG" ] || die_value "no .sassywares/config.yaml at $ROOT — run sassy-setup first"
+START="$(cd "$ROOT" && pwd -P)" || die_value "'$ROOT' cannot be resolved"
+# Config discovery is the same nearest-config walk detect.sh does. --root is
+# the context, not necessarily the config root.
+probe="$START"
+CONFIG=""
+while :; do
+  if [ -f "$probe/.sassywares/config.yaml" ]; then CONFIG="$probe/.sassywares/config.yaml"; break; fi
+  [ "$probe" = "/" ] && break
+  probe="$(dirname "$probe")"
+done
+[ -n "$CONFIG" ] || die_value "no .sassywares/config.yaml at or above $START — run sassy-setup first"
+ROOT="${CONFIG%/.sassywares/config.yaml}"
+
+# Configuration validation resolves project skills through the same bounded
+# resolver --check and --ticket-op use, with START as context and the nearest
+# config root as its boundary.
+TICKET_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" \
+  || die_value "cannot locate the shared project resolver"
+SETUP_COMMON="$TICKET_SCRIPT_DIR/../../sassy-setup/scripts/lib/common.sh"
+[ -r "$SETUP_COMMON" ] \
+  || die_value "missing shared project resolver at $SETUP_COMMON — the sassy-skills suite is incomplete; reinstall it"
+# shellcheck source=../../sassy-setup/scripts/lib/common.sh
+. "$SETUP_COMMON"
+# The writer judges suite membership with the same roster-aware predicate as
+# --check and --ticket-op. A missing roster falls back to the sassy-* prefix.
+if ! load_suite_roster "$TICKET_SCRIPT_DIR/../../sassy-setup/assets/roster"; then
+  printf 'ticket-config: suite roster not found — falling back to the sassy-* name prefix\n' >&2
+fi
 
 OPERATIONS="read search create comment upload"
 
@@ -114,11 +145,14 @@ entry_reason() { # <entry>
       [ -n "$name" ] || { printf 'names no skill after skill:'; return 0; }
       printf '%s\n' "$name" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$' \
         || { printf "skill name '%s' is not lowercase letters, numbers, and hyphens" "$name"; return 0; }
-      case "$name" in
-        sassy-*) printf "'%s' is a suite skill — an override names a project skill" "$name"; return 0 ;;
-      esac
-      [ -f "$ROOT/.agents/skills/$name/SKILL.md" ] \
-        || { printf "project skill '%s' not found at .agents/skills/%s/SKILL.md" "$name" "$name"; return 0; }
+      if is_suite_skill "$name"; then
+        ticket_suite_skill_reason "$name"
+        return 0
+      fi
+      if ! project_skill_resolve "$name"; then
+        ticket_project_skill_reason
+        return 0
+      fi
       return 0 ;;
     script:*)
       path="${entry#script:}"
