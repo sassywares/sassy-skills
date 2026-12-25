@@ -64,8 +64,11 @@ lives under one directory:
   under `<home>/workspace-worktrees/`, enabled repos and repo-local hook paths,
   dependency groups, and any root copy declarations. Ask before writing; never
   overwrite project scripts or assume a repo's standalone wrapper is a hook.
-  `--check` validates configuration without executing hooks and hashes only the
-  suite toolbox. Setup itself creates no checkouts and starts no services.
+  Root and repo-local lifecycle hooks are paired: declare both `create` and
+  `remove`, or neither, using an explicit no-op counterpart when only one side
+  has work. `--check` validates configuration, including pairing, without
+  executing hooks, and hashes only the suite toolbox. Setup itself creates no
+  checkouts and starts no services.
 
 ## Selective workspace checkouts
 
@@ -159,9 +162,19 @@ primary workspace and managed homes untouched.
   the member `create` hooks. Expansion prepares only newly added members;
   promotion does not rerun prep. Before Git removal, the toolbox preflights the
   group, runs member `remove` hooks in reverse checkout order and then the root
-  `remove` hook. Configured paths are pinned in private state outside the managed
-  root, and successful hooks are skipped on retry. Hook failures leave checkouts
-  in place; hooks must tolerate a retry after interruption.
+  `remove` hook. Each root or repo-local scope declares both `create` and
+  `remove`, or neither; when only one side has work the other is an explicit
+  no-op script. A single-sided declaration is drift and refuses new `create` and
+  `expand` before hooks or writes; `--sync` preserves it rather than inventing or
+  stripping a path. Configured paths are pinned in private state outside the
+  managed root, and successful hooks are skipped on retry. Existing managed
+  groups keep their verified legacy pins for `list`/`resume` and safe removal;
+  leave pinned paths in place for retained groups, restore the exact approved
+  paths if changed, and plan an authorized retirement while the old paths are
+  still active before changing config. There is no automatic migration or
+  private-state edit; a changed path blocks lifecycle work until restored and is
+  never silently adopted or used to loosen a pin. Hook
+  failures leave checkouts in place; hooks must tolerate a retry after interruption.
 - **Runtime stays with the project.** No start/stop config keys. The project
   can use verified `list --env` identity for explicit runtime commands.
   Create hooks never start services. Remove hooks tear down only resources

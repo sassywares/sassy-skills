@@ -10,7 +10,7 @@
 # pending record, keeps completed members after a failure, and resumes only the
 # missing work on retry.
 #
-# workspace-worktree-version: 4
+# workspace-worktree-version: 5
 set -euo pipefail
 SELF_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 # shellcheck source=/dev/null
@@ -57,6 +57,7 @@ ww_check_primary
 [ "$(ww_cfg enabled false)" = "true" ] || ww_fail "workspace worktrees are not enabled — set worktrees.enabled: true in $PRIMARY/.sassywares/config.yaml after setup approval"
 [ "$(ww_yget git.repo || true)" = "workspace" ] || ww_fail "workspace worktrees require git.repo: workspace in $PRIMARY/.sassywares/config.yaml"
 ww_config_validate
+ww_hook_pairs_validate
 
 ROOT="$(ww_select_workspaces "$TARGET")"
 MANIFEST="$ROOT/.sassywares/workspace-worktree/manifest.tsv"

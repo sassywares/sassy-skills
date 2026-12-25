@@ -642,7 +642,7 @@ mode_check() {
       exec 2>&1
       PRIMARY="$ROOT"
       . "$ASSET_WORKSPACE_WORKTREE/_lib.sh" || exit 1
-      ww_config_validate && ww_copy_surface
+      ww_config_validate && ww_hook_pairs_validate && ww_copy_surface
     )"; then
       while IFS=$'\t' read -r rel kind; do
         [[ -z "$rel" ]] || note "  workspace root create copy: $rel ($kind)"

@@ -2,6 +2,8 @@
 # sassywares:scaffold v2 skill=sassy-setup version=<version> date=<YYYY-MM-DD>
 # Workspace root preparation hook. Called only by the toolbox, after isolated
 # checkouts and approved root copies exist. Never call a Git create entry point.
+# Root lifecycle hooks are paired: declare both create and remove, or neither,
+# keeping an explicit no-op counterpart when one side has no work.
 #
 # To copy and baseline an approved nonsecret root path, add a literal directive:
 # Example (not active): # sassy-worktree-copy: AGENTS.md

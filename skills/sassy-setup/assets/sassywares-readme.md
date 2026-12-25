@@ -90,7 +90,14 @@ occupied refs, foreign checkouts, changed bases, and a different pending selecti
 refuse before mutation. Runtime is separate: projects own independent start/stop commands, using
 verified identity from `list --env`. `worktrees.repos` enables members;
 configured root and repo-local create/remove hooks prepare and tear down,
-while the workspace toolbox owns Git.
+declared as a pair per scope (both `create` and `remove`, or neither; use an
+explicit no-op counterpart when one side has no work). A single-sided
+declaration is drift and refuses new lifecycle work; existing managed groups
+keep their pinned hook paths for retry, verified `list`/`resume` and safe
+removal. Leave pinned paths in place for retained groups, restore exact approved
+paths if changed, and plan an authorized retirement while the old paths are still
+active before changing config — no automatic migration or private-state edits. The workspace toolbox
+owns Git.
 
 ## Hooks
 

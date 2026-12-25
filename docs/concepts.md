@@ -113,8 +113,15 @@ owns the workflow; the scripts in `.sassywares/worktree/` own the git.
   They are the lifecycle; the `sassy-setup` skill's `references/worktree.md` owns
   their order, slots, and degrade rule, and `.sassywares/worktree/` ships only the
   Git mechanics. A workspace instead uses one Git coordinator and optional
-  root and repo-local create/remove hooks. `worktrees.repos` enables members
-  explicitly; independent runtime commands remain with the project.
+  root and repo-local create/remove hooks, paired per scope: both `create` and
+  `remove` are declared or neither is, with an explicit no-op counterpart when
+  one side has no work. Single-sided declarations are drift and refuse new
+  create/expand; existing managed groups keep their pinned paths for retry,
+  verified list/resume and safe removal. Leave pinned paths in place for retained
+  groups, restore exact approved paths if changed, and plan an authorized
+  retirement while the old paths are still active before changing config — no
+  automatic migration or private-state edits. `worktrees.repos` enables members explicitly; independent runtime
+  commands remain with the project.
 
 - **Baseline reconciliation** — `reconcile` previews `apply` / `adopt` /
   `converged` / `conflict` rows for approved copied root files with a plan

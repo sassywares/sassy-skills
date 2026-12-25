@@ -57,8 +57,12 @@ Setup copies `assets/worktree/*` flat into `.sassywares/worktree/`, makes the
 three scripts executable, and stops. In a workspace that opted in, it copies
 `assets/workspace-worktree/*` flat into `.sassywares/workspace/worktree/` and
 can scaffold root `create` and `remove` hooks under
-`<home>/workspace-worktrees/`; see [`workspace.md`](workspace.md) for member
-opt-in, hook requirements and independent, project-owned runtime commands.
+`<home>/workspace-worktrees/`. Root and repo-local lifecycle hooks are declared
+as a pair — both `create` and `remove`, or neither — with an explicit no-op
+counterpart when one side has no work; a single-sided declaration is drift and
+refuses new lifecycle work. See [`workspace.md`](workspace.md) for member
+opt-in, hook requirements, pinned legacy groups, and independent, project-owned
+runtime commands.
 In a standalone repo, the toolbox files are tracked so each worktree carries
 them. Setup also scaffolds the
 project's pair under `<home>/worktrees/`, probes `<home>`, and records both paths

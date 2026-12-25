@@ -2,6 +2,8 @@
 # sassywares:scaffold v2 skill=sassy-setup version=<version> date=<YYYY-MM-DD>
 # Workspace root teardown hook. Runs after member hooks and successful group
 # preflight, but before Git removal. Do not call a Git remove entry point.
+# Root lifecycle hooks are paired: declare both create and remove, or neither,
+# keeping an explicit no-op counterpart when one side has no work.
 # Stop/dispose only resources proven to belong to WW_NAMESPACE and WW_ROOT.
 # Return nonzero if ownership or teardown cannot be established.
 set -euo pipefail

@@ -266,7 +266,17 @@ installs `.sassywares/workspace/worktree/` (`create`, `list`, `resume`, `expand`
 `reconcile`, `deliver`, `remove`, `_lib.sh`) and scaffolds root `create` and `remove`
 hooks under `<home>/workspace-worktrees/`. `worktrees.repos` explicitly enables
 members (`web: {}` for Git only); its optional hooks are relative to each repo.
-A required repo that is not enabled blocks the selection rather than falling
+Workspace lifecycle hooks are paired at each scope: the root and a repo-local
+scope declare both `create` and `remove`, or neither, with a no-op script as the
+counterpart when one side has no work. `--check` and new `create`/`expand`
+refuse a single-sided declaration before running hooks or writing; `--sync`
+leaves it unchanged rather than inventing or stripping a path. Existing managed
+groups keep their pinned hook paths for retry, verified `list`/`resume` and safe
+removal; leave those paths in place for retained groups, restore the exact
+approved paths if changed, and plan an authorized retirement while the old paths
+are still active before changing config. There is no automatic migration or
+private-state edit. A required
+repo that is not enabled blocks the selection rather than falling
 back to its primary checkout. A selective workspace root holds linked checkouts for confirmed working repos (sharing one feature branch, each from its
 own base) and detached supporting repos, leaves other/excluded repos and every
 primary checkout untouched, and copies only approved root paths declared with
@@ -284,7 +294,13 @@ same-host locks by moving them aside, never deleting unknown work. Runtime is a
 separate: projects start and stop explicitly using the verified selection and
 namespace from `list --env`; there are no runtime config keys. Create hooks
 prepare only; guarded removal runs member teardown hooks then root teardown.
-An unavailable endpoint leaves dependent QA not run, never passed.
+Lifecycle declarations are paired (`create` + `remove`, or neither) at both root
+and member scope; an explicit no-op is the counterpart when only one side has
+work. Legacy single-sided pins remain valid for retry, verified list/resume and safe
+removal, but adding the missing path has no automatic apply path: leave the old
+paths in place for a retained group, restore exact approved paths if changed, or
+plan an authorized retirement while the old paths are still active before
+changing config; private state is never migrated or edited. An unavailable endpoint leaves dependent QA not run, never passed.
 A new managed workspace requires the user's yes; `resume` verifies an
 existing workspace without changing it. Snapshot
 refuses a managed root and runs from the primary workspace after reconciliation.

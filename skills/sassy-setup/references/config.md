@@ -103,7 +103,7 @@ worktrees:
   create: scripts/worktrees/create  # this project's prepare step; absent = built-in
   remove: scripts/worktrees/remove  # this project's teardown; absent = built-in
   # repos:                   # workspace only: members enabled for checkouts
-  #   api: {}                 # Git only; optionally declare create/remove here
+  #   api: {}                 # Git only; declare both create and remove, or neither
   #   web: {}
   # groups:                  # workspace only: reusable groups of enabled members
   #   core: [api, web]
@@ -157,8 +157,8 @@ tickets:                     # optional ticket entry; no block = ticket-less wor
 | `worktrees.enabled` | `false` | `true` lets a run *offer* its own checkout; it asks, or takes one on a `worktree:on` token, and works in this checkout on `worktree:off`. Needs `commit.branch: new` |
 | `worktrees.prune` | `false` | `true` lets `sassy-babysit` remove the managed checkout the run is standing in after it observes the PR merged — including one already merged — but only after every `after_merge` hook succeeded. In a workspace it records that working repo's delivery proof and asks guarded group `remove --auto`, which removes the group only when every working/supporting member is proven clean and delivered, copies are reconciled, and project teardown succeeds; one merge never removes the group. It never forces, never sweeps, and leaves checkouts/workspace and branch refs in place on a refusal or failure. It is not the retired toolbox `prune` and not `git worktree prune`: nothing is classified or swept, only the one checkout this run took. Needs `worktrees.enabled: true` to have a checkout at all |
 | `worktrees.dir` | `~/.sassywares/worktrees` | Parent of the per-repo worktree folder. The one path here that may be absolute or `~/` |
-| `worktrees.create`, `worktrees.remove` | absent | In a repo, the project wrappers (absent or missing uses the built-in, with a warning for a missing declared path). In a workspace, optional root hooks inside the toolbox, relative to the primary workspace. Invalid workspace hooks are drift and prevent lifecycle work. |
-| `worktrees.repos.<repo>` | absent | Workspace only. A repo in this map is enabled for working or supporting checkouts. Use `{}` for Git-only or declare `create` and/or `remove` relative to that repo's primary checkout. A missing entry disables the repo. |
+| `worktrees.create`, `worktrees.remove` | absent | In a repo, the project wrappers (absent or missing uses the built-in, with a warning for a missing declared path). In a workspace, the root hook pair inside the toolbox, relative to the primary workspace: declare both paths or neither, with an explicit no-op counterpart when one side has no work. A single-sided declaration is drift and refuses new create/expand. Invalid workspace hooks are drift and prevent lifecycle work. |
+| `worktrees.repos.<repo>` | absent | Workspace only. A repo in this map is enabled for working or supporting checkouts. Use `{}` for Git-only or declare both `create` and `remove` relative to that repo's primary checkout, or neither. A missing entry disables the repo. |
 | `worktrees.groups.<name>` | absent | Workspace only. Inline list of enabled worktree members (e.g. `core: [api, web]`). Groups don't select themselves. |
 
 Relative paths resolve from the primary workspace or member, never the caller's cwd. `worktrees.dir` can be absolute or start with `~/`. See [workspace lifecycle](#lifecycle--worktreescreate-and-worktreesremove).
@@ -558,7 +558,20 @@ arguments from the primary root or member, with `WW_PATH` (managed target),
 `WW_ROOT`, `WW_PRIMARY`, `WW_BRANCH`, `WW_SLUG`, `WW_NAMESPACE`, `WW_REPO`
 (`@root` for root), `WW_ROLE`, `WW_WORKING`, and `WW_SUPPORTING`. They must
 not invoke the toolbox's create/remove commands or change primary checkouts.
-Missing keys are no-ops; invalid declared scripts (including symlinks) block.
+Workspace lifecycle hooks are a pair per scope (root and each repo-local opt-in):
+declare both `create` and `remove`, or neither. When only one side has work, the
+other is an explicit no-op script. A single-sided declaration is drift on
+`--check` and refuses new `create` or `expand` before running hooks or writing;
+`--sync` preserves it as written and never invents or strips a counterpart.
+Existing managed groups pin their hook paths in primary-owned lifecycle state;
+an unchanged legacy single-sided pin still permits verified `list`/`resume`,
+retrying an existing `create`, and safe removal without provisioning a new
+unpaired scope. There is no automatic migration and the toolbox never edits
+private state: leave pinned paths in place for retained groups, restore the exact
+approved paths if changed, and plan an authorized retirement while the old paths
+are still active before changing config to a paired scope. A changed path blocks
+lifecycle work until restored, never silently adopted or used to loosen a pin.
+Invalid declared scripts (including symlinks) block.
 Approve copies by placing literal `# sassy-worktree-copy: <path>` directives
 in root `create`, not through a config key. Runtime commands are project-owned
 and separate; the toolbox only runs configured teardown before deleting any
@@ -746,7 +759,9 @@ over-quota note are [`dogfood.md`](dogfood.md)'s *Reports* section.
   a list of skill names that resolve to `.agents/skills/<name>/SKILL.md`.
   `hooks.worktree` is gone and is reported as an error, never ignored.
 - `worktrees.create` and `worktrees.remove` are one path each, relative to the
-  project root and naming an executable file. The drift, action, and note outcomes are in
+  project root and naming an executable file. In a workspace both are declared
+  together or both absent at each root/repo-local scope; a single-sided key is
+  drift (see [`check.md`](check.md)). The drift, action, and note outcomes are in
   [`check.md`](check.md).
 - `up`, `down`, and `hooks.worktree` are gone. `--check` reports each with the
   exact line to delete, and the lifecycle now lives in the two script keys.

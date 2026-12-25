@@ -84,6 +84,8 @@ Let users set up and manage one isolated workspace per feature across affected r
 
 **R01:** Only entries in `worktrees.repos` enable member checkouts. The workspace toolbox owns Git, reads copy declarations from the trusted root create script without running it, and calls the root and repo-local scripts against verified managed paths. Standalone wrappers are unchanged.
 
+**R02:** At the workspace root and separately for each enabled repo, declare both `create` and `remove` or neither. A hook with nothing to do is an explicit no-op; standalone wrappers are unchanged. Report incomplete pairs before setup or new work changes anything. Preserve existing workspaces' pinned lifecycle contracts rather than inventing or silently adopting a missing hook.
+
 **Done when:** One normal run can preview and confirm a selective workspace, land an approved plan there, list it and resume it, without moving primary branches, starting services or copying disallowed files.
 
 #### QA — P1
@@ -165,3 +167,4 @@ Let users set up and manage one isolated workspace per feature across affected r
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
 | R01 | 2026-12-25 | amend | P1–P4 | Root and repo-local lifecycle hooks, opt-in members, and project-owned runtime | applied |
+| R02 | 2026-12-25 | amend | P1, P3, P4 | Pair workspace lifecycle hooks at root and per repo | open |

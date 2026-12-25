@@ -6,12 +6,12 @@
 # durable identity, member records, and an approved root-file baseline under
 # .sassywares/workspace-worktree/ in each managed workspace.
 #
-# workspace-worktree-version: 4
+# workspace-worktree-version: 5
 
 set -euo pipefail
 
 # shellcheck disable=SC2034
-WW_VERSION="4"
+WW_VERSION="5"
 WW_US=$'\037'
 
 ww_fail() { printf '  ✗ %s\n' "$*" >&2; exit 1; }
@@ -309,6 +309,68 @@ ww_config_validate() { # read-only; no project scripts are executed
       seen="$seen$repo,"
     done < <(ww_list_items "$values")
   done < <(ww_groups)
+}
+
+ww_hook_contract_pinned() { # <root> <branch> <scope> — read-only existing private contract match
+  local root="$1" branch="$2" scope="$3" home state base expected create remove
+  home="$(ww_workspace_home)"
+  [ -d "$home" ] && [ ! -L "$home" ] || return 1
+  [ -f "$home/.workspace" ] && [ ! -L "$home/.workspace" ] || return 1
+  [ "$(cat "$home/.workspace" 2>/dev/null || true)" = "$PRIMARY" ] || return 1
+  home="$(ww_canon_dir "$home")" || return 1
+  state="$home/.lifecycle/$(basename "$root")"
+  base="$state/$scope/contract"
+  [ -d "$state/$scope" ] && [ ! -L "$state/$scope" ] && [ -O "$state/$scope" ] || return 1
+  [ -f "$base" ] && [ ! -L "$base" ] && [ -O "$base" ] || return 1
+  create="$(ww_hook_path "$scope" create 2>/dev/null)" || return 1
+  remove="$(ww_hook_path "$scope" remove 2>/dev/null)" || return 1
+  expected="$(printf '%s\n' "$PRIMARY" "$root" "$branch" "$scope" "$create" "$remove" end)"
+  [ "$(cat "$base")" = "$expected" ]
+}
+
+ww_hook_pair_check() { # <scope> [existing-root existing-branch]
+  local scope="$1" existing_root="${2:-}" existing_branch="${3:-}" create remove row key_present key_missing
+  if [ "$scope" = "@root" ]; then
+    create="$(ww_yget worktrees.create || true)"
+    remove="$(ww_yget worktrees.remove || true)"
+  else
+    row="$(ww_member_config | awk -F "$WW_US" -v repo="$scope" '$1==repo{print; exit}')" || exit 1
+    if [ -n "$row" ]; then
+      create="${row#*"$WW_US"}"; create="${create%%"$WW_US"*}"
+      remove="${row#*"$WW_US"}"; remove="${remove#*"$WW_US"}"
+    else
+      create=""; remove=""
+    fi
+  fi
+  if [ -n "$create" ] && [ -n "$remove" ]; then return 0; fi
+  if [ -z "$create" ] && [ -z "$remove" ]; then return 0; fi
+  if [ -n "$existing_root" ] && ww_hook_contract_pinned "$existing_root" "$existing_branch" "$scope"; then return 0; fi
+  if [ "$scope" = "@root" ]; then
+    if [ -n "$create" ]; then key_present="worktrees.create"; key_missing="worktrees.remove"
+    else key_present="worktrees.remove"; key_missing="worktrees.create"; fi
+  else
+    if [ -n "$create" ]; then key_present="worktrees.repos.$scope.create"; key_missing="worktrees.repos.$scope.remove"
+    else key_present="worktrees.repos.$scope.remove"; key_missing="worktrees.repos.$scope.create"; fi
+  fi
+  ww_fail "$key_present is declared without $key_missing — workspace lifecycle hooks are a create/remove pair for each scope; declare $key_missing (an explicit no-op script is fine) or remove $key_present"
+}
+
+ww_hook_pairs_validate() { # [--existing <root> <branch>] [scope ...] — read-only
+  local existing_root="" existing_branch="" scope rows repo
+  if [ "${1:-}" = "--existing" ]; then
+    [ "$#" -ge 3 ] || ww_fail "internal: --existing needs a root and branch"
+    existing_root="$2"; existing_branch="$3"; shift 3
+  fi
+  if [ "$#" -gt 0 ]; then
+    for scope in "$@"; do ww_hook_pair_check "$scope" "$existing_root" "$existing_branch"; done
+    return 0
+  fi
+  ww_hook_pair_check @root "$existing_root" "$existing_branch"
+  rows="$(ww_member_config)" || exit 1
+  while IFS="$WW_US" read -r repo _; do
+    [ -n "$repo" ] || continue
+    ww_hook_pair_check "$repo" "$existing_root" "$existing_branch"
+  done <<< "$rows"
 }
 
 ww_hook_state() { # <root> <branch> <scope> [record] — outside the editable checkout

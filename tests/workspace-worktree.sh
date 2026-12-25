@@ -379,14 +379,14 @@ printf '\n# local edit\n' >> "$WS/.sassywares/workspace/worktree/list"
 expect_contains "drift names the edited helper" "workspace/worktree/list differs" "$(cat "$TMP/chk-edit")"
 cp "$ASSETS/list" "$WS/.sassywares/workspace/worktree/list"
 chmod +x "$WS/.sassywares/workspace/worktree/list"
-sed 's/^# workspace-worktree-version: 4/# workspace-worktree-version: 0/' "$ASSETS/_lib.sh" > "$WS/.sassywares/workspace/worktree/_lib.sh"
+sed 's/^# workspace-worktree-version: 5/# workspace-worktree-version: 0/' "$ASSETS/_lib.sh" > "$WS/.sassywares/workspace/worktree/_lib.sh"
 chmod +x "$WS/.sassywares/workspace/worktree/_lib.sh"
 "$DETECT" --root "$WS" --check >"$TMP/chk-stale" 2>&1; rc=$?
 [ "$rc" -ne 0 ] && pass "stale workspace toolbox is drift" || fail "stale workspace toolbox is drift"
 expect_contains "stale drift uses stale wording" "stale" "$(cat "$TMP/chk-stale")"
 cp "$ASSETS/_lib.sh" "$WS/.sassywares/workspace/worktree/_lib.sh"
 chmod +x "$WS/.sassywares/workspace/worktree/_lib.sh"
-sed 's/^# workspace-worktree-version: 4/# workspace-worktree-version: 99/' "$ASSETS/_lib.sh" > "$WS/.sassywares/workspace/worktree/_lib.sh"
+sed 's/^# workspace-worktree-version: 5/# workspace-worktree-version: 99/' "$ASSETS/_lib.sh" > "$WS/.sassywares/workspace/worktree/_lib.sh"
 chmod +x "$WS/.sassywares/workspace/worktree/_lib.sh"
 "$DETECT" --root "$WS" --check >"$TMP/chk-ahead" 2>&1; rc=$?
 [ "$rc" -ne 0 ] && pass "ahead workspace toolbox is drift" || fail "ahead workspace toolbox is drift"
@@ -1305,6 +1305,234 @@ done
 cp "$TMP/r01-config" "$WS/.sassywares/config.yaml"
 cp "$TMP/r01-root-create" "$ROOT_HOOK"
 cp "$TMP/r01-root-remove" "$WS/scripts/workspace-worktrees/remove"
+
+# R02: workspace lifecycle hooks are create/remove pairs at root and member scope.
+cp "$WS/.sassywares/config.yaml" "$TMP/r02-base-config"
+export WW_TEST_LOG="$TMP/r02.log"
+: > "$WW_TEST_LOG"
+cat > "$TMP/r02-hook" <<'HOOK'
+#!/usr/bin/env bash
+set -euo pipefail
+op="${0##*/}"
+printf '%s:%s\n' "$op" "$WW_REPO" >> "$WW_TEST_LOG"
+HOOK
+mkdir -p "$WS/scripts/r02-root" "$WS/web/scripts/r02"
+for op in create remove; do
+  cp "$TMP/r02-hook" "$WS/scripts/r02-root/$op"
+  cp "$TMP/r02-hook" "$WS/web/scripts/r02/$op"
+  chmod +x "$WS/scripts/r02-root/$op" "$WS/web/scripts/r02/$op"
+done
+printf '# sassy-worktree-copy: AGENTS.md\n# sassy-worktree-copy: docs/plans\n' >> "$WS/scripts/r02-root/create"
+r02_config() { # <root-mode> <web-mode>: pair|create|remove|none
+  local rm="$1" wm="$2" r mode
+  {
+    cat <<YAML
+git:
+  repo: workspace
+  remote: origin
+  base_map:
+    "*": main
+repos:
+  api: main
+  web: develop
+  lib: main
+  extra: main
+worktrees:
+  enabled: true
+  dir: $TMP/worktrees
+YAML
+    case "$rm" in
+      pair) printf '  create: scripts/r02-root/create\n  remove: scripts/r02-root/remove\n' ;;
+      create) printf '  create: scripts/r02-root/create\n' ;;
+      remove) printf '  remove: scripts/r02-root/remove\n' ;;
+      none) ;;
+    esac
+    printf '  repos:\n'
+    for r in api web lib extra; do
+      if [ "$r" = web ]; then mode="$wm"; else mode=none; fi
+      case "$mode" in
+        pair) printf '    %s:\n      create: scripts/r02/create\n      remove: scripts/r02/remove\n' "$r" ;;
+        create) printf '    %s:\n      create: scripts/r02/create\n' "$r" ;;
+        remove) printf '    %s:\n      remove: scripts/r02/remove\n' "$r" ;;
+        none) printf '    %s: {}\n' "$r" ;;
+      esac
+    done
+    printf '  groups:\n    core: [api, lib]\n'
+  } > "$WS/.sassywares/config.yaml"
+}
+r02_legacy_contract() { # <slug> <scope> <blank-line-number>
+  local file="$TMP/worktrees/ws/.lifecycle/$1/$2/contract"
+  awk -v n="$3" 'NR==n {print ""; next} {print}' "$file" > "$file.tmp"
+  mv "$file.tmp" "$file"
+}
+r02_script_hashes() {
+  shasum -a 256 "$WS/scripts/r02-root/create" "$WS/scripts/r02-root/remove" \
+    "$WS/web/scripts/r02/create" "$WS/web/scripts/r02/remove" | awk '{print $1}' | paste -sd, -
+}
+
+# Paired and absent hook declarations are valid; no hook runs during check.
+for modes in "none none" "pair none" "none pair"; do
+  r02_config $modes
+  "$DETECT" --root "$WS" --check >"$TMP/r02-valid.out" 2>&1; rc=$?
+  expect_rc "r02 check accepts lifecycle modes: $modes" 0 "$rc"
+done
+[ ! -s "$WW_TEST_LOG" ] && pass "r02 check never executes lifecycle hooks" || fail "r02 check never executes lifecycle hooks"
+
+# Single-sided root declarations are drift and refuse new create/expand before writes.
+r02_config create none
+"$DETECT" --root "$WS" --check >"$TMP/r02-root-create-check.out" 2>&1; rc=$?
+[ "$rc" -ne 0 ] && pass "r02 check rejects root create without remove" || fail "r02 check rejects root create without remove"
+expect_contains "r02 root create-only drift names missing remove" "worktrees.create is declared without worktrees.remove" "$(cat "$TMP/r02-root-create-check.out")"
+: > "$WW_TEST_LOG"
+"$CREATE" feat/r02-root-create --working web >/dev/null 2>"$TMP/r02-root-create.err"; rc=$?
+[ "$rc" -ne 0 ] && [ ! -s "$WW_TEST_LOG" ] && [ ! -e "$TMP/worktrees/ws/feat-r02-root-create" ] \
+  && pass "r02 new create rejects root create-only with no hook or write" || fail "r02 new create rejects root create-only with no hook or write"
+expect_contains "r02 root create-only runtime refusal is actionable" "declare worktrees.remove" "$(cat "$TMP/r02-root-create.err")"
+R02_MAN_BEFORE="$(shasum -a 256 "$ROOT/.sassywares/workspace-worktree/manifest.tsv" | awk '{print $1}')"
+"$EXPAND" feat/demo --promote api >/dev/null 2>"$TMP/r02-root-expand.err"; rc=$?
+[ "$rc" -ne 0 ] && [ ! -s "$WW_TEST_LOG" ] && [ "$(shasum -a 256 "$ROOT/.sassywares/workspace-worktree/manifest.tsv" | awk '{print $1}')" = "$R02_MAN_BEFORE" ] \
+  && pass "r02 expansion rejects root create-only before mutation" || fail "r02 expansion rejects root create-only before mutation"
+
+r02_config remove none
+"$DETECT" --root "$WS" --check >"$TMP/r02-root-remove-check.out" 2>&1; rc=$?
+[ "$rc" -ne 0 ] && pass "r02 check rejects root remove without create" || fail "r02 check rejects root remove without create"
+expect_contains "r02 root remove-only drift names missing create" "worktrees.remove is declared without worktrees.create" "$(cat "$TMP/r02-root-remove-check.out")"
+: > "$WW_TEST_LOG"
+"$CREATE" feat/r02-root-remove --working web >/dev/null 2>"$TMP/r02-root-remove.err"; rc=$?
+[ "$rc" -ne 0 ] && [ ! -s "$WW_TEST_LOG" ] && [ ! -e "$TMP/worktrees/ws/feat-r02-root-remove" ] \
+  && pass "r02 new create rejects root remove-only with no hook or write" || fail "r02 new create rejects root remove-only with no hook or write"
+
+# Single-sided member declarations are drift and refuse new create/extension before writes.
+r02_config pair create
+"$DETECT" --root "$WS" --check >"$TMP/r02-web-create-check.out" 2>&1; rc=$?
+[ "$rc" -ne 0 ] && pass "r02 check rejects member create without remove" || fail "r02 check rejects member create without remove"
+expect_contains "r02 member create-only drift names missing remove" "worktrees.repos.web.create is declared without worktrees.repos.web.remove" "$(cat "$TMP/r02-web-create-check.out")"
+: > "$WW_TEST_LOG"
+"$CREATE" feat/r02-web-create --working web >/dev/null 2>"$TMP/r02-web-create.err"; rc=$?
+[ "$rc" -ne 0 ] && [ ! -s "$WW_TEST_LOG" ] && [ ! -e "$TMP/worktrees/ws/feat-r02-web-create" ] \
+  && pass "r02 new create rejects member create-only with no hook or write" || fail "r02 new create rejects member create-only with no hook or write"
+"$CREATE" feat/r02-web-unselected --working api >/dev/null 2>"$TMP/r02-web-unselected.err"; rc=$?
+[ "$rc" -ne 0 ] && [ ! -s "$WW_TEST_LOG" ] && [ ! -e "$TMP/worktrees/ws/feat-r02-web-unselected" ] \
+  && pass "r02 new create rejects any single-sided configured scope" || fail "r02 new create rejects any single-sided configured scope"
+R02_MAN_BEFORE="$(shasum -a 256 "$ROOT/.sassywares/workspace-worktree/manifest.tsv" | awk '{print $1}')"
+"$EXPAND" feat/demo --promote api >/dev/null 2>"$TMP/r02-web-expand.err"; rc=$?
+[ "$rc" -ne 0 ] && [ ! -s "$WW_TEST_LOG" ] && [ "$(shasum -a 256 "$ROOT/.sassywares/workspace-worktree/manifest.tsv" | awk '{print $1}')" = "$R02_MAN_BEFORE" ] \
+  && pass "r02 expansion rejects member create-only before mutation" || fail "r02 expansion rejects member create-only before mutation"
+
+r02_config pair remove
+"$DETECT" --root "$WS" --check >"$TMP/r02-web-remove-check.out" 2>&1; rc=$?
+[ "$rc" -ne 0 ] && pass "r02 check rejects member remove without create" || fail "r02 check rejects member remove without create"
+expect_contains "r02 member remove-only drift names missing create" "worktrees.repos.web.remove is declared without worktrees.repos.web.create" "$(cat "$TMP/r02-web-remove-check.out")"
+: > "$WW_TEST_LOG"
+"$CREATE" feat/r02-web-remove --working web >/dev/null 2>"$TMP/r02-web-remove.err"; rc=$?
+[ "$rc" -ne 0 ] && [ ! -s "$WW_TEST_LOG" ] && [ ! -e "$TMP/worktrees/ws/feat-r02-web-remove" ] \
+  && pass "r02 new create rejects member remove-only with no hook or write" || fail "r02 new create rejects member remove-only with no hook or write"
+
+# Sync preserves single-sided declarations verbatim and never invents a counterpart or rewrites scripts.
+r02_config create create
+R02_HASHES="$(r02_script_hashes)"
+"$DETECT" --root "$WS" --sync --write --no-agents >"$TMP/r02-sync-create.out" 2>&1; rc=$?
+expect_rc "r02 sync writes create-only config" 0 "$rc"
+grep -Fqx '  create: scripts/r02-root/create' "$WS/.sassywares/config.yaml" \
+  && grep -Fqx '      create: scripts/r02/create' "$WS/.sassywares/config.yaml" \
+  && ! grep -Fq 'scripts/r02-root/remove' "$WS/.sassywares/config.yaml" \
+  && ! grep -Fq 'scripts/r02/remove' "$WS/.sassywares/config.yaml" \
+  && pass "r02 sync keeps create-only lines and invents no remove" || fail "r02 sync keeps create-only lines and invents no remove"
+expect "r02 sync create-only leaves project scripts untouched" "$R02_HASHES" "$(r02_script_hashes)"
+"$DETECT" --root "$WS" --check >"$TMP/r02-sync-create-check.out" 2>&1; rc=$?
+[ "$rc" -ne 0 ] && expect_contains "r02 sync create-only remains drift" "worktrees.create is declared without worktrees.remove" "$(cat "$TMP/r02-sync-create-check.out")"
+
+r02_config remove remove
+R02_HASHES="$(r02_script_hashes)"
+"$DETECT" --root "$WS" --sync --write --no-agents >"$TMP/r02-sync-remove.out" 2>&1; rc=$?
+expect_rc "r02 sync writes remove-only config" 0 "$rc"
+grep -Fqx '  remove: scripts/r02-root/remove' "$WS/.sassywares/config.yaml" \
+  && grep -Fqx '      remove: scripts/r02/remove' "$WS/.sassywares/config.yaml" \
+  && ! grep -Fq 'scripts/r02-root/create' "$WS/.sassywares/config.yaml" \
+  && ! grep -Fq 'scripts/r02/create' "$WS/.sassywares/config.yaml" \
+  && pass "r02 sync keeps remove-only lines and invents no create" || fail "r02 sync keeps remove-only lines and invents no create"
+expect "r02 sync remove-only leaves project scripts untouched" "$R02_HASHES" "$(r02_script_hashes)"
+"$DETECT" --root "$WS" --check >"$TMP/r02-sync-remove-check.out" 2>&1; rc=$?
+[ "$rc" -ne 0 ] && expect_contains "r02 sync remove-only remains drift" "worktrees.remove is declared without worktrees.create" "$(cat "$TMP/r02-sync-remove-check.out")"
+
+# Legacy create-only pins survive a partial create retry, list/resume, and safe removal.
+r02_config pair pair
+"$CREATE" feat/r02-legacy-create --supporting web >/dev/null 2>"$TMP/r02-legacy-create.err"; rc=$?
+expect_rc "r02 legacy fixture creates with paired hooks" 0 "$rc"
+L1="$TMP/worktrees/ws/feat-r02-legacy-create"
+r02_config create create
+r02_legacy_contract feat-r02-legacy-create @root 6
+r02_legacy_contract feat-r02-legacy-create web 6
+L1_ROOT_SHA="$(shasum -a 256 "$TMP/worktrees/ws/.lifecycle/feat-r02-legacy-create/@root/contract" | awk '{print $1}')"
+L1_WEB_SHA="$(shasum -a 256 "$TMP/worktrees/ws/.lifecycle/feat-r02-legacy-create/web/contract" | awk '{print $1}')"
+awk -F'\t' -v OFS='\t' '$1=="status"{$2="creating"} {print}' "$L1/.sassywares/workspace-worktree/manifest.tsv" > "$L1/.sassywares/workspace-worktree/m.tmp"
+mv "$L1/.sassywares/workspace-worktree/m.tmp" "$L1/.sassywares/workspace-worktree/manifest.tsv"
+git_q -C "$WS/web" worktree remove --force "$L1/web" >/dev/null 2>&1
+find "$TMP/worktrees/ws/.lifecycle/feat-r02-legacy-create" -type f -name 'contract.create-ok' -delete
+: > "$WW_TEST_LOG"
+"$CREATE" feat/r02-legacy-create --supporting web >/dev/null 2>"$TMP/r02-legacy-retry.err"; rc=$?
+expect_rc "r02 legacy create retry uses verified pins without new pairing" 0 "$rc"
+expect "r02 legacy retry ran pinned create-only hooks" $'create:@root\ncreate:web' "$(cat "$WW_TEST_LOG")"
+expect "r02 legacy retry kept root contract byte-identical" "$L1_ROOT_SHA" "$(shasum -a 256 "$TMP/worktrees/ws/.lifecycle/feat-r02-legacy-create/@root/contract" | awk '{print $1}')"
+expect "r02 legacy retry kept member contract byte-identical" "$L1_WEB_SHA" "$(shasum -a 256 "$TMP/worktrees/ws/.lifecycle/feat-r02-legacy-create/web/contract" | awk '{print $1}')"
+"$LIST" --env feat/r02-legacy-create >/dev/null 2>"$TMP/r02-legacy-list.err"; rc=$?
+expect_rc "r02 legacy create-only list verifies" 0 "$rc"
+"$RESUME" feat/r02-legacy-create >/dev/null 2>"$TMP/r02-legacy-resume.err"; rc=$?
+expect_rc "r02 legacy create-only resume verifies" 0 "$rc"
+
+# A different branch sharing the managed slug is refused by identity, not as an unpaired pin.
+L1_MAN_SHA="$(shasum -a 256 "$L1/.sassywares/workspace-worktree/manifest.tsv" | awk '{print $1}')"
+: > "$WW_TEST_LOG"
+"$CREATE" feat-r02-legacy-create --supporting web >/dev/null 2>"$TMP/r02-slug-collision.err"; rc=$?
+[ "$rc" -ne 0 ] && [ ! -s "$WW_TEST_LOG" ] \
+  && pass "r02 slug collision refuses a different branch before hooks" || fail "r02 slug collision refuses a different branch before hooks"
+expect_contains "r02 slug collision names the different branch" "belongs to a different branch" "$(cat "$TMP/r02-slug-collision.err")"
+expect_not_contains "r02 slug collision is not a pairing misdiagnosis" "declared without" "$(cat "$TMP/r02-slug-collision.err")"
+expect "r02 slug collision kept root contract byte-identical" "$L1_ROOT_SHA" "$(shasum -a 256 "$TMP/worktrees/ws/.lifecycle/feat-r02-legacy-create/@root/contract" | awk '{print $1}')"
+expect "r02 slug collision kept member contract byte-identical" "$L1_WEB_SHA" "$(shasum -a 256 "$TMP/worktrees/ws/.lifecycle/feat-r02-legacy-create/web/contract" | awk '{print $1}')"
+expect "r02 slug collision kept manifest byte-identical" "$L1_MAN_SHA" "$(shasum -a 256 "$L1/.sassywares/workspace-worktree/manifest.tsv" | awk '{print $1}')"
+
+# Adding a counterpart in primary config alone does not rewrite or loosen existing pins.
+r02_config pair pair
+"$RESUME" feat/r02-legacy-create >/dev/null 2>"$TMP/r02-legacy-pin.err"; rc=$?
+[ "$rc" -ne 0 ] && [ -d "$L1" ] && pass "r02 adding a lifecycle counterpart blocks without rewriting pins" || fail "r02 adding a lifecycle counterpart blocks without rewriting pins"
+expect_contains "r02 pin protection names root contract" "workspace lifecycle paths for '@root' changed" "$(cat "$TMP/r02-legacy-pin.err")"
+expect "r02 pin protection did not rewrite root contract" "$L1_ROOT_SHA" "$(shasum -a 256 "$TMP/worktrees/ws/.lifecycle/feat-r02-legacy-create/@root/contract" | awk '{print $1}')"
+expect "r02 pin protection did not rewrite member contract" "$L1_WEB_SHA" "$(shasum -a 256 "$TMP/worktrees/ws/.lifecycle/feat-r02-legacy-create/web/contract" | awk '{print $1}')"
+r02_config create create
+: > "$WW_TEST_LOG"
+"$WREMOVE" feat/r02-legacy-create --apply >/dev/null 2>"$TMP/r02-legacy-remove.err"; rc=$?
+expect_rc "r02 legacy create-only group removes safely" 0 "$rc"
+[ ! -e "$L1" ] && [ ! -e "$TMP/worktrees/ws/.lifecycle/feat-r02-legacy-create" ] && [ ! -s "$WW_TEST_LOG" ] \
+  && pass "r02 legacy create-only removal cleaned workspace without remove hooks" || fail "r02 legacy create-only removal cleaned workspace without remove hooks"
+
+# Legacy remove-only pins still list/resume and execute pinned teardown hooks.
+# A remove-only legacy scope has no root create script, hence no copy surface.
+cp "$WS/scripts/r02-root/create" "$TMP/r02-root-create-with-copies"
+grep -v '^# sassy-worktree-copy:' "$TMP/r02-root-create-with-copies" > "$WS/scripts/r02-root/create"
+chmod +x "$WS/scripts/r02-root/create"
+r02_config pair pair
+"$CREATE" feat/r02-legacy-remove --supporting web >/dev/null 2>"$TMP/r02-legacy-remove-create.err"; rc=$?
+cp "$TMP/r02-root-create-with-copies" "$WS/scripts/r02-root/create"
+chmod +x "$WS/scripts/r02-root/create"
+expect_rc "r02 legacy remove fixture creates with paired hooks" 0 "$rc"
+L2="$TMP/worktrees/ws/feat-r02-legacy-remove"
+r02_config remove remove
+r02_legacy_contract feat-r02-legacy-remove @root 5
+r02_legacy_contract feat-r02-legacy-remove web 5
+"$LIST" --env feat/r02-legacy-remove >/dev/null 2>"$TMP/r02-legacy-list2.err"; rc=$?
+expect_rc "r02 legacy remove-only list verifies" 0 "$rc"
+"$RESUME" feat/r02-legacy-remove >/dev/null 2>"$TMP/r02-legacy-resume2.err"; rc=$?
+expect_rc "r02 legacy remove-only resume verifies" 0 "$rc"
+: > "$WW_TEST_LOG"
+"$WREMOVE" feat/r02-legacy-remove --apply >/dev/null 2>"$TMP/r02-legacy-remove2.err"; rc=$?
+expect_rc "r02 legacy remove-only group removes safely" 0 "$rc"
+expect "r02 legacy remove-only teardown runs pinned member then root hooks" $'remove:web\nremove:@root' "$(cat "$WW_TEST_LOG")"
+[ ! -e "$L2" ] && [ ! -e "$TMP/worktrees/ws/.lifecycle/feat-r02-legacy-remove" ] \
+  && pass "r02 legacy remove-only removal cleaned workspace and records" || fail "r02 legacy remove-only removal cleaned workspace and records"
+
+cp "$TMP/r02-base-config" "$WS/.sassywares/config.yaml"
+rm -rf "$WS/scripts/r02-root" "$WS/web/scripts/r02"
 
 # 15. Primary snapshot excludes linked-worktree checkouts carrying a .git file.
 git_q init -q --bare "$TMP/snap-primary.git"
