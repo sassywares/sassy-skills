@@ -167,4 +167,4 @@ Let users set up and manage one isolated workspace per feature across affected r
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
 | R01 | 2026-12-25 | amend | P1–P4 | Root and repo-local lifecycle hooks, opt-in members, and project-owned runtime | applied |
-| R02 | 2026-12-25 | amend | P1, P3, P4 | Pair workspace lifecycle hooks at root and per repo | open |
+| R02 | 2026-12-25 | amend | P1, P3, P4 | Pair workspace lifecycle hooks at root and per repo | applied |
