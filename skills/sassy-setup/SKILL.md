@@ -8,10 +8,14 @@ description: >-
   .sassywares/config.yaml, write the AGENTS.md routing block, check for the
   suite's skills and the running harness's native role definitions for the
   five bundled agents, wiring only genuinely missing roles in user or project
-  scope after preview and approval, and install the snapshot tooling in a
-  multi-repo workspace.
-  Use when asked to set up or configure a project, or to check an existing
-  setup (`mode:check`).
+  scope after preview and approval, install the snapshot tooling in a
+  multi-repo workspace, and on request inspect the effective role models and
+  recommend safe options without changing settings.
+  Use when asked to set up or configure a project, to check an existing setup
+  (`mode:check`), to inspect or get recommendations for which models the
+  roles use, or to set, apply, change, clear, or configure role models or
+  follow-session behavior; those change requests are refused with no preview,
+  write, or settings change.
 argument-hint: "[path] [mode:init|check]"
 ---
 
@@ -23,7 +27,9 @@ argument-hint: "[path] [mode:init|check]"
 
 **Never a repo by force.** Setup records topology, it does not change it. No `git init`, ever.
 
-**Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow `references/harness.md`; the native role inspection, preview, wiring, and dispatch boundary in step 5 of the init path use it.
+**Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow `references/harness.md`; the native role inspection, preview, wiring, and dispatch boundary in step 5 of the init path use it. A direct request to inspect or recommend role models is the separate opt-in, read-only guided path in `references/role-models.md`; it writes no settings or role definitions. A request to set, apply, change, clear, or configure follow-session behavior is not routed to that path: stop with no preview, write, scope broadening, rerouting to init or repair, or hand-edit instruction.
+
+**Guided role models.** Only on a direct natural-language request to inspect or recommend role models, read `references/role-models.md` and follow it — never as part of init, check, wiring, or dispatch, and never under setup's wiring approval. It identifies the running harness and version and its evidence source, uses a documented read-only inspection when available, reports each role's effective model and documented source (or unknown/unavailable), preserves existing explicit choices, gives only verified recommendations, and reads optional provider-neutral team guidance from existing docs only when recommendations were requested. This path writes nothing and supports inspection and recommendations only. When the user asks to set, apply, change, clear, or configure follow-session behavior, stop with no preview or write, no scope broadening, no rerouting to init or repair, and no hand-edit instruction; an existing inheritance rule may be explained observationally, and a mixed request may be offered a separate read-only inspection without implying approval.
 
 **The rest of the suite's shared references.** `references/branching.md` is how a run picks a branch and a base — setup records it here, every run reads it there. `references/anchors.md` is the strategy anchor — where it lives, what counts as a conflict, the three outs, the override record, and the `draft` rule; every run that offers an out reads it there. `references/plan-resolution.md` is how a plan path resolves — a directory holding `plan.md`, or a legacy flat file — and every skill that reads or writes a plan resolves it there rather than reimplementing the test. `references/plan-staging.md` owns where new plans and goals are written and when work lands them. `references/tickets.md` is the optional ticket contract — the `tickets` config, the five per-operation overrides, their resolution, and their approval and failure rules; `sassy-ticket` reads it before any ticket operation. On the init path, `references/init.md` points at `references/worktree.md`, `references/dogfood.md`, and `references/workspace.md` when an answer or a topology needs them; a check run needs none of the three.
 
@@ -33,8 +39,11 @@ argument-hint: "[path] [mode:init|check]"
 |---|---|---|
 | `init` (default) | `references/init.md` — steps 1–6, then the shared steps below | a wired, verified, committed project |
 | `check` | `references/check.md` — step 7 onward, its own way | a report of drift and scope; no config and no tree written |
+| guided role-model inspect/recommend (natural language, only when asked) | `references/role-models.md` — read-only inspection and recommendations | effective values and sources (or unknown/unavailable) and safe proposed options; nothing written |
 
 The argument names the mode: `mode:init`, `mode:check` (or `--check`, the older spelling). A run with no mode that finds a `.sassywares/config.yaml` walking up is a **check** run — a folder that is already wired is verified, never rebuilt from detection. Read the one reference for that mode **and only that one**; steps 7–9 below are shared and run in both.
+
+A direct natural-language request to inspect role models or get recommendations is the guided path, not `init`, `check`, or role wiring, even when no mode is given and a config exists. Read `references/role-models.md` and the shared `references/harness.md` lookup it requires; read no other mode reference, do not run steps 7–9, and do not inherit setup's wiring approval. A request to set, apply, change, clear, or configure follow-session behavior stops immediately without a preview, write, scope broadening, rerouting to init or repair, or hand edits; existing native inheritance may still be explained observationally, and a mixed request may be offered a separate read-only inspection without implying approval.
 
 A check run never edits the config and never rewrites the tree. Its only possible write is step 8 committing setup-owned files that were already dirty. A fix is an `init` run, where each change is shown and approved first.
 
@@ -80,6 +89,8 @@ A passing check can still print an `action: template — …` line: the config m
 
    Close with one plain sentence saying what you found and what you left alone. It reconciles against the check's findings only: notes are never counted by the verdict line, so a clean run that printed them does not mean you found nothing, and you must not claim it did — they are the context you name. Where the run printed a verdict line, make the count and names match it exactly — a mismatch means the report is wrong, not the check — and never show that line itself, nor repeat a class word from it. A drift run prints no verdict line: reconcile the **Broken** bullets against the `drift:` lines it did print. Then say what is left over — at most dirt setup deliberately did not commit — and give the harness's reload step per `references/harness.md`. Nothing else: a clean setup leaves the user good to go.
 
+   **Invitation, only after a successful initial setup.** When this run was the project's first setup (no `.sassywares/config.yaml` existed at the start) and finished clean, add the single optional, non-blocking role-model line from `references/init.md` to the report. It is one line, starts nothing, asks no question, and authorizes no change. Never add it on a `check` run, a repeat or repair `init`, a declined or partial run, or a failed setup; routine checks never prompt.
+
 ## Hard rules — every mode
 
 | Rule | Requirement |
@@ -93,6 +104,7 @@ A passing check can still print an `action: template — …` line: the config m
 | Install the tooling, never use it | Setup copies `.sassywares/worktree/` and offers the aliases. It never creates a checkout, never runs a script, and never starts or stops the project's stack — that is the project's own `create`/`remove` script's job. |
 | Skills come from upstream | Install with `npx skills add`, `-g` for user scope; never hand-copy skill files or maintain the links yourself. |
 | Agents come from the bundled roles | The canonical role prompts ship inside `assets/roles/` with the skill and do not register themselves. Setup consults the running harness's documentation, resolves effective roles across applicable scopes and trust, previews additions, and writes only explicitly approved, genuinely missing definitions — never an external checkout, guessed path, settings or trust edit, model choice, or permission widening. Existing, stale, custom, shadowed, conflicting, and unavailable roles are reported distinctly with distinct routes and left untouched; before each write it re-inspects effective name/scope/trust and uses documented or exclusive/no-clobber creation, stops that role as blocked on a changed resolution with no speculative write, post-verifies each write, and claims no cross-scope transaction; scope ambiguity for one name does not block other safe genuinely missing roles; stale/conflict resolution belongs to the user through their harness outside setup then re-evaluation, never overwrite or auto-refresh or deletion-only; a decline or conflict writes nothing, and check never wires. `detect.sh --check` does not inspect roles. |
+| Guided models are opt-in and read-only | Only a direct natural-language request to inspect or recommend role models opens `references/role-models.md`; setup, check, wiring, dispatch, and the one-line invitation never start it or inherit approval. It inspects only documented runtime-native facts for the running harness and version from a cited evidence source, uses a documented read-only inspection when available, and never gives an unverified reload instruction. It establishes option inventory, native role model field, scopes, precedence, inheritance, trust, effective source, availability — never credentials or provider assumptions, reports effective value and source or unknown/unavailable per role, fails closed per role, preserves every existing explicit choice, flags unavailable pins without replacement in Recommended, guesses no alias/provider/substitution, and writes no settings, model field, trust, permission, provider, config, or document. Requests to set, apply, change, clear, or configure follow-session behavior stop with no preview, write, scope broadening, rerouting to init or repair, or hand-edit instruction; existing inheritance may be explained observationally, and a mixed request may be offered read-only inspection separately without implying approval. Optional labeled team guidance in existing docs is provider-neutral advice only, read only for opted-in recommendations, never configuration or enforcement. |
 | Never edit the manifest | No dependencies, no `postinstall`, no `skills:*` scripts. Step 6's `worktree:*` and `workspace:*` aliases may be added, and only into a file that already carries named commands: appended or corrected, never removed, nothing else in the file touched, and **never a manifest created to hold them**. A project with no such file gets no aliases and loses nothing — the scripts are run by path. Setup installs the suite; the user or project decides how it updates. |
 | Run output and sessions never ship | `.sassywares/.gitignore` holds `/session/`, `/tickets/sessions/`, and `/dogfood/reports/`. Never remove a line, never add anything from those paths to the commit, and never write a credential anywhere else. |
 | No secrets in setup's writes | Env var names only, in the config and in the skeleton. A credential never lands in a file setup commits. |

@@ -32,6 +32,10 @@ Consult the running harness's documentation — installed help or docs, or its o
 
 If any fact needed for a role cannot be established, that capability is **unavailable**: write nothing and do not guess. Never edit harness settings, trust state, permissions, model, or provider to make a role load.
 
+### Model choices stay separate from wiring
+
+For a direct request to inspect or recommend role models, follow the separate guided path in `references/role-models.md`; it never inherits setup's wiring approval and writes nothing. A request to set, apply, change, clear, or configure follow-session behavior stops with no preview, write, scope broadening, rerouting to init or repair, or hand-edit instruction; existing inheritance may be explained observationally, and a mixed request may be offered a separate read-only inspection without implying approval. The same documentation-only rule applies: identify the running harness and version and the evidence source, use a documented read-only inspection when available, and establish the harness's documented option inventory, native role model field, applicable scopes, precedence, inheritance, trust gates, effective source, availability, and private scopes from the running harness's own documentation first. Report each role's effective value and source or `unknown` / `unavailable`, fail closed per role, never give an unverified reload instruction, and never read credentials or infer a provider, alias, capability, or scope from another harness or a model name. Read optional provider-neutral team guidance from existing project docs only when recommendations were requested, never as configuration or a permission grant.
+
 ### Resolve the effective role and classify it
 
 Resolve the role across every applicable scope reachable from this run before considering a destination. A name in a lower-precedence scope is not genuinely missing when a higher-precedence definition already occupies it, and adding a lower-precedence copy would be shadowed; adding a higher-precedence copy would shadow an existing definition. In either case, leave the existing resolution in place and write nothing.

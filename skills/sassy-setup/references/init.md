@@ -96,6 +96,12 @@ Two independent sets, each only when its answer was yes.
 
 Then return to `SKILL.md` for steps 7–9.
 
+## After a successful initial setup
+
+Only when this run is the project's first setup — no `.sassywares/config.yaml` existed at the start — created and wired it, and finished steps 7–9 clean, end the report with one optional, non-blocking line: "If you'd like, I can inspect which models your roles use or suggest options — just ask."
+
+It is an offer only: it does not start customization, ask for a model, authorize any change, or open a setup approval. It appears nowhere on a `check` run, a repeat or repair `init`, a declined or partial run, or a failed setup. Role-model inspection and recommendations are the separate guided path in `references/role-models.md`; never run them during init or wiring, and never let wiring approval cover a model choice. Requests to set, apply, change, clear, or configure follow-session behavior stop with no preview, write, scope broadening, rerouting to init or repair, or hand-edit instruction; existing inheritance may be explained observationally. A routine check never prompts.
+
 ## Rules for this path
 
 | Rule | Requirement |
