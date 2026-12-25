@@ -121,6 +121,10 @@ non-repo root has no ignored checkout, so `scripts/ticket-observe` refuses to
 write there and the check has nothing to judge. Ownership and the append-only
 rules are in [`tickets.md`](tickets.md).
 
+## What a routing-block read or comparison error means
+
+If reading or scanning an existing `AGENTS.md` or the bundled template fails — including its markers, version, or block — or copying the existing file for an append fails, the check reports an `agents-md` action without calling the block stale or suggesting replacement. Report that it could not be checked and offer to rerun once the file and template can be read. Sync leaves `AGENTS.md` untouched and exits nonzero on that error.
+
 ## What the template action means
 
 A config can match the tree and still be behind the shipped template: a block, a key, a comment layer, or a commented example that a later version added is missing, so the next reader gets a thinner file than [`config.md`](config.md) documents. `--check` prints it as an action — `action: template — --sync --write would add worktrees, dogfood and refresh the comments (values the check accepts stay)` — and still exits `0`. It is never drift: every value the file declares is valid.
