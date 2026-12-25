@@ -121,9 +121,9 @@ non-repo root has no ignored checkout, so `scripts/ticket-observe` refuses to
 write there and the check has nothing to judge. Ownership and the append-only
 rules are in [`tickets.md`](tickets.md).
 
-## What a routing-block comparison error means
+## What a routing-block read or comparison error means
 
-If reading the installed block or rendering the bundled block fails during comparison, the check reports an `agents-md` action without calling the block stale or suggesting replacement. Report that it could not be checked and offer to rerun once the file and template can be read. Sync leaves `AGENTS.md` untouched and exits nonzero on that error.
+If reading or scanning an existing `AGENTS.md` or the bundled template fails — including its markers, version, or block — or copying the existing file for an append fails, the check reports an `agents-md` action without calling the block stale or suggesting replacement. Report that it could not be checked and offer to rerun once the file and template can be read. Sync leaves `AGENTS.md` untouched and exits nonzero on that error.
 
 ## What the template action means
 

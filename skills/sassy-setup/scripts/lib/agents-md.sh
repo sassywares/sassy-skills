@@ -15,11 +15,39 @@ AGENTS_ASSET="$SKILL_DIR/assets/agents-md.md"
 AGENTS_OPEN_RE='^<!-- sassywares:skills v[0-9][0-9]* -->$'
 AGENTS_CLOSE_RE='^<!-- /sassywares:skills v[0-9][0-9]* -->$'
 
-agents_md_open_no() { grep -n -E "$AGENTS_OPEN_RE" "$1" 2>/dev/null | head -n 1 | cut -d: -f1; }
-agents_md_close_no() { grep -n -E "$AGENTS_CLOSE_RE" "$1" 2>/dev/null | head -n 1 | cut -d: -f1; }
-agents_md_version() { sed -n 's/^<!-- sassywares:skills v\([0-9][0-9]*\) -->$/\1/p' "$1" 2>/dev/null | head -n 1; }
+# Each scanner distinguishes a clean scan with no match (exit 0, empty output)
+# from a read failure (nonzero). grep exits 1 for no match and 2 for an error;
+# sed exits nonzero only for an error. Never pipe the scanner into head/cut:
+# pipefail would lose the difference, or a partial output would hide the error.
+agents_md_open_no() {
+  local out rc
+  if out="$(grep -n -E "$AGENTS_OPEN_RE" "$1" 2>/dev/null)"; then rc=0; else rc=$?; fi
+  (( rc == 1 )) && return 0
+  (( rc == 0 )) || return 1
+  out="${out%%$'\n'*}"
+  printf '%s' "${out%%:*}"
+}
+agents_md_close_no() {
+  local out rc
+  if out="$(grep -n -E "$AGENTS_CLOSE_RE" "$1" 2>/dev/null)"; then rc=0; else rc=$?; fi
+  (( rc == 1 )) && return 0
+  (( rc == 0 )) || return 1
+  out="${out%%$'\n'*}"
+  printf '%s' "${out%%:*}"
+}
+agents_md_version() {
+  local out rc
+  if out="$(sed -n 's/^<!-- sassywares:skills v\([0-9][0-9]*\) -->$/\1/p' "$1" 2>/dev/null)"; then rc=0; else rc=$?; fi
+  (( rc == 0 )) || return 1
+  printf '%s' "${out%%$'\n'*}"
+}
 agents_md_shipped_version() { agents_md_version "$AGENTS_ASSET"; }
-agents_md_close_version() { sed -n 's/^<!-- \/sassywares:skills v\([0-9][0-9]*\) -->$/\1/p' "$1" 2>/dev/null | head -n 1; }
+agents_md_close_version() {
+  local out rc
+  if out="$(sed -n 's/^<!-- \/sassywares:skills v\([0-9][0-9]*\) -->$/\1/p' "$1" 2>/dev/null)"; then rc=0; else rc=$?; fi
+  (( rc == 0 )) || return 1
+  printf '%s' "${out%%$'\n'*}"
+}
 
 # agents_md_artifact KEY DEFAULT — the configured path, else the default this
 # detector already resolved. Relative to the project root, like every artifact.
@@ -92,15 +120,18 @@ agents_md_block() {
 # create | append | replace | current | newer | unterminated | mismatch | unreadable | compare-error
 agents_md_plan() {
   local target="$ROOT/AGENTS.md" open_no close_no v cv shipped actual expected
-  shipped="$(agents_md_shipped_version)"
+  if ! shipped="$(agents_md_shipped_version)"; then
+    if [[ -e "$AGENTS_ASSET" ]]; then printf 'compare-error'; else printf 'unreadable'; fi
+    return
+  fi
   [[ -n "$shipped" ]] || { printf 'unreadable'; return; }
   [[ -f "$target" ]] || { printf 'create'; return; }
-  open_no="$(agents_md_open_no "$target")"
+  if ! open_no="$(agents_md_open_no "$target")"; then printf 'compare-error'; return; fi
   [[ -n "$open_no" ]] || { printf 'append'; return; }
-  close_no="$(agents_md_close_no "$target")"
+  if ! close_no="$(agents_md_close_no "$target")"; then printf 'compare-error'; return; fi
   if [[ -z "$close_no" ]] || (( close_no < open_no )); then printf 'unterminated'; return; fi
-  v="$(agents_md_version "$target")"
-  cv="$(agents_md_close_version "$target")"
+  if ! v="$(agents_md_version "$target")"; then printf 'compare-error'; return; fi
+  if ! cv="$(agents_md_close_version "$target")"; then printf 'compare-error'; return; fi
   [[ -n "$v" && "$v" == "$cv" ]] || { printf 'mismatch'; return; }
   if (( 10#$v < 10#$shipped )); then printf 'replace'; return; fi
   if (( 10#$v > 10#$shipped )); then printf 'newer'; return; fi
@@ -122,7 +153,7 @@ agents_md_plan() {
 # file is replaced through a temp in the project root, so a failure never leaves
 # a half-written AGENTS.md.
 agents_md_write() {
-  local action="$1" rendered="$2" target="$ROOT/AGENTS.md" tmp mode rendered_file
+  local action="$1" rendered="$2" target="$ROOT/AGENTS.md" tmp mode rendered_file last
   case "$target" in "$ROOT"/*) ;; *) echo "sync: refusing to write outside the project root: $target" >&2; return 1 ;; esac
   tmp="$(mktemp "$ROOT/.AGENTS.md.XXXXXX")" || return 1
   case "$action" in
@@ -130,10 +161,15 @@ agents_md_write() {
       printf '%s\n' "$rendered" > "$tmp"
       ;;
     append)
-      cat "$target" > "$tmp"
+      # Never ignore a failed copy: conditional errexit leaves it running with a
+      # partial temp and the install would replace the project's file.
+      if ! cat "$target" > "$tmp"; then rm -f "$tmp"; return 1; fi
       # Every byte the file already carried is kept; only a separator is added.
-      if [[ -n "$(tail -c 1 "$target")" ]]; then printf '\n' >> "$tmp"; fi
-      printf '\n%s\n' "$rendered" >> "$tmp"
+      if ! last="$(tail -c 1 "$target")"; then rm -f "$tmp"; return 1; fi
+      if [[ -n "$last" ]]; then
+        if ! printf '\n' >> "$tmp"; then rm -f "$tmp"; return 1; fi
+      fi
+      if ! printf '\n%s\n' "$rendered" >> "$tmp"; then rm -f "$tmp"; return 1; fi
       ;;
     replace)
       # The rendered block is passed as a file, not -v: awk's -v would try to
@@ -164,7 +200,7 @@ agents_md_write() {
 agents_md_sync() {
   local dry="$1" action shipped v rendered
   action="$(agents_md_plan)"
-  shipped="$(agents_md_shipped_version)"
+  if ! shipped="$(agents_md_shipped_version)"; then shipped=""; fi
   case "$action" in
     create|append|replace)
       if (( dry )); then

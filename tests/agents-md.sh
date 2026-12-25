@@ -358,6 +358,194 @@ if [[ -e "$K/AGENTS.md" ]]; then
   fail "(k) a failed render writes no file" "AGENTS.md unexpectedly exists"
 else pass "(k) a failed render writes no file"; fi
 
+# --- (l) Scan/copy failures: unreadable target or template never appends/clean -
+# Emulate read failures during marker/version scans and the append copy. A
+# failed scan must be an agents-md action and a sync refusal, never "absent";
+# a failed copy must leave the existing AGENTS.md byte-identical.
+mkdir "$TMP/fail-scan"
+REAL_GREP="$(command -v grep)"; export REAL_GREP
+REAL_SED="$(command -v sed)"; export REAL_SED
+cat > "$TMP/fail-scan/grep" <<'EOF'
+#!/bin/sh
+for last do :; done
+if [ -n "${FAIL_GREP_PATH:-}" ] && [ "$last" = "$FAIL_GREP_PATH" ]; then
+  if [ -z "${FAIL_GREP_PAT:-}" ]; then exit 2; fi
+  for arg do
+    if [ "$arg" = "$FAIL_GREP_PAT" ]; then exit 2; fi
+  done
+fi
+exec "$REAL_GREP" "$@"
+EOF
+cat > "$TMP/fail-scan/sed" <<'EOF'
+#!/bin/sh
+for last do :; done
+if [ -n "${FAIL_SED_PATH:-}" ] && [ "$last" = "$FAIL_SED_PATH" ]; then
+  if [ -z "${FAIL_SED_SCRIPT:-}" ]; then exit 2; fi
+  for arg do
+    case "$arg" in
+      *"$FAIL_SED_SCRIPT"*) exit 2 ;;
+    esac
+  done
+fi
+exec "$REAL_SED" "$@"
+EOF
+chmod +x "$TMP/fail-scan/grep" "$TMP/fail-scan/sed"
+
+L="$TMP/scan-target-marker"; mkproj "$L"
+printf '# Existing rules\n\nKeep every byte.\n' > "$L/AGENTS.md"
+cp "$L/AGENTS.md" "$TMP/l-original"
+out="$(PATH="$TMP/fail-scan:$PATH" FAIL_GREP_PATH="$L/AGENTS.md" check "$L")"; rc=$?
+expect_rc "(l) target marker scan failure is a nonblocking check action" 0 "$rc"
+expect_contains "(l) target marker scan failure names the agents-md error" "action: agents-md — could not compare the AGENTS.md routing block" "$out"
+expect_not_contains "(l) target marker scan failure is not misread as append" "AGENTS.md has no routing block" "$out"
+expect_not_contains "(l) target marker scan failure is not clean" "verdict: clean" "$out"
+PATH="$TMP/fail-scan:$PATH" FAIL_GREP_PATH="$L/AGENTS.md" sync_with "$L" --agents; rc=$?
+expect_rc "(l) target marker scan failure refuses sync" 1 "$rc"
+expect_contains "(l) target marker scan refusal leaves AGENTS.md untouched" "AGENTS.md untouched" "$(cat "$TMP/err")"
+expect_same_file "(l) target marker scan failure preserves old bytes" "$TMP/l-original" "$L/AGENTS.md"
+
+M="$TMP/scan-target-version"; mkproj "$M"
+cp "$B/AGENTS.md" "$M/AGENTS.md"
+cp "$M/AGENTS.md" "$TMP/m-original"
+out="$(PATH="$TMP/fail-scan:$PATH" FAIL_SED_PATH="$M/AGENTS.md" check "$M")"; rc=$?
+expect_rc "(l) target version scan failure is a nonblocking check action" 0 "$rc"
+expect_contains "(l) target version scan failure names the agents-md error" "action: agents-md — could not compare the AGENTS.md routing block" "$out"
+expect_not_contains "(l) target version scan failure is not misread as a mismatch" "markers disagree" "$out"
+expect_not_contains "(l) target version scan failure is not clean" "verdict: clean" "$out"
+PATH="$TMP/fail-scan:$PATH" FAIL_SED_PATH="$M/AGENTS.md" sync_with "$M" --agents; rc=$?
+expect_rc "(l) target version scan failure refuses sync" 1 "$rc"
+expect_contains "(l) target version scan refusal leaves AGENTS.md untouched" "AGENTS.md untouched" "$(cat "$TMP/err")"
+expect_same_file "(l) target version scan failure preserves old bytes" "$TMP/m-original" "$M/AGENTS.md"
+
+N="$TMP/scan-template"; mkproj "$N"
+printf '# Existing rules\n\nKeep every byte.\n' > "$N/AGENTS.md"
+cp "$N/AGENTS.md" "$TMP/n-original"
+out="$(PATH="$TMP/fail-scan:$PATH" FAIL_SED_PATH="$ASSET" check "$N")"; rc=$?
+expect_rc "(l) template scan failure is a nonblocking check action" 0 "$rc"
+expect_contains "(l) template scan failure names the agents-md error" "action: agents-md — could not compare the AGENTS.md routing block" "$out"
+expect_not_contains "(l) template scan failure is not reported as a missing asset" "routing-block asset not found" "$out"
+expect_not_contains "(l) template scan failure is not clean" "verdict: clean" "$out"
+PATH="$TMP/fail-scan:$PATH" FAIL_SED_PATH="$ASSET" sync_with "$N" --agents; rc=$?
+expect_rc "(l) template scan failure refuses sync" 1 "$rc"
+expect_contains "(l) template scan refusal leaves AGENTS.md untouched" "AGENTS.md untouched" "$(cat "$TMP/err")"
+expect_same_file "(l) template scan failure preserves old bytes" "$TMP/n-original" "$N/AGENTS.md"
+
+O="$TMP/scan-template-missing"; mkproj "$O"
+out="$(PATH="$TMP/fail-scan:$PATH" FAIL_SED_PATH="$ASSET" check "$O")"; rc=$?
+expect_rc "(l) template scan failure on a missing target is a check action" 0 "$rc"
+expect_contains "(l) template scan failure on a missing target names the agents-md error" "action: agents-md — could not compare the AGENTS.md routing block" "$out"
+expect_not_contains "(l) template scan failure on a missing target is not clean" "verdict: clean" "$out"
+PATH="$TMP/fail-scan:$PATH" FAIL_SED_PATH="$ASSET" sync_with "$O" --agents; rc=$?
+expect_rc "(l) template scan failure refuses to create AGENTS.md" 1 "$rc"
+expect_contains "(l) template scan refusal leaves a missing target alone" "AGENTS.md untouched" "$(cat "$TMP/err")"
+if [[ -e "$O/AGENTS.md" ]]; then
+  fail "(l) template scan failure writes no file" "AGENTS.md unexpectedly exists"
+else pass "(l) template scan failure writes no file"; fi
+
+P="$TMP/append-copy-fail"; mkproj "$P"
+printf '# Existing rules\n\nKeep every byte.\n' > "$P/AGENTS.md"
+cp "$P/AGENTS.md" "$TMP/p-original"
+mkdir "$TMP/fail-cat"
+REAL_CAT="$(command -v cat)"; export REAL_CAT
+cat > "$TMP/fail-cat/cat" <<'EOF'
+#!/bin/sh
+if [ "$#" -eq 1 ] && [ "${FAIL_CAT_PATH:-}" ] && [ "$1" = "$FAIL_CAT_PATH" ]; then
+  printf '# partial copy'
+  exit 1
+fi
+exec "$REAL_CAT" "$@"
+EOF
+chmod +x "$TMP/fail-cat/cat"
+PATH="$TMP/fail-cat:$PATH" FAIL_CAT_PATH="$P/AGENTS.md" sync_with "$P" --agents; rc=$?
+expect_rc "(l) failed append copy refuses sync" 1 "$rc"
+expect_contains "(l) failed append copy names the write failure" "could not write AGENTS.md" "$(cat "$TMP/err")"
+expect_same_file "(l) failed append copy preserves old bytes" "$TMP/p-original" "$P/AGENTS.md"
+leftover="$(find "$P" -maxdepth 1 -name '.AGENTS.md.*' -print)"
+expect "(l) failed append copy leaves no temp file" "" "$leftover"
+
+Q="$TMP/scan-close-marker"; mkproj "$Q"
+cp "$B/AGENTS.md" "$Q/AGENTS.md"
+cp "$Q/AGENTS.md" "$TMP/q-original"
+out="$(PATH="$TMP/fail-scan:$PATH" FAIL_GREP_PATH="$Q/AGENTS.md" FAIL_GREP_PAT='^<!-- /sassywares:skills v[0-9][0-9]* -->$' check "$Q")"; rc=$?
+expect_rc "(l) close-marker scan failure is a nonblocking check action" 0 "$rc"
+expect_contains "(l) close-marker scan failure names the agents-md error" "action: agents-md — could not compare the AGENTS.md routing block" "$out"
+expect_not_contains "(l) close-marker scan failure is not misread as unterminated" "opening sassywares:skills marker with no matching closing marker" "$out"
+expect_not_contains "(l) close-marker scan failure is not clean" "verdict: clean" "$out"
+PATH="$TMP/fail-scan:$PATH" FAIL_GREP_PATH="$Q/AGENTS.md" FAIL_GREP_PAT='^<!-- /sassywares:skills v[0-9][0-9]* -->$' sync_with "$Q" --agents; rc=$?
+expect_rc "(l) close-marker scan failure refuses sync" 1 "$rc"
+expect_contains "(l) close-marker scan refusal leaves AGENTS.md untouched" "AGENTS.md untouched" "$(cat "$TMP/err")"
+expect_same_file "(l) close-marker scan failure preserves old bytes" "$TMP/q-original" "$Q/AGENTS.md"
+
+R="$TMP/scan-close-version"; mkproj "$R"
+cp "$B/AGENTS.md" "$R/AGENTS.md"
+cp "$R/AGENTS.md" "$TMP/r-original"
+out="$(PATH="$TMP/fail-scan:$PATH" FAIL_SED_PATH="$R/AGENTS.md" FAIL_SED_SCRIPT='/sassywares' check "$R")"; rc=$?
+expect_rc "(l) close-version scan failure is a nonblocking check action" 0 "$rc"
+expect_contains "(l) close-version scan failure names the agents-md error" "action: agents-md — could not compare the AGENTS.md routing block" "$out"
+expect_not_contains "(l) close-version scan failure is not misread as a mismatch" "markers disagree" "$out"
+expect_not_contains "(l) close-version scan failure is not misread as a difference" "differs from this skill's copy" "$out"
+expect_not_contains "(l) close-version scan failure is not clean" "verdict: clean" "$out"
+PATH="$TMP/fail-scan:$PATH" FAIL_SED_PATH="$R/AGENTS.md" FAIL_SED_SCRIPT='/sassywares' sync_with "$R" --agents; rc=$?
+expect_rc "(l) close-version scan failure refuses sync" 1 "$rc"
+expect_contains "(l) close-version scan refusal leaves AGENTS.md untouched" "AGENTS.md untouched" "$(cat "$TMP/err")"
+expect_same_file "(l) close-version scan failure preserves old bytes" "$TMP/r-original" "$R/AGENTS.md"
+
+S="$TMP/append-tail-fail"; mkproj "$S"
+printf '# Existing rules\n\nKeep every byte.' > "$S/AGENTS.md"
+cp "$S/AGENTS.md" "$TMP/s-original"
+mkdir "$TMP/fail-tail"
+REAL_TAIL="$(command -v tail)"; export REAL_TAIL
+cat > "$TMP/fail-tail/tail" <<'EOF'
+#!/bin/sh
+for last do :; done
+if [ -n "${FAIL_TAIL_PATH:-}" ] && [ "$last" = "$FAIL_TAIL_PATH" ]; then
+  printf 'X'
+  exit 1
+fi
+exec "$REAL_TAIL" "$@"
+EOF
+chmod +x "$TMP/fail-tail/tail"
+PATH="$TMP/fail-tail:$PATH" FAIL_TAIL_PATH="$S/AGENTS.md" sync_with "$S" --agents; rc=$?
+expect_rc "(l) failed tail read refuses sync" 1 "$rc"
+expect_contains "(l) failed tail read names the write failure" "could not write AGENTS.md" "$(cat "$TMP/err")"
+expect_not_contains "(l) failed tail read claims success" "wrote AGENTS.md" "$(cat "$TMP/err")"
+expect_same_file "(l) failed tail read preserves old bytes" "$TMP/s-original" "$S/AGENTS.md"
+leftover="$(find "$S" -maxdepth 1 -name '.AGENTS.md.*' -print)"
+expect "(l) failed tail read leaves no temp file" "" "$leftover"
+
+cat > "$TMP/printf-prelude" <<'EOF'
+printf() {
+  if [ -n "${FAIL_PRINTF_KIND:-}" ]; then
+    case "$FAIL_PRINTF_KIND:$#:$1" in
+      'separator:1:\n') return 1 ;;
+      'block:2:\n%s\n') return 1 ;;
+    esac
+  fi
+  command printf "$@"
+}
+EOF
+T="$TMP/append-separator-fail"; mkproj "$T"
+printf '# Existing rules\n\nKeep every byte.' > "$T/AGENTS.md"
+cp "$T/AGENTS.md" "$TMP/t-original"
+BASH_ENV="$TMP/printf-prelude" FAIL_PRINTF_KIND=separator sync_with "$T" --agents; rc=$?
+expect_rc "(l) failed separator write refuses sync" 1 "$rc"
+expect_contains "(l) failed separator write names the write failure" "could not write AGENTS.md" "$(cat "$TMP/err")"
+expect_not_contains "(l) failed separator write claims success" "wrote AGENTS.md" "$(cat "$TMP/err")"
+expect_same_file "(l) failed separator write preserves old bytes" "$TMP/t-original" "$T/AGENTS.md"
+leftover="$(find "$T" -maxdepth 1 -name '.AGENTS.md.*' -print)"
+expect "(l) failed separator write leaves no temp file" "" "$leftover"
+
+U="$TMP/append-block-fail"; mkproj "$U"
+printf '# Existing rules\n\nKeep every byte.' > "$U/AGENTS.md"
+cp "$U/AGENTS.md" "$TMP/u-original"
+BASH_ENV="$TMP/printf-prelude" FAIL_PRINTF_KIND=block sync_with "$U" --agents; rc=$?
+expect_rc "(l) failed appended block write refuses sync" 1 "$rc"
+expect_contains "(l) failed appended block write names the write failure" "could not write AGENTS.md" "$(cat "$TMP/err")"
+expect_not_contains "(l) failed appended block write claims success" "wrote AGENTS.md" "$(cat "$TMP/err")"
+expect_same_file "(l) failed appended block write preserves old bytes" "$TMP/u-original" "$U/AGENTS.md"
+leftover="$(find "$U" -maxdepth 1 -name '.AGENTS.md.*' -print)"
+expect "(l) failed appended block write leaves no temp file" "" "$leftover"
+
 printf '\n'
 if (( fails )); then printf '%d failed\n' "$fails"; exit 1; fi
 printf 'all passed\n'

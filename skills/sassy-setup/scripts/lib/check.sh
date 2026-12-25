@@ -1164,7 +1164,7 @@ mode_check() {
   # The routing block: AGENTS.md is what an agent reads before any skill is
   # invoked. A missing or stale block is an action, never drift — the config is
   # complete without it, and --sync --write is the updater.
-  shipped_agents="$(agents_md_shipped_version)"
+  if ! shipped_agents="$(agents_md_shipped_version)"; then shipped_agents=""; fi
   case "$(agents_md_plan)" in
     create)
       act "agents-md" "AGENTS.md is missing — --sync --write would create it with routing block v${shipped_agents}" ;;
