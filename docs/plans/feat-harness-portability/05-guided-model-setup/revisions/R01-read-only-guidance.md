@@ -3,12 +3,12 @@ artifact: revision
 r: 1
 date: 2026-12-25
 generated_by: sassy-plan@0.19.4
-status: open
+status: applied
 confirmed: true
 supersedes: []
 depends_on: []
 phases: [P2, P3, P4]
-commit: null
+commit: c860b07f3f438e7d0a97f4721afddc044aaf4fca
 ---
 
 # R01 — ship read-only guidance
@@ -30,3 +30,7 @@ commit: null
 
 - **R01-Q1 — What ships?** Present the read-only inspection and recommendation flow; defer saving and clearing to a follow-up, preserve the write safeguard, and finish read-only QA before opening a PR. This does not pass blocked write checks or authorize legacy archival.
   - Answer: “yes” to that exact read-only scope and QA-before-PR sequence.
+
+## Recorded
+
+The applying commit withdrew P2 and P3, preserved their unpassed QA and the future write safeguard, added D11/F3 and P4, and removed the candidate’s write route and simulator. P2's superseded release criterion was: “Approved assignments and clearing take effect through the native mechanism; unapproved, unsupported, stale, and blocked requests make no unapproved edits, and an unexpected partial write is reported honestly.” P3's was: “Both harnesses independently prove the S5 outcome without shared changes, plain unsupported-scope reporting is backed by the relevant version, and known gaps are not presented as passes.” P1 and the parent gate are unchanged. This seal records the applied scope and code, not a QA pass or authorization to merge or retire the legacy repo.
