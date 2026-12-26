@@ -96,11 +96,11 @@ Two independent sets, each only when its answer was yes.
 
 Then return to `SKILL.md` for steps 7–9.
 
-## After a successful initial setup
+## When agents are ready
 
-Only when this run is the project's first setup — no `.sassywares/config.yaml` existed at the start — created and wired it, and finished steps 7–9 clean, end the report with one optional, non-blocking line: "If you'd like, I can inspect which models your roles use or suggest options — just ask."
+Once all five roles are verified ready, including when this init completes a previously partial setup, ask once: “Your agents are ready. Would you like to customize their models?” Do not ask while any role remains missing, stale, conflicting, blocked or unavailable, or after failed setup; never prompt during a routine check. Do not repeat the question on a routine already-ready rerun.
 
-It is an offer only: it does not start customization, ask for a model, authorize any change, or open a setup approval. It appears nowhere on a `check` run, a repeat or repair `init`, a declined or partial run, or a failed setup. Role-model inspection and recommendations are the separate guided path in `references/role-models.md`; never run them during init or wiring, and never let wiring approval cover a model choice. Requests to set, apply, change, clear, or configure follow-session behavior stop with no preview, write, scope broadening, rerouting to init or repair, or hand-edit instruction; existing inheritance may be explained observationally. A routine check never prompts.
+Skip or decline leaves defaults and existing choices unchanged. A yes opens the separate read-only inspection and recommendation path in `references/role-models.md`; it does not select or authorize changes. A subsequent explicit request to apply choices follows `references/apply-role-models.md` with its own approval, never the wiring approval.
 
 ## Rules for this path
 

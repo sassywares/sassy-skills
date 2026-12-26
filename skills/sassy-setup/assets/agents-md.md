@@ -12,7 +12,7 @@ it and leaves every byte outside the markers alone.
 `{{artifacts.*}}` placeholders are rendered by detect.sh from the resolved
 config, so nothing in the block may hardcode a configured path.
 -->
-<!-- sassywares:skills v6 -->
+<!-- sassywares:skills v7 -->
 # Sassy Skills — how this project works
 
 This project is wired for the Sassy Skills suite. Load a skill when a request
@@ -55,7 +55,7 @@ build, not while writing the build:
 | `sassy-docs` | Keeps README, glossary, plans, and handbooks true; writes team handbooks. | A feature lands, docs may be stale, or a handover is due. |
 | `sassy-compound` | Writes a durable learning and maintains the glossary. | A bug is fixed or a fresh finding is worth keeping. |
 | `sassy-strategy` | Writes and revises `{{artifacts.strategy}}`; gives a read-only fit verdict on work. | Direction is set or changed, or a plan needs a fit check. |
-| `sassy-setup` | Detects topology and wires the project: config, skills, tooling. | A new project, or setup may be out of date. |
+| `sassy-setup` | Detects topology and wires the project; advises on or applies requested native role-model choices. | A new project, setup may be out of date, or role-model choices are requested. |
 | `sassy-overview` | Reads the project's stack, install, run, test, and env facts, with a source for each. | Facts are needed before acting — never guessed. |
 | `sassy-skill` | Creates, retunes, or restructures an Agent Skill. | Asked to create or fix a skill. |
 | `sassy-sketch` | Turns a UI question into a temporary, self-contained low-fidelity HTML sketch board for chat review; keeps a reviewed standalone or plan-linked board only on explicit request and revises a locked board as a fresh temporary candidate. | Asked to sketch, wireframe, preview, keep, or revise a UI idea or flow. |
@@ -76,4 +76,4 @@ build, not while writing the build:
   decide where work lands and what runs around it. Read them before branching.
 - This block is the only part of this file the suite maintains. Every other
   line is the project's and is never rewritten.
-<!-- /sassywares:skills v6 -->
+<!-- /sassywares:skills v7 -->
