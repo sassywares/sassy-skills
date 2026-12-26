@@ -2,7 +2,7 @@
 type: feat
 status: active
 created: 2026-12-22
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Portable skills and bundled agents
@@ -56,10 +56,10 @@ Keep the existing distribution available during migration. Do not retire it whil
 |----|-------|-------|---------|------|--------|
 | S1 | Bundle and wire roles | The existing install plus setup can use the complete role roster without `sassy-agents`. | — | [Plan](01-bundle-roles/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/15) | Done |
 | S2 | Finish the workflow portability audit | Shared workflows use capability-based instructions, with representative proof across harnesses. | S1 | [Plan](02-workflow-portability/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/17) | Done |
-| S3 | Retire the separate distribution | The old repository directs users to the proved replacement while preserving history and tags. | S6 | — | Pending |
+| S3 | Retire the separate distribution | The old repository directs users to the proved replacement while preserving history and tags. | S5 | — | Pending |
 | S4 | Independently audit the cutover | Every live pointer in the migrated workflow is verified against what actually ships. | S3 | — | Pending |
 | S5 | Guide role model setup | Users can choose role models without editing native files or imposing their choices on teammates. | S2 | [Plan](05-guided-model-setup/plan.md) · [Delivery](https://github.com/sassywares/sassy-skills/pull/19) · [Recovery](https://github.com/sassywares/sassy-skills/pull/24) | Done |
-| S6 | Guarded role-model changes | Users can pin, change, clear or follow the session model privately and verify what each role actually uses. | S5 | — | Pending |
+| S6 | Guarded role-model changes | Withdrawn: model selection and dispatch belong to the harness. | S5 | [Plan](06-guarded-role-models/plan.md) | Withdrawn — R03 |
 
 ## Slices
 
@@ -105,6 +105,8 @@ Keep the existing distribution available during migration. Do not retire it whil
 
 ### S6 — Guarded role-model changes
 
+**Withdrawn — R03.** The original proposal below is historical, not a delivery requirement. The harness owns model selection and dispatch. S5's recommendations stand; its carry-forward requirement for a separate guarded-write slice no longer gates S3. S3 still requires fresh-install and upgrade verification of the released replacement, and S4 still requires an independent audit.
+
 **Ships:** Users can act on S5's read-only guidance without editing native files. They can pin or change a role's model, clear their choice to restore native behavior, or have the role follow the current session as its model changes.
 
 **Scope:** Show the effective choice and its source. Preview the exact roles, private scope and changes for explicit approval. Recheck that the approved choices are still valid before writing. Keep personal choices out of Git. If the harness cannot verify the scope, role, model or approval, leave settings unchanged and explain why. Never substitute another model or provider.
@@ -139,3 +141,4 @@ Append-only. One entry per checked slice, added by `mode:check`.
 |---|------|-------|--------|---------|--------|
 | [R01](revisions/R01-guided-model-setup.md) | 2026-12-25 | scope | Slice order and D6 | Add guided model setup and optional shared role guidance before retirement | applied |
 | [R02](revisions/R02-guarded-model-changes.md) | 2026-12-26 | scope | Slice order and S6 | Require guarded role-model changes after S5 and before S3 retirement | applied |
+| [R03](revisions/R03-withdraw-model-management.md) | 2026-12-27 | scope | S6 and slice order | Withdraw S6 and restore S3 after S5 | open |
