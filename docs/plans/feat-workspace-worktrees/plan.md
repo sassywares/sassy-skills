@@ -61,10 +61,10 @@ Let users set up and manage one isolated workspace per feature across affected r
 
 | Phase | Goal | Status |
 |-------|------|--------|
-| P1 | Configure, create, list and resume a selective workspace | In progress |
-| P2 | Extend or recover a workspace and start runtime separately | In progress |
-| P3 | Reconcile, ship and clean up as a workspace | In progress |
-| P4 | Prove one live side-by-side runtime on Knit | Pending |
+| P1 | Configure, create, list and resume a selective workspace | Done |
+| P2 | Extend or recover a workspace and start runtime separately | Done |
+| P3 | Reconcile, ship and clean up as a workspace | Done |
+| P4 | Prove one live side-by-side runtime on Knit | Done |
 
 ## Phases
 
@@ -92,7 +92,7 @@ Let users set up and manage one isolated workspace per feature across affected r
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P1-Q1 | In a disposable workspace, decline first and see no worktree writes; then accept working repos on different bases, one supporting repo and one exclusion. Inspect the branch and paths, and resume without another prompt. | Manual | Pending | |
+| P1-Q1 | In a disposable workspace, decline first and see no worktree writes; then accept working repos on different bases, one supporting repo and one exclusion. Inspect the branch and paths, and resume without another prompt. | Manual | Done | User accepted fixture evidence for different bases, selective membership and matching resume. The live-harness decline interaction was not rerun. |
 
 ### P2 — Expand, recover and start separately
 
@@ -114,8 +114,8 @@ Let users set up and manage one isolated workspace per feature across affected r
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P2-Q1 | After a simulated repo failure, leave an edit in the successful member and retry. Verify only the missing member is added and the edit survives. Promote a supporting repo and check that an occupied feature branch is reported, not moved. | Manual | Pending | |
-| P2-Q2 | With a required endpoint occupied, request runtime start or its dependent check. Verify the existing process stays up, the affected check is not run, and a check without that dependency works. | Manual | Pending | |
+| P2-Q1 | After a simulated repo failure, leave an edit in the successful member and retry. Verify only the missing member is added and the edit survives. Promote a supporting repo and check that an occupied feature branch is reported, not moved. | Manual | Done | User accepted disposable interruption and retry evidence: existing edits/commits survived, missing work resumed, and a branch held elsewhere did not move. |
+| P2-Q2 | With a required endpoint occupied, request runtime start or its dependent check. Verify the existing process stays up, the affected check is not run, and a check without that dependency works. | Manual | Done | User accepted the live Knit guard result: pilot startup was not run on occupied port 19090; existing resources and the primary service stayed up. |
 
 ### P3 — Reconcile, ship and remove
 
@@ -137,8 +137,8 @@ Let users set up and manage one isolated workspace per feature across affected r
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P3-Q1 | Edit one copied file in both workspaces and a different file only in the worktree. Verify the conflict preserves both versions and blocks ship-time snapshot until resolved; preview and confirm the safe change independently. | Manual | Pending | |
-| P3-Q2 | On a test delivery, observe that the first merge does not remove any member. Observe that a failed hook or unpublished member prevents prune, and that a fully delivered clean opt-in run removes only its own workspace. | Manual | Pending | |
+| P3-Q1 | Edit one copied file in both workspaces and a different file only in the worktree. Verify the conflict preserves both versions and blocks ship-time snapshot until resolved; preview and confirm the safe change independently. | Manual | Done | User accepted disposable reconcile evidence: both conflict versions survived, snapshot remained blocked, and a separate digest-approved change applied. |
+| P3-Q2 | On a test delivery, observe that the first merge does not remove any member. Observe that a failed hook or unpublished member prevents prune, and that a fully delivered clean opt-in run removes only its own workspace. | Manual | Done | User accepted simulated PR evidence: pending delivery, hook failure and unpublished work blocked prune; eligible cleanup removed only its own group and kept branch refs. No live PR needed for this fixture. |
 
 ### P4 — Knit pilot
 
@@ -159,8 +159,8 @@ Let users set up and manage one isolated workspace per feature across affected r
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P4-Q1 | With both Knit runtimes running, confirm a local test write is visible in the worktree and absent in the original; stop the worktree runtime and confirm the original still works. | Manual | Pending | |
-| P4-Q2 | With a fixed endpoint unavailable, observe a named blocker and a not-run result, without stopping the primary app or changing provider settings. | Manual | Pending | |
+| P4-Q1 | With both Knit runtimes running, confirm a local test write is visible in the worktree and absent in the original; stop the worktree runtime and confirm the original still works. | Manual | Done | User approved live Knit evidence: `fe`/`urs` working; `infra`/`knit-db`/`uss` supporting. Pilot API write/read succeeded, approved read-only primary count was 0, and primary readiness passed after pilot-only runtime teardown. Image, checkouts and refs retained; no pilot push. |
+| P4-Q2 | With a fixed endpoint unavailable, observe a named blocker and a not-run result, without stopping the primary app or changing provider settings. | Manual | Done | User approved the live occupied-port guard: port 19090 named, startup not run, owner and primary untouched, no provider changes. |
 
 ## Revisions
 
