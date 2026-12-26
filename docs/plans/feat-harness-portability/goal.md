@@ -2,7 +2,7 @@
 type: feat
 status: active
 created: 2026-12-22
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Portable skills and bundled agents
@@ -58,7 +58,7 @@ Keep the existing distribution available during migration. Do not retire it whil
 | S2 | Finish the workflow portability audit | Shared workflows use capability-based instructions, with representative proof across harnesses. | S1 | [Plan](02-workflow-portability/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/17) | Done |
 | S3 | Retire the separate distribution | The old repository directs users to the proved replacement while preserving history and tags. | S5 | — | Pending |
 | S4 | Independently audit the cutover | Every live pointer in the migrated workflow is verified against what actually ships. | S3 | — | Pending |
-| S5 | Guide role model setup | Users can choose role models without editing native files or imposing their choices on teammates. | S2 | [Plan](05-guided-model-setup/plan.md) | Planned |
+| S5 | Guide role model setup | Users can choose role models without editing native files or imposing their choices on teammates. | S2 | [Plan](05-guided-model-setup/plan.md) · [Delivery](https://github.com/sassywares/sassy-skills/pull/19) · [Recovery](https://github.com/sassywares/sassy-skills/pull/24) | Done |
 
 ## Slices
 
@@ -117,6 +117,12 @@ Append-only. One entry per checked slice, added by `mode:check`.
 - **New decisions / constraints:** R01 stays scoped to authenticated live proof at `68b311e` (Pi and Claude Code) plus the integrated path comparison and offline replay at `e3a29dc`; no integrated live proof is claimed, nor a full scope matrix or stale provenance. Ordinary QA remains instruction-only, not enforced access. The known upstream goal-root `plan-format` failure remains because `docs/plans/feat-harness-portability/` has no top-level `plan.md`; it reproduces on untouched `origin/main`. Later released replacement verification and the cutover audit are still required before retiring the old distribution and closing the goal.
 - **Impact on later slices:** S3 retirement waits for released replacement verification from a clean install; S4 cutover audit still verifies every live pointer against the final shipped tree.
 - **Gaps:** none — validator returned Conforms; no deferred or accepted conformance gaps.
+
+### S5 — 2026-12-26
+- **Changed vs plan:** [Delivery #19](https://github.com/sassywares/sassy-skills/pull/19) shipped opt-in inspection and recommendations, not model changes. The independent validator checked `8a20ba988085ce87a0c180f1b1174d9b3881d766..4814107ed212c8bfde0370278b6b48921b2eced6` against the amended slice plan and verified continuity separately at [recovery #24](https://github.com/sassywares/sassy-skills/pull/24) head `23f8ebf`. The recovery did not change runtime behavior.
+- **New decisions / constraints:** R01 withdrew P2/P3, not their future safeguards. R03 accepted the [read-only evidence](closeout-evidence.md#recovery-preflight), including 145 offline assertions and limited native observations. The incomplete check/decline, recommendation and pin, discovery/refusal, and byte comparisons remain partial or unrun, not passes. Instructions do not enforce access controls.
+- **Impact on later slices:** The original write requirements remain open. Formalize the separate guarded-write slice before starting retirement. Require private choices, approved pin/clear and dynamic follow-session behavior at dispatch, preservation on decline and upgrade, and separate users sharing a project. Released fresh-install and upgrade verification and an accepted independent cutover audit are still required before retiring the old distribution.
+- **Gaps:** None against the amended S5 plan — independent validation returned **Conforms**. It did not rerun the live scenarios or perform S4.
 
 ## Revisions
 
