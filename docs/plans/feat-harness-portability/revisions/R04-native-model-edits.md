@@ -2,12 +2,12 @@
 artifact: revision
 r: 4
 date: 2026-12-27
-status: open
+status: applied
 confirmed: true
 supersedes: [R01.1]
 depends_on: []
 phases: ["D6", "S3"]
-commit: null
+commit: 9919bb5620dfd167da04eba75df247dedb728b5b
 ---
 
 # R04 — Allow requested native model edits
@@ -37,3 +37,19 @@ commit: null
 
   - Agreed scope, replacing the earlier proposal: ship the five agents with the skills and wire them through setup. Once ready, offer customization. A yes starts inspection and recommendations, not automatic assignment. Apply the user's choices through native configuration, or leave things alone if they decline. No Sassy model store, dispatch controls or ongoing enforcement. This supersedes only R01.1's model customization requirements, not the completed S5 record or R03's withdrawal.
   - Confirmation: “agreed” to that read-back. This authorizes the goal amendment, not a change to any personal configuration.
+
+## Recorded
+
+R04.1 applied in `9919bb5620dfd167da04eba75df247dedb728b5b` to D6 and S3. S3 now includes optional native model customization alongside the existing cutover work. This is a scope decision, not a shipped behavior change. The completed slices and S6 withdrawal are unchanged.
+
+Superseded text in `goal.md`:
+
+> - D6: Ship opt-in guided model setup before retirement (R01). A project may share optional, provider-neutral role guidance, never concrete model/provider assignments. People own their choices across projects or for one project where their harness safely supports private project settings. Keep actual choices out of Git, preserve existing pins unless explicitly changed, and leave native defaults in effect when no choice is made. Show the effective choice and its source, preview assignments before writing, and let users change or clear them without reinstalling. Do not invent scope precedence or substitute a provider or model when a choice cannot be verified.
+
+> | S3 | Retire the separate distribution | The old repository directs users to the proved replacement while preserving history and tags. | S5 | — | Pending |
+
+> **Ships:** Existing users have a migration notice at the old repository and the new release's upgrade instructions.
+
+> **Scope:** Validate that the old checkout and package are no longer prerequisites, then document migration and preserve old tags and history.
+
+> **Done when:** The replacement is released and verified from a clean install, and the legacy notice points to it. Any remote archival happens only after confirming the cutover; no deletion.
