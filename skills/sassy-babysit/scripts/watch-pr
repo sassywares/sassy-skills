@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# generated_by: sassy-babysit@0.19.6
+# generated_by: sassy-babysit@0.19.8
 # Read one GitHub PR snapshot, or wait in the foreground for a change.
 set -euo pipefail
 

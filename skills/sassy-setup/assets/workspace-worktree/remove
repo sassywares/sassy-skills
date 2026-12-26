@@ -1,0 +1,385 @@
+#!/usr/bin/env bash
+# Guarded group removal and final auto-prune for one managed workspace.
+#
+# Usage: remove <slug-or-branch> [--apply] [--auto] [--pr <url>] [--commit|--head <sha>] [--version]
+#
+# workspace-worktree-version: 4
+set -euo pipefail
+SELF_DIR="$(cd "$(dirname "$0")" && pwd -P)"
+# shellcheck source=/dev/null
+. "$SELF_DIR/_lib.sh"
+
+usage() {
+  cat <<'USAGE'
+usage: remove <slug-or-branch> [--apply] [--auto] [--repo <repo> --pr <url> --commit|--head <sha>]
+
+Without --apply this is a read-only preflight. Removal requires every working
+repo to be proven delivered (merged after successful hooks and live PR proof, or
+unchanged clean at its base), every supporting repo clean and at its recorded
+base, all approved copied files reconciled, no unapproved workspace root files,
+and verified project lifecycle paths. Configured remove hooks must succeed. --auto additionally requires
+worktrees.enabled: true and worktrees.prune: true in the primary config.
+--repo with --pr and --commit/--head carries caller-observed evidence (for
+example from sassy-babysit) for that one working repo; when supplied it must
+match the delivery record. Branch refs are preserved; no --force exists.
+USAGE
+}
+
+WANT=""; APPLY=0; AUTO=0; WANT_PR=""; WANT_COMMIT=""; WANT_REPO=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --version) printf 'workspace-worktree %s\n' "$WW_VERSION"; exit 0 ;;
+    -h|--help) usage; exit 0 ;;
+    --apply) APPLY=1; shift ;;
+    --auto) AUTO=1; shift ;;
+    --pr) [ "$#" -ge 2 ] || { usage >&2; exit 2; }; WANT_PR="$2"; shift 2 ;;
+    --pr=*) WANT_PR="${1#*=}"; shift ;;
+    --repo) [ "$#" -ge 2 ] || { usage >&2; exit 2; }; WANT_REPO="$2"; shift 2 ;;
+    --repo=*) WANT_REPO="${1#*=}"; shift ;;
+    --commit|--head) [ "$#" -ge 2 ] || { usage >&2; exit 2; }; WANT_COMMIT="$2"; shift 2 ;;
+    --commit=*|--head=*) WANT_COMMIT="${1#*=}"; shift ;;
+    -*) printf '  ✗ unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+    *) [ -z "$WANT" ] || { printf '  ✗ unexpected argument: %s\n' "$1" >&2; usage >&2; exit 2; }; WANT="$1"; shift ;;
+  esac
+done
+[ -n "$WANT" ] || { usage >&2; exit 2; }
+if [ -n "$WANT_COMMIT" ]; then
+  case "$WANT_COMMIT" in *[!0-9a-f]*|"") printf '  ✗ --commit/--head must be a full lowercase git hash\n' >&2; exit 2 ;; esac
+  [ "${#WANT_COMMIT}" -eq 40 ] || { printf '  ✗ --commit/--head must be a full 40-character git hash\n' >&2; exit 2; }
+fi
+if [ -n "$WANT_PR" ]; then
+  case "$WANT_PR" in http://*|https://*) ;; *) printf '  ✗ --pr must be an http(s) URL\n' >&2; exit 2 ;; esac
+fi
+if [ -n "$WANT_PR$WANT_COMMIT" ] && [ -z "$WANT_REPO" ]; then
+  printf '  ✗ --pr/--commit/--head require --repo naming the observed working repo\n' >&2; exit 2
+fi
+ww_check_primary
+[ "$(ww_yget git.repo || true)" = "workspace" ] || ww_fail "group removal requires git.repo: workspace"
+if [ "$AUTO" = "1" ]; then
+  [ "$(ww_cfg enabled false)" = "true" ] || ww_fail "worktrees.enabled is not true in the primary workspace config — automatic pruning is off"
+  prune="$(ww_cfg prune false)"
+  [ "$prune" = "true" ] || ww_fail "worktrees.prune is not true in the primary workspace config — automatic pruning is off"
+fi
+ROOT="$(ww_select_workspaces "$WANT")"
+MANIFEST="$ROOT/.sassywares/workspace-worktree/manifest.tsv"
+ww_verify_identity "$ROOT" "$MANIFEST"
+STATUS="$(ww_manifest_field "$MANIFEST" status)"
+case "$STATUS" in complete|removing) ;; *) ww_fail "workspace is partial — recover or finish its earlier operation before removal" ;; esac
+SLUG="$(ww_manifest_field "$MANIFEST" slug)"
+BRANCH="$(ww_manifest_field "$MANIFEST" branch)"
+ROOT_REAL="$(ww_canon_dir "$ROOT")"
+HOME_DIR="$(ww_workspace_home)"
+JOURNAL="$ROOT/.sassywares/workspace-worktree/journal.tsv"
+RECORDS="$ROOT/.sassywares/workspace-worktree/delivery.tsv"
+
+# Primary-owned private progress state lives outside the editable workspace root.
+state_hash="$(printf '%s' "$ROOT_REAL" | shasum -a 256 2>/dev/null | awk '{print $1}' || true)"
+[ -n "$state_hash" ] || state_hash="$(printf '%s' "$ROOT_REAL" | cksum | awk '{print $1 "-" $2}')"
+STATE_DIR="$HOME_DIR/state/${SLUG}-${state_hash}"
+STATE_IDENTITY="$(printf '%s\n%s\n%s\n%s' "$PRIMARY" "$ROOT_REAL" "$SLUG" "$BRANCH")"
+
+state_verified() { # state dir exists, is private-owned and belongs to this identity
+  local home_canon id
+  [ -e "$STATE_DIR" ] || return 1
+  home_canon="$(ww_verify_managed_home "$HOME_DIR" 2>/dev/null)" || return 1
+  [ "$STATE_DIR" = "$home_canon/state/${SLUG}-${state_hash}" ] || return 1
+  [ -d "$STATE_DIR" ] && [ ! -L "$STATE_DIR" ] || return 1
+  [ -f "$STATE_DIR/identity" ] && [ ! -L "$STATE_DIR/identity" ] || return 1
+  id="$(cat "$STATE_DIR/identity" 2>/dev/null || true)"
+  [ "$id" = "$STATE_IDENTITY" ] || return 1
+  return 0
+}
+
+ensure_state_dir() {
+  local home_canon
+  home_canon="$(ww_verify_managed_home "$HOME_DIR")"
+  case "$STATE_DIR" in "$home_canon"/state/*) ;; *) ww_fail "removal state path escaped the verified managed home — refused" ;; esac
+  if [ -e "$STATE_DIR" ] || [ -L "$STATE_DIR" ]; then
+    state_verified || ww_fail "removal state at '$STATE_DIR' is unsafe or belongs to another workspace identity — refused"
+    return 0
+  fi
+  (umask 077; mkdir -p "$STATE_DIR")
+  chmod 700 "$STATE_DIR" 2>/dev/null || true
+  printf '%s\n' "$STATE_IDENTITY" > "$STATE_DIR/identity"
+  chmod 600 "$STATE_DIR/identity" 2>/dev/null || true
+  state_verified || ww_fail "failed to verify private removal state at '$STATE_DIR' — refused"
+}
+
+state_has() { # <file>
+  state_verified || return 1
+  [ -f "$STATE_DIR/$1" ] && [ ! -L "$STATE_DIR/$1" ]
+}
+
+state_record_removed() { # <repo> <result> <detail>
+  local repo="$1" result="$2" detail="$3"
+  state_verified || ww_fail "private removal state is unavailable — refusing to record progress in the workspace"
+  detail="$(printf '%s' "$detail" | tr '\t\n' '  ')"
+  printf '%s\t%s\t%s\n' "$repo" "$result" "$detail" >> "$STATE_DIR/removed.tsv"
+}
+
+state_removed_ok() { # <repo>
+  state_has removed.tsv || return 1
+  awk -F'\t' -v repo="$1" '$1==repo && $2=="ok"{found=1} END{exit found?0:1}' "$STATE_DIR/removed.tsv"
+}
+
+already_removed() { state_removed_ok "$1"; }
+
+is_registered() { # <repo> <path>
+  git -C "$PRIMARY/$1" worktree list --porcelain 2>/dev/null \
+    | awk -v want="$2" '/^worktree /{if ($2==want) {found=1}} END{exit found?0:1}'
+}
+
+delivery_outcome() { # <repo> -> repo<TAB>outcome<TAB>commit<TAB>pr<TAB>hooks
+  [ -f "$RECORDS" ] && [ ! -L "$RECORDS" ] || return 1
+  awk -F'\t' -v r="$1" '$1==r {line=$0} END {if (line!="") {print line; exit 0} exit 1}' "$RECORDS"
+}
+
+BLOCKERS=""
+PENDING_BLOCKERS=0
+HARD_BLOCKERS=0
+block() { BLOCKERS="${BLOCKERS}${BLOCKERS:+$'\n'}  ✗ $*"; HARD_BLOCKERS=$((HARD_BLOCKERS + 1)); }
+block_pending() { BLOCKERS="${BLOCKERS}${BLOCKERS:+$'\n'}  ✗ $*"; PENDING_BLOCKERS=$((PENDING_BLOCKERS + 1)); }
+
+preflight() { # fills BLOCKERS; read-only
+  local role repo base start path branch head clean outcome rec rec_commit rec_pr rec_hooks
+  local want_commit want_pr verify_err hook_error surf_err
+  BLOCKERS=""
+  PENDING_BLOCKERS=0
+  HARD_BLOCKERS=0
+  if ! surf_err="$(ww_validate_manifest_copy_surface "$MANIFEST" "$ROOT" 2>&1 >/dev/null)"; then
+    block "manifest copy/file rows do not match the primary-approved root create copy surface or are unsafe: $(printf '%s' "$surf_err" | tr '\n' ' ' | sed 's/  *$//')"
+  fi
+  if [ "$STATUS" = "complete" ]; then
+    if ! "$SELF_DIR/reconcile" "$SLUG" --check >/dev/null 2>&1; then
+      block "approved workspace files are unreconciled or in conflict — preview and apply reconciliation before removal"
+    fi
+  else
+    if ! state_verified; then
+      block "workspace is marked removing without verified primary-owned removal state — refusing to trust editable manifest state"
+    elif ! state_has reconciled || ! state_has teardown-ok; then
+      block "partial removal state is unverified (reconcile or teardown proof missing) — refusing to skip reconcile or teardown"
+    fi
+  fi
+  if ! hook_error="$(ww_hook_state "$ROOT" "$BRANCH" @root 2>&1)"; then
+    block "$hook_error"
+  fi
+  while IFS=$'\t' read -r role repo base start path; do
+    [ -n "$repo" ] || continue
+    if ! hook_error="$(ww_hook_state "$ROOT" "$BRANCH" "$repo" 2>&1)"; then
+      block "$hook_error"
+    fi
+    if already_removed "$repo"; then
+      if [ -e "$path" ] || [ -L "$path" ] || is_registered "$repo" "$path"; then
+        block "$repo is recorded removed but still exists or is registered at $path — refusing ambiguous state"
+      fi
+      continue
+    fi
+    if [ ! -e "$path" ] && [ ! -L "$path" ]; then
+      block "$repo checkout is missing without private removal proof from this partial removal: $path — refusing ambiguous state"
+      continue
+    fi
+    if ! verify_msg="$(ww_verify_member "$ROOT_REAL" "$role" "$repo" "$path" "$BRANCH" "$start" 2>&1 >/dev/null)"; then
+      block "$repo is not a verified member: $(printf '%s' "$verify_msg" | tr '\n' ' ' | sed 's/  *$//')"
+      continue
+    fi
+    if [ -n "$(git -C "$path" status --porcelain 2>/dev/null || true)" ]; then
+      block "$repo has uncommitted changes — dirty members keep the group"
+    fi
+    head="$(git -C "$path" rev-parse HEAD 2>/dev/null || true)"
+    if [ "$role" = "working" ]; then
+      if ! rec="$(delivery_outcome "$repo" 2>/dev/null)"; then
+        block_pending "$repo has no proven delivery outcome (pending/undelivered/unknown) — keeps the group"
+        continue
+      fi
+      outcome="$(printf '%s' "$rec" | cut -f2)"
+      rec_commit="$(printf '%s' "$rec" | cut -f3)"
+      rec_pr="$(printf '%s' "$rec" | cut -f4)"
+      rec_hooks="$(printf '%s' "$rec" | cut -f5)"
+      want_commit="$rec_commit"
+      want_pr="$rec_pr"
+      if [ -n "$WANT_REPO" ] && [ "$repo" = "$WANT_REPO" ]; then
+        [ -z "$WANT_COMMIT" ] || want_commit="$WANT_COMMIT"
+        [ -z "$WANT_PR" ] || want_pr="$WANT_PR"
+      fi
+      case "$outcome" in
+        merged)
+          [ "$rec_hooks" = "ok" ] || { block "$repo merge hooks are not proven successful — keeps the group"; continue; }
+          if [ -n "$WANT_REPO" ] && [ "$repo" = "$WANT_REPO" ]; then
+            if [ -n "$WANT_COMMIT" ] && [ "$WANT_COMMIT" != "$rec_commit" ]; then
+              block "$repo observed PR head $WANT_COMMIT does not match recorded delivered commit ${rec_commit:-missing} — stale or changed proof keeps the group"
+              continue
+            fi
+            if [ -n "$WANT_PR" ] && [ "$WANT_PR" != "$rec_pr" ]; then
+              block "$repo observed PR $WANT_PR does not match recorded PR ${rec_pr:-missing} — changed proof keeps the group"
+              continue
+            fi
+          fi
+          [ "$head" = "$want_commit" ] || { block "$repo has commits or a head change after its delivered commit — unpublished work keeps the group"; continue; }
+          [ -n "$want_pr" ] || { block "$repo merged delivery has no concrete PR proof — keeps the group"; continue; }
+          if ! verify_err="$(ww_verify_pr_merged "$repo" "$want_commit" "$BRANCH" "$base" "$want_pr" 2>&1 >/dev/null)"; then
+            block "$repo live merge proof failed: $(printf '%s' "$verify_err" | tr '\n' ' ' | sed 's/  *$//')"
+            continue
+          fi
+          ;;
+        unchanged)
+          [ "$head" = "$start" ] || { block "$repo no longer matches its unchanged base commit — keeps the group"; continue; }
+          [ "$rec_hooks" = "ok" ] || { block "$repo unchanged proof is incomplete — keeps the group"; continue; }
+          [ -z "$(git -C "$path" status --porcelain 2>/dev/null || true)" ] || { block "$repo unchanged proof is dirty — keeps the group"; continue; }
+          ;;
+        pending)
+          block_pending "$repo delivery outcome is '$outcome' — pending delivery keeps the group"
+          continue ;;
+        *)
+          block "$repo delivery outcome is '$outcome' — failed and unknown outcomes keep the group"
+          continue ;;
+      esac
+    else
+      # Supporting checkouts have no PR; prove no pending commits instead.
+      [ "$head" = "$start" ] || block "supporting $repo has unpublished commits or a changed HEAD — keeps the group"
+    fi
+  done < <(ww_manifest_members "$MANIFEST")
+
+  # Every workspace root entry must be suite metadata, a verified member, or an
+  # approved copied surface. Unknown root files would otherwise be deleted.
+  local entry allowed top known hit
+  while IFS= read -r entry; do
+    [ -n "$entry" ] && [ "$entry" != "." ] && [ "$entry" != ".." ] || continue
+    known=0
+    [ "$entry" = ".sassywares" ] && known=1
+    while IFS=$'\t' read -r role repo _b _s _p; do
+      [ -n "$repo" ] && [ "$entry" = "$repo" ] && known=1
+    done < <(ww_manifest_members "$MANIFEST")
+    while IFS=$'\t' read -r tag rel kind; do
+      [ "$tag" = "copy" ] || continue
+      top="${rel%%/*}"
+      [ "$entry" = "$top" ] && known=1
+    done < <(awk -F'\t' '$1=="copy"{print $1 "\t" $2 "\t" $3}' "$MANIFEST")
+    if [ "$known" = "0" ]; then
+      block "unapproved workspace root path '$entry' — resolve or remove it deliberately before group removal"
+    fi
+  done < <(cd "$ROOT_REAL" && find . -mindepth 1 -maxdepth 1 -print | sed 's#^\./##')
+}
+
+print_preflight() {
+  printf 'workspace: %s (%s) status=%s\n' "$SLUG" "$BRANCH" "$STATUS"
+  if [ -z "$BLOCKERS" ]; then
+    printf 'preflight: clean — every member, delivery proof, approved file and runtime teardown is resolved\n'
+    printf 'apply would remove working checkouts and delete workspace root %s (branch refs preserved)\n' "$ROOT_REAL"
+  else
+    printf 'preflight: blocked\n%s\n' "$BLOCKERS"
+    if [ "$HARD_BLOCKERS" -eq 0 ] && [ "$PENDING_BLOCKERS" -gt 0 ]; then
+      printf 'preflight-retention: pending-delivery-only\n'
+    fi
+  fi
+}
+
+preflight
+if [ "$APPLY" != "1" ]; then
+  print_preflight
+  exit 0
+fi
+
+ww_lock_acquire "$HOME_DIR" "$SLUG" "remove $SLUG"
+LOCK="$WW_LOCK"
+OP_ID="remove-$$-$(date +%s)-${RANDOM:-0}"
+cleanup() { [ -n "${WW_LOCK_TOKEN:-}" ] && ww_lock_release "${LOCK:-}" "${WW_LOCK_TOKEN:-}"; }
+trap cleanup EXIT
+
+# Revalidate everything under the owned lock before any mutation.
+ww_verify_identity "$ROOT" "$MANIFEST"
+STATUS="$(ww_manifest_field "$MANIFEST" status)"
+preflight
+if [ -n "$BLOCKERS" ]; then
+  print_preflight >&2
+  ww_fail "group removal blocked — nothing was stopped or removed"
+fi
+ww_verify_identity "$ROOT" "$MANIFEST"
+ww_validate_manifest_copy_surface "$MANIFEST" "$ROOT"
+
+# Mark verified preflight in primary-owned state before any mutation. Progress
+# for stop and removed members lives here, never in editable workspace metadata.
+if [ "$STATUS" = "complete" ]; then
+  ensure_state_dir
+  printf '%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$STATE_DIR/reconciled"
+  chmod 600 "$STATE_DIR/reconciled" 2>/dev/null || true
+else
+  state_verified || ww_fail "partial removal state is unverified — refusing to continue"
+fi
+
+# Run the member hooks in reverse checkout order, then the root hook.
+# Each successful hook is recorded outside the managed checkout. No Git removal
+# starts until every teardown succeeded, and retries skip completed hooks.
+if ! state_has teardown-ok; then
+  working="$(ww_manifest_role_list "$MANIFEST" working)"
+  supporting="$(ww_manifest_role_list "$MANIFEST" supporting)"
+  while IFS=$'\t' read -r role repo base start path; do
+    [ -n "$repo" ] || continue
+    ww_verify_member "$ROOT" "$role" "$repo" "$path" "$BRANCH" "$start"
+    ww_hook_state "$ROOT" "$BRANCH" "$repo"
+    ww_call_hook remove "$ROOT" "$BRANCH" "$repo" "$role" "$working" "$supporting"
+  done < <(ww_manifest_members "$MANIFEST" | awk '{row[NR]=$0} END {for (i=NR;i>0;i--) print row[i]}')
+  ww_verify_identity "$ROOT" "$MANIFEST"
+  ww_hook_state "$ROOT" "$BRANCH" @root
+  ww_call_hook remove "$ROOT" "$BRANCH" @root root "$working" "$supporting"
+  preflight
+  [ -z "$BLOCKERS" ] || { print_preflight >&2; ww_fail "teardown changed the removal preflight — no checkouts were removed"; }
+  (umask 077; printf 'ok\n' > "$STATE_DIR/teardown-ok")
+fi
+
+if [ "$STATUS" = "complete" ]; then
+  tmp="$MANIFEST.tmp.$$"
+  awk -F'\t' -v OFS='\t' '$1=="status"{$2="removing"} {print}' "$MANIFEST" > "$tmp"
+  chmod --reference="$MANIFEST" "$tmp" 2>/dev/null || true
+  mv "$tmp" "$MANIFEST"
+  STATUS="removing"
+fi
+ww_journal "$ROOT" "$OP_ID" "begin" "-" "started" "remove group $SLUG"
+
+# Remove each remaining member checkout without --force. Branch refs survive.
+while IFS=$'\t' read -r role repo base start path; do
+  [ -n "$repo" ] || continue
+  already_removed "$repo" && continue
+  if [ ! -e "$path" ] && [ ! -L "$path" ]; then
+    state_record_removed "$repo" "failed" "missing checkout without private proof"
+    ww_fail "group removal stopped: $repo checkout is missing without private proof — root retained for recovery"
+  fi
+  if git -C "$PRIMARY/$repo" worktree remove "$path" >/dev/null 2>"$HOME_DIR/.remove-error.$$"; then
+    rm -f "$HOME_DIR/.remove-error.$$"
+    state_record_removed "$repo" "ok" "checkout removed; branch retained"
+    ww_journal "$ROOT" "$OP_ID" "removed" "$repo" "ok" "checkout removed; branch retained"
+    ww_ok "removed $repo checkout; branch retained"
+  else
+    err="$(cat "$HOME_DIR/.remove-error.$$" 2>/dev/null || true)"
+    rm -f "$HOME_DIR/.remove-error.$$"
+    state_record_removed "$repo" "failed" "${err:-git worktree remove failed}"
+    ww_journal "$ROOT" "$OP_ID" "removed" "$repo" "failed" "${err:-git worktree remove failed}"
+    printf 'partial removal: %s remains at %s; other removed checkouts are gone and branch refs survive; fix the cause and retry remove %s\n' "$repo" "$path" "$SLUG" >&2
+    exit 1
+  fi
+done < <(ww_manifest_members "$MANIFEST")
+
+# All members are gone. Delete only the proven managed root under its home,
+# with private state still matching this identity.
+home="$(ww_verify_managed_home "$HOME_DIR")" || ww_fail "managed workspace home disappeared — root retained"
+state_verified || ww_fail "private removal state is missing or changed — root retained"
+root_real="$(ww_canon_dir "$ROOT")" || ww_fail "workspace root disappeared — nothing more to remove"
+case "$root_real" in
+  "$home"/*) ;;
+  *) ww_fail "workspace root '$root_real' escaped managed home '$home' — root retained" ;;
+esac
+[ ! -L "$ROOT" ] && [ ! -L "$root_real" ] || ww_fail "workspace root is a symlink — refused"
+case "$root_real/" in
+  "$home"/state/*) ww_fail "workspace root resolves inside private state — refused" ;;
+esac
+[ "$(cat "$root_real/.sassywares/workspace-worktree/identity" 2>/dev/null || true)" = "$PRIMARY" ] \
+  || ww_fail "workspace identity changed during removal — root retained"
+while IFS=$'\t' read -r role repo _b _s _p; do
+  [ -n "$repo" ] || continue
+  already_removed "$repo" || ww_fail "member '$repo' lacks private removal proof — root retained"
+  git -C "$PRIMARY/$repo" worktree list --porcelain 2>/dev/null \
+    | awk -v want="$ROOT_REAL/$repo" '/^worktree /{if ($2==want) found=1} END{exit found?0:1}' \
+    && ww_fail "member '$repo' is still registered at $ROOT_REAL/$repo — root retained"
+done < <(ww_manifest_members "$MANIFEST")
+rm -rf "$root_real"
+rm -rf "$STATE_DIR" "$HOME_DIR/.lifecycle/$SLUG"
+printf 'removed workspace %s at %s — local branch refs for %s remain in the primary repositories\n' "$SLUG" "$root_real" "$BRANCH"

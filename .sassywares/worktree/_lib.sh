@@ -172,8 +172,8 @@ short_path() {
 # Emits one record per worktree: path<TAB>branch.
 wt_all() {
   git worktree list --porcelain | awk '
-    /^worktree /{ p = $2 }
-    /^branch /  { b = $2; sub(/^refs\/heads\//, "", b); print p "\t" b; p = ""; b = "" }
+    /^worktree /{ p = $0; sub(/^worktree /, "", p) }
+    /^branch /  { b = $0; sub(/^branch refs\/heads\//, "", b); print p "\t" b; p = ""; b = "" }
     /^detached/ { print p "\t(detached)"; p = "" }
   '
 }

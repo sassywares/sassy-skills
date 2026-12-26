@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-worktree@0.19.0
+generated_by: sassy-worktree@0.19.8
 ---
 
 # Mode: list — the table, as it prints

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# generated_by: sassy-setup@0.19.7
+# generated_by: sassy-setup@0.19.8
 # Detect project topology and emit a proposed .sassywares/config.yaml.
 #
 # Read-only. Writes nothing. sassy-setup runs this, asks the few questions the
@@ -7,14 +7,15 @@
 #
 # Usage:
 #   detect.sh [--root DIR]            print a proposed config to stdout
-#   detect.sh [--head BRANCH]         resolve the base and hooks for one head
-#   detect.sh --check [--goal FOLDER] resolve the goal hooks for one goal folder
-#   detect.sh --branch [--policy P]   resolve the branch decision for this run
-#   detect.sh [--root DIR] --check    compare the existing config, and the
-#                                    vendored pin, to reality
+#   detect.sh [--root DIR] --check [--head BRANCH] [--goal FOLDER]
+#                                    compare the existing config, and the
+#                                    vendored pin, to reality; --head and
+#                                    --goal scope the hook/base resolution
+#   detect.sh [--root DIR] --branch [--head BRANCH] [--policy P]
+#                                    resolve the branch decision for this run
 #   detect.sh [--root DIR] --worktree-script MODE
-#                                    print the absolute path of the create or
-#                                    remove script a run executes
+#                                    print the absolute path of the create,
+#                                    or remove entry point a run executes
 #   detect.sh [--root DIR] --ticket-op OPERATION
 #                                    resolve one ticket operation: none,
 #                                    generic, a project skill, or a script
@@ -36,14 +37,17 @@
 # is silent. --branch is read-only; it prints the decision, it never cuts.
 # --name BRANCH resolves pr-base for the name a run is about to pick, because a
 # new name can match a base_map family (release/*) and retarget the PR.
-# --goal FOLDER resolves the goal hooks for one goal folder, the same way --head
-# does for a branch; the folder's full name (`<type>-<slug>`) keys hooks.goal,
-# not a branch, and a bare slug does not match.
+# --goal FOLDER resolves the goal hooks for one goal folder under --check; --head
+# BRANCH resolves the base/hooks for one branch under --check or --branch. The
+# folder's full name (`<type>-<slug>`) keys hooks.goal, not a branch, and a bare
+# slug does not match.
 # --worktree-script MODE asks one question: which path does a run execute? The
-# config's worktrees.create|remove when it names an executable file, else the
-# built-in .sassywares/worktree/<mode>. A declared path that is gone warns on
-# stderr and falls back; an absent key falls back silently. It never writes and
-# never creates a directory, so it answers even before setup has installed one.
+# config's worktrees.<mode> when it names an executable file, else the built-in
+# .sassywares/worktree/<mode> (workspace topology: workspace/worktree/<mode>;
+# workspace lifecycle hooks are dispatched inside the guarded toolbox). A
+# declared path that is gone warns on stderr and falls back; an absent key falls
+# back silently. It never writes and never creates a directory, so it answers
+# even before setup has installed one.
 # --ticket-op OPERATION resolves the tickets block the same way, but never
 # falls back: none means no tracker is configured, generic means the harness's
 # connected tools, and a configured skill|script override must be usable or the
@@ -164,6 +168,7 @@ fi
 ASSET_SNAPSHOT="$SKILL_DIR/assets/snapshot"
 ASSET_WORKSPACE="$SKILL_DIR/assets/workspace"
 ASSET_WORKTREE="$SKILL_DIR/assets/worktree"
+ASSET_WORKSPACE_WORKTREE="$SKILL_DIR/assets/workspace-worktree"
 
 # The nearest config wins, walking up. Report where it is if one exists.
 CONFIG=""
@@ -185,7 +190,7 @@ if [[ -n "$CONFIG" ]]; then
     shopt -s nullglob
     NESTED_FOUND=0
     for child in "$ROOT"/*/; do
-      [[ -d "$child/.git" ]] && { NESTED_FOUND=1; break; }
+      [[ -e "$child/.git" ]] && { NESTED_FOUND=1; break; }
     done
     shopt -u nullglob
     [[ "$NESTED_FOUND" -eq 1 ]] || TOPOLOGY="none"
@@ -201,7 +206,7 @@ else
   shopt -s nullglob
   NESTED_FOUND=0
   for child in "$ROOT"/*/; do
-    if [[ -d "$child/.git" ]]; then NESTED_FOUND=1; break; fi
+    if [[ -e "$child/.git" ]]; then NESTED_FOUND=1; break; fi
   done
   shopt -u nullglob
   [[ "$NESTED_FOUND" -eq 1 ]] || TOPOLOGY="none"

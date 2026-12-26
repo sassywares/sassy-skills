@@ -1,0 +1,312 @@
+#!/usr/bin/env bash
+# Preview, verify or apply baseline reconciliation for one managed workspace.
+#
+# Usage: reconcile <slug-or-branch> [--check | --apply --plan <digest>] [--version]
+#
+# workspace-worktree-version: 3
+set -euo pipefail
+SELF_DIR="$(cd "$(dirname "$0")" && pwd -P)"
+# shellcheck source=/dev/null
+. "$SELF_DIR/_lib.sh"
+
+usage() {
+  cat <<'USAGE'
+usage: reconcile <slug-or-branch> [--check | --apply --plan <digest>]
+
+Without --apply this is a read-only preview of approved copied files. It compares
+the original baseline with the primary workspace and the managed workspace:
+  apply      workspace changed, primary did not — apply the workspace change
+  adopt      primary changed, workspace did not — adopt the primary change
+  converged  both changed to the same content — update the baseline
+  conflict   both changed differently — preserve both sides and write nothing
+--check exits non-zero unless everything is unchanged. --apply requires the
+digest printed by the preview, revalidates both sides under the workspace lock,
+and refuses on drift or any conflict before writing.
+USAGE
+}
+
+MODE="preview"
+PLAN=""
+WANT=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --version) printf 'workspace-worktree %s\n' "$WW_VERSION"; exit 0 ;;
+    -h|--help) usage; exit 0 ;;
+    --check) [ "$MODE" = "preview" ] || { printf '  ✗ choose one of --check or --apply\n' >&2; exit 2; }; MODE="check"; shift ;;
+    --apply) [ "$MODE" = "preview" ] || { printf '  ✗ choose one of --check or --apply\n' >&2; exit 2; }; MODE="apply"; shift ;;
+    --plan) [ "$#" -ge 2 ] || { usage >&2; exit 2; }; PLAN="$2"; shift 2 ;;
+    --plan=*) PLAN="${1#*=}"; shift ;;
+    -*) printf '  ✗ unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+    *) [ -z "$WANT" ] || { printf '  ✗ unexpected argument: %s\n' "$1" >&2; usage >&2; exit 2; }; WANT="$1"; shift ;;
+  esac
+done
+[ -n "$WANT" ] || { usage >&2; exit 2; }
+if [ "$MODE" = "apply" ] && [ -z "$PLAN" ]; then
+  printf '  ✗ reconcile --apply requires --plan <digest> from the preview — nothing was written\n' >&2
+  exit 2
+fi
+ww_check_primary
+[ "$(ww_yget git.repo || true)" = "workspace" ] || ww_fail "reconciliation requires git.repo: workspace"
+ROOT="$(ww_select_workspaces "$WANT")"
+MANIFEST="$ROOT/.sassywares/workspace-worktree/manifest.tsv"
+ww_verify_identity "$ROOT" "$MANIFEST"
+[ "$(ww_manifest_field "$MANIFEST" status)" = "complete" ] \
+  || ww_fail "workspace is partial — verify or recover it before reconciliation"
+ww_validate_manifest_copy_surface "$MANIFEST" "$ROOT"
+SLUG="$(ww_manifest_field "$MANIFEST" slug)"
+
+verify_baseline() {
+  local rel sha base_rel f relf
+  while IFS=$'\t' read -r rel sha base_rel; do
+    [ -n "$rel" ] || continue
+    [ -f "$ROOT/.sassywares/workspace-worktree/baseline/$base_rel" ] \
+      && [ ! -L "$ROOT/.sassywares/workspace-worktree/baseline/$base_rel" ] \
+      || ww_fail "baseline for approved root file is missing or a symlink: $rel"
+    [ "$(shasum -a 256 "$ROOT/.sassywares/workspace-worktree/baseline/$base_rel" | awk '{print $1}')" = "$sha" ] \
+      || ww_fail "baseline checksum for approved root file '$rel' does not match the manifest"
+  done < <(awk -F'\t' '$1=="file"{print $2 "\t" $3 "\t" $4}' "$MANIFEST")
+  while IFS= read -r relf; do
+    [ -n "$relf" ] || continue
+    awk -F'\t' -v f="$relf" '$1=="file" && $4==f {found=1} END{exit found?0:1}' "$MANIFEST" \
+      || ww_fail "baseline contains an unrecorded file '$relf' — interrupted or tampered state; no files were removed"
+  done < <(cd "$ROOT/.sassywares/workspace-worktree/baseline" 2>/dev/null && find . -type f -print | sed 's#^\./##' | sort || true)
+}
+verify_baseline
+
+hash_at() { # <path> -> sha256 or -
+  local p="$1"
+  if [ -f "$p" ] && [ ! -L "$p" ]; then
+    shasum -a 256 "$p" | awk '{print $1}'
+  else
+    printf '%s' "-"
+  fi
+}
+
+surface_guard() { # <base-dir> <rel> — refuse symlinks, non-plain entries and unsafe path components
+  local base="$1" rel="$2" probe="$1" seg oldIFS bad
+  case "$rel" in *$'\t'*|*$'\n'*) ww_fail "approved surface path contains an unsafe character" ;; esac
+  bad="$(ww_unsafe_copy_path "$rel" || true)"
+  [ -z "$bad" ] || ww_fail "approved surface path '$rel' $bad"
+  oldIFS="$IFS"; IFS='/'
+  for seg in $rel; do
+    [ -n "$seg" ] || { IFS="$oldIFS"; ww_fail "approved surface path '$rel' is empty"; }
+    probe="$probe/$seg"
+    [ ! -L "$probe" ] || { IFS="$oldIFS"; ww_fail "approved surface path '$rel' traverses or ends in a symlink — refused"; }
+  done
+  IFS="$oldIFS"
+  if [ -e "$base/$rel" ]; then
+    [ -f "$base/$rel" ] || [ -d "$base/$rel" ] \
+      || ww_fail "approved surface path '$rel' is not a plain file or directory — refused"
+    if [ -d "$base/$rel" ]; then
+      bad="$(find "$base/$rel" -type l -print -quit 2>/dev/null || true)"
+      [ -z "$bad" ] || ww_fail "approved surface '$rel' contains a symlink ($bad) — refused"
+      bad="$(find "$base/$rel" ! -type f ! -type d -print -quit 2>/dev/null || true)"
+      [ -z "$bad" ] || ww_fail "approved surface '$rel' contains an unsupported entry ($bad) — refused"
+      while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        bad="$(ww_unsafe_copy_path "$rel/$f" || true)"
+        [ -z "$bad" ] || ww_fail "approved surface '$rel' contains disallowed entry '$f' ($bad) — refused"
+      done < <(cd "$base/$rel" && find . -mindepth 1 -print | sed 's#^\./##' | LC_ALL=C sort)
+    fi
+  fi
+}
+
+collect_surface() { # write sorted unique rel paths under approved copy entries to stdout
+  local tag rel kind scan
+  while IFS=$'\t' read -r tag rel kind; do
+    [ "$tag" = "copy" ] || continue
+    surface_guard "$PRIMARY" "$rel"
+    surface_guard "$ROOT" "$rel"
+    surface_guard "$ROOT/.sassywares/workspace-worktree/baseline" "$rel"
+    if [ "$kind" = "file" ]; then
+      printf '%s\n' "$rel"
+    else
+      for scan in "$PRIMARY/$rel" "$ROOT/$rel" "$ROOT/.sassywares/workspace-worktree/baseline/$rel"; do
+        [ -d "$scan" ] || continue
+        (cd "$scan" && find . -type f -print | sed 's#^\./##' | while IFS= read -r f; do
+          [ -n "$f" ] || continue
+          printf '%s/%s\n' "$rel" "$f"
+        done)
+      done
+    fi
+  done < <(awk -F'\t' '$1=="copy"{print $1 "\t" $2 "\t" $3}' "$MANIFEST") | LC_ALL=C sort -u
+}
+
+SURFACES="$(mktemp "${TMPDIR:-/tmp}/ww-reconcile-surfaces.XXXXXX")"
+PLANFILE="$(mktemp "${TMPDIR:-/tmp}/ww-reconcile-plan.XXXXXX")"
+cleanup_tmp() { rm -f "$SURFACES" "$PLANFILE" "${UPDATED:-}" 2>/dev/null || true; }
+trap cleanup_tmp EXIT
+
+collect_surface > "$SURFACES"
+
+compute_plan() { # writes deterministic plan rows, sets PLAN_DIGEST
+  local rel b p w bsha psha wsha state
+  : > "$PLANFILE"
+  while IFS= read -r rel; do
+    [ -n "$rel" ] || continue
+    b="$ROOT/.sassywares/workspace-worktree/baseline/$rel"
+    p="$PRIMARY/$rel"
+    w="$ROOT/$rel"
+    bsha="$(hash_at "$b")"
+    psha="$(hash_at "$p")"
+    wsha="$(hash_at "$w")"
+    if [ "$psha" = "$bsha" ] && [ "$wsha" = "$bsha" ]; then
+      state="unchanged"
+    elif [ "$psha" = "$bsha" ] && [ "$wsha" != "$bsha" ]; then
+      state="apply"
+    elif [ "$wsha" = "$bsha" ] && [ "$psha" != "$bsha" ]; then
+      state="adopt"
+    elif [ "$psha" = "$wsha" ]; then
+      state="converged"
+    else
+      state="conflict"
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\n' "$state" "$rel" "$bsha" "$psha" "$wsha" >> "$PLANFILE"
+  done < "$SURFACES"
+  PLAN_DIGEST="$(shasum -a 256 "$PLANFILE" | awk '{print $1}')"
+}
+
+print_plan() { # <conflict-exit?>
+  local state rel bsha psha wsha n_conf=0 n_change=0
+  while IFS=$'\t' read -r state rel bsha psha wsha; do
+    case "$state" in
+      unchanged) continue ;;
+      conflict) n_conf=$((n_conf + 1)) ;;
+      *) n_change=$((n_change + 1)) ;;
+    esac
+    if [ "$state" = "apply" ] && [ "$wsha" = "-" ]; then
+      printf '%-9s %s (delete in primary)\n' "$state" "$rel"
+    elif [ "$state" = "adopt" ] && [ "$psha" = "-" ]; then
+      printf '%-9s %s (delete in workspace)\n' "$state" "$rel"
+    else
+      printf '%-9s %s\n' "$state" "$rel"
+    fi
+    printf '          primary=%s workspace=%s baseline=%s\n' "$psha" "$wsha" "$bsha"
+  done < "$PLANFILE"
+  printf 'plan digest: %s\n' "$PLAN_DIGEST"
+  printf 'summary: %s change(s), %s conflict(s)\n' "$n_change" "$n_conf"
+}
+
+write_manifest_files() { # rebuild file rows from the baseline tree
+  local tmp="$MANIFEST.tmp.$$" rel sha
+  UPDATED="$tmp"
+  {
+    awk -F'\t' '$1!="file"' "$MANIFEST"
+    (cd "$ROOT/.sassywares/workspace-worktree/baseline" && find . -type f -print | sed 's#^\./##' | LC_ALL=C sort | while IFS= read -r rel; do
+      [ -n "$rel" ] || continue
+      sha="$(shasum -a 256 "$ROOT/.sassywares/workspace-worktree/baseline/$rel" | awk '{print $1}')"
+      printf 'file\t%s\t%s\t%s\n' "$rel" "$sha" "$rel"
+    done)
+  } > "$tmp"
+  mv "$tmp" "$MANIFEST"
+  UPDATED=""
+}
+
+copy_atomic() { # <from> <to>
+  local from="$1" to="$2" tmp parent
+  parent="$(dirname "$to")"
+  mkdir -p "$parent"
+  tmp="$to.wwtmp.$$"
+  cp "$from" "$tmp"
+  mv "$tmp" "$to"
+}
+
+apply_plan_entry() { # <state> <rel>
+  local state="$1" rel="$2" p w b
+  p="$PRIMARY/$rel"; w="$ROOT/$rel"; b="$ROOT/.sassywares/workspace-worktree/baseline/$rel"
+  case "$state" in
+    unchanged) return 0 ;;
+    apply)
+      if [ -f "$w" ]; then
+        copy_atomic "$w" "$p"
+        copy_atomic "$w" "$b"
+      else
+        [ ! -d "$p" ] || ww_fail "cannot apply deletion of '$rel' over a directory in the primary workspace"
+        rm -f "$p"
+        rm -f "$b"
+      fi ;;
+    adopt)
+      if [ -f "$p" ]; then
+        copy_atomic "$p" "$w"
+        copy_atomic "$p" "$b"
+      else
+        [ ! -d "$w" ] || ww_fail "cannot adopt deletion of '$rel' over a directory in the workspace"
+        rm -f "$w"
+        rm -f "$b"
+      fi ;;
+    converged)
+      if [ -f "$p" ]; then
+        copy_atomic "$p" "$b"
+      else
+        rm -f "$b"
+      fi ;;
+  esac
+}
+
+compute_plan
+
+if [ "$MODE" = "check" ]; then
+  print_plan
+  if awk -F'\t' '$1!="unchanged"{found=1} END{exit found?0:1}' "$PLANFILE"; then
+    exit 1
+  fi
+  exit 0
+fi
+
+if [ "$MODE" = "preview" ]; then
+  print_plan
+  exit 0
+fi
+
+HOME_DIR="$(ww_workspace_home)"
+ww_lock_acquire "$HOME_DIR" "$SLUG" "reconcile $WANT"
+LOCK="$WW_LOCK"
+OP_ID="reconcile-$$-$(date +%s)-${RANDOM:-0}"
+cleanup() {
+  cleanup_tmp
+  [ -n "${WW_LOCK_TOKEN:-}" ] && ww_lock_release "${LOCK:-}" "${WW_LOCK_TOKEN:-}"
+}
+trap cleanup EXIT
+
+# Revalidate identity and both sides under the owned lock before any write.
+ww_verify_identity "$ROOT" "$MANIFEST"
+[ "$(ww_manifest_field "$MANIFEST" status)" = "complete" ] \
+  || ww_fail "workspace is partial — verify or recover it before reconciliation"
+ww_validate_manifest_copy_surface "$MANIFEST" "$ROOT"
+verify_baseline
+collect_surface > "$SURFACES"
+compute_plan
+if [ "$PLAN_DIGEST" != "$PLAN" ]; then
+  ww_fail "primary or workspace changed since preview (expected $PLAN, now $PLAN_DIGEST) — re-preview; nothing was written"
+fi
+if awk -F'\t' '$1=="conflict"{print $2}' "$PLANFILE" | grep -q .; then
+  conflicts="$(awk -F'\t' '$1=="conflict"{print $2}' "$PLANFILE" | paste -sd, - | sed 's/,/, /g')"
+  print_plan >&2
+  ww_fail "conflict in $conflicts — both versions were preserved; resolve before snapshot; nothing was written"
+fi
+
+# Recheck write targets just before applying so symlink surprises fail closed.
+while IFS=$'\t' read -r state rel _b _p _w; do
+  [ "$state" = "unchanged" ] && continue
+  surface_guard "$PRIMARY" "$rel"
+  surface_guard "$ROOT" "$rel"
+  surface_guard "$ROOT/.sassywares/workspace-worktree/baseline" "$rel"
+done < "$PLANFILE"
+ww_journal "$ROOT" "$OP_ID" "begin" "-" "started" "plan $PLAN"
+
+while IFS=$'\t' read -r state rel _b _p _w; do
+  [ "$state" = "unchanged" ] && continue
+  apply_plan_entry "$state" "$rel"
+  ww_journal "$ROOT" "$OP_ID" "file" "-" "$state" "$rel"
+done < "$PLANFILE"
+write_manifest_files
+
+collect_surface > "$SURFACES"
+compute_plan
+if awk -F'\t' '$1!="unchanged"{found=1} END{exit found?0:1}' "$PLANFILE"; then
+  ww_journal "$ROOT" "$OP_ID" "reconcile" "-" "failed" "post-apply verification found pending state"
+  ww_fail "post-apply verification still shows unreconciled files — inspect before retrying"
+fi
+ww_journal "$ROOT" "$OP_ID" "reconcile" "-" "ok" "plan $PLAN"
+ww_ok "reconciled approved copied surfaces — baseline and manifest updated"
+print_plan

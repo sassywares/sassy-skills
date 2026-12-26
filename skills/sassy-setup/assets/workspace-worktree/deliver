@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+# Record a verified delivery outcome for one working repository in a managed
+# workspace. Group pruning stays blocked until every working repo is recorded as
+# merged (after hooks succeeded and live PR proof matches) or proven unchanged.
+#
+# Usage: deliver <slug-or-branch> --repo <repo> --outcome merged|unchanged|pending|failed|unknown
+#                              [--commit <sha>] [--head <sha>] [--pr <url>]
+#                              [--hooks ok|failed|unknown] [--from after_merge]
+#                              [--checkout <path>]
+#
+# workspace-worktree-version: 3
+set -euo pipefail
+SELF_DIR="$(cd "$(dirname "$0")" && pwd -P)"
+# shellcheck source=/dev/null
+. "$SELF_DIR/_lib.sh"
+
+usage() {
+  cat <<'USAGE'
+usage: deliver <slug-or-branch> --repo <repo> --outcome merged|unchanged|pending|failed|unknown
+               [--commit <sha>] [--head <sha>] [--pr <url>]
+               [--hooks ok|failed|unknown] [--from after_merge] [--checkout <path>]
+
+Records delivery proof only when authoritative evidence matches. merged requires
+--from after_merge, --hooks ok, a concrete --pr URL, the observed PR head SHA
+(--commit/--head), and --checkout naming the managed repo checkout; the live PR
+is verified through gh against the primary repo's resolved GitHub repository,
+head SHA, feature ref, base, and workspace checkout. unchanged requires a clean
+working repo still at its recorded base commit. Unknown, pending and failed
+outcomes are recorded as blockers, never as success.
+USAGE
+}
+
+WANT=""; REPO=""; OUTCOME=""; COMMIT=""; PR=""; HOOKS=""; FROM=""; CHECKOUT=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --version) printf 'workspace-worktree %s\n' "$WW_VERSION"; exit 0 ;;
+    -h|--help) usage; exit 0 ;;
+    --repo) [ "$#" -ge 2 ] || { usage >&2; exit 2; }; REPO="$2"; shift 2 ;;
+    --repo=*) REPO="${1#*=}"; shift ;;
+    --outcome) [ "$#" -ge 2 ] || { usage >&2; exit 2; }; OUTCOME="$2"; shift 2 ;;
+    --outcome=*) OUTCOME="${1#*=}"; shift ;;
+    --commit|--head) [ "$#" -ge 2 ] || { usage >&2; exit 2; }; COMMIT="$2"; shift 2 ;;
+    --commit=*|--head=*) COMMIT="${1#*=}"; shift ;;
+    --pr) [ "$#" -ge 2 ] || { usage >&2; exit 2; }; PR="$2"; shift 2 ;;
+    --pr=*) PR="${1#*=}"; shift ;;
+    --hooks) [ "$#" -ge 2 ] || { usage >&2; exit 2; }; HOOKS="$2"; shift 2 ;;
+    --hooks=*) HOOKS="${1#*=}"; shift ;;
+    --from) [ "$#" -ge 2 ] || { usage >&2; exit 2; }; FROM="$2"; shift 2 ;;
+    --from=*) FROM="${1#*=}"; shift ;;
+    --checkout) [ "$#" -ge 2 ] || { usage >&2; exit 2; }; CHECKOUT="$2"; shift 2 ;;
+    --checkout=*) CHECKOUT="${1#*=}"; shift ;;
+    -*) printf '  ✗ unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+    *) [ -z "$WANT" ] || { printf '  ✗ unexpected argument: %s\n' "$1" >&2; usage >&2; exit 2; }; WANT="$1"; shift ;;
+  esac
+done
+[ -n "$WANT" ] && [ -n "$REPO" ] && [ -n "$OUTCOME" ] || { usage >&2; exit 2; }
+case "$OUTCOME" in merged|unchanged|pending|failed|unknown) ;; *) printf '  ✗ unknown delivery outcome: %s\n' "$OUTCOME" >&2; exit 2 ;; esac
+case "$HOOKS" in ""|ok|failed|unknown) ;; *) printf '  ✗ --hooks must be ok, failed or unknown\n' >&2; exit 2 ;; esac
+case "$FROM" in ""|after_merge) ;; *) printf '  ✗ --from must be after_merge\n' >&2; exit 2 ;; esac
+case "$COMMIT" in ""|*[!0-9a-f]*) [ -z "$COMMIT" ] || { printf '  ✗ --commit/--head must be a full lowercase git hash\n' >&2; exit 2; } ;; esac
+if [ -n "$COMMIT" ] && [ "${#COMMIT}" -ne 40 ]; then printf '  ✗ --commit/--head must be a full 40-character git hash\n' >&2; exit 2; fi
+if [ -n "$PR" ]; then
+  case "$PR" in http://*|https://*) ;; *) ww_fail "--pr must be an http(s) URL" ;; esac
+fi
+ww_check_primary
+ROOT="$(ww_select_workspaces "$WANT")"
+HOME_DIR="$(ww_workspace_home)"
+LOCK_SLUG="$(basename "$ROOT")"
+ww_lock_acquire "$HOME_DIR" "$LOCK_SLUG" "deliver $REPO $OUTCOME"
+LOCK="$WW_LOCK"
+cleanup() {
+  [ -n "${TMP_RECORD:-}" ] && rm -f "$TMP_RECORD" 2>/dev/null || true
+  [ -n "${WW_LOCK_TOKEN:-}" ] && ww_lock_release "${LOCK:-}" "${WW_LOCK_TOKEN:-}"
+}
+trap cleanup EXIT
+
+# Revalidate identity and member binding under the owned lock before mutation.
+MANIFEST="$ROOT/.sassywares/workspace-worktree/manifest.tsv"
+ww_verify_identity "$ROOT" "$MANIFEST"
+[ "$(ww_manifest_field "$MANIFEST" status)" = "complete" ] \
+  || ww_fail "workspace is partial — cannot record delivery"
+SLUG="$(ww_manifest_field "$MANIFEST" slug)"
+BRANCH="$(ww_manifest_field "$MANIFEST" branch)"
+ROOT_REAL="$(ww_canon_dir "$ROOT")"
+row="$(awk -F'\t' -v r="$REPO" '$1=="member" && $3==r {print; exit}' "$MANIFEST")"
+[ -n "$row" ] || ww_fail "repo '$REPO' is not a member of workspace '$SLUG'"
+IFS=$'\t' read -r _tag role _repo base start _path <<< "$row"
+[ "$role" = "working" ] || ww_fail "repo '$REPO' is supporting, not a working repo — supporting repos are never delivered"
+path="$ROOT_REAL/$REPO"
+ww_verify_member "$ROOT" "$role" "$REPO" "$path" "$BRANCH" "$start"
+[ "$_path" = "$path" ] || ww_fail "$REPO checkout path '$_path' does not match managed layout '$path'"
+
+# Bind cwd/root identity exactly: no delivering another workspace or member from here.
+cwd_real="$(pwd -P)"
+scan="$cwd_real"
+while :; do
+  if [ -f "$scan/.sassywares/workspace-worktree/manifest.tsv" ] && [ ! -L "$scan/.sassywares/workspace-worktree/manifest.tsv" ]; then
+    [ "$scan" = "$ROOT_REAL" ] || ww_fail "cwd belongs to managed workspace '$scan', not selected workspace '$ROOT_REAL' — refusing cross-workspace delivery"
+    rel_cwd="${cwd_real#"$ROOT_REAL"/}"
+    [ "$rel_cwd" != "$cwd_real" ] || ww_fail "cwd is the managed workspace root, not a repo checkout — pass --checkout explicitly"
+    cwd_repo="${rel_cwd%%/*}"
+    [ "$cwd_repo" = "$REPO" ] || ww_fail "cwd is inside $cwd_repo, not --repo $REPO — refusing mismatched delivery binding"
+    break
+  fi
+  [ "$scan" = "/" ] && break
+  scan="$(dirname "$scan")"
+done
+if [ -n "$CHECKOUT" ]; then
+  [ -d "$CHECKOUT" ] && [ ! -L "$CHECKOUT" ] || ww_fail "--checkout is missing or a symlink: $CHECKOUT"
+  checkout_real="$(cd "$CHECKOUT" && pwd -P)"
+  [ "$checkout_real" = "$path" ] || ww_fail "--checkout '$checkout_real' is not the managed checkout for '$REPO' at '$path'"
+  case "$cwd_real" in
+    "$path"|"$path"/*) ;;
+    "$ROOT_REAL"/*) ww_fail "cwd is inside another member; --checkout must match the current repo binding" ;;
+  esac
+fi
+
+head="$(git -C "$path" rev-parse HEAD 2>/dev/null || true)"
+[ -n "$head" ] || ww_fail "$REPO checkout has no readable HEAD"
+clean=1; [ -z "$(git -C "$path" status --porcelain 2>/dev/null || true)" ] || clean=0
+case "$OUTCOME" in
+  merged)
+    [ "$FROM" = "after_merge" ] || ww_fail "merged outcome requires --from after_merge from the caller that observed the merge hooks"
+    [ "$HOOKS" = "ok" ] || ww_fail "merged outcome requires --hooks ok — a failed or unknown hook blocks prune"
+    [ -n "$COMMIT" ] || ww_fail "merged outcome requires --commit/--head <observed-pr-head-sha> — never derived from cwd HEAD"
+    [ -n "$CHECKOUT" ] || ww_fail "merged outcome requires --checkout <managed repo checkout> for explicit checkout/repo identity"
+    [ -n "$PR" ] || ww_fail "merged outcome requires a concrete --pr <url>"
+    [ "$clean" = "1" ] || ww_fail "merged outcome requires a clean $REPO checkout — commit or clean local changes first"
+    [ "$head" = "$COMMIT" ] || ww_fail "$REPO checkout HEAD $head does not match observed delivered commit $COMMIT — retain the group; advanced or changed HEAD is not delivered"
+    ww_verify_pr_merged "$REPO" "$COMMIT" "$BRANCH" "$base" "$PR"
+    ;;
+  unchanged)
+    [ "$HOOKS" = "" ] || [ "$HOOKS" = "ok" ] || ww_fail "unchanged outcome cannot claim failed/unknown hooks"
+    [ "$head" = "$start" ] || ww_fail "unchanged requires HEAD at recorded base $start (found $head) — commits beyond base are not unchanged; open a PR or record pending/failed/unknown"
+    [ "$clean" = "1" ] || ww_fail "unchanged requires a clean working tree at recorded base $start — uncommitted changes are not unchanged"
+    [ -z "$COMMIT" ] || [ "$COMMIT" = "$head" ] || ww_fail "unchanged --commit '$COMMIT' does not match clean base HEAD $head"
+    COMMIT="$head"; HOOKS="ok"
+    ;;
+  pending|failed|unknown)
+    ;;
+esac
+meta="$ROOT/.sassywares/workspace-worktree"
+[ -d "$meta" ] && [ ! -L "$meta" ] || ww_fail "workspace metadata directory is missing or a symlink"
+records="$meta/delivery.tsv"
+[ ! -L "$records" ] || ww_fail "delivery record is a symlink — refused"
+TMP_RECORD="$records.tmp.$$"
+{
+  if [ -f "$records" ]; then awk -F'\t' -v r="$REPO" '$1!=r' "$records"; fi
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$REPO" "$OUTCOME" "$COMMIT" "$PR" "$HOOKS" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+} > "$TMP_RECORD"
+chmod 600 "$TMP_RECORD" 2>/dev/null || true
+mv "$TMP_RECORD" "$records"
+TMP_RECORD=""
+ww_journal "$ROOT" "deliver-$$-$(date +%s)" "deliver" "$REPO" "$OUTCOME" "commit ${COMMIT:--} hooks ${HOOKS:-none}"
+printf 'recorded %s delivery for %s (%s)\n' "$OUTCOME" "$REPO" "$SLUG"

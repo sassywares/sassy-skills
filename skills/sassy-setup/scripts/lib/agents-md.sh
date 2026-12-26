@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.19.7
+# generated_by: sassy-setup@0.19.8
 # lib/agents-md.sh — the AGENTS.md routing block and the template merge.
 # Sourced by detect.sh. Never sets shell options; reads the paths it set. The
 # merge starts from emit_proposal (lib/proposal.sh) from inside a function body,
@@ -325,6 +325,25 @@ leaf_ok() { # PATH VALUE — PATH joined with US, value comment- and quote-strip
       return 0 ;;
     worktrees.create|worktrees.remove)
       ! wt_script_reason "$v" >/dev/null ;;
+    worktrees.repos)
+      [[ "$TOPOLOGY" == "workspace" && "$v" == "{}" ]] ;;
+    worktrees.repos.*)
+      [[ "$TOPOLOGY" == "workspace" ]] || return 1
+      local member="${key#worktrees.repos.}"
+      if [[ "$v" != "{}" ]]; then
+        case "$member" in *.create|*.remove) member="${member%.*}" ;; *) return 1 ;; esac
+        wt_script_reason "$v" >/dev/null && return 1
+      fi
+      repo_names | grep -Fxq -- "$member" ;;
+    worktrees.groups|worktrees.groups.*)
+      [[ "$TOPOLOGY" == "workspace" ]] || return 1
+      [[ "$key" != "worktrees.groups" ]] || return 1
+      case "$v" in \[*\]) ;; *) return 1 ;; esac
+      while IFS= read -r entry; do
+        [[ -n "$entry" ]] || continue
+        repo_names | grep -Fxq -- "$entry" || return 1
+      done < <(list_items "$v")
+      return 0 ;;
     tickets.tracker)
       [[ -n "$v" ]] || return 1
       case "$v" in \[*|\{*) return 1 ;; esac

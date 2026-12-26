@@ -1,42 +1,64 @@
 #!/usr/bin/env bash
-# generated_by: sassy-babysit@0.19.6
+# generated_by: sassy-babysit@0.19.8
 # Remove this run's managed checkout after its PR merged.
 #
 # The caller owns WHEN: sassy-babysit runs this only after every `after_merge`
 # hook succeeded, for a PR it observed merged (including one already merged when
-# the run started). This script owns WHICH: only the managed checkout the run is
-# standing in, only when it holds exactly <head-branch>. It never passes
-# --force, and a refusal or failure leaves the checkout in place.
+# the run started). This script owns WHICH: only the checkout this run is
+# standing in. In a repo topology that is the managed worktree; in a workspace
+# it records this working repo's merged delivery proof and asks the guarded
+# group remove to prune only after every member proves delivery, hooks,
+# reconciliation and runtime teardown. It never passes --force, and a refusal or
+# failure leaves the workspace in place.
 #
 # Usage: cleanup-worktree <head-branch>
 #        cleanup-worktree --version
 set -euo pipefail
 
 usage() {
-  cat <<'EOF'
-Usage: cleanup-worktree <head-branch>
+  cat <<'USAGE_EOF'
+Usage: cleanup-worktree <head-branch> [--pr <url>] [--head <sha>] [--hooks ok|failed|unknown]
 
 Remove the managed checkout this run is standing in after its PR merged. Reads
-worktrees.prune (default false); runs the project's configured
-remove script, never --force, and leaves the checkout on any refusal or failure.
-EOF
+worktrees.prune (default false); runs the project's configured remove script,
+never --force, and leaves the checkout on any refusal or failure. In a workspace
+the caller must pass the concrete PR URL, the observed PR head SHA, and hook
+status from the after_merge wait; it records this repo's merged outcome and
+prunes the group only when every working and supporting member is proven clean
+and delivered. A group retained solely because another member has missing or
+pending delivery is an expected non-failing result; failed, unknown, dirty,
+reconcile, teardown or partial-removal blockers still fail.
+USAGE_EOF
 }
 
-branch=""
+branch=""; pr_url=""; observed_head=""; hooks_status=""
 while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help) usage; exit 0 ;;
-    --version) printf 'cleanup-worktree 1\n'; exit 0 ;;
+    --version) printf 'cleanup-worktree 3\n'; exit 0 ;;
+    --pr) [ $# -ge 2 ] || { usage >&2; exit 2; }; pr_url="$2"; shift 2 ;;
+    --pr=*) pr_url="${1#*=}"; shift ;;
+    --head) [ $# -ge 2 ] || { usage >&2; exit 2; }; observed_head="$2"; shift 2 ;;
+    --head=*) observed_head="${1#*=}"; shift ;;
+    --hooks) [ $# -ge 2 ] || { usage >&2; exit 2; }; hooks_status="$2"; shift 2 ;;
+    --hooks=*) hooks_status="${1#*=}"; shift ;;
     -*) usage >&2; exit 2 ;;
-    *) [ -z "$branch" ] || { usage >&2; exit 2; }; branch="$1" ;;
+    *) [ -z "$branch" ] || { usage >&2; exit 2; }; branch="$1"; shift ;;
   esac
-  shift
 done
 [ -n "$branch" ] || { usage >&2; exit 2; }
 
-# Find the run's checkout, then the main checkout it belongs to. The nearest
-# config is how the run names the checkout it is standing in; decisions below read
-# the main checkout's copy, because that is the one the toolbox itself reads.
+parse_env_block() {
+  local line key val
+  while IFS= read -r line; do
+    case "$line" in
+      WT_PATH=*|WT_BRANCH=*|WT_SLUG=*|WT_NAMESPACE=*|WW_ROOT=*|WW_PATH=*|WW_BRANCH=*|WW_SLUG=*|WW_NAMESPACE=*|WW_WORKSPACE=*|WW_WORKING=*|WW_SUPPORTING=*)
+        key="${line%%=*}"; val="${line#*=}"
+        printf -v "$key" '%s' "$val" ;;
+    esac
+  done <<< "$1"
+}
+
 find_config() {
   local dir
   dir="$(pwd -P)"
@@ -50,9 +72,126 @@ find_config() {
   done
 }
 
-run_config="$(find_config || true)"
-[ -n "$run_config" ] || { printf 'cleanup: no .sassywares/config.yaml found — leaving any checkout in place\n'; exit 0; }
-project="$(cd "$(dirname "$run_config")/.." && pwd -P)"
+# Find a managed workspace by walking up from cwd first: a member repo may carry
+# its own .sassywares/config.yaml, which must not hide the workspace identity.
+find_workspace_root() {
+  local dir
+  dir="$(pwd -P)"
+  while :; do
+    if [ -f "$dir/.sassywares/workspace-worktree/identity" ]; then
+      printf '%s' "$dir"
+      return 0
+    fi
+    [ "$dir" = "/" ] && return 1
+    dir="$(dirname "$dir")"
+  done
+}
+ws_root="$(find_workspace_root || true)"
+if [ -z "$ws_root" ]; then
+  run_config="$(find_config || true)"
+  [ -n "$run_config" ] || { printf 'cleanup: no .sassywares/config.yaml found — leaving any checkout in place\n'; exit 0; }
+  project="$(cd "$(dirname "$run_config")/.." && pwd -P)"
+else
+  project="$ws_root"
+fi
+
+# Workspace topology: the run may stand in the managed root or any member repo.
+if [ -f "$project/.sassywares/workspace-worktree/identity" ]; then
+  root="$project"
+  primary="$(cat "$root/.sassywares/workspace-worktree/identity" 2>/dev/null || true)"
+  [ -n "$primary" ] && [ -d "$primary/.sassywares/workspace/worktree" ] \
+    || { printf 'cleanup: managed workspace identity points at a missing primary/toolbox — leaving the workspace in place\n'; exit 1; }
+  [ -f "$primary/.sassywares/config.yaml" ] || { printf 'cleanup: %s has no .sassywares/config.yaml — no opt-in to read; leaving the workspace in place\n' "$primary"; exit 0; }
+  [ -f "$primary/.sassywares/workspace/worktree/_lib.sh" ] || { printf 'cleanup: .sassywares/workspace/worktree/_lib.sh is missing — cannot read worktrees.prune; leaving the workspace in place\n'; exit 1; }
+  # Read the primary config, the same source the workspace toolbox uses. A broken
+  # toolbox or unreadable config is a refusal, never a silent prune-off.
+  value="$(cd "$primary" && bash -c '
+    . .sassywares/workspace/worktree/_lib.sh
+    ww_check_primary
+    ww_cfg prune false
+  ' 2>/dev/null)" || { printf 'cleanup: could not read worktrees.prune from %s — broken workspace toolbox or config; leaving the workspace in place\n' "$primary"; exit 1; }
+  case "$value" in
+    true) ;;
+    false) printf 'cleanup: worktrees.prune is off — no checkout removed\n'; exit 0 ;;
+    "") printf 'cleanup: could not read worktrees.prune from %s — broken workspace toolbox or config; leaving the workspace in place\n' "$primary"; exit 1 ;;
+    *) printf 'cleanup: worktrees.prune is %q, not true|false — leaving the workspace in place\n' "$value"; exit 1 ;;
+  esac
+
+  list="$primary/.sassywares/workspace/worktree/list"
+  [ -x "$list" ] || { printf 'cleanup: .sassywares/workspace/worktree/list is missing — leaving the workspace in place\n'; exit 1; }
+  errfile="$(mktemp "${TMPDIR:-/tmp}/sassy-cleanup.XXXXXX")" \
+    || { printf 'cleanup: could not create a temporary file — leaving the workspace in place\n'; exit 1; }
+  trap 'rm -f "$errfile"' EXIT
+  if env_block="$(cd "$primary" && "$list" --env "$branch" 2>"$errfile")"; then
+    :
+  else
+    rc=$?
+    diag="$(cat "$errfile" 2>/dev/null || true)"
+    if [ "$rc" -eq 3 ]; then
+      printf 'cleanup: no managed workspace for %q — nothing to remove\n' "$branch"
+      exit 0
+    fi
+    printf 'cleanup: could not resolve the managed workspace for %q (list exit %s) — leaving the workspace in place\n' "$branch" "$rc"
+    [ -z "$diag" ] || printf '%s\n' "$diag"
+    exit "$rc"
+  fi
+  parse_env_block "$env_block"
+  if [ "$WT_BRANCH" != "$branch" ]; then
+    printf 'cleanup: list returned %q for %q — leaving the workspace in place\n' "$WT_BRANCH" "$branch"
+    exit 1
+  fi
+  current="$(git -C "$(pwd -P)" rev-parse --show-toplevel 2>/dev/null || true)"
+  [ -n "$current" ] || { printf 'cleanup: the run is not inside a workspace member checkout — leaving %q in place\n' "$WW_ROOT"; exit 1; }
+  current_real="$(cd "$current" && pwd -P)"
+  root_real="$(cd "$WW_ROOT" 2>/dev/null && pwd -P || true)"
+  [ -n "$root_real" ] || { printf 'cleanup: %q is not a workspace on disk — nothing to remove\n' "$WW_ROOT"; exit 0; }
+  case "$current_real" in
+    "$root_real"/*) ;;
+    *) printf 'cleanup: %q is not inside the managed workspace %q — left in place\n' "$current_real" "$root_real"; exit 0 ;;
+  esac
+  rel="${current_real#"$root_real"/}"
+  repo="${rel%%/*}"
+  [ -n "$repo" ] && { [ -d "$root_real/$repo/.git" ] || [ -f "$root_real/$repo/.git" ]; } \
+    || { printf 'cleanup: could not identify the working repo at %q — leaving the workspace in place\n' "$current_real"; exit 1; }
+  # Prove this repo is working, not supporting (supporting repos are never shipped).
+  role="$(awk -F'\t' -v r="$repo" '$1=="member" && $3==r {print $2; exit}' "$root_real/.sassywares/workspace-worktree/manifest.tsv" 2>/dev/null || true)"
+  [ "$role" = "working" ] || { printf 'cleanup: %q is supporting, not a shipped working repo — leaving the workspace in place\n' "$repo"; exit 1; }
+  [ -n "$pr_url" ] || { printf 'cleanup: merged workspace delivery requires --pr <url> observed by the caller — leaving the workspace in place\n'; exit 1; }
+  [ -n "$observed_head" ] || { printf 'cleanup: merged workspace delivery requires --head <observed-pr-head-sha> — leaving the workspace in place\n'; exit 1; }
+  [ "$hooks_status" = "ok" ] || { printf 'cleanup: merged workspace delivery requires --hooks ok from the after_merge wait — leaving the workspace in place\n'; exit 1; }
+  deliver="$primary/.sassywares/workspace/worktree/deliver"
+  [ -x "$deliver" ] || { printf 'cleanup: workspace deliver helper is missing — leaving the workspace in place\n'; exit 1; }
+  (cd "$primary" && "$deliver" "$WT_SLUG" --repo "$repo" --outcome merged --commit "$observed_head" --pr "$pr_url" --hooks ok --from after_merge --checkout "$current_real") \
+    || { printf 'cleanup: could not record %q delivery proof — leaving the workspace in place\n' "$repo"; exit 1; }
+
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+  detect="$script_dir/../../sassy-setup/scripts/detect.sh"
+  [ -f "$detect" ] || { printf 'cleanup: sassy-setup detect.sh is missing — leaving the workspace in place\n'; exit 1; }
+  remove_script="$(bash "$detect" --root "$primary" --worktree-script remove)" \
+    || { printf 'cleanup: could not resolve the configured remove script — leaving the workspace in place\n'; exit 1; }
+  [ -x "$remove_script" ] || { printf 'cleanup: %q is not executable — leaving the workspace in place\n' "$remove_script"; exit 1; }
+  outfile="$(mktemp "${TMPDIR:-/tmp}/sassy-cleanup-remove.XXXXXX")" \
+    || { printf 'cleanup: could not create a temporary file — leaving the workspace in place\n'; exit 1; }
+  rm -f "$errfile"
+  trap 'rm -f "$outfile" "$errfile"' EXIT
+  cd "$primary"
+  if "$remove_script" "$WT_SLUG" --auto --apply --repo "$repo" --pr "$pr_url" --head "$observed_head" >"$outfile" 2>&1; then
+    cat "$outfile"
+    printf 'cleanup: removed managed workspace %q — local branches survive; continue from %q\n' "$root_real" "$primary"
+    exit 0
+  else
+    rc=$?
+    cat "$outfile" >&2
+    if grep -Fxq 'preflight: blocked' "$outfile" && grep -Fxq 'preflight-retention: pending-delivery-only' "$outfile"; then
+      printf 'cleanup: workspace %q retained (expected) — another member is still pending/undelivered; group prune deferred, not a failure; continue from %q\n' "$root_real" "$primary"
+      exit 0
+    fi
+    printf 'cleanup: group prune for %q did not complete (exit %s) — workspace retained for recovery; continue from %q\n' "$root_real" "$rc" "$primary"
+    exit "$rc"
+  fi
+  exit 0
+fi
+
 common="$(git -C "$project" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
 [ -n "$common" ] || { printf 'cleanup: %s is not inside a git repo — leaving any checkout in place\n' "$project"; exit 0; }
 main="$(cd "$common/.." && pwd -P)"
@@ -63,9 +202,6 @@ lib="$main/.sassywares/worktree/_lib.sh"
 [ -f "$config" ] || { printf 'cleanup: %s has no .sassywares/config.yaml — no opt-in to read; leaving any checkout in place\n' "$main"; exit 0; }
 # shellcheck source=/dev/null
 . "$lib"
-# The toolbox reads MAIN/.sassywares/config.yaml. Read the same copy here so the
-# opt-in, the identity, and the remove script can never come from different
-# branches; a checkout's own copy may be stale.
 CONFIG="$config"
 value="$(wt_cfg prune "")"
 case "$value" in
@@ -81,10 +217,6 @@ esac
 list="$main/.sassywares/worktree/list"
 [ -x "$list" ] || { printf 'cleanup: .sassywares/worktree/list is missing — cannot prove which checkout this is; leaving it in place\n'; exit 1; }
 
-# `list --env` names the one managed checkout for this branch. Exit 3 is its
-# no-match, the one failure that means "nothing to remove"; every other failure —
-# an ambiguous match, an unmanaged checkout, a broken toolbox — carries its own
-# diagnostic and must fail rather than be reported as a successful no-op.
 errfile="$(mktemp "${TMPDIR:-/tmp}/sassy-cleanup.XXXXXX")" \
   || { printf 'cleanup: could not create a temporary file — leaving any checkout in place\n'; exit 1; }
 trap 'rm -f "$errfile"' EXIT
@@ -101,7 +233,7 @@ else
   [ -z "$diag" ] || printf '%s\n' "$diag"
   exit "$rc"
 fi
-eval "$env_block"
+parse_env_block "$env_block"
 if [ "$WT_BRANCH" != "$branch" ]; then
   printf 'cleanup: list returned %q for %q — leaving the checkout in place\n' "$WT_BRANCH" "$branch"
   exit 1
@@ -117,9 +249,6 @@ if [ "$wt_real" != "$current_real" ]; then
   exit 0
 fi
 
-# The project's configured remove script is the entry point, as detect.sh
-# resolves it from the main checkout's config. Run it from the main checkout so
-# the checkout being deleted is never the process's own cwd.
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 detect="$script_dir/../../sassy-setup/scripts/detect.sh"
 if [ -f "$detect" ]; then

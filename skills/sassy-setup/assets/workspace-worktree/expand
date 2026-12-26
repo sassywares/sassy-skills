@@ -1,0 +1,565 @@
+#!/usr/bin/env bash
+# Preview or apply a confirmed expansion of an existing selective workspace.
+#
+# Usage:
+#   expand <slug-or-branch> [--promote repo,repo] [--add-working repo,repo]
+#          [--supporting repo,repo] [--apply] [--version]
+#
+# Without --apply this is a read-only preview. --apply revalidates identity,
+# bases, refs and edits under the workspace's owned lock, writes an owned
+# pending record, keeps completed members after a failure, and resumes only the
+# missing work on retry.
+#
+# workspace-worktree-version: 5
+set -euo pipefail
+SELF_DIR="$(cd "$(dirname "$0")" && pwd -P)"
+# shellcheck source=/dev/null
+. "$SELF_DIR/_lib.sh"
+
+usage() {
+  cat <<'USAGE'
+usage: expand <slug-or-branch> [--promote repo,repo] [--add-working repo,repo]
+                               [--supporting repo,repo] [--apply] [--version]
+
+Shows the proposed branch and any existing edits without changing anything.
+--apply promotes detached supporting checkouts in place and adds omitted repos
+to the existing workspace without moving primary checkouts or starting services.
+A branch held elsewhere is a conflict and is never moved.
+USAGE
+}
+
+TARGET=""
+PROMOTE=""
+ADD_WORKING=""
+ADD_SUPPORTING=""
+APPLY=0
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --version) printf 'workspace-worktree %s\n' "$WW_VERSION"; exit 0 ;;
+    -h|--help) usage; exit 0 ;;
+    --apply) APPLY=1; shift ;;
+    --promote) [ "$#" -ge 2 ] || { usage >&2; exit 2; }; PROMOTE="${PROMOTE:+$PROMOTE,}$2"; shift 2 ;;
+    --promote=*) PROMOTE="${PROMOTE:+$PROMOTE,}${1#*=}"; shift ;;
+    --add-working|--working)
+      [ "$#" -ge 2 ] || { usage >&2; exit 2; }; ADD_WORKING="${ADD_WORKING:+$ADD_WORKING,}$2"; shift 2 ;;
+    --add-working=*|--working=*) ADD_WORKING="${ADD_WORKING:+$ADD_WORKING,}${1#*=}"; shift ;;
+    --supporting) [ "$#" -ge 2 ] || { usage >&2; exit 2; }; ADD_SUPPORTING="${ADD_SUPPORTING:+$ADD_SUPPORTING,}$2"; shift 2 ;;
+    --supporting=*) ADD_SUPPORTING="${ADD_SUPPORTING:+$ADD_SUPPORTING,}${1#*=}"; shift ;;
+    -*) printf '  ✗ unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+    *)
+      [ -z "$TARGET" ] || { printf '  ✗ unexpected argument: %s\n' "$1" >&2; usage >&2; exit 2; }
+      TARGET="$1"; shift ;;
+  esac
+done
+[ -n "$TARGET" ] || { usage >&2; exit 2; }
+
+ww_check_primary
+[ "$(ww_cfg enabled false)" = "true" ] || ww_fail "workspace worktrees are not enabled — set worktrees.enabled: true in $PRIMARY/.sassywares/config.yaml after setup approval"
+[ "$(ww_yget git.repo || true)" = "workspace" ] || ww_fail "workspace worktrees require git.repo: workspace in $PRIMARY/.sassywares/config.yaml"
+ww_config_validate
+ww_hook_pairs_validate
+
+ROOT="$(ww_select_workspaces "$TARGET")"
+MANIFEST="$ROOT/.sassywares/workspace-worktree/manifest.tsv"
+ww_verify_identity "$ROOT" "$MANIFEST"
+
+normalize_list() {
+  local raw="$1" out="" seen="," item
+  [ -n "$raw" ] || { printf ''; return 0; }
+  while IFS= read -r item; do
+    item="$(printf '%s' "$item" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+    [ -n "$item" ] || continue
+    case "$seen" in *",$item,"*) ww_fail "repo '$item' is listed more than once" ;; esac
+    seen="$seen$item,"
+    out="${out:+$out,}$item"
+  done < <(printf '%s\n' "$raw" | tr ',' '\n')
+  printf '%s' "$out"
+}
+PROMOTE="$(normalize_list "$PROMOTE")"
+ADD_WORKING="$(normalize_list "$ADD_WORKING")"
+ADD_SUPPORTING="$(normalize_list "$ADD_SUPPORTING")"
+
+list_contains() { # <csv> <item>
+  case ",$1," in *",$2,"*) return 0 ;; esac
+  return 1
+}
+list_add() { # <csv> <item>
+  if list_contains "$1" "$2"; then printf '%s' "$1"
+  elif [ -z "$1" ]; then printf '%s' "$2"
+  else printf '%s,%s' "$1" "$2"; fi
+}
+list_remove() { # <csv> <item>
+  local out="" r oldIFS="$IFS"
+  IFS=','; for r in $1; do
+    if [ "$r" = "$2" ]; then continue; fi
+    if [ -n "$r" ]; then out="$(list_add "$out" "$r")"; fi
+  done; IFS="$oldIFS"
+  printf '%s' "$out"
+}
+
+manifest_update_role() { # <repo> <role>
+  local repo="$1" role="$2" tmp="$MANIFEST.tmp.$$"
+  awk -F'\t' -v OFS='\t' -v repo="$repo" -v role="$role" '
+    $1=="member" && $3==repo {$2=role} {print}
+  ' "$MANIFEST" > "$tmp"
+  mv "$tmp" "$MANIFEST"
+}
+manifest_append_member() { # <role> <repo> <base> <start> <path>
+  local tmp="$MANIFEST.tmp.$$"
+  { cat "$MANIFEST"; printf 'member\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5"; } > "$tmp"
+  mv "$tmp" "$MANIFEST"
+}
+manifest_set_status() { # <status>
+  local tmp="$MANIFEST.tmp.$$"
+  awk -F'\t' -v OFS='\t' -v st="$1" '$1=="status"{$2=st} {print}' "$MANIFEST" > "$tmp"
+  mv "$tmp" "$MANIFEST"
+}
+manifest_set_target() { # <working> <supporting> <excluded>
+  local tmp="$MANIFEST.tmp.$$"
+  awk -F'\t' -v OFS='\t' -v w="$1" -v s="$2" -v e="$3" '
+    $1=="role" && $2=="working" {$3=w}
+    $1=="role" && $2=="supporting" {$3=s}
+    $1=="excluded" {$2=e}
+    {print}
+  ' "$MANIFEST" > "$tmp"
+  mv "$tmp" "$MANIFEST"
+}
+manifest_member_row() { # <repo> -> role base start path
+  awk -F'\t' -v r="$1" '$1=="member" && $3==r {print $2 "\t" $4 "\t" $5 "\t" $6; exit}' "$MANIFEST"
+}
+manifest_role_has() { # <role> <repo>
+  awk -F'\t' -v role="$1" -v r="$2" '$1=="member" && $2==role && $3==r {f=1} END{exit f?0:1}' "$MANIFEST"
+}
+pending_field() { # <index>
+  awk -F'\t' -v i="$1" '$1=="pending" {print $i; exit}' "$MANIFEST"
+}
+pending_member_row() { # <repo> -> role base start path
+  awk -F'\t' -v r="$1" '$1=="pending-member" && $3==r {print $2 "\t" $4 "\t" $5 "\t" $6; exit}' "$MANIFEST"
+}
+check_new_working_available() { # <repo> <expected-path>
+  local repo="$1" expected="$2" held
+  ww_repo_known "$repo" || ww_fail "repo '$repo' is not mapped under repos: in $PRIMARY/.sassywares/config.yaml"
+  [ -d "$PRIMARY/$repo" ] || ww_fail "mapped repo '$repo' does not exist at $PRIMARY/$repo"
+  [ ! -L "$PRIMARY/$repo" ] || ww_fail "mapped repo '$repo' is a symlink — refused"
+  git -C "$PRIMARY/$repo" rev-parse --git-dir >/dev/null 2>&1 || ww_fail "mapped repo '$repo' is not a git checkout"
+  held="$(ww_branch_holder "$repo" "$BRANCH" || true)"
+  if [ -n "$held" ] && [ "$held" != "$expected" ]; then
+    ww_fail "branch '$BRANCH' is already checked out in '$repo' at '$held' — conflict; both checkouts left intact"
+  fi
+  if [ -z "$held" ] && git -C "$PRIMARY/$repo" show-ref --verify --quiet "refs/heads/$BRANCH"; then
+    ww_fail "branch '$BRANCH' already exists in '$repo' outside this workspace — conflict; refusing to adopt or reset it"
+  fi
+}
+ours_on_branch() { # <repo> <path> <branch> — checkout is our own linked worktree on the branch
+  local repo="$1" path="$2" branch="$3" canon_root canon_path expected_common actual_common held
+  [ -d "$path" ] && [ ! -L "$path" ] || return 1
+  canon_root="$(ww_canon_dir "$ROOT")"
+  canon_path="$(cd "$path" && pwd -P)" || return 1
+  [ "$canon_path" = "$canon_root/$repo" ] || return 1
+  expected_common="$(ww_common_dir "$PRIMARY/$repo")" || return 1
+  actual_common="$(ww_common_dir "$canon_path")" || return 1
+  [ "$actual_common" = "$expected_common" ] || return 1
+  held="$(ww_branch_holder "$repo" "$branch" || true)"
+  [ "$held" = "$canon_path" ]
+}
+
+# Read current roles from the manifest.
+CUR_WORKING="$(ww_manifest_role_list "$MANIFEST" working)"
+CUR_SUPPORTING="$(ww_manifest_role_list "$MANIFEST" supporting)"
+CUR_EXCLUDED="$(ww_manifest_field "$MANIFEST" excluded)"
+CUR_STATUS="$(ww_manifest_field "$MANIFEST" status)"
+BRANCH="$(ww_manifest_field "$MANIFEST" branch)"
+SLUG="$(ww_manifest_field "$MANIFEST" slug)"
+NAMESPACE="$(ww_namespace "$(basename "$PRIMARY")" "$SLUG")"
+PENDING_LINE="$(awk -F'\t' '$1=="pending"{print; exit}' "$MANIFEST")"
+HAS_PENDING=0
+[ -z "$PENDING_LINE" ] || HAS_PENDING=1
+PENDING_OP=""
+PENDING_WORKING=""
+PENDING_SUPPORTING=""
+PENDING_EXCLUDED=""
+if [ "$HAS_PENDING" = 1 ]; then
+  PENDING_OP="$(pending_field 2)"
+  PENDING_WORKING="$(pending_field 3)"
+  PENDING_SUPPORTING="$(pending_field 4)"
+  PENDING_EXCLUDED="$(pending_field 5)"
+fi
+
+# Compute the requested target without mutating anything.
+build_target() {
+  T_WORKING="$CUR_WORKING"
+  T_SUPPORTING="$CUR_SUPPORTING"
+  T_EXCLUDED="$CUR_EXCLUDED"
+  local r row role base start path
+  # --working is promote-or-add; --add-working adds an omitted repo.
+  local addw="$ADD_WORKING" promoted="$PROMOTE" additions=""
+  local oldIFS="$IFS"
+  IFS=','; for r in $addw; do IFS="$oldIFS"; [ -n "$r" ] || continue
+    row="$(manifest_member_row "$r")"
+    if [ -n "$row" ]; then
+      role="$(printf '%s' "$row" | cut -f1)"
+      case "$role" in
+        working) ;;
+        supporting) promoted="$(list_add "$promoted" "$r")" ;;
+        *) ww_fail "repo '$r' has an unknown role '$role'" ;;
+      esac
+    else
+      ww_repo_known "$r" || ww_fail "repo '$r' is not mapped under repos: in $PRIMARY/.sassywares/config.yaml"
+      additions="$(list_add "$additions" "$r")"
+    fi
+    IFS=','; done; IFS="$oldIFS"
+  oldIFS="$IFS"; IFS=','; for r in $promoted; do IFS="$oldIFS"; [ -n "$r" ] || continue
+    ww_repo_known "$r" || ww_fail "repo '$r' is not mapped under repos: in $PRIMARY/.sassywares/config.yaml"
+    row="$(manifest_member_row "$r")"
+    if [ -z "$row" ]; then
+      ww_fail "cannot promote '$r' — it is not a supporting member of workspace '$SLUG'"
+    fi
+    role="$(printf '%s' "$row" | cut -f1)"
+    case "$role" in
+      working) ;;
+      supporting)
+        T_WORKING="$(list_add "$T_WORKING" "$r")"
+        T_SUPPORTING="$(list_remove "$T_SUPPORTING" "$r")"
+        ;;
+      *) ww_fail "repo '$r' has an unknown role '$role'" ;;
+    esac
+    IFS=','; done; IFS="$oldIFS"
+  oldIFS="$IFS"; IFS=','; for r in $additions; do IFS="$oldIFS"; [ -n "$r" ] || continue
+    T_WORKING="$(list_add "$T_WORKING" "$r")"
+    T_EXCLUDED="$(list_remove "$T_EXCLUDED" "$r")"
+    IFS=','; done; IFS="$oldIFS"
+  oldIFS="$IFS"; IFS=','; for r in $ADD_SUPPORTING; do IFS="$oldIFS"; [ -n "$r" ] || continue
+    ww_repo_known "$r" || ww_fail "repo '$r' is not mapped under repos: in $PRIMARY/.sassywares/config.yaml"
+    row="$(manifest_member_row "$r")"
+    if [ -n "$row" ]; then
+      role="$(printf '%s' "$row" | cut -f1)"
+      [ "$role" = "supporting" ] || ww_fail "repo '$r' is already a $role member — cannot add it as supporting"
+    else
+      T_SUPPORTING="$(list_add "$T_SUPPORTING" "$r")"
+      T_EXCLUDED="$(list_remove "$T_EXCLUDED" "$r")"
+    fi
+    IFS=','; done; IFS="$oldIFS"
+}
+
+if [ "$HAS_PENDING" = 1 ]; then
+  if [ -n "$PROMOTE$ADD_WORKING$ADD_SUPPORTING" ]; then
+    build_target
+    [ "$T_WORKING" = "$PENDING_WORKING" ] && [ "$T_SUPPORTING" = "$PENDING_SUPPORTING" ] && [ "$T_EXCLUDED" = "$PENDING_EXCLUDED" ] \
+      || ww_fail "workspace '$SLUG' has a pending expansion with a different selection — retry with the original approved members or resume with no selection flags"
+  else
+    T_WORKING="$PENDING_WORKING"
+    T_SUPPORTING="$PENDING_SUPPORTING"
+    T_EXCLUDED="$PENDING_EXCLUDED"
+  fi
+else
+  [ "$CUR_STATUS" = "complete" ] || ww_fail "workspace '$SLUG' is partial from create — complete its create retry before expanding"
+  build_target
+fi
+
+# Revalidate existing members, base names, and pending member identities. Allow a
+# supporting checkout that is being promoted to carry edits or new commits that
+# descend from its recorded base; surface them before any mutation.
+compute_promotable() {
+  PROMOTABLE="$(ww_manifest_members "$MANIFEST" supporting | cut -f2 | while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    if list_contains "$T_WORKING" "$r"; then printf '%s\n' "$r"; fi
+  done | paste -sd, -)"
+  ALLOW_AHEAD="$PROMOTABLE"
+}
+compute_promotable
+EXPECT_WORKING="$T_WORKING"
+EXPECT_SUPPORTING="$T_SUPPORTING"
+EXPECT_EXCLUDED="$T_EXCLUDED"
+# An interrupted promotion may already be checked out on the branch while the
+# manifest still says supporting. It is ours only when path, common dir and
+# registration prove it; otherwise strict verification below refuses.
+while IFS=$'\t' read -r role repo base start path; do
+  [ -n "$repo" ] || continue
+  [ "$path" = "$ROOT/$repo" ] || ww_fail "$repo path '$path' does not match managed root layout"
+  ww_hook_state "$ROOT" "$BRANCH" "$repo"
+  current_base="$(ww_repo_base "$repo" "$BRANCH")"
+  [ "$current_base" = "$base" ] \
+    || ww_fail "base identity for '$repo' changed from '$base' to '${current_base:-none}' — refusing to continue"
+  if [ "$role" = "supporting" ] && list_contains "$T_WORKING" "$repo" \
+     && ww_pending_allows_promotion "$MANIFEST" "$repo" \
+     && ours_on_branch "$repo" "$path" "$BRANCH"; then
+    git -C "$path" merge-base --is-ancestor "$start" HEAD 2>/dev/null \
+      || ww_fail "supporting repo '$repo' HEAD does not descend from its recorded base '$start'"
+  else
+    ww_verify_member "$ROOT" "$role" "$repo" "$path" "$BRANCH" "$start" "$([ "$role" = "supporting" ] && list_contains "$PROMOTABLE" "$repo" && printf allow-ahead || true)"
+  fi
+done < <(ww_manifest_members "$MANIFEST")
+
+# Verify copy baselines without requiring complete status during pending retry.
+if [ "$HAS_PENDING" = 1 ]; then
+  ww_verify_workspace "$ROOT" "$MANIFEST" allow-partial "$ALLOW_AHEAD"
+else
+  ww_verify_workspace "$ROOT" "$MANIFEST" "" "$ALLOW_AHEAD"
+fi
+
+# Resolve and preflight every added member before mutation.
+ww_hook_state "$ROOT" "$BRANCH" @root
+TEMP_PENDING_MEMBERS=""
+preflight_added() { # <role> <repo>
+  local role="$1" repo="$2" base remote start row
+  ww_hook_path "$repo" create >/dev/null
+  row="$(manifest_member_row "$repo")"
+  [ -z "$row" ] || return 0
+  row="$(pending_member_row "$repo")"
+  if [ -n "$row" ]; then
+    base="$(printf '%s' "$row" | cut -f2)"
+    start="$(printf '%s' "$row" | cut -f3)"
+    current_base="$(ww_repo_base "$repo" "$BRANCH")"
+    [ "$current_base" = "$base" ] \
+      || ww_fail "base identity for pending '$repo' changed from '$base' to '${current_base:-none}' — refusing to continue"
+    remote="$(ww_repo_remote "$repo")"
+    resolved="$(ww_fetch_base_sha "$repo" "$remote" "$base")"
+    [ "$resolved" = "$start" ] \
+      || ww_fail "base '$base' for pending '$repo' moved from '$start' to '$resolved' — refusing to mix bases"
+  else
+    base="$(ww_repo_base "$repo" "$BRANCH")"
+    [ -n "$base" ] || ww_fail "no base resolved for $role repo '$repo' — set git.base_map or repos.$repo"
+    remote="$(ww_repo_remote "$repo")"
+    start="$(ww_fetch_base_sha "$repo" "$remote" "$base")"
+    TEMP_PENDING_MEMBERS="${TEMP_PENDING_MEMBERS}${role}${WW_US}${repo}${WW_US}${base}${WW_US}${start}${WW_US}${ROOT}/${repo}"$'\n'
+  fi
+  if [ "$role" = "working" ]; then
+    if [ -e "$ROOT/$repo" ] || [ -L "$ROOT/$repo" ]; then
+      ours_on_branch "$repo" "$ROOT/$repo" "$BRANCH" \
+        || ww_fail "workspace path exists for '$repo' but is not this workspace's linked checkout on '$BRANCH' — refusing to adopt it"
+      git -C "$ROOT/$repo" merge-base --is-ancestor "$start" HEAD 2>/dev/null \
+        || ww_fail "existing checkout for '$repo' does not descend from its recorded base '$start'"
+      ww_verify_member "$ROOT" "working" "$repo" "$ROOT/$repo" "$BRANCH" "$start"
+    else
+      check_new_working_available "$repo" "$ROOT/$repo"
+    fi
+  else
+    if [ -e "$ROOT/$repo" ] || [ -L "$ROOT/$repo" ]; then
+      ww_verify_member "$ROOT" "supporting" "$repo" "$ROOT/$repo" "$BRANCH" "$start"
+    fi
+  fi
+}
+# Existing supporting repos being promoted must not have their branch occupied
+# elsewhere; never move or adopt a foreign checkout.
+oldIFS="$IFS"; IFS=','; for r in $PROMOTABLE; do IFS="$oldIFS"; [ -n "$r" ] || continue
+  row="$(manifest_member_row "$r")"
+  path="$(printf '%s' "$row" | cut -f4)"
+  if ours_on_branch "$r" "$path" "$BRANCH"; then
+    :
+  else
+    check_new_working_available "$r" "$path"
+  fi
+  IFS=','; done; IFS="$oldIFS"
+oldIFS="$IFS"; IFS=','; for r in $T_WORKING; do IFS="$oldIFS"; [ -n "$r" ] || continue; preflight_added working "$r"; IFS=','; done; IFS="$oldIFS"
+oldIFS="$IFS"; IFS=','; for r in $T_SUPPORTING; do IFS="$oldIFS"; [ -n "$r" ] || continue; preflight_added supporting "$r"; IFS=','; done; IFS="$oldIFS"
+
+# Preview existing edits read-only. Every existing member with changes is named.
+show_edits() {
+  local role repo base start path edits count commits first=1
+  while IFS=$'\t' read -r role repo base start path; do
+    [ -n "$repo" ] || continue
+    [ -d "$path" ] || continue
+    edits="$(git -C "$path" status --porcelain --untracked-files=normal 2>/dev/null || true)"
+    commits="$(git -C "$path" rev-list --count "$start..HEAD" 2>/dev/null || true)"
+    [ -n "$edits" ] || [ "${commits:-0}" != "0" ] || continue
+    if [ "$first" = 1 ]; then printf 'existing edits:\n'; first=0; fi
+    if [ -n "$edits" ]; then
+      count="$(printf '%s\n' "$edits" | grep -c . || true)"
+      printf '  %s: %s path(s)\n' "$repo" "$count"
+      printf '%s\n' "$edits" | sed 's/^/    /'
+    fi
+    [ "${commits:-0}" = "0" ] || printf '  %s: %s new commit(s) after recorded base\n' "$repo" "$commits"
+  done < <(ww_manifest_members "$MANIFEST")
+}
+
+if [ "$APPLY" != 1 ]; then
+  printf 'workspace: %s (%s) at %s\n' "$SLUG" "$BRANCH" "$ROOT"
+  printf 'proposed branch: %s\n' "$BRANCH"
+  oldIFS="$IFS"; IFS=','; for r in $T_WORKING; do IFS="$oldIFS"; [ -n "$r" ] || continue
+    if list_contains "$CUR_WORKING" "$r"; then :; elif list_contains "$CUR_SUPPORTING" "$r"; then printf '  promote: %s (supporting -> working)\n' "$r"; else printf '  add working: %s\n' "$r"; fi
+    IFS=','; done; IFS="$oldIFS"
+  oldIFS="$IFS"; IFS=','; for r in $T_SUPPORTING; do IFS="$oldIFS"; [ -n "$r" ] || continue
+    list_contains "$CUR_SUPPORTING" "$r" || printf '  add supporting: %s\n' "$r"
+    IFS=','; done; IFS="$oldIFS"
+  show_edits
+  printf '  (read-only preview — pass --apply after confirmation)\n'
+  exit 0
+fi
+
+# Apply under the workspace's owned lock; re-read and revalidate after acquiring.
+HOME_DIR="$(ww_workspace_home)"
+ww_lock_acquire "$HOME_DIR" "$SLUG" "expand $BRANCH"
+LOCK="$WW_LOCK"
+OP_ID="expand-$$-$(date +%s)-${RANDOM:-0}"
+cleanup() {
+  [ -n "${WW_LOCK_TOKEN:-}" ] && ww_lock_release "${LOCK:-}" "${WW_LOCK_TOKEN:-}"
+}
+trap cleanup EXIT
+
+ww_verify_identity "$ROOT" "$MANIFEST" "$BRANCH"
+CUR_WORKING="$(ww_manifest_role_list "$MANIFEST" working)"
+CUR_SUPPORTING="$(ww_manifest_role_list "$MANIFEST" supporting)"
+CUR_EXCLUDED="$(ww_manifest_field "$MANIFEST" excluded)"
+PENDING_LINE="$(awk -F'\t' '$1=="pending"{print; exit}' "$MANIFEST")"
+if [ -z "$PENDING_LINE" ]; then
+  [ "$(ww_manifest_field "$MANIFEST" status)" = "complete" ] \
+    || ww_fail "workspace '$SLUG' changed to partial while acquiring its lock — retry the create first"
+  build_target
+  [ "$T_WORKING" = "$EXPECT_WORKING" ] && [ "$T_SUPPORTING" = "$EXPECT_SUPPORTING" ] \
+    && [ "$T_EXCLUDED" = "$EXPECT_EXCLUDED" ] \
+    || ww_fail "workspace '$SLUG' changed while acquiring its lock — refusing to mix selections"
+  compute_promotable
+  ww_verify_workspace "$ROOT" "$MANIFEST" "" "$ALLOW_AHEAD"
+else
+  PENDING_OP="$(pending_field 2)"
+  PENDING_WORKING="$(pending_field 3)"
+  PENDING_SUPPORTING="$(pending_field 4)"
+  PENDING_EXCLUDED="$(pending_field 5)"
+  [ "$PENDING_WORKING" = "$T_WORKING" ] && [ "$PENDING_SUPPORTING" = "$T_SUPPORTING" ] \
+    && [ "$PENDING_EXCLUDED" = "$T_EXCLUDED" ] \
+    || ww_fail "workspace '$SLUG' pending expansion changed while acquiring its lock — refusing to mix selections"
+  # A retry may follow a death between writing pending and target/status; restore
+  # the target summaries and partial status before verifying or resuming work.
+  manifest_set_target "$T_WORKING" "$T_SUPPORTING" "$T_EXCLUDED"
+  manifest_set_status partial
+  if ! awk -F'\t' -v op="$PENDING_OP" '$2==op && $3=="begin" && $4=="-" {f=1} END{exit f?0:1}' \
+      "$ROOT/.sassywares/workspace-worktree/journal.tsv" 2>/dev/null; then
+    ww_journal "$ROOT" "$PENDING_OP" "begin" "-" "started" "expand to working=$T_WORKING supporting=$T_SUPPORTING"
+  fi
+  compute_promotable
+  ww_verify_workspace "$ROOT" "$MANIFEST" allow-partial "$ALLOW_AHEAD"
+fi
+# Record interrupted-promotion verification only under the owned lock.
+if [ -n "$PENDING_LINE" ]; then
+  while IFS=$'\t' read -r role repo base start path; do
+    [ "$role" = "supporting" ] || continue
+    list_contains "$T_WORKING" "$repo" || continue
+    if ww_pending_allows_promotion "$MANIFEST" "$repo" && ours_on_branch "$repo" "$path" "$BRANCH"; then
+      ww_journal "$ROOT" "$PENDING_OP" "verify" "$repo" "interrupted-promotion" "ours on $BRANCH"
+    fi
+  done < <(ww_manifest_members "$MANIFEST")
+fi
+# Revalidate base identity and added-member availability under the lock before
+# any mutation, in case config or a competing operation changed while waiting.
+while IFS=$'\t' read -r role repo base start path; do
+  [ -n "$repo" ] || continue
+  ww_hook_state "$ROOT" "$BRANCH" "$repo"
+  current_base="$(ww_repo_base "$repo" "$BRANCH")"
+  [ "$current_base" = "$base" ] \
+    || ww_fail "base identity for '$repo' changed from '$base' to '${current_base:-none}' — refusing to continue"
+done < <(ww_manifest_members "$MANIFEST")
+ww_hook_state "$ROOT" "$BRANCH" @root
+TEMP_PENDING_MEMBERS=""
+oldIFS="$IFS"; IFS=','; for r in $T_WORKING; do IFS="$oldIFS"; [ -n "$r" ] || continue; preflight_added working "$r"; IFS=','; done; IFS="$oldIFS"
+oldIFS="$IFS"; IFS=','; for r in $T_SUPPORTING; do IFS="$oldIFS"; [ -n "$r" ] || continue; preflight_added supporting "$r"; IFS=','; done; IFS="$oldIFS"
+if [ -z "$PENDING_LINE" ]; then
+  PENDING_OP="$OP_ID"
+  tmp="$MANIFEST.tmp.$$"
+  {
+    cat "$MANIFEST"
+    printf 'pending\t%s\t%s\t%s\t%s\n' "$PENDING_OP" "$T_WORKING" "$T_SUPPORTING" "$T_EXCLUDED"
+    if [ -n "$TEMP_PENDING_MEMBERS" ]; then
+      while IFS="$WW_US" read -r role repo base start path; do
+        [ -n "$repo" ] || continue
+        printf 'pending-member\t%s\t%s\t%s\t%s\t%s\n' "$role" "$repo" "$base" "$start" "$path"
+      done <<< "$TEMP_PENDING_MEMBERS"
+    fi
+  } > "$tmp"
+  mv "$tmp" "$MANIFEST"
+  manifest_set_target "$T_WORKING" "$T_SUPPORTING" "$T_EXCLUDED"
+  manifest_set_status partial
+  ww_journal "$ROOT" "$PENDING_OP" "begin" "-" "started" "expand to working=$T_WORKING supporting=$T_SUPPORTING"
+fi
+
+while IFS=$'\t' read -r tag role repo _base _start _path; do
+  [ "$tag" != pending-member ] || ww_hook_state "$ROOT" "$BRANCH" "$repo" record
+done < "$MANIFEST"
+
+# Perform promotions first (in place), then add missing supporting/member rows.
+oldIFS="$IFS"; IFS=','; for r in $T_WORKING; do IFS="$oldIFS"; [ -n "$r" ] || continue
+  row="$(manifest_member_row "$r")"
+  if [ -n "$row" ]; then
+    role="$(printf '%s' "$row" | cut -f1)"; base="$(printf '%s' "$row" | cut -f2)"; start="$(printf '%s' "$row" | cut -f3)"; path="$(printf '%s' "$row" | cut -f4)"
+    if [ "$role" = "supporting" ]; then
+      if ! ours_on_branch "$r" "$path" "$BRANCH"; then
+        # Recheck conflict after lock and refuse before moving anything.
+        held="$(ww_branch_holder "$r" "$BRANCH" || true)"
+        if [ -n "$held" ]; then ww_fail "branch '$BRANCH' is already checked out in '$r' at '$held' — conflict; both checkouts left intact"; fi
+        if git -C "$PRIMARY/$r" show-ref --verify --quiet "refs/heads/$BRANCH"; then
+          ww_fail "branch '$BRANCH' already exists in '$r' outside this workspace — conflict; refusing to adopt or reset it"
+        fi
+        git -C "$path" merge-base --is-ancestor "$start" HEAD 2>/dev/null \
+          || ww_fail "supporting repo '$r' HEAD does not descend from its recorded base '$start' — refusing to promote"
+        if ! ww_pending_allows_promotion "$MANIFEST" "$r"; then
+          ww_journal "$ROOT" "$PENDING_OP" "promote" "$r" "started" "supporting -> working at $path"
+        fi
+        git -C "$path" checkout -q -b "$BRANCH" 2>"$MANIFEST.tmp.err" \
+          || { err="$(cat "$MANIFEST.tmp.err" 2>/dev/null || true)"; rm -f "$MANIFEST.tmp.err"; ww_fail "could not promote '$r' in place: ${err:-git checkout failed}"; }
+        rm -f "$MANIFEST.tmp.err"
+      fi
+      manifest_update_role "$r" working
+      ww_verify_member "$ROOT" working "$r" "$path" "$BRANCH" "$start"
+      ww_journal "$ROOT" "$PENDING_OP" "promote" "$r" "ok" "supporting -> working at $path"
+    fi
+  else
+    prow="$(pending_member_row "$r")"
+    [ -n "$prow" ] || ww_fail "no pending record for added repo '$r' — refusing to guess"
+    base="$(printf '%s' "$prow" | cut -f2)"; start="$(printf '%s' "$prow" | cut -f3)"; path="$(printf '%s' "$prow" | cut -f4)"
+    if [ -e "$path" ] || [ -L "$path" ]; then
+      ww_verify_member "$ROOT" working "$r" "$path" "$BRANCH" "$start"
+      ww_journal "$ROOT" "$PENDING_OP" "add" "$r" "kept" "working at $path"
+    else
+      check_new_working_available "$r" "$path"
+      git -C "$PRIMARY/$r" worktree add --no-track -b "$BRANCH" "$path" "$start" >/dev/null 2>"$MANIFEST.tmp.err" \
+        || { err="$(cat "$MANIFEST.tmp.err" 2>/dev/null || true)"; rm -f "$MANIFEST.tmp.err"; ww_journal "$ROOT" "$PENDING_OP" "add" "$r" "failed" "${err:-git worktree add failed}"; ww_fail "could not add working checkout for '$r': ${err:-git worktree add failed}"; }
+      rm -f "$MANIFEST.tmp.err"
+      ww_verify_member "$ROOT" working "$r" "$path" "$BRANCH" "$start"
+      ww_journal "$ROOT" "$PENDING_OP" "add" "$r" "created" "working at $path"
+    fi
+    manifest_append_member working "$r" "$base" "$start" "$path"
+  fi
+  IFS=','; done; IFS="$oldIFS"
+
+oldIFS="$IFS"; IFS=','; for r in $T_SUPPORTING; do IFS="$oldIFS"; [ -n "$r" ] || continue
+  row="$(manifest_member_row "$r")"
+  [ -z "$row" ] || { IFS=','; continue; }
+  prow="$(pending_member_row "$r")"
+  [ -n "$prow" ] || ww_fail "no pending record for added repo '$r' — refusing to guess"
+  base="$(printf '%s' "$prow" | cut -f2)"; start="$(printf '%s' "$prow" | cut -f3)"; path="$(printf '%s' "$prow" | cut -f4)"
+  if [ -e "$path" ] || [ -L "$path" ]; then
+    ww_verify_member "$ROOT" supporting "$r" "$path" "$BRANCH" "$start"
+    ww_journal "$ROOT" "$PENDING_OP" "add" "$r" "kept" "supporting at $path"
+  else
+    git -C "$PRIMARY/$r" worktree add --detach "$path" "$start" >/dev/null 2>"$MANIFEST.tmp.err" \
+      || { err="$(cat "$MANIFEST.tmp.err" 2>/dev/null || true)"; rm -f "$MANIFEST.tmp.err"; ww_journal "$ROOT" "$PENDING_OP" "add" "$r" "failed" "${err:-git worktree add failed}"; ww_fail "could not add supporting checkout for '$r': ${err:-git worktree add failed}"; }
+    rm -f "$MANIFEST.tmp.err"
+    ww_verify_member "$ROOT" supporting "$r" "$path" "$BRANCH" "$start"
+    ww_journal "$ROOT" "$PENDING_OP" "add" "$r" "created" "supporting at $path"
+  fi
+  manifest_append_member supporting "$r" "$base" "$start" "$path"
+  IFS=','; done; IFS="$oldIFS"
+
+ww_verify_workspace "$ROOT" "$MANIFEST" allow-partial
+while IFS=$'\t' read -r tag role repo base start path; do
+  [ "$tag" = pending-member ] || continue
+  ww_verify_member "$ROOT" "$role" "$repo" "$path" "$BRANCH" "$start"
+  ww_hook_state "$ROOT" "$BRANCH" "$repo"
+  ww_call_hook create "$ROOT" "$BRANCH" "$repo" "$role" "$T_WORKING" "$T_SUPPORTING"
+done < "$MANIFEST"
+
+ww_verify_workspace "$ROOT" "$MANIFEST" allow-partial
+
+# Verify every target member and baseline before certifying the expansion complete.
+# Remove pending rows and flip status in one atomic manifest replacement so an
+# interruption leaves either a resumable pending state or a complete workspace.
+tmp="$MANIFEST.tmp.$$"
+awk -F'\t' -v OFS='\t' '
+  $1=="pending" || $1=="pending-member" {next}
+  $1=="status" {$2="complete"}
+  {print}
+' "$MANIFEST" > "$tmp"
+mv "$tmp" "$MANIFEST"
+ww_verify_workspace "$ROOT" "$MANIFEST"
+ww_journal "$ROOT" "$PENDING_OP" "complete" "-" "complete" "working=$T_WORKING supporting=$T_SUPPORTING"
+ww_ok "workspace expanded: $ROOT"
+ww_print_env "$ROOT" "$BRANCH" "$SLUG" "$(basename "$PRIMARY")" "$T_WORKING" "$T_SUPPORTING"

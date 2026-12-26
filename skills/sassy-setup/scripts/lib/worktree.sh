@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.19.7
+# generated_by: sassy-setup@0.19.8
 # lib/worktree.sh — the --worktree-script mode and its value predicate.
 # Sourced by detect.sh. Never sets shell options; reads the paths it set.
 
@@ -32,7 +32,15 @@ mode_worktree_script() {
   [[ -n "$CONFIG" ]] || { echo "no .sassywares/config.yaml found — run sassy-setup" >&2; exit 1; }
   # The config's folder is the project root, not the .sassywares folder holding
   # the file: declared paths are relative to the project, like every other key.
-  builtin="$ROOT/.sassywares/worktree/$WT_SCRIPT"
+  # A workspace has its own selective-workspace toolbox beside the workspace
+  # helpers; a repo keeps the single-repo toolbox.
+  if [[ "${TOPOLOGY:-}" == "workspace" ]]; then
+    printf '%s\n' "$ROOT/.sassywares/workspace/worktree/$WT_SCRIPT"
+    exit 0
+  else
+    builtin_label=".sassywares/worktree/$WT_SCRIPT"
+  fi
+  builtin="$ROOT/$builtin_label"
   declared="$(yflat "worktrees${US}${WT_SCRIPT}" 2>/dev/null || true)"
   if [[ -z "$declared" ]]; then
     printf '%s\n' "$builtin"
@@ -41,7 +49,7 @@ mode_worktree_script() {
   # A wrong shape is the same degradation as a missing file: warn with the reason
   # `--check` gives, then hand back the built-in.
   if reason="$(wt_script_reason "$declared")"; then
-    echo "warning: worktrees.$WT_SCRIPT: '$declared' $reason — using the built-in .sassywares/worktree/$WT_SCRIPT" >&2
+    echo "warning: worktrees.$WT_SCRIPT: '$declared' $reason — using the built-in $builtin_label" >&2
     printf '%s\n' "$builtin"
     exit 0
   fi
@@ -51,7 +59,7 @@ mode_worktree_script() {
     printf '%s\n' "$(cd "$(dirname "$declared_path")" && pwd -P)/$(basename "$declared_path")"
     exit 0
   fi
-  echo "warning: worktrees.$WT_SCRIPT names '$declared' but $declared_path is missing or not executable — using the built-in .sassywares/worktree/$WT_SCRIPT" >&2
+  echo "warning: worktrees.$WT_SCRIPT names '$declared' but $declared_path is missing or not executable — using the built-in $builtin_label" >&2
   printf '%s\n' "$builtin"
   exit 0
 }
