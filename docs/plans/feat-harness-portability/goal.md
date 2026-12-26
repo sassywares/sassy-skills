@@ -138,4 +138,4 @@ Append-only. One entry per checked slice, added by `mode:check`.
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
 | [R01](revisions/R01-guided-model-setup.md) | 2026-12-25 | scope | Slice order and D6 | Add guided model setup and optional shared role guidance before retirement | applied |
-| [R02](revisions/R02-guarded-model-changes.md) | 2026-12-26 | scope | Slice order and S6 | Require guarded role-model changes after S5 and before S3 retirement | open |
+| [R02](revisions/R02-guarded-model-changes.md) | 2026-12-26 | scope | Slice order and S6 | Require guarded role-model changes after S5 and before S3 retirement | applied |
