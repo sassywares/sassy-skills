@@ -4,7 +4,7 @@ No new sign-ins, authenticated model calls, or completed manual harness QA runs 
 
 ## S5 — read-only release
 
-PRs [#19](https://github.com/sassywares/sassy-skills/pull/19) and [#21](https://github.com/sassywares/sassy-skills/pull/21) shipped the read-only model flow and routing fix. Latest replay target here: `@sassywares/skills@0.19.7`, tag commit `dc854d2bdf5c110cb8a59e96a29f7277fb7c3635`.
+PRs [#19](https://github.com/sassywares/sassy-skills/pull/19) and [#21](https://github.com/sassywares/sassy-skills/pull/21) shipped the read-only model flow and routing fix. The native observations below identify their own candidate or release; the `0.19.7` observations use tag commit `dc854d2bdf5c110cb8a59e96a29f7277fb7c3635`.
 
 Git confirms #19’s original delivery range is `8a20ba988085ce87a0c180f1b1174d9b3881d766..4814107ed212c8bfde0370278b6b48921b2eced6` (first parent to merged commit, in `main` history). For the setup skill body and its init, harness, and role-model references, only provenance lines differ between the merge and `v0.19.7`; the guided model test is unchanged. This proves continuity of those instructions, not equivalence of the setup scripts or native runtime. R01’s applying commit `c860b07f3f438e7d0a97f4721afddc044aaf4fca` introduced the P2/P3 withdrawals, and #19 contains their applied seal. Neither withdrawal is a QA pass.
 
@@ -31,6 +31,12 @@ A follow-up read-only Pi 1.11.0 launch against a freshly verified npm `0.19.7` f
 | P4-Q3 | Compare project, isolated settings, and native definition bytes across the completed cases and verify cleanup. Do not inspect credentials or compare personal profiles. |
 
 If the operator chooses to accept any evidence limit instead, record the exact affected case and rationale without turning it into a pass. Once the in-scope phase gates are satisfied and the recovery PR is open, validate the original delivery range above, verify current behavior separately, and record each remaining conformance gap's disposition in Carry-forward. None of these dispositions would demonstrate guarded writes, upgrade dispatch, or authorize legacy retirement.
+
+### Recovery preflight
+
+The workflow fix merged separately in [#23](https://github.com/sassywares/sassy-skills/pull/23) at `c4bcfcaa5e97bc62177b4a2c92fec35e68ea18c9`. It was not S5's recovery PR or acceptance. The dedicated recovery branch starts from `ce10d9ae2eccef7c84409f1d9cc36cef47587f06` (`v0.19.9`). Rechecked #19's original merge, first parent, and R01's applying commit against this base. The published `0.19.8` npm archive matched its registry integrity and complete tagged `skills/` tree; its entire `sassy-setup` tree was byte-identical to the recovery base. The `0.19.8` tag's guided tests passed all 145 checks in disposable Git fixtures: fresh proposal, clean and repeated detector checks, and pre-existing synthetic role and preference bytes. The recovery branch also passed the plan-format checks. The original #19 `harness.md` and `role-models.md` differ from the recovery base only in provenance; setup body and init also have unrelated workspace changes. These results are current instruction and detector evidence, not live model or role resolution.
+
+**Proposed acceptance, not approved:** Accept the read-only guidance and refusal *instructions* on the published evidence and disposable regression tests. Keep the incomplete portions of P1-Q1/Q2 and P4-Q1/Q2/Q3 visible as partial or unrun: release-level routine check and decline; positive verified Pi recommendation, unavailable-pin precedence, no-team-guidance and sole-option cases; full Pi and Claude discovery/invocation/refusal coverage; and the corresponding complete byte comparison. This would narrowly revise S5's proof requirement because it ships no writer and the available evidence distinguishes instruction behavior from live enforcement; it would not mark any of those cases as passed. Retain the parent requirements for released native cutover, pin preservation, guarded private writes, and the independent audit before retirement.
 
 ## Guarded writes — transaction proved offline, rollout not enabled
 
