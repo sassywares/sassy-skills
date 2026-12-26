@@ -2,7 +2,7 @@
 type: feat
 status: active
 created: 2026-12-22
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Portable skills and bundled agents
@@ -58,7 +58,7 @@ Keep the existing distribution available during migration. Do not retire it whil
 | S2 | Finish the workflow portability audit | Shared workflows use capability-based instructions, with representative proof across harnesses. | S1 | [Plan](02-workflow-portability/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/17) | Done |
 | S3 | Retire the separate distribution | The old repository directs users to the proved replacement while preserving history and tags. | S5 | — | Pending |
 | S4 | Independently audit the cutover | Every live pointer in the migrated workflow is verified against what actually ships. | S3 | — | Pending |
-| S5 | Guide role model setup | Users can choose role models without editing native files or imposing their choices on teammates. | S2 | [Plan](05-guided-model-setup/plan.md) | Planned |
+| S5 | Guide role model setup | Users can choose role models without editing native files or imposing their choices on teammates. | S2 | [Plan](05-guided-model-setup/plan.md) | Shipped |
 
 ## Slices
 
