@@ -189,28 +189,41 @@ EOF
 cat <<'EOF'
 
 # --- Worktrees ------------------------------------------------------------
-# Parallel work in one repo: a checkout per branch, each with its own derived
-# namespace, so two runs never fight over one working tree. enabled: true lets a
-# run offer one instead of working here — the run asks, and stays here unless the
-# answer is yes. It needs commit.branch: new, because `current` never cuts a
-# branch. The built-in scripts in .sassywares/worktree/ own the git mechanics;
-# create: and remove: name this project's own scripts, which wrap them for
-# whatever a checkout needs and are what a run executes. Nothing else reads
-# these values.
+# Parallel or multi-repo work without switching the primary checkouts.
+# enabled: true lets a run offer a checkout instead of working here — it asks,
+# and stays here unless the answer is yes. It needs commit.branch: new, because
+# `current` never cuts a branch. In a repo the built-in scripts in
+# .sassywares/worktree/ own one checkout per branch. In a workspace the built-in
+# scripts in .sassywares/workspace/worktree/ create one selective workspace for
+# a shared feature branch: working repos branch from each repo's resolved base,
+# supporting repos are detached at theirs, and unrelated repos are omitted.
+# create: and remove: name this project's own lifecycle scripts.
 #
-# Repo topology only: a workspace root has no repo to cut a checkout from, and a
-# `none` folder has no git at all. A checkout is addressed by the project's own
-# stack, not by the suite: a port is the project's business, and this block
-# carries no range.
+# Workspace only: worktrees.repos opts each repository in explicitly.
+# Root copy declarations belong to the root create script, not this config.
 worktrees:
 EOF
 kv enabled false 34 '# true = a run may offer its own checkout'
 kv prune false 34 "# true = remove this run's checkout after a merged PR and its after_merge hooks"
 kv dir '~/.sassywares/worktrees' 34 '# parent of the per-repo folder; ~ is allowed'
-cat <<'EOF'
+if [[ "$TOPOLOGY" == "workspace" ]]; then
+  cat <<'EOF'
+  # create: scripts/workspace-worktrees/create   # prepare the managed root
+  # remove: scripts/workspace-worktrees/remove   # tear down its own resources
+  # repos:
+  #   api:
+  #     create: scripts/worktrees/prepare-workspace
+  #     remove: scripts/worktrees/dispose-workspace
+  #   web: {}                   # enable Git checkout only
+  # groups:
+  #   core: [api, web]          # enabled repositories only
+EOF
+else
+  cat <<'EOF'
   # create: scripts/worktrees/create   # this project's own; runs before and after git
   # remove: scripts/worktrees/remove   # this project's own; stop, then dispose
 EOF
+fi
 cat <<'EOF'
 
 # --- Dogfood --------------------------------------------------------------

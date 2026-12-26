@@ -18,6 +18,17 @@ lives under one directory:
     ├── pull            fetch + fast-forward per repo (tracked)
     ├── checkout-bases  put each repo on its base (tracked)
     ├── _lib.sh         shared helpers; reads `repos:` (tracked)
+    ├── worktree/       optional selective-workspace toolbox (tracked)
+    │   ├── _lib.sh     identity, manifest, verification, lock/journal helpers
+    │   ├── create      create or verified-resume one selective workspace
+    │   ├── list        read-only list and --env identity
+    │   ├── resume      verify identity and print WW_*/WT_* values
+    │   ├── expand      preview/apply in-place promotion or added working repos
+    │   ├── reconcile   baseline preview/apply for approved copied root files
+    │   ├── deliver     record a working repo's verified delivery outcome
+    │   ├── remove      guarded group preflight/removal and final auto-prune
+    │   ├── start       fail-closed built-in; defers to project-owned runtime
+    │   └── stop        fail-closed built-in; defers to project-owned runtime
     ├── .gitignore      exclude patterns for the sync (tracked)
     └── mirror/         the side clone (untracked, self-excluded)
 ```
@@ -41,8 +52,134 @@ lives under one directory:
   mirror needs no line — the script excludes it itself.
 - Do **not** add a `.gitignore` at the project root, and do not modify one that
   exists. A workspace's only ignore file is the one in `workspace/`.
+- **Snapshot refuses a managed root.** The snapshot carries `# snapshot-version: 3`
+  and exits non-zero when `.sassywares/workspace-worktree/identity` exists in its
+  root, saying to snapshot from the primary workspace after reconciliation. Its
+  mirror walker checks `.git` with `-e`/`-L`, so a linked checkout's `.git` file
+  is never copied as a file. `--check` reports an older snapshot as drift.
 - Do **not** run the snapshot during setup. It clones and pushes; that is the
   user's call. Offer `--dry-run` and run it only if they ask.
+- **Selective worktree setup is opt-in.** Preview the suite-owned toolbox install
+  at `.sassywares/workspace/worktree/`, optional root create/remove scaffolds
+  under `<home>/workspace-worktrees/`, enabled repos and repo-local hook paths,
+  dependency groups, and any root copy declarations. Ask before writing; never
+  overwrite project scripts or assume a repo's standalone wrapper is a hook.
+  Root and repo-local lifecycle hooks are paired: declare both `create` and
+  `remove`, or neither, using an explicit no-op counterpart when only one side
+  has work. `--check` validates configuration, including pairing, without
+  executing hooks, and hashes only the suite toolbox. Setup itself creates no
+  checkouts and starts no services.
+
+## Selective workspace checkouts
+
+`worktrees.enabled: true` lets a run offer one isolated workspace for a shared
+feature branch. It is permission, not an action: the user confirms the working
+repos, supporting repos, and exclusions every time, and a decline leaves the
+primary workspace and managed homes untouched.
+
+- **One root, no primary movement.** The toolbox places the selective root under
+  `worktrees.dir/<primary-basename>/<branch-slug>/`, outside the primary
+  workspace. Each selected repo is a linked checkout at `<root>/<repo>`, so the
+  original repo's current branch, index, and files stay exactly as they were.
+  Working repos share the feature branch, each cut from its own resolved base
+  (nested `git.base_map` or the root `repos:` entry). Supporting repos are
+  detached at their own base. Omitted and excluded repos have no checkout.
+- **Dependency groups.** `worktrees.groups.<name>: [repo, ...]` names reusable
+  repo sets (confirmed in setup, then selected by `--group`). A missing or
+  unknown group or a dependency not enabled in `worktrees.repos` fails closed,
+  as does a branch equal to any configured base.
+- **Approved root files.** Literal `# sassy-worktree-copy: AGENTS.md` lines in
+  the trusted root create script (one per path) declare approved
+  relative paths from the primary workspace copied at creation into the managed
+  root with a copy under `.sassywares/workspace-worktree/baseline/` and a
+  checksum row in `manifest.tsv`. Repositories, `.sassywares`, secrets, runtime
+  state, generated paths, symlinks, and disallowed components are refused.
+  Copies are isolated files, never shared writable links. Reconciliation uses
+  the baseline to preview `apply`, `adopt`, `converged`, and `conflict` rows with
+  a plan digest; `--apply --plan <digest>` revalidates identity, baseline, both
+  sides and the approved surfaces under the workspace lock before writing.
+  Conflicts preserve both sides and write nothing. Approved changes are applied
+  to the configured copy surface only — never linked repos, secrets, runtime
+  state, or metadata.
+- **Durable identity.** The managed root holds `.sassywares/workspace-worktree/`
+  with `identity` (the primary root) and `manifest.tsv` (kind, primary, branch,
+  slug, status, role rows, exclusions, copied-file baselines). The managed copy
+  also carries a copy of the root `.sassywares/config.yaml` so skills run
+  there resolve the same workspace. Lifecycle hooks and prune policy are
+  resolved from the primary, not the managed copy. `list` and `resume` work from the primary
+  workspace or any managed copy, verify every member registration and baseline,
+  and print the same `WT_*` identity plus `WW_*` selection lines. `resume`
+  re-prompts for nothing. An existing branch held elsewhere is refused, never
+  adopted or reset.
+- **Snapshot is primary-only.** `.sassywares/workspace/snapshot` refuses to run
+  inside a managed root (`.sassywares/workspace-worktree/identity`) and never
+  treats a linked checkout's `.git` file as a workspace file. Snapshot from the
+  primary workspace after reconciliation, never from a selective copy.
+- **Expansion and retry.** `expand` previews promoting an owned supporting
+  checkout in place to working (preserving edits and requiring its HEAD to
+  descend from its recorded base) or adding an omitted repo on the shared branch;
+  its preview is read-only and includes current edits. Only `--apply` mutates,
+  under an owned lock, recording pending state and journal rows under
+  `.sassywares/workspace-worktree/`. Occupied refs, foreign checkouts, changed
+  bases, and a different pending selection refuse before mutation. An interrupted
+  expansion remains `partial`; retrying with the original selection verifies
+  existing members and completes only missing work. A dead same-host owned lock
+  is moved aside, never silently deleted; unknown state is not erased.
+- **Reconcile and snapshot.** `reconcile <slug-or-branch>` is a read-only preview
+  (or `--check`); `--apply --plan <digest>` revalidates both sides and writes only
+  approved copied surfaces. `apply` carries a workspace change back, `adopt` takes
+  a primary change into the workspace, `converged` updates the baseline, and
+  `conflict` writes nothing and leaves both versions. Ship-time reconcile is part
+  of the shipping approval; standalone reconcile needs its own confirmation. A
+  conflict blocks snapshot. Snapshot only the original primary workspace after
+  approved reconciliation; the managed root always refuses snapshot.
+- **Delivery proof and group prune.** `deliver <slug-or-branch> --repo <repo>
+  --outcome merged|unchanged|pending|failed|unknown` records per-working-repo
+  delivery; `merged` requires `--from after_merge`, `--hooks ok`, a concrete
+  `--pr <url>`, `--checkout <managed checkout>`, and the observed 40-hex
+  `--commit/--head` from the caller. It refuses cwd-derived HEAD, requires a
+  clean checkout at that commit, and proves live PR state, head SHA, branch,
+  base, repo and local ref through `gh pr view --repo …` before recording;
+  `unchanged` requires a clean tree still at the recorded base. Supporting repos
+  are never delivered. `remove <slug-or-branch>` previews; `--apply --auto`
+  (or the cleanup after a merged PR and successful hooks) revalidates identity
+  and manifest under the lock and removes only when every working repo has
+  merged/unchanged proof, all members are clean and unpublished work is absent,
+  approved files are reconciled, no unapproved root paths exist, and project
+  member and root `remove` hooks succeed. `--auto` requires both
+  `worktrees.enabled: true` and `worktrees.prune: true`; a broken toolbox or
+  config fails closed rather than reading as prune-off. Callers may pass
+  observed `--repo --pr --head` evidence, which must match the delivery record.
+  Stop/removal progress is recorded in primary-owned private state outside the
+  editable workspace, so an interrupted removal retries only verified-missing
+  members and never skips reconcile or teardown from editable status alone.
+  Unknown/pending/failed outcomes, dirty members, conflicts, stale proof,
+  cross-repo identity and unresolved teardown keep the group. It never forces,
+  retains branch refs, and reports a late partial failure so retry removes only
+  what remains.
+- **Lifecycle.** The toolbox owns Git. After creating and verifying the
+  selected checkouts and baselined copies it calls the root `create` hook, then
+  the member `create` hooks. Expansion prepares only newly added members;
+  promotion does not rerun prep. Before Git removal, the toolbox preflights the
+  group, runs member `remove` hooks in reverse checkout order and then the root
+  `remove` hook. Each root or repo-local scope declares both `create` and
+  `remove`, or neither; when only one side has work the other is an explicit
+  no-op script. A single-sided declaration is drift and refuses new `create` and
+  `expand` before hooks or writes; `--sync` preserves it rather than inventing or
+  stripping a path. Configured paths are pinned in private state outside the
+  managed root, and successful hooks are skipped on retry. Existing managed
+  groups keep their verified legacy pins for `list`/`resume` and safe removal;
+  leave pinned paths in place for retained groups, restore the exact approved
+  paths if changed, and plan an authorized retirement while the old paths are
+  still active before changing config. There is no automatic migration or
+  private-state edit; a changed path blocks lifecycle work until restored and is
+  never silently adopted or used to loosen a pin. Hook
+  failures leave checkouts in place; hooks must tolerate a retry after interruption.
+- **Runtime stays with the project.** No start/stop config keys. The project
+  can use verified `list --env` identity for explicit runtime commands.
+  Create hooks never start services. Remove hooks tear down only resources
+  they can prove belong to the workspace. Unavailable runtime checks stay
+  not run/Pending or Blocked; they never become a pass.
 
 ## The routing block
 

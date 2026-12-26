@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# sassywares:scaffold v2 skill=sassy-setup version=<version> date=<YYYY-MM-DD>
+# Workspace root preparation hook. Called only by the toolbox, after isolated
+# checkouts and approved root copies exist. Never call a Git create entry point.
+# Root lifecycle hooks are paired: declare both create and remove, or neither,
+# keeping an explicit no-op counterpart when one side has no work.
+#
+# To copy and baseline an approved nonsecret root path, add a literal directive:
+# Example (not active): # sassy-worktree-copy: AGENTS.md
+#
+# WW_ROOT / WW_PATH is the managed workspace; WW_PRIMARY is its primary root.
+# WW_BRANCH, WW_SLUG, WW_NAMESPACE, WW_WORKING and WW_SUPPORTING are provided.
+# Add only workspace-owned preparation here. Do not start the runtime.
+set -euo pipefail
+: "${WW_ROOT:?run through the workspace worktree toolbox}"

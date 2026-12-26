@@ -126,8 +126,40 @@ owns the workflow; the scripts in `.sassywares/worktree/` own the git.
   `<home>/worktrees/remove`, named by `worktrees.create` and `worktrees.remove`.
   They are the lifecycle; the `sassy-setup` skill's `references/worktree.md` owns
   their order, slots, and degrade rule, and `.sassywares/worktree/` ships only the
-  git mechanics. Addressing a checkout — a URL, a simulator, a window — is the
-  project's business too, and lives in those scripts.
+  Git mechanics. A workspace instead uses one Git coordinator and optional
+  root and repo-local create/remove hooks, paired per scope: both `create` and
+  `remove` are declared or neither is, with an explicit no-op counterpart when
+  one side has no work. Single-sided declarations are drift and refuse new
+  create/expand; existing managed groups keep their pinned paths for retry,
+  verified list/resume and safe removal. Leave pinned paths in place for retained
+  groups, restore exact approved paths if changed, and plan an authorized
+  retirement while the old paths are still active before changing config — no
+  automatic migration or private-state edits. `worktrees.repos` enables members explicitly; independent runtime
+  commands remain with the project.
+
+- **Baseline reconciliation** — `reconcile` previews `apply` / `adopt` /
+  `converged` / `conflict` rows for approved copied root files with a plan
+  digest; only `--apply --plan <digest>` after revalidation writes. Conflicts
+  preserve both sides, write nothing, and block snapshot. Snapshot only the
+  original primary workspace after approved reconciliation; a managed root or
+  linked repo is never a snapshot source or payload.
+- **Workspace delivery proof and prune** — `deliver` records each working repo's
+  outcome (`merged` only from an `after_merge` caller with `--hooks ok`, the
+  observed PR URL and head SHA, a clean checkout at that commit, and live PR/ref
+  proof, `unchanged` only clean at its recorded base, else
+  pending/failed/unknown); supporting repos are never delivered. Guarded
+  `remove`/auto-prune requires every member proven, clean, reconciled, runtime
+  teardown resolved, and both `worktrees.enabled: true` and
+  `worktrees.prune: true` for auto; it retains branch refs, records
+  stop/removal progress in primary-owned private state so partial retries are
+  safe, fails closed on a broken toolbox, and never forces or sweeps.
+- **Selective workspace expansion** — `expand` previews promoting a supporting
+  repo to working (in place, preserving edits, requiring its HEAD to descend from
+  its recorded base) or adding an omitted repo on the shared branch. Nothing
+  changes until `--apply`; occupied refs, foreign checkouts, changed bases, and a
+  different pending selection fail closed. An owned lock and append-only journal
+  under `.sassywares/workspace-worktree/` make retries safe and leave unknown work
+  in place.
 - **Scaffold header** — the first line of a project-owned file setup plants,
   `# sassywares:scaffold v1 skill=<name> version=<version> date=<YYYY-MM-DD>`.
   The `sassy-setup` skill's `references/scaffold-header.md` owns its bytes and the

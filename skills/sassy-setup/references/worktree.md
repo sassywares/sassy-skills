@@ -9,11 +9,15 @@ generated_by: sassy-setup@0.19.7
 Parallel work in one repo: each run gets its own checkout and its own branch,
 without a second clone and without fighting the checkout somebody else is using.
 
-**Repo topology only.** `git.repo: workspace` means the root is not a repo and each
-nested repo carries its own config, so there is nothing to cut a checkout from; a
-`none` folder has no git at all. Setup writes `worktrees.enabled: false` there and
-says why, `--check` reports an `enabled: true` as drift, and the scripts refuse
-with that reason rather than "not a git repository".
+**Repo topology has one checkout per branch; workspace topology has one selective
+workspace across repos.** In a repo, the toolbox in `.sassywares/worktree/` cuts
+one checkout per branch. In a workspace (`git.repo: workspace`), the toolbox in
+`.sassywares/workspace/worktree/` creates one isolated root containing linked
+checkouts for the confirmed working repos (sharing one feature branch, each from
+its own base), detached supporting repos, and omitted/excluded repos with no
+checkout — the primary repos are never switched. A `none` folder has no git at
+all; setup writes `worktrees.enabled: false`, and `--check` reports `enabled:
+true` as drift.
 
 Read this when the project has `worktrees.enabled: true`, when a run is about to
 cut a branch, or when the user asks to run two agents in one project.
@@ -29,8 +33,11 @@ than a second one cut.
 
 ## The project's scripts are the entry point; the toolbox is git only
 
-The suite ships four small scripts that create, list, and remove a checkout — the
-git mechanics, project-agnostic and suite-owned. Everything a *particular*
+In a repo the suite ships four small scripts that create, list, and remove a
+checkout; in a workspace it ships `_lib.sh`, `create`, `list`, `resume`, `expand`,
+`start`, and `stop` for a selective workspace. Both are the git mechanics,
+project-agnostic and suite-owned; `start`/`stop` are fail-closed built-ins that
+defer to the project's own runtime scripts. Everything a *particular*
 project needs around that (installing dependencies, deriving an `.env`, seeding a
 database, stopping a stack) belongs to that project's own pair:
 `<home>/worktrees/create` and `<home>/worktrees/remove`, scaffolded by setup from
@@ -47,8 +54,17 @@ directly.
 ## Install
 
 Setup copies `assets/worktree/*` flat into `.sassywares/worktree/`, makes the
-three scripts executable, and stops. They are tracked: a worktree is a checkout of
-the repo, so every worktree carries the tooling. Setup also scaffolds the
+three scripts executable, and stops. In a workspace that opted in, it copies
+`assets/workspace-worktree/*` flat into `.sassywares/workspace/worktree/` and
+can scaffold root `create` and `remove` hooks under
+`<home>/workspace-worktrees/`. Root and repo-local lifecycle hooks are declared
+as a pair — both `create` and `remove`, or neither — with an explicit no-op
+counterpart when one side has no work; a single-sided declaration is drift and
+refuses new lifecycle work. See [`workspace.md`](workspace.md) for member
+opt-in, hook requirements, pinned legacy groups, and independent, project-owned
+runtime commands.
+In a standalone repo, the toolbox files are tracked so each worktree carries
+them. Setup also scaffolds the
 project's pair under `<home>/worktrees/`, probes `<home>`, and records both paths
 as `worktrees.create` and `worktrees.remove` — [`init.md`](init.md) step 6.
 
@@ -96,8 +112,8 @@ drift and the file is named. Setup overwrites the set without asking, because
 there is no legitimate project edit to preserve. The project's scripts under
 `<home>/worktrees/` are the opposite: wholly the project's, never rewritten.
 
-**The missing-script degrade.** `scripts/detect.sh --worktree-script create|remove`
-answers which path a run executes. A declared path is relative to the project
+**Standalone missing-script fallback.** `scripts/detect.sh --worktree-script
+create|remove` answers which path a run executes. A declared path is relative to the project
 root. An absent key falls back to the built-in silently — a project that deleted
 the pair means it. A declared value that is unusable — a missing or non-executable
 file, whitespace or arguments, an absolute or `~/` path, `..`, a list, or a block —
@@ -111,6 +127,58 @@ gate. `--check` treats a 12 header as an upgrade rather than tampering; the fix 
 a setup re-run, which overwrites the set. Then delete a stale
 `.sassywares/worktree/prune` if one is still there — nothing reads it. An install
 at version 8 or lower may also carry `<worktree home>/ports/`; inert, delete it.
+
+## Selective workspace checkouts
+
+In `workspace` topology, `worktrees.enabled: true` lets a run offer one managed
+workspace for a shared feature branch. Setup previews it; the user approves or
+declines. Confirming the selection names `--working` repos, `--supporting` repos,
+optional `--group` dependency groups from `worktrees.groups`, and `--exclude`
+repos that must stay out. Only repos listed in `worktrees.repos` may be selected.
+The toolbox refuses unknown/excluded/duplicate repos,
+invalid branches, a feature branch equal to a configured base, an unavailable
+base, or a branch already held outside the managed root. Working repos get the
+shared feature branch (untracked, cut from each repo's own base); supporting
+repos are detached at their base. Nothing in the primary checkout moves.
+
+```bash
+.sassywares/workspace/worktree/create feat/catalog \
+  --working api,web --supporting infra --exclude docs
+.sassywares/workspace/worktree/list
+.sassywares/workspace/worktree/resume feat/catalog
+```
+
+`create`, `list`, and `resume` print only the identity block on stdout
+(`WT_PATH`, `WT_BRANCH`, `WT_SLUG`, `WT_NAMESPACE`, plus `WW_ROOT`, `WW_PATH`,
+`WW_BRANCH`, `WW_SLUG`, `WW_NAMESPACE`, `WW_WORKSPACE`, `WW_WORKING`,
+`WW_SUPPORTING`), narrate on stderr, and take `--version` / `--help`.
+`list --env <slug|branch>` and `resume <slug|branch>` verify the manifest,
+identity, member registrations, and copied-file baselines before printing; a
+partial or drifted workspace fails rather than being reported ready. Exit codes:
+`0` success, `1` refusal/drift, `2` usage, `3` no matching workspace.
+
+Approved root paths declared with `# sassy-worktree-copy:` in root `create` are copied into the managed root, never
+linked, with a baseline copy and checksum record under
+`.sassywares/workspace-worktree/`. Directories are refused if they contain a
+symlink, repository, secret, runtime, or generated component. `reconcile`
+previews baseline/primary/workspace hashes and applies only an approved plan
+digest after revalidation; conflicts preserve both sides and write nothing.
+`deliver` records each working repo's verified outcome: `merged` requires the
+`after_merge` caller's observed PR URL and head SHA, `--hooks ok`, a clean
+checkout at that HEAD, and live `gh pr view` proof of the merged PR against the
+primary repo, its base and feature ref — never cwd HEAD. `unchanged` requires a
+clean tree still at its recorded base. `remove` previews (marking deletions in
+its reconciliation rows) or applies guarded group removal only when every
+working/supporting member, live PR/hook proof, reconciliation, and project-owned
+member and root `remove` hooks have succeeded; `--auto` also requires both
+`worktrees.enabled: true` and `worktrees.prune: true`, a broken toolbox fails
+closed instead of reading as prune-off, and progress lives in primary-owned
+private state so partial removal retries safely. It never forces and retains
+branch refs.
+
+The repo `WT_*` contract below still applies to `.sassywares/worktree/`; the
+workspace toolbox adds the `WW_*` lines and uses the managed identity in
+`.sassywares/workspace-worktree/`.
 
 ## Where things live
 

@@ -56,7 +56,7 @@ unmapped_repos() {
   for path in "$ROOT"/*/; do
     name="$(basename "$path")"
     [[ "$name" == node_modules || "$name" == .* ]] && continue
-    [[ -d "$path/.git" ]] || continue
+    [[ -e "$path/.git" ]] || continue
     if ! printf '%s\n' "$mapped" | grep -Fxq -- "$name"; then
       printf '%s\n' "$name"
     fi
@@ -64,7 +64,7 @@ unmapped_repos() {
 }
 
 repo_has_git() {
-  [[ -d "$1/.git" ]]
+  [[ -e "$1/.git" ]]
 }
 
 current_branch() {

@@ -206,12 +206,16 @@ mode_check() {
       dogfood.enabled|dogfood.recipe|dogfood.reports|dogfood.timeout|dogfood.keep) ;;
       dogfood.recipes|dogfood.recipes.*) ;;      # the map's shape is checked below
       worktrees.enabled|worktrees.prune|worktrees.dir) ;;
+      worktrees.groups|worktrees.groups.*|worktrees.repos|worktrees.repos.*|worktrees.copy|worktrees.start|worktrees.stop)
+        if [[ "$TOPOLOGY" != workspace ]]; then
+          bad "$key is workspace-only or retired — this folder is '$TOPOLOGY'"
+        fi ;;
       worktrees.create|worktrees.remove)
-        # A single path, no arguments: the script is the lifecycle, so a command
-        # line here would define a second place it lives.
-        case "$kvalue" in
-          \[*|\{*) bad "$key is a list or block — write one path: $key: scripts/worktrees/${key##*.}" ;;
-        esac ;;
+        if [[ "$TOPOLOGY" != workspace ]]; then
+          case "$kvalue" in
+            \[*|\{*) bad "$key is a list or block — write one path: $key: scripts/worktrees/${key##*.}" ;;
+          esac
+        fi ;;
       tickets.tracker) ;;                      # shape validated below
       tickets.operations) ;;                   # a map, validated below
       tickets.operations.*) ;;                 # entries validated below
@@ -633,10 +637,31 @@ mode_check() {
     note "  worktrees.prune with worktrees.enabled: false — no run takes a checkout, so nothing is cleaned up"
   fi
 
+  if [[ "$TOPOLOGY" == "workspace" ]]; then
+    if wt_findings="$(
+      exec 2>&1
+      PRIMARY="$ROOT"
+      . "$ASSET_WORKSPACE_WORKTREE/_lib.sh" || exit 1
+      ww_config_validate && ww_hook_pairs_validate && ww_copy_surface
+    )"; then
+      while IFS=$'\t' read -r rel kind; do
+        [[ -z "$rel" ]] || note "  workspace root create copy: $rel ($kind)"
+      done <<< "$wt_findings"
+    else
+      bad "workspace lifecycle: $wt_findings"
+    fi
+  fi
+
   # worktrees.create/remove name the project's own lifecycle scripts. A declared
   # path that is missing or not executable degrades to the built-in with a
   # warning at run time (D3), so it is an action here, never drift.
+  if [[ "$TOPOLOGY" == "workspace" ]]; then
+    wt_folder_label=".sassywares/workspace/worktree"
+  else
+    wt_folder_label=".sassywares/worktree"
+  fi
   for mode in create remove; do
+    [[ "$TOPOLOGY" != "workspace" ]] || continue
     declared="$(yflat "worktrees${US}${mode}" 2>/dev/null || true)"
     [[ -n "$declared" ]] || continue
     if reason="$(wt_script_reason "$declared")"; then
@@ -649,7 +674,7 @@ mode_check() {
         note "  worktrees.$mode: ${declared#./} carries no sassywares:scaffold header — the run cannot tell whether it prints the WT_* block"
       fi
     else
-      act "worktree-script" "worktrees.$mode '${declared#./}' is missing or not executable — the built-in .sassywares/worktree/$mode is used instead. Fix: recreate '${declared#./}', or remove the 'worktrees.$mode' key"
+      act "worktree-script" "worktrees.$mode '${declared#./}' is missing or not executable — the built-in $wt_folder_label/$mode is used instead. Fix: recreate '${declared#./}', or remove the 'worktrees.$mode' key"
     fi
   done
 
@@ -670,11 +695,61 @@ mode_check() {
         || bad "missing or not executable: .sassywares/worktree/$helper"
     done
   }
+  wwt_lib="$ROOT/.sassywares/workspace/worktree/_lib.sh"
+  verify_workspace_worktree_set() {
+    check_with_node "$SKILL_DIR/scripts/workspace-worktree-check.mjs" \
+      "node not found — .sassywares/workspace/worktree is unverified (the skills CLI needs node)" \
+      --installed "$ROOT/.sassywares/workspace/worktree" \
+      --shipped "$ASSET_WORKSPACE_WORKTREE"
+    for helper in create list resume expand reconcile deliver remove; do
+      [[ -x "$ROOT/.sassywares/workspace/worktree/$helper" ]] \
+        || bad "missing or not executable: .sassywares/workspace/worktree/$helper"
+    done
+  }
 
   if [[ "$wt_on" == "true" ]]; then
-    if [[ "$TOPOLOGY" != "repo" ]]; then
-      bad "worktrees.enabled needs a repo — this folder is '$TOPOLOGY', and a checkout needs git"
-    else
+    if [[ "$TOPOLOGY" == "workspace" ]]; then
+      note "  worktrees: selective workspace checkouts use confirmed working/supporting repos and each repo's resolved base"
+      wt_canon_path() {
+        local p="$1" probe tail=""
+        case "$p" in
+          "~") p="$HOME" ;;
+          "~/"*) p="$HOME/${p#\~/}" ;;
+          /*) ;;
+          *) p="$ROOT/$p" ;;
+        esac
+        while [[ "$p" != "/" && "${p%/}" != "$p" ]]; do p="${p%/}"; done
+        probe="$p"
+        while [[ ! -e "$probe" && "$probe" != "/" ]]; do tail="/$(basename "$probe")$tail"; probe="$(dirname "$probe")"; done
+        [[ -d "$probe" ]] && probe="$(cd "$probe" && pwd -P)"
+        [[ "$probe" == "/" ]] && printf '/%s' "${tail#/}" || printf '%s%s' "$probe" "$tail"
+      }
+      wt_dir_raw="$(yflat "worktrees${US}dir" 2>/dev/null || true)"
+      wt_dir_raw="${wt_dir_raw:-$HOME/.sassywares/worktrees}"
+      wt_dir="$(wt_canon_path "$wt_dir_raw")"
+      wt_primary="$(cd "$ROOT" && pwd -P)"
+      wt_home="$wt_dir/$(basename "$wt_primary")"
+      if [[ -f "$wt_home/.workspace" ]]; then
+        wt_owner="$(cat "$wt_home/.workspace" 2>/dev/null || true)"
+        if [[ "$wt_owner" != "$wt_primary" && -n "$wt_owner" && -d "$wt_owner" ]]; then
+          wt_home="$wt_dir/$(basename "$wt_primary")-$(printf '%s' "$wt_primary" | shasum -a 256 | cut -c1-6)"
+        fi
+      fi
+      wt_home="$(wt_canon_path "$wt_home")"
+      if [[ "$wt_dir" == "$wt_primary" || "$wt_dir" == "$wt_primary"/* ]]; then
+        bad "worktrees.dir '$wt_dir' is inside the primary workspace '$wt_primary' — choose a path outside it"
+      elif [[ "$wt_home" == "$wt_primary" || "$wt_home" == "$wt_primary"/* || "$wt_primary" == "$wt_home" || "$wt_primary" == "$wt_home"/* ]]; then
+        bad "workspace worktree home '$wt_home' overlaps the primary workspace '$wt_primary' — choose worktrees.dir outside it"
+      fi
+      if [[ "$(yflat "commit${US}branch" 2>/dev/null || true)" == "current" ]]; then
+        note "  worktrees.enabled with commit.branch: current — a run never cuts a branch, so no run offers a checkout"
+      fi
+      if [[ -f "$wwt_lib" ]]; then
+        verify_workspace_worktree_set
+      else
+        bad "worktrees.enabled but .sassywares/workspace/worktree/_lib.sh is missing — re-run setup"
+      fi
+    elif [[ "$TOPOLOGY" == "repo" ]]; then
       note "  worktrees: a checkout is addressed by the project's own stack, and two checkouts running the same app collide"
       if [[ -z "$(yflat "worktrees${US}create" 2>/dev/null || true)" && -z "$(yflat "worktrees${US}remove" 2>/dev/null || true)" ]]; then
         note "  worktrees: no create/remove declared — the built-in .sassywares/worktree/create and .sassywares/worktree/remove scripts are the fallback"
@@ -717,13 +792,18 @@ mode_check() {
         bad "worktree '$ghost' is prunable — the folder is gone; run: git worktree prune"
       done < <(git -C "$ROOT" worktree list --porcelain 2>/dev/null \
                  | awk '/^worktree /{p=$2} /^prunable /{print p; p=""}')
+    else
+      bad "worktrees.enabled needs a repo or workspace — this folder is '$TOPOLOGY', and a checkout needs git"
     fi
   fi
 
   # The switch is off, but the tooling is installed: still suite-owned, still
   # read-only, so still compared. Nothing here needs a repo or an enabled switch.
-  if [[ "$wt_on" != "true" && -f "$wt_lib" ]]; then
+  if [[ "$wt_on" != "true" && "$TOPOLOGY" != "workspace" && -f "$wt_lib" ]]; then
     verify_worktree_set
+  fi
+  if [[ "$wt_on" != "true" && "$TOPOLOGY" == "workspace" && -f "$wwt_lib" ]]; then
+    verify_workspace_worktree_set
   fi
 
   # Tickets: one optional tracker and per-operation overrides. A tracker without

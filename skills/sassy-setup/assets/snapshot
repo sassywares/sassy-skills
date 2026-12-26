@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# snapshot-version: 2
+# snapshot-version: 3
 #
 # Snapshot workspace glue into a side git mirror, without making this folder a
 # git repository.
@@ -10,7 +10,7 @@
 # Usage: .sassywares/workspace/snapshot [-m MSG] [--dry-run] [--no-push] [--version]
 set -euo pipefail
 
-SNAPSHOT_VERSION="2"
+SNAPSHOT_VERSION="3"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -72,6 +72,7 @@ need rsync
 
 [[ ! -e "$ROOT/.git" ]] || die "refusing to run while $ROOT/.git exists — remove it first (a workspace must stay non-git)"
 [[ -f "$CONFIG" ]] || die "no config at $CONFIG — run sassy-setup first"
+[[ ! -f "$ROOT/.sassywares/workspace-worktree/identity" ]] || die "refusing to snapshot a managed workspace worktree — snapshot from the primary workspace after reconciliation"
 
 # Read a top-level scalar from the config. Deliberately shallow: this reads the
 # one key it needs, it is not a YAML parser.
@@ -196,9 +197,11 @@ sync_into_mirror() {
     --exclude '/.DS_Store'
   )
   # Every immediate child that is its own repo is a package checkout, not glue.
+  # A linked worktree has a .git FILE, not a directory: use -e so it is excluded
+  # exactly like a primary checkout and never published as workspace glue.
   local child
   for child in "$ROOT"/*/; do
-    [[ -d "$child/.git" ]] || continue
+    [[ -e "$child/.git" || -L "$child/.git" ]] || continue
     args+=(--exclude "/$(basename "$child")/")
   done
   # Extra excludes, one pattern per line, .gitignore style. The three tracked

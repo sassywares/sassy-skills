@@ -228,6 +228,24 @@ carrying its own `commit.branch` that disagrees is printed as `drift` — a conf
 bug to report, not a per-repo override, because one run cannot follow two
 policies.
 
+When the workspace has `worktrees.enabled: true`, the run offers one selective
+workspace after resolving the branch name and before cutting any primary
+checkout. It proposes the working repos (affected), supporting repos (required
+dependencies), dependency groups from `worktrees.groups`, and exclusions
+(unrelated repos), then waits for the user's yes. Check all working and
+supporting members against `worktrees.repos`: an absent required repo blocks
+the proposed selection, never silently uses its primary checkout. On decline
+or `worktree:off`, apply the branch to the primary checkouts exactly as above
+and cut nothing in a managed root. On yes, pass the selection to the workspace
+toolbox: working repos get the shared feature branch cut untracked from
+each repo's own base; supporting repos are detached at their own base; excluded
+and omitted repos are untouched. Every repo's own base rule still applies, and a
+branch equal to any configured base, an unavailable base, an unknown/excluded
+repo, or a branch already held outside the managed root stops before creating.
+The run then works from the verified managed root and rebinds any plan there as
+`plan-staging.md` says. An existing managed workspace for the branch may be
+resumed only with the same selection; never move or reset a primary checkout.
+
 ## After the branch exists
 
 With the token alone, this is a commit only; the push-and-no-PR close-out comes
