@@ -2,12 +2,14 @@
 type: feat
 status: active
 created: 2026-12-26
-updated: 2026-12-26
+updated: 2026-12-27
 goal: ../goal.md
 slice: S6
 ---
 
 # Guarded role-model changes
+
+**Withdrawn, not delivered.** [R01](revisions/R01-harness-owned-models.md) withdraws all four phases. The original scope and pending QA below are historical. Model selection and dispatch belong to the harness; this plan authorizes no implementation or live tests.
 
 ## Intent
 
@@ -76,10 +78,10 @@ Let people act on S5's recommendations privately: pin or change a role's model, 
 
 | Phase | Goal | Status |
 |-------|------|--------|
-| P1 | Prove the reviewer lifecycle in both harnesses without companion products | Blocked |
-| P2 | Configure all five roles safely | Pending |
-| P3 | Apply, verify and recover choices in Sassy workflows | Pending |
-| P4 | Verify private coexistence, upgrades and documentation in both harnesses | Pending |
+| P1 | Prove the reviewer lifecycle in both harnesses without companion products | Withdrawn — R01 |
+| P2 | Configure all five roles safely | Withdrawn — R01 |
+| P3 | Apply, verify and recover choices in Sassy workflows | Withdrawn — R01 |
+| P4 | Verify private coexistence, upgrades and documentation in both harnesses | Withdrawn — R01 |
 
 ## Phases
 
@@ -181,3 +183,4 @@ Let people act on S5's recommendations privately: pin or change a role's model, 
 
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
+| [R01](revisions/R01-harness-owned-models.md) | 2026-12-27 | scope | P1–P4 | Withdraw Sassy-managed model changes and dispatch overrides | open |
