@@ -2,7 +2,7 @@
 type: feat
 status: active
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 goal: ../goal.md
 slice: S5
 ---
@@ -164,4 +164,4 @@ Give people an opt-in way to inspect, choose, change, and clear models for the b
 |---|------|-------|--------|---------|--------|
 | [R01](revisions/R01-read-only-guidance.md) | 2026-12-25 | scope | P2–P4 | Keep guidance read-only; defer guarded writes and their proof | applied |
 | [R02](revisions/R02-defer-qa-cases.md) | 2026-12-25 | amend | P1 | Defer two manual QA cases for the review PR, not as passes | applied |
-| [R03](revisions/R03-accept-readonly-evidence.md) | 2026-12-26 | amend | P1, P4 | Accept read-only evidence without passing incomplete live checks | open |
+| [R03](revisions/R03-accept-readonly-evidence.md) | 2026-12-26 | amend | P1, P4 | Accept read-only evidence without passing incomplete live checks | applied |
