@@ -4,7 +4,7 @@
 # It is not a host read sandbox, an authenticated model call, or live QA.
 set -euo pipefail
 umask 077
-[ "$#" -eq 3 ] || { echo "usage: $0 <pi executable> <unpacked skills package> <unpacked Pi extensions package>" >&2; exit 2; }
+[[ "$#" = 3 || "$#" = 4 ]] || { echo "usage: $0 <pi executable> <unpacked skills package> <unpacked Pi extensions package> [Pi SDK node_modules]" >&2; exit 2; }
 pi=$1
 skills=$(cd "$2" && pwd -P)
 extensions=$(cd "$3" && pwd -P)
@@ -31,6 +31,11 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir -p "$root"/{home,tmp,grounding,expected,receipts,repos}
+if [[ "$#" = 4 ]]; then
+  modules=$(cd "$4" && pwd -P)
+  ln -s "$modules" "$root/node_modules"
+  cp "$fixture/exact-model.mjs" "$root/exact-model.mjs"
+fi
 cd "$root"
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_OPTIONAL_LOCKS=0
 export GIT_AUTHOR_NAME=Fixture GIT_AUTHOR_EMAIL=fixture@example.invalid
@@ -93,12 +98,22 @@ for mode in fresh existing; do
     run=(env -i HOME="$root/home" TMPDIR="$root/tmp/" PATH="$(dirname "$pi"):$(dirname "$node"):/usr/bin:/bin"
       LANG=en_US.UTF-8 USER=fixture LOGNAME=fixture PI_CODING_AGENT_DIR="$agent"
       PORTABILITY_FIXTURE_ROOT="$root" PORTABILITY_FIXTURE_MODE="$mode" PORTABILITY_FIXTURE_BRIEF="$brief"
-      "$timer" --kill-after=3s 40s /usr/bin/sandbox-exec -p "$rules" "$pi")
+      "$timer" --kill-after=3s 40s /usr/bin/sandbox-exec -p "$rules")
     if [[ "$mode" = fresh ]]; then
-      printf 'Pi %s · ' "$("${run[@]}" --version)"
+      pi_version=$("${run[@]}" "$pi" --version)
+      printf 'Pi %s · ' "$pi_version"
       "$node" -p '"Skills " + require(process.argv[1]).version + " · Pi Extensions " + require(process.argv[2]).version' "$skills/package.json" "$extensions/package.json"
+      if [[ "$#" = 4 ]]; then
+        sdk_version=$("$node" -p 'require(process.argv[1]).version' "$modules/@earendil-works/pi-coding-agent/package.json")
+        api_version=$("$node" -p 'require(process.argv[1]).version' "$modules/@earendil-works/pi-ai/package.json")
+        [[ "$sdk_version" = "$pi_version" && "$api_version" = "$pi_version" ]] || {
+          printf 'Pi SDK %s and pi-ai %s must match CLI %s\n' "$sdk_version" "$api_version" "$pi_version" >&2
+          exit 2
+        }
+        "${run[@]}" "$node" "$root/exact-model.mjs"
+      fi
     fi
-    "${run[@]}" --agent-dir "$agent" --offline --no-approve --no-mcp --no-session --no-skills --no-prompt-templates \
+    "${run[@]}" "$pi" --agent-dir "$agent" --offline --no-approve --no-mcp --no-session --no-skills --no-prompt-templates \
       --no-context-files --extension "$extensions/extensions/subagent/index.ts" \
       --model portability-fixture/session-model --thinking off --tools subagent --mode json --print -- 'fixture parent-only context' \
       </dev/null > "$root/receipts/$mode.pi.jsonl" 2> "$root/receipts/$mode.err"
