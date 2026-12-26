@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-goal@0.19.4
+generated_by: sassy-goal@0.19.9
 ---
 
 # Mode: close — verify the whole goal
