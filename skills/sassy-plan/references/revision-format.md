@@ -91,7 +91,7 @@ Every item names exactly one, and the class decides what it may touch:
 | `gap` | The plan and the code disagree | Record what the plan said and what the code does, on the owning phase; never silently rewrite the plan to match the code |
 | `scope` | The work changed shape | Append a phase, or mark one `Withdrawn — R<nn>`; never delete a phase |
 
-A phase marked withdrawn keeps its heading and gains `**Status:** Withdrawn — R<nn>` with the reason. Its work is not run, its history is not erased, and a later revision may reinstate it as a new phase with a note pointing back.
+In the applying edit, mark the phase's tracking row `Withdrawn — R<nn>` and keep its heading with a matching `**Status:**` and the reason. The plan format owns the verification rule; the heading note alone does not withdraw a phase. Keep its work and QA readable without running or passing them. A later revision may reinstate the work as a new phase with a note pointing back.
 
 ### Sketch references and approved requirements
 

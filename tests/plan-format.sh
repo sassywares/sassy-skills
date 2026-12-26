@@ -10,6 +10,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 FAILS=0
+# All Git commands in this checker target disposable fixtures.
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
 
 expect() { # description, expected, actual
   if [[ "$2" == "$3" ]]; then printf 'ok   %s\n' "$1"
@@ -27,18 +30,39 @@ sed_i() { # expression, file
   sed -i.bak "$1" "$2" && rm -f "$2.bak"
 }
 
+# Only tracking rows are candidates; a historical note is not a status.
+withdrawn_rows() {
+  awk -F'|' '
+    /^## Phase tracking$/{f=1;next}
+    /^## /{f=0}
+    f && /^\|[[:space:]]*P[0-9]+[[:space:]]*\|/{
+      phase=$2; status=$(NF-1)
+      gsub(/[[:space:]]/, "", phase)
+      if (status ~ /^[[:space:]]*Withdrawn — R[0-9][0-9][[:space:]]*$/)
+        print phase, substr(status, match(status, /R[0-9][0-9]/), 3)
+    }' "$@"
+}
+
 # --- the checker -----------------------------------------------------------
 # Prints one line per violation. Empty output means the tree satisfies the
-# contract. Deliberately textual: the artifacts are the contract, not code.
+# contract. Structural by default; the disposable Git fixture also checks history.
 check_tree() {
   local root="$1" dir name revs nums plan out=""
   [[ -d "$root/docs/plans" ]] || { echo "no docs/plans"; return; }
 
-  for dir in "$root"/docs/plans/*/; do
+  for dir in "$root"/docs/plans/*/ "$root"/docs/plans/*/[0-9][0-9]-*/; do
     [[ -d "$dir" ]] || continue
-    name="$(basename "$dir")"
-    plan="$dir/plan.md"
-    [[ -f "$plan" ]] || continue   # a goal folder is not a plan
+    name="${dir#"$root"/docs/plans/}"
+    name="${name%/}"
+    case "$name" in
+      */*) [[ -f "$root/docs/plans/${name%/*}/goal.md" ]] || continue ;;
+      *) [[ ! -f "$dir/goal.md" ]] || continue ;;  # the goal container is not a plan
+    esac
+    plan="${dir%/}/plan.md"
+    if [[ ! -f "$plan" ]]; then
+      out+="$name: directory has no plan.md"$'\n'
+      continue
+    fi
 
     # 2. no integer format key (provenance is per-skill, never a schema number)
     awk '/^---$/{n++;next} n==1 && /^format:[[:space:]]*[0-9]+$/{print}' "$plan" \
@@ -101,9 +125,21 @@ check_tree() {
     fi
 
     # 4. the index in plan.md matches the folder, one row per revision
+    local index=""
     if grep -q '^## Revisions' "$plan"; then
       local rows
-      rows="$(awk '/^## Revisions/{f=1;next} f && /^\| R[0-9]/{print $2}' "$plan" | sort)"
+      index="$(awk -F'|' '
+        /^## Revisions$/{f=1;next}
+        /^## /{f=0}
+        f && /^\|/{
+          id=$2
+          gsub(/^[[:space:]]+|[[:space:]]+$/, "", id)
+          if (id ~ /^\[R[0-9][0-9]\]\(revisions\//) id=substr(id,2,3)
+          status=$(NF-1)
+          gsub(/^[[:space:]]+|[[:space:]]+$/, "", status)
+          if (id ~ /^R[0-9][0-9]$/) print id " " status
+        }' "$plan" | sort)"
+      rows="$(printf '%s\n' "$index" | cut -d ' ' -f1)"
       local have
       have="$(find "$dir/revisions" -maxdepth 1 -type f -name 'R[0-9][0-9]-*.md' 2>/dev/null \
               | sed -E 's#.*/R([0-9]{2})-.*#R\1#' | sort)"
@@ -112,12 +148,44 @@ check_tree() {
       out+="$name: has revisions but no ## Revisions index"$'\n'
     fi
 
-    # 5. a withdrawal names a revision that exists
+    # 5. preserve historical references, and verify tracking-table withdrawals
     local w
     for w in $(grep -oE 'Withdrawn — R[0-9]{2}' "$plan" | sed -E 's/.*R([0-9]{2})/\1/' | sort -u); do
       ls "$dir"/revisions/R"$w"-*.md >/dev/null 2>&1 \
         || out+="$name: Withdrawn names R$w, which has no file"$'\n'
     done
+    local phase revision rev phases applied rel
+    while read -r phase revision; do
+      [[ -n "$phase" ]] || continue
+      local matches=("$dir"/revisions/"$revision"-*.md)
+      if [[ ${#matches[@]} -ne 1 || ! -f "${matches[0]}" ]]; then
+        out+="$name: $phase withdrawal has no unique $revision file"$'\n'
+        continue
+      fi
+      rev="${matches[0]}"
+      if ! grep -qx 'status: applied' "$rev" || ! grep -qxF "$revision applied" <<< "$index"; then
+        out+="$name: $phase withdrawal needs an applied $revision in the index and file"$'\n'
+        continue
+      fi
+      phases="$(awk '/^phases:/{gsub(/[][ ,]+/, " "); print " " $0 " "}' "$rev")"
+      if [[ "$phases" != *" $phase "* ]] || ! grep -qE "^- \*\*${revision}\.[0-9]+ — scope · ${phase}\.\*\*" "$rev"; then
+        out+="$name: $revision has no scope item for $phase"$'\n'
+        continue
+      fi
+      # The disposable Git fixture owns history. Normal source-tree assertions
+      # must also work in a shallow checkout, without claiming history proof.
+      if [[ ${2-} == check-withdrawal-history ]]; then
+        applied="$(awk '/^commit:/{print $2; exit}' "$rev")"
+        rel="${plan#"$root"/}"
+        if [[ ! "$applied" =~ ^[[:xdigit:]]{7,64}$ ]] ||
+          ! git -C "$root" merge-base --is-ancestor "$applied" HEAD 2>/dev/null ||
+          ! git -C "$root" show "$applied:$rel" 2>/dev/null | withdrawn_rows | grep -qxF "$phase $revision" ||
+          ! git -C "$root" cat-file -e "$applied^:$rel" 2>/dev/null ||
+          git -C "$root" show "$applied^:$rel" 2>/dev/null | withdrawn_rows | grep -qxF "$phase $revision"; then
+          out+="$name: $applied does not verify the withdrawal of $phase"$'\n'
+        fi
+      fi
+    done <<< "$(withdrawn_rows "$plan")"
   done
   printf '%s' "$out"
 }
@@ -239,6 +307,27 @@ sed_i 's/^\*\*Status:\*\* Done/**Status:** Withdrawn — R07/' "$I/docs/plans/fe
 out="$(check_tree "$I")"
 expect_contains "(i) a withdrawal with no revision is caught" "Withdrawn names R07" "$out"
 
+# Workflow instructions are text, not a harness run. Hold each caller to the
+# plan format rule so one gate cannot strand a phase that another gate withdrew.
+withdrawal_contract="$ROOT/skills/sassy-plan/references/plan-format.md"
+expect_contains "withdrawal requires a sealed exact-phase change" 'a `scope` item targeting that exact phase records its withdrawal' "$(<"$withdrawal_contract")"
+expect_contains "withdrawal requires applying history" 'is verifiable as the change that withdrew that phase' "$(<"$withdrawal_contract")"
+expect_contains "no vacuous done with every phase withdrawn" 'at least one in-scope phase is `Done` and every in-scope phase is `Done`' "$(<"$withdrawal_contract")"
+for caller in sassy-work/SKILL.md sassy-work/references/revision-outcomes.md sassy-ship/SKILL.md sassy-goal/references/check.md sassy-validate/SKILL.md; do
+  expect_contains "$caller delegates phase scope to plan format" 'the `sassy-plan` skill'"'s "'`references/plan-format.md`' "$(grep -E 'withdrawal rule|phase completion rule' "$ROOT/skills/$caller")"
+done
+expect_contains "ship still gates all unproven in-scope Auto rows" 'any in-scope `Auto` row is not `Done` from a passing' "$(<"$ROOT/skills/sassy-ship/SKILL.md")"
+expect_contains "an incomplete slice cannot acquire Shipped" 'do not set either `done` or `Shipped`' "$(<"$ROOT/skills/sassy-ship/references/slice.md")"
+expect_contains "explicit withdrawn selection stops before branch" 'explicitly names one, report the withdrawal and stop before branch or work' "$(<"$ROOT/skills/sassy-work/SKILL.md")"
+check="$ROOT/skills/sassy-goal/references/check.md"
+expect_contains "already-merged check keeps the work and ship gates" 'finish the real work/QA and run `sassy-ship` on the recovery branch first' "$(<"$check")"
+expect_contains "already-merged check passes the original range to the validator" 'or the verified original delivery range for already-merged recovery' "$(<"$check")"
+expect_contains "already-merged check requires original delivery evidence" 'an evidence-only recovery diff is not evidence that the feature shipped' "$(<"$check")"
+expect_contains "recovery checks the published head" 'its published head commit must match the recovery checkout' "$(<"$check")"
+expect_contains "original delivery must be in the remote base and the recovery head" 'an ancestor of both the refreshed remote base and the recovery head' "$(<"$check")"
+expect_contains "already-merged check keeps both PR links and the delivery range" 'Keep both PR links and the original delivery range in Carry-forward' "$(<"$check")"
+expect_contains "next slice waits for recovery merge" 'do not start the next slice until that PR merges' "$(<"$check")"
+
 # --- (j) the format integer is never a plan key --------------------------
 J="$TMP/format"; cp -R "$C" "$J"
 sed_i 's/^type: feat$/type: feat\nformat: 2/' "$J/docs/plans/feat-good/plan.md"
@@ -321,13 +410,47 @@ updated: 2026-01-02
 EOF
 expect_empty "(q1) first reference-only Sketches attachment needs no revision or index row" "$(check_tree "$Q1")"
 
-# --- (k) the real plans still resolve to both shapes --------------------
-# v2: a directory resolves to <dir>/plan.md, and the file exists.
-for d in "$ROOT"/docs/plans/*/; do
-  [[ -d "$d" ]] || continue
-  [[ -f "$d/plan.md" ]] && { printf 'ok   (k) %s resolves to plan.md\n' "$(basename "$d")"; continue; }
-  printf 'FAIL (k) %s is a directory with no plan.md\n' "$(basename "$d")"; FAILS=$((FAILS+1))
-done
+# --- (k) resolve a goal's child plan without mistaking the goal for a plan
+K="$TMP/goal-container"; mkdir -p "$K/docs/plans/feat-goal"
+printf '# Goal fixture\n' > "$K/docs/plans/feat-goal/goal.md"
+cp -R "$C/docs/plans/feat-good" "$K/docs/plans/feat-goal/01-slice"
+sed_i 's/^| R02 /| [R02](revisions\/R02-drop.md) /' "$K/docs/plans/feat-goal/01-slice/plan.md"
+expect_empty "(k) a goal container and a slice with a linked revision row are valid" "$(check_tree "$K")"
+slice="docs/plans/feat-goal/01-slice"
+plan="$slice/plan.md"
+rev="$slice/revisions/R02-drop.md"
+awk '/^## Revisions$/{print "## Phase tracking\n\n| Phase | Goal | Status |\n|---|---|---|\n| P1 | Label | Done |\n| P2 | Export | Pending |\n"} {print}' "$K/$plan" > "$K/phase-table"
+mv "$K/phase-table" "$K/$plan"
+git -C "$K" init -q -b main --template= && git init --bare -q --template= "$TMP/goal-origin.git" &&
+  git -C "$K" remote add origin "$TMP/goal-origin.git" && git -C "$K" add docs &&
+  git -C "$K" -c user.name=Fixture -c user.email=fixture@example.test commit -qm fixture || exit 2
+git -C "$K" push -q origin main && git -C "$K" checkout -qb slice-recovery || exit 2
+sed_i 's/^| P2 | Export | Pending |$/| P2 | Export | Withdrawn — R02 |/' "$K/$plan"
+git -C "$K" -c user.name=Fixture -c user.email=fixture@example.test commit -qm 'apply withdrawal R02' -- "$plan" || exit 2
+applying="$(git -C "$K" rev-parse HEAD)"
+original="$(git -C "$K" rev-parse HEAD^)"
+sed_i "s/^commit: .*/commit: $applying/" "$K/$rev"
+git -C "$K" -c user.name=Fixture -c user.email=fixture@example.test commit -qm 'seal withdrawal R02' -- "$rev" || exit 2
+seal="$(git -C "$K" rev-parse HEAD)"
+expect_empty "(k) a valid nested withdrawal has an applied scope item and a real applying change" "$(check_tree "$K" check-withdrawal-history)"
+sed_i 's/^status: applied$/status: open/; s/^commit: .*/commit: null/' "$K/$rev"
+expect_contains "(k) a withdrawal cannot use an open revision" 'P2 withdrawal needs an applied R02 in the index and file' "$(check_tree "$K" check-withdrawal-history)"
+git -C "$K" restore -- "$rev" || exit 2
+sed_i 's/— scope · P2/— scope · P1/' "$K/$rev"
+expect_contains "(k) a scope item for a different phase is insufficient" 'R02 has no scope item for P2' "$(check_tree "$K" check-withdrawal-history)"
+git -C "$K" restore -- "$rev" || exit 2
+sed_i 's/^phases: \[P2\]/phases: [P1]/' "$K/$rev"
+expect_contains "(k) a scope item cannot override an inconsistent phase list" 'R02 has no scope item for P2' "$(check_tree "$K" check-withdrawal-history)"
+git -C "$K" restore -- "$rev" || exit 2
+sed_i "s/^commit: .*/commit: $original/" "$K/$rev"
+expect_contains "(k) an ancestor that did not withdraw the phase is insufficient" 'does not verify the withdrawal of P2' "$(check_tree "$K" check-withdrawal-history)"
+sed_i "s/^commit: .*/commit: $seal/" "$K/$rev"
+expect_contains "(k) seeing the marker at the seal is not proof the seal introduced it" 'does not verify the withdrawal of P2' "$(check_tree "$K" check-withdrawal-history)"
+git -C "$K" restore -- "$rev" || exit 2
+sed_i '/^| \[R02\]/s/applied/open/' "$K/$plan"
+expect_contains "(k) an applied file cannot override an unsealed index" 'P2 withdrawal needs an applied R02 in the index and file' "$(check_tree "$K" check-withdrawal-history)"
+rm "$K/$plan"
+expect_contains "(k) a malformed slice is not silently skipped" 'feat-goal/01-slice: directory has no plan.md' "$(check_tree "$K")"
 # v1: a flat plan has no revisions/ and is still read as a plan.
 for f in "$ROOT"/docs/plans/*.md; do
   [[ -f "$f" ]] || continue
@@ -337,7 +460,7 @@ done
 
 # --- (l) a legacy write migrates without a log; its first revision adds one
 L="$TMP/migration"; mkdir -p "$L/docs/plans"
-git -C "$L" init -q
+git -C "$L" init -q --template=
 cp "$B/docs/plans/feat-legacy.md" "$L/docs/plans/feat-legacy.md"
 git -C "$L" add docs/plans/feat-legacy.md
 mkdir -p "$L/docs/plans/feat-legacy"

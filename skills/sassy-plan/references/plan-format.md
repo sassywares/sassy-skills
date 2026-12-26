@@ -192,9 +192,13 @@ Items the user handed to the agent's recommendation, or left open when they ende
 | P1 | … | Pending |
 | P2 | … | Pending |
 
-Status values: `Pending` | `In progress` | `Blocked` | `Done`
+Status values: `Pending` | `In progress` | `Blocked` | `Done` | `Withdrawn — R<nn>`
 
-`Done` on a phase means its code was approved and every QA row for it is `Done`.
+`Done` on a phase means its code was approved and every applicable QA row for it is `Done`.
+
+A phase marked `Withdrawn — R<nn>` is out of delivery scope only when that plan's revision log and index agree on the named `applied` revision, the revision's `phases:` includes that phase and a `scope` item targeting that exact phase records its withdrawal, and the named applying commit (or workspace delivery and root snapshot) is verifiable as the change that withdrew that phase. A bare status, a different phase's revision, or an unsealed or unverifiable revision does not count: stop and reconcile the record, never assume the phase is either complete or executable. Keep the withdrawn phase and its QA readable without running them, marking them `Done`, or counting them as conformance gaps. Any surviving criteria or changes explicitly retained elsewhere in the current plan still count. New work for a withdrawn phase needs an accepted scope revision before it can execute.
+
+A plan is ready for full close-out only when at least one in-scope phase is `Done` and every in-scope phase is `Done`. A valid withdrawal does not satisfy QA and does not make an all-withdrawn plan a finished delivery. This test supplements, never bypasses, applicable QA and unresolved revision gates.
 
 ## Phases
 

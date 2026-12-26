@@ -6,11 +6,11 @@ generated_by: sassy-ship@0.19.6
 
 # Target: plan
 
-A landed standalone plan — a plan in the delivery checkout with no `slice` or `goal` key, resolved per the `sassy-setup` skill's `references/plan-resolution.md`. The shared write-back rule is in the body: `status: done` goes in the step 4 edit, and only when every phase row in the tracking table is `Done`.
+A landed standalone plan — a plan in the delivery checkout with no `slice` or `goal` key, resolved per the `sassy-setup` skill's `references/plan-resolution.md`. The shared write-back rule is in the body: `status: done` goes in the step 4 edit only when the phase completion rule in the body is met.
 
 ## Gate summary lines
 
-- The plan path, and which it is: "every phase `Done`, so the close-out sets `status: done`" or "two of five phases `Done` — the plan stays `active` after this".
+- The plan path, and which it is: "every in-scope phase `Done`, so the close-out sets `status: done`" or "two of five in-scope phases `Done` — the plan stays `active` after this". Name withdrawn phases separately, never as passes.
 - That no goal is involved. A reader who has been shipping slices expects a `goal.md` write; say plainly that this plan has none.
 
 ## Step 4

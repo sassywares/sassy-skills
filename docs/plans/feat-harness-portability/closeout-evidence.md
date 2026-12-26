@@ -1,10 +1,12 @@
 # Portability close-out evidence — 2026-12-25
 
-No new sign-ins, authenticated model calls, or manual harness QA were run, at the operator's direction. Skipped checks are not passes. This record does not amend the [goal](goal.md), change QA rows in the [S5 plan](05-guided-model-setup/plan.md), or authorize legacy retirement.
+No new sign-ins, authenticated model calls, or completed manual harness QA runs were added. Skipped or blocked checks are not passes. This record does not amend the [goal](goal.md), change QA rows in the [S5 plan](05-guided-model-setup/plan.md), or authorize legacy retirement.
 
 ## S5 — read-only release
 
 PRs [#19](https://github.com/sassywares/sassy-skills/pull/19) and [#21](https://github.com/sassywares/sassy-skills/pull/21) shipped the read-only model flow and routing fix. Latest replay target here: `@sassywares/skills@0.19.7`, tag commit `dc854d2bdf5c110cb8a59e96a29f7277fb7c3635`.
+
+Git confirms #19’s original delivery range is `8a20ba988085ce87a0c180f1b1174d9b3881d766..4814107ed212c8bfde0370278b6b48921b2eced6` (first parent to merged commit, in `main` history). For the setup skill body and its init, harness, and role-model references, only provenance lines differ between the merge and `v0.19.7`; the guided model test is unchanged. This proves continuity of those instructions, not equivalence of the setup scripts or native runtime. R01’s applying commit `c860b07f3f438e7d0a97f4721afddc044aaf4fca` introduced the P2/P3 withdrawals, and #19 contains their applied seal. Neither withdrawal is a QA pass.
 
 | Retained evidence | What it does not establish |
 |---|---|
@@ -15,7 +17,19 @@ PRs [#19](https://github.com/sassywares/sassy-skills/pull/19) and [#21](https://
 
 **Independent evidence assessment: Partial.** A separate validator checked the shipped files and the archived evidence against the S5 plan and its applied R01/R02. It confirmed the shipped read-only route and refusal instructions, not tool enforcement. P1-Q1 still lacks a complete release-level routine-check and decline comparison; P1-Q2 lacks a verified positive Pi recommendation and the unavailable-pin/precedence case. R02's two PR-only cases remain deferred, not run. P4-Q1/Q2 still lack a release-level discovery, recommendation and refusal run in both harnesses; P4-Q3 has before/after observations from individual fixtures, not the complete comparison. This was an instruction-only read-only assessment, not formal `mode:check` or S4.
 
-**Disposition:** S5 remains partial. The goal row is `Planned`; P1/P4 are `In progress`, P2/P3 are `Withdrawn — R01`, and PR #19 is already merged. `mode:check` does not accept the current slice state, and the goal's `mode:revise` and `mode:next` cannot proceed around an in-flight slice. The post-merge recovery branch does not waive the phase or gap gates. The approved split belongs in the parent goal once the in-flight S5 status is reconciled. Record the operator's disposition of each evidence gap (fix, defer to a named later slice, or accept with a reason) before changing phase or goal status. Do not mark unrun QA as passed or repeat the passed Pi invitation merely to collect the remaining evidence.
+A follow-up read-only Pi 1.11.0 launch against a freshly verified npm `0.19.7` fixture stopped before RPC startup: the sandbox denied Node’s `lstat` of the host home directory while resolving its entry point. No prompt, child dispatch, profile change, or sign-in was requested. The checkout, index, HEAD and bare-origin refs stayed unchanged. The sandbox was not widened and the launch is not an S5 QA pass.
+
+**Disposition:** S5 remains partial. The goal row is `Planned`; P1/P4 are `In progress`, P2/P3 are `Withdrawn — R01`, and PR #19 is already merged. `mode:check` does not accept the current slice state, and the goal's `mode:revise` and `mode:next` cannot proceed around an in-flight slice. The recovery PR does not waive those gates. Before shipping S5 on it, meet the outstanding criteria or record an operator-approved revision to the S5 plan that changes which evidence is required. Do not mark unrun QA as passed or repeat the passed Pi invitation just to collect other evidence. The approved write-slice split belongs in the parent goal once S5 is reconciled and its recovery PR merges.
+
+| Still open | Evidence to add if the current criterion is retained |
+|---|---|
+| P1-Q1 | Compare a separate routine check and a declined offer at the release version. Reuse the recorded Pi first-success invitation. Verify settings and existing pins before and after; do not infer no changes from silence. |
+| P1-Q2 | Verify a positive Pi recommendation and the handling of an unavailable existing pin and its effective source. Record the no-team-guidance and sole-verified-option cases separately: R02 deferred them for the original PR, not indefinitely. |
+| P4-Q1 | Establish ordinary discovery in the release install, then inspect, recommend where verified, and exercise the applicable Pi write refusals without paths supplied in the prompt. Compare fixture bytes. |
+| P4-Q2 | Establish the same release-level behavior in Claude Code. Retain the earlier operator-confirmed picker result as partial evidence; it is not an independent inventory query or a release-equivalent run. |
+| P4-Q3 | Compare project, isolated settings, and native definition bytes across the completed cases and verify cleanup. Do not inspect credentials or compare personal profiles. |
+
+If the operator chooses to accept any evidence limit instead, record the exact affected case and rationale without turning it into a pass. Once the in-scope phase gates are satisfied and the recovery PR is open, validate the original delivery range above, verify current behavior separately, and record each remaining conformance gap's disposition in Carry-forward. None of these dispositions would demonstrate guarded writes, upgrade dispatch, or authorize legacy retirement.
 
 ## Guarded writes — transaction proved offline, rollout not enabled
 

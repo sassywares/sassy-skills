@@ -8,6 +8,8 @@ generated_by: sassy-ship@0.19.6
 
 A plan whose frontmatter carries `slice` (the slice ID) and `goal` (the path to the parent `goal.md`) — one slice of a `sassy-goal` goal. The goal itself is never closed here: `goal.md`'s `status: done` belongs to `sassy-goal mode:close` alone, after every slice has been checked.
 
+Before preview or write-back, the slice plan must satisfy the phase completion rule in the body. Otherwise stop and name the unfinished phases or invalid withdrawals; do not set either `done` or `Shipped`. The interrupted close-out exception still checks this rule before repairing the slice row.
+
 ## Gate summary lines
 
 - The slice ID and the parent `goal.md` path.
