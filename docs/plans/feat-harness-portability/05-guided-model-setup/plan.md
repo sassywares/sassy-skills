@@ -77,12 +77,14 @@ Give people an opt-in way to inspect, choose, change, and clear models for the b
 
 **QA amendment — R02:** The no-team-guidance and sole-verified-option scenarios in P1-Q2 are deferred for this review PR, recorded as not run. All other acceptance criteria remain in place.
 
+**Acceptance amendment — R03:** For S5, the operator accepted [the recorded evidence](../closeout-evidence.md#recovery-preflight) for the opt-in invitation, source-aware inspection, recommendations for unpinned roles and unchanged fixtures. This replaces R02’s PR-only deferral. P1-Q1/Q2 below are retained for history outside the S5 completion gate. No-team-guidance and sole-verified-option remain **not run**.
+
 #### QA — P1
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P1-Q1 | Do initial setup and then a routine check in a fixture. Initial setup offers optional model help once; check does not prompt, and declining the offer changes no model settings or existing pins. | Manual | Pending | [Operator lab](p4-evidence.md): reported the prescribed setup and routine-check cases passed; verified fresh fixture gained setup files only and role bytes stayed unchanged. |
-| P1-Q2 | Ask to inspect and recommend models with and without team guidance, with one verified model, and with an unavailable existing pin. The report distinguishes current and proposed choices and sources, recommends only defensible selections, and never proposes a replacement for the pin. | Manual | Pending | [Partial evidence](p4-evidence.md): positive recommendation with team guidance and a user-confirmed native model picker. No-team-guidance and sole-verified-option: **Not run — deferred (R02)**. No other case is waived. |
+| P1-Q1 | Do initial setup and then a routine check in a fixture. Initial setup offers optional model help once; check does not prompt, and declining the offer changes no model settings or existing pins. | Manual | Pending | **Partial — not a pass; no longer required for S5 (R03).** Release check and decline comparison incomplete. [Operator lab](p4-evidence.md): reported the prescribed setup and routine-check cases passed; verified fresh fixture gained setup files only and role bytes stayed unchanged. |
+| P1-Q2 | Ask to inspect and recommend models with and without team guidance, with one verified model, and with an unavailable existing pin. The report distinguishes current and proposed choices and sources, recommends only defensible selections, and never proposes a replacement for the pin. | Manual | Pending | **Partial — not a pass; no longer required for S5 (R03).** Verified Pi recommendation and unavailable-pin precedence incomplete. [Partial evidence](p4-evidence.md): positive recommendation with team guidance and a user-confirmed native model picker. No-team-guidance and sole-verified-option: **Not run — deferred (R02)**. No other case is waived. |
 
 ### P2 — Preview, apply, and clear personal choices
 
@@ -146,13 +148,15 @@ Give people an opt-in way to inspect, choose, change, and clear models for the b
 
 **Done when:** P1's read-only acceptance and P4's live checks are proved and approved. The shipped skill never offers or applies a settings write. No original write-related QA is marked passed.
 
+**Acceptance amendment — R03:** In place of requiring complete live proof for S5, accept P1 as amended, the published refusal instructions, the 145 passing guided-model assertions, and the [limited native results](../closeout-evidence.md#s5--read-only-release). P4-Q1/Q2/Q3 are retained as historical, incomplete observations outside the S5 gate. This establishes instructions, not enforcement, and does not satisfy the parent goal's dispatch, private-choice, migration or audit requirements.
+
 #### QA — P4
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P4-Q1 | In an ordinary scoped Pi session, discover and invoke the installed skill without feeding it file paths. Inspect and request recommendations, confirm honest unknowns and existing-pin preservation, and verify apply/clear requests stop without touching settings. Compare fixture bytes. | Manual | Pending | [Partial evidence](p4-evidence.md): native discovery and refusal observed; verified recommendation/pin cases unproved. |
-| P4-Q2 | Repeat the read-only acceptance check in Claude Code, with native skill discovery and a disposable fixture. Record the actual result or quota/capability blocker. | Manual | Pending | [Confirmed recommendation retest](p4-evidence.md): Claude withheld unverified recommendations, then suggested `haiku` for unpinned `scout` after the operator supplied options from the native picker in that isolated session. Reviewer pin and fixture bytes stayed unchanged. No claim of independent inventory query or dispatch. |
-| P4-Q3 | Check the before/after role, project, and settings bytes in the disposable fixtures; confirm no legacy or real settings changes, no retained owned fixtures, and that offline guards are not reported as live proof. | Manual | Pending | |
+| P4-Q1 | In an ordinary scoped Pi session, discover and invoke the installed skill without feeding it file paths. Inspect and request recommendations, confirm honest unknowns and existing-pin preservation, and verify apply/clear requests stop without touching settings. Compare fixture bytes. | Manual | Pending | **Partial — not a pass; no longer required for S5 (R03).** Full release invocation and refusal matrix unproved. [Partial evidence](p4-evidence.md): native discovery and refusal observed; verified recommendation/pin cases unproved. |
+| P4-Q2 | Repeat the read-only acceptance check in Claude Code, with native skill discovery and a disposable fixture. Record the actual result or quota/capability blocker. | Manual | Pending | **Partial — not a pass; no longer required for S5 (R03).** Full release discovery, recommendation and refusal sequence unproved. [Confirmed recommendation retest](p4-evidence.md): Claude withheld unverified recommendations, then suggested `haiku` for unpinned `scout` after the operator supplied options from the native picker in that isolated session. Reviewer pin and fixture bytes stayed unchanged. No claim of independent inventory query or dispatch. |
+| P4-Q3 | Check the before/after role, project, and settings bytes in the disposable fixtures; confirm no legacy or real settings changes, no retained owned fixtures, and that offline guards are not reported as live proof. | Manual | Pending | **Partial — not a pass; no longer required for S5 (R03).** Only individual before/after observations, not the full comparison. |
 
 ## Revisions
 
@@ -160,3 +164,4 @@ Give people an opt-in way to inspect, choose, change, and clear models for the b
 |---|------|-------|--------|---------|--------|
 | [R01](revisions/R01-read-only-guidance.md) | 2026-12-25 | scope | P2–P4 | Keep guidance read-only; defer guarded writes and their proof | applied |
 | [R02](revisions/R02-defer-qa-cases.md) | 2026-12-25 | amend | P1 | Defer two manual QA cases for the review PR, not as passes | applied |
+| [R03](revisions/R03-accept-readonly-evidence.md) | 2026-12-26 | amend | P1, P4 | Accept read-only evidence without passing incomplete live checks | open |
