@@ -2,6 +2,8 @@
 
 **Candidate:** `c860b07f3f438e7d0a97f4721afddc044aaf4fca` · **2026-12-25** · **Status:** partial evidence, not QA acceptance.
 
+See the [later close-out evidence](../closeout-evidence.md) for released-package checks, the retained native observations, and the remaining acceptance gaps.
+
 ## Local checks
 
 - `bash tests/guided-role-models.sh`: **132 passed**, including refusal discoverability, no preview, and absence of the write reference. These are offline assertions, not live tool enforcement or model resolution.
