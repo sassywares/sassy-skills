@@ -1,6 +1,6 @@
 # Portability close-out evidence — 2026-12-25
 
-No new sign-ins, authenticated model calls, or completed manual harness QA runs were added. Skipped or blocked checks are not passes. This record does not amend the [goal](goal.md), change QA rows in the [S5 plan](05-guided-model-setup/plan.md), or authorize legacy retirement.
+This record separates evidence from acceptance. [S5 R03](05-guided-model-setup/revisions/R03-accept-readonly-evidence.md) records the operator’s acceptance of the read-only evidence on 2026-12-26. It adds no sign-ins, authenticated model calls or live QA passes and does not authorize legacy retirement.
 
 ## S5 — read-only release
 
@@ -20,9 +20,9 @@ Git confirms #19’s original delivery range is `8a20ba988085ce87a0c180f1b1174d9
 
 A follow-up read-only Pi 1.11.0 launch against a freshly verified npm `0.19.7` fixture stopped before RPC startup: the sandbox denied Node’s `lstat` of the host home directory while resolving its entry point. No prompt, child dispatch, profile change, or sign-in was requested. The checkout, index, HEAD and bare-origin refs stayed unchanged. The sandbox was not widened and the launch is not an S5 QA pass.
 
-**Disposition:** S5 remains partial. The goal row is `Planned`; P1/P4 are `In progress`, P2/P3 are `Withdrawn — R01`, and PR #19 is already merged. `mode:check` does not accept the current slice state, and the goal's `mode:revise` and `mode:next` cannot proceed around an in-flight slice. The recovery PR does not waive those gates. Before shipping S5 on it, meet the outstanding criteria or record an operator-approved revision to the S5 plan that changes which evidence is required. Do not mark unrun QA as passed or repeat the passed Pi invitation just to collect other evidence. The approved write-slice split belongs in the parent goal once S5 is reconciled and its recovery PR merges.
+**Disposition:** The operator accepted P1/P4 on the limited evidence below under R03. P2/P3 remain withdrawn under R01, not passed. The earlier independent assessment describes the original criteria; the remaining coverage gaps are not S5 blockers under R03. No choice, clearing, coexistence or dispatch requirement was removed from the parent goal.
 
-| Still open | Evidence to add if the current criterion is retained |
+| Historical case | Incomplete coverage, not a pass |
 |---|---|
 | P1-Q1 | Compare a separate routine check and a declined offer at the release version. Reuse the recorded Pi first-success invitation. Verify settings and existing pins before and after; do not infer no changes from silence. |
 | P1-Q2 | Verify a positive Pi recommendation and the handling of an unavailable existing pin and its effective source. Record the no-team-guidance and sole-verified-option cases separately: R02 deferred them for the original PR, not indefinitely. |
@@ -30,13 +30,13 @@ A follow-up read-only Pi 1.11.0 launch against a freshly verified npm `0.19.7` f
 | P4-Q2 | Establish the same release-level behavior in Claude Code. Retain the earlier operator-confirmed picker result as partial evidence; it is not an independent inventory query or a release-equivalent run. |
 | P4-Q3 | Compare project, isolated settings, and native definition bytes across the completed cases and verify cleanup. Do not inspect credentials or compare personal profiles. |
 
-If the operator chooses to accept any evidence limit instead, record the exact affected case and rationale without turning it into a pass. Once the in-scope phase gates are satisfied and the recovery PR is open, validate the original delivery range above, verify current behavior separately, and record each remaining conformance gap's disposition in Carry-forward. None of these dispositions would demonstrate guarded writes, upgrade dispatch, or authorize legacy retirement.
+The dedicated recovery PR must be checked against #19's original delivery and current behavior separately. Carry the evidence limits forward. The parent write-slice split still requires a formal goal revision after S5 recovery merges.
 
 ### Recovery preflight
 
 The workflow fix merged separately in [#23](https://github.com/sassywares/sassy-skills/pull/23) at `c4bcfcaa5e97bc62177b4a2c92fec35e68ea18c9`. It was not S5's recovery PR or acceptance. The dedicated recovery branch starts from `ce10d9ae2eccef7c84409f1d9cc36cef47587f06` (`v0.19.9`). Rechecked #19's original merge, first parent, and R01's applying commit against this base. The published `0.19.8` npm archive matched its registry integrity and complete tagged `skills/` tree; its entire `sassy-setup` tree was byte-identical to the recovery base. The `0.19.8` tag's guided tests passed all 145 checks in disposable Git fixtures: fresh proposal, clean and repeated detector checks, and pre-existing synthetic role and preference bytes. The recovery branch also passed the plan-format checks. The original #19 `harness.md` and `role-models.md` differ from the recovery base only in provenance; setup body and init also have unrelated workspace changes. These results are current instruction and detector evidence, not live model or role resolution.
 
-**Proposed acceptance, not approved:** Accept the read-only guidance and refusal *instructions* on the published evidence and disposable regression tests. Keep the incomplete portions of P1-Q1/Q2 and P4-Q1/Q2/Q3 visible as partial or unrun: release-level routine check and decline; positive verified Pi recommendation, unavailable-pin precedence, no-team-guidance and sole-option cases; full Pi and Claude discovery/invocation/refusal coverage; and the corresponding complete byte comparison. This would narrowly revise S5's proof requirement because it ships no writer and the available evidence distinguishes instruction behavior from live enforcement; it would not mark any of those cases as passed. Retain the parent requirements for released native cutover, pin preservation, guarded private writes, and the independent audit before retirement.
+**Approved in R03:** Accept the read-only guidance and refusal *instructions* on the published evidence and disposable regression tests. Keep the incomplete portions of P1-Q1/Q2 and P4-Q1/Q2/Q3 visible as partial or unrun: release-level routine check and decline; positive verified Pi recommendation, unavailable-pin precedence, no-team-guidance and sole-option cases; full Pi and Claude discovery/invocation/refusal coverage; and the corresponding complete byte comparison. This narrowly revises S5's proof requirement because it ships no writer and the available evidence distinguishes instruction behavior from live enforcement; it does not mark any of those cases as passed. Retain the parent requirements for released native cutover, pin preservation, guarded private writes, and the independent audit before retirement.
 
 ## Guarded writes — transaction proved offline, rollout not enabled
 

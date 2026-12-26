@@ -53,10 +53,10 @@ Give people an opt-in way to inspect, choose, change, and clear models for the b
 
 | Phase | Goal | Status |
 |-------|------|--------|
-| P1 | Discover guided setup and inspect or recommend safely | In progress |
+| P1 | Discover guided setup and inspect or recommend safely | Done |
 | P2 | Apply, change, or clear approved private choices | Withdrawn — R01 |
 | P3 | Prove team coexistence and migration in both harnesses | Withdrawn — R01 |
-| P4 | Narrow the release to read-only guidance and verify it in both harnesses | In progress |
+| P4 | Narrow the release to read-only guidance and verify it in both harnesses | Done |
 
 ## Phases
 
