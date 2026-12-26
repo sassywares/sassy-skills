@@ -56,9 +56,10 @@ Keep the existing distribution available during migration. Do not retire it whil
 |----|-------|-------|---------|------|--------|
 | S1 | Bundle and wire roles | The existing install plus setup can use the complete role roster without `sassy-agents`. | — | [Plan](01-bundle-roles/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/15) | Done |
 | S2 | Finish the workflow portability audit | Shared workflows use capability-based instructions, with representative proof across harnesses. | S1 | [Plan](02-workflow-portability/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/17) | Done |
-| S3 | Retire the separate distribution | The old repository directs users to the proved replacement while preserving history and tags. | S5 | — | Pending |
+| S3 | Retire the separate distribution | The old repository directs users to the proved replacement while preserving history and tags. | S6 | — | Pending |
 | S4 | Independently audit the cutover | Every live pointer in the migrated workflow is verified against what actually ships. | S3 | — | Pending |
 | S5 | Guide role model setup | Users can choose role models without editing native files or imposing their choices on teammates. | S2 | [Plan](05-guided-model-setup/plan.md) · [Delivery](https://github.com/sassywares/sassy-skills/pull/19) · [Recovery](https://github.com/sassywares/sassy-skills/pull/24) | Done |
+| S6 | Guarded role-model changes | Users can pin, change, clear or follow the session model privately and verify what each role actually uses. | S5 | — | Pending |
 
 ## Slices
 
@@ -102,6 +103,14 @@ Keep the existing distribution available during migration. Do not retire it whil
 
 **Done when:** Pi and Claude Code demonstrate approved assignments at dispatch, no change on decline, inspection and clearing of a choice, and preservation of existing pins on migration. Different users of the same project can keep separate effective choices without changing shared settings; where a private project scope is unavailable, the workflow reports that rather than emulating it. Retirement still requires clean-install proof of the released replacement.
 
+### S6 — Guarded role-model changes
+
+**Ships:** Users can act on S5's read-only guidance without editing native files. They can pin or change a role's model, clear their choice to restore native behavior, or have the role follow the current session as its model changes.
+
+**Scope:** Show the effective choice and its source. Preview the exact roles, private scope and changes for explicit approval. Recheck that the approved choices are still valid before writing. Keep personal choices out of Git. If the harness cannot verify the scope, role, model or approval, leave settings unchanged and explain why. Never substitute another model or provider.
+
+**Done when:** Pi and Claude Code each demonstrate the model actually used by a dispatched role after a pin, change and clear, and show that follow-session tracks two different parent models without a new pin. Declining or upgrading preserves existing choices and native pins. Two people sharing a project can use different choices without changing shared settings. Where private project scope is unavailable, report that limit rather than imitating it. A saved preference alone is not dispatch proof.
+
 ## Carry-forward
 
 Append-only. One entry per checked slice, added by `mode:check`.
@@ -129,3 +138,4 @@ Append-only. One entry per checked slice, added by `mode:check`.
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
 | [R01](revisions/R01-guided-model-setup.md) | 2026-12-25 | scope | Slice order and D6 | Add guided model setup and optional shared role guidance before retirement | applied |
+| [R02](revisions/R02-guarded-model-changes.md) | 2026-12-26 | scope | Slice order and S6 | Require guarded role-model changes after S5 and before S3 retirement | applied |
