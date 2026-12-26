@@ -48,7 +48,7 @@ None.
 
 | Phase | Goal | Status |
 |-------|------|--------|
-| P1 | Offer optional native model customization | In progress |
+| P1 | Offer optional native model customization | Done |
 | P2 | Deliver the upgrade guide and migration checks | Pending |
 | P3 | Verify the published replacement | Pending |
 | P4 | Redirect existing users and retire the npm distribution | Pending |
@@ -74,8 +74,8 @@ None.
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P1-Q1 | In disposable setup, leave a role unresolved, then finish wiring. Confirm readiness is offered only once ready. Decline, then ask only for advice. Neither action changes existing model settings. | Manual | Pending | |
-| P1-Q2 | With offline model choices available, select one for a role and ask to apply it. Reopen native settings: only the intended choice changed. Ask for an unavailable option and confirm an explanation rather than a substitute. | Manual | Pending | |
+| P1-Q1 | In disposable setup, leave a role unresolved, then finish wiring. Confirm readiness is offered only once ready. Decline, then ask only for advice. Neither action changes existing model settings. | Manual | Done | User confirmed: “yes, both pass” |
+| P1-Q2 | With offline model choices available, select one for a role and ask to apply it. Reopen native settings: only the intended choice changed. Ask for an unavailable option and confirm an explanation rather than a substitute. | Manual | Done | User confirmed: “yes, both pass” |
 
 ### P2 — Deliver the upgrade guide and migration checks
 
