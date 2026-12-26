@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-babysit@0.19.6
+generated_by: sassy-babysit@0.19.8
 name: sassy-babysit
 description: >-
   Watches an open GitHub PR through pending checks and reviews until it looks

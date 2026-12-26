@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# generated_by: sassy-setup@0.19.7
+# generated_by: sassy-setup@0.19.8
 # Detect project topology and emit a proposed .sassywares/config.yaml.
 #
 # Read-only. Writes nothing. sassy-setup runs this, asks the few questions the
