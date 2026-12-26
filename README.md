@@ -208,13 +208,14 @@ hooks:
       after_push: []             # right after the push succeeds
 worktrees:                       # parallel checkouts: one per branch in a repo, selective workspace in a workspace
   enabled: false                 # true = a run may offer its own checkout (asks; never automatic)
-  prune: false                   # remove this run's checkout/workspace after merged PRs and hooks prove every member
+  prune: false                   # remove this run's checkout after its merged PR and hooks; in a workspace asks guarded group remove only when every member is proven
   dir: ~/.sassywares/worktrees   # parent of the per-project managed folder
-  create: scripts/worktrees/create  # this project's prepare step; absent = built-in (.sassywares/workspace/worktree/create in a workspace)
-  remove: scripts/worktrees/remove  # this project's teardown; absent = built-in guarded workspace remove
+  create: scripts/worktrees/create  # repo: standalone wrapper (absent/missing uses built-in); workspace: root lifecycle hook, paired with remove
+  remove: scripts/worktrees/remove  # repo: standalone wrapper (absent/missing uses built-in); workspace: root lifecycle hook, paired with create
+  # repos:                      # workspace only: opt-in members; a missing entry disables the repo
+  #   web: {}                    # Git only; declare both create and remove relative to the repo, or neither
   # groups:                      # workspace only: reusable dependency groups of repos: names
   #   core: [api, web]
-  # copy: [AGENTS.md, docs/plans]  # workspace only: approved nonsecret root files copied with a baseline
 dogfood:                         # agent QA: a stored procedure that proves a change runs
   enabled: false                 # true lets a plan write Mode: Auto QA rows
   recipe: docs/dogfood.md        # repo topology: the one procedure; never commands here
@@ -261,13 +262,14 @@ ask for it, and a run carrying `worktree:on` has already been told yes.
 
 Setup installs the git mechanics as three scripts plus a shared helper in
 `.sassywares/worktree/` — `create`, `list`, `remove`, and `_lib.sh` — run by path,
-`.sassywares/worktree/create feat/catalog`. It also scaffolds this project's own
-pair at `<home>/worktrees/create` and `remove`, recording them as
-`worktrees.create` and `worktrees.remove`. In a `workspace` that opts in, setup
-installs `.sassywares/workspace/worktree/` (`create`, `list`, `resume`, `expand`,
-`reconcile`, `deliver`, `remove`, `_lib.sh`) and scaffolds root `create` and `remove`
-hooks under `<home>/workspace-worktrees/`. `worktrees.repos` explicitly enables
-members (`web: {}` for Git only); its optional hooks are relative to each repo.
+`.sassywares/worktree/create feat/catalog`. For a standalone repo it also
+scaffolds this project's own pair at `<home>/worktrees/create` and `remove`,
+recording them as `worktrees.create` and `worktrees.remove`. In a `workspace`
+that opts in, setup installs `.sassywares/workspace/worktree/` (`create`, `list`,
+`resume`, `expand`, `reconcile`, `deliver`, `remove`, `_lib.sh`) and scaffolds
+root `create` and `remove` hooks under `<home>/workspace-worktrees/`.
+`worktrees.repos` explicitly enables members (`web: {}` for Git only); its
+create/remove hook pair is relative to each repo.
 Workspace lifecycle hooks are paired at each scope: the root and a repo-local
 scope declare both `create` and `remove`, or neither, with a no-op script as the
 counterpart when one side has no work. `--check` and new `create`/`expand`
@@ -292,7 +294,7 @@ edits, and only `--apply` promotes an owned supporting checkout in place or adds
 an omitted repo on the shared branch. Occupied refs, foreign checkouts, changed
 bases, and other selections are refused before mutation; an owned lock journal
 under `.sassywares/workspace-worktree/` records progress and reclaims only dead
-same-host locks by moving them aside, never deleting unknown work. Runtime is a
+same-host locks by moving them aside, never deleting unknown work. Runtime is
 separate: projects start and stop explicitly using the verified selection and
 namespace from `list --env`; there are no runtime config keys. Create hooks
 prepare only; guarded removal runs member teardown hooks then root teardown.

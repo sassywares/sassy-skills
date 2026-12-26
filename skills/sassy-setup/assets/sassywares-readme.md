@@ -78,9 +78,9 @@ extend them freely — just run the snapshot afterwards, since they live in the
 mirrored tree. The `sassy-*` skills do their own git and never call them.
 
 When selective workspace worktrees are enabled, `.sassywares/workspace/worktree/`
-holds the suite-owned toolbox (`create`, `list`, `resume`, `expand`, `start`,
-`stop`, `_lib.sh`), and `<home>/workspace-worktrees/create`, `remove`, `start`,
-and `stop` are this project's wrappers. Create a confirmed selection with
+holds the suite-owned toolbox (`create`, `list`, `resume`, `expand`, `reconcile`,
+`deliver`, `remove`, `_lib.sh`). Setup scaffolds project-owned root lifecycle
+hooks at `<home>/workspace-worktrees/create` and `remove`. Create a confirmed selection with
 `create <branch> --working … --supporting … [--group …] [--exclude …]`; it makes
 linked checkouts in a managed root outside this workspace without switching
 primary checkouts, copies only approved paths declared in the root `create` script with a baseline,
