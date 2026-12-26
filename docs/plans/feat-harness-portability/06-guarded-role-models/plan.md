@@ -183,4 +183,4 @@ Let people act on S5's recommendations privately: pin or change a role's model, 
 
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
-| [R01](revisions/R01-harness-owned-models.md) | 2026-12-27 | scope | P1–P4 | Withdraw Sassy-managed model changes and dispatch overrides | open |
+| [R01](revisions/R01-harness-owned-models.md) | 2026-12-27 | scope | P1–P4 | Withdraw Sassy-managed model changes and dispatch overrides | applied |
