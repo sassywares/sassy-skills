@@ -2,7 +2,7 @@
 type: feat
 status: active
 created: 2026-12-22
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Portable skills and bundled agents
@@ -25,7 +25,7 @@ Give consumers one Sassy Skills distribution that contains both the workflows an
 - D3: Audit and fix harness dependencies in the skills themselves, not just the agent roster. (User-directed: the workflows and the roles should both be harness-agnostic.)
 - D4: Let the current harness's documentation define subagent dispatch and documented alternatives. The suite supplies role instructions, brief, and expected result; it neither invents a generic runner nor prescribes its own fallback matrix. (User-directed: use the harness's own docs instead of having the suite own alternatives.)
 - D5: Make the cross-repo reference audit its own final slice, performed by a reviewer or validator subagent after cutover. Do not close the goal until its findings are resolved. (User-directed: add a fourth step to review all the threading.)
-- D6: Ship opt-in guided model setup before retirement (R01). A project may share optional, provider-neutral role guidance, never concrete model/provider assignments. People own their choices across projects or for one project where their harness safely supports private project settings. Keep actual choices out of Git, preserve existing pins unless explicitly changed, and leave native defaults in effect when no choice is made. Show the effective choice and its source, preview assignments before writing, and let users change or clear them without reinstalling. Do not invent scope precedence or substitute a provider or model when a choice cannot be verified.
+- D6: Offer model customization once the five agents are ready (R04). If the user declines or skips it, leave native defaults and existing choices alone. If they opt in, inspect the models their harness offers, recommend options by role, and let the assistant apply the user's selections through the harness's documented native configuration. A request for advice alone never changes settings. If the harness cannot make a requested change, explain why rather than substituting another model. The user and harness own the settings and dispatch from then on. Sassy Skills does not store personal choices, override routing or police later edits.
 
 ## Constraints
 
@@ -56,10 +56,10 @@ Keep the existing distribution available during migration. Do not retire it whil
 |----|-------|-------|---------|------|--------|
 | S1 | Bundle and wire roles | The existing install plus setup can use the complete role roster without `sassy-agents`. | — | [Plan](01-bundle-roles/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/15) | Done |
 | S2 | Finish the workflow portability audit | Shared workflows use capability-based instructions, with representative proof across harnesses. | S1 | [Plan](02-workflow-portability/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/17) | Done |
-| S3 | Retire the separate distribution | The old repository directs users to the proved replacement while preserving history and tags. | S6 | — | Pending |
+| S3 | Retire the separate distribution | Users can customize bundled agents through their harness, and the old repository points to the verified replacement. | S5 | — | Pending |
 | S4 | Independently audit the cutover | Every live pointer in the migrated workflow is verified against what actually ships. | S3 | — | Pending |
 | S5 | Guide role model setup | Users can choose role models without editing native files or imposing their choices on teammates. | S2 | [Plan](05-guided-model-setup/plan.md) · [Delivery](https://github.com/sassywares/sassy-skills/pull/19) · [Recovery](https://github.com/sassywares/sassy-skills/pull/24) | Done |
-| S6 | Guarded role-model changes | Users can pin, change, clear or follow the session model privately and verify what each role actually uses. | S5 | — | Pending |
+| S6 | Guarded role-model changes | Withdrawn: model selection and dispatch belong to the harness. | S5 | [Plan](06-guarded-role-models/plan.md) | Withdrawn — R03 |
 
 ## Slices
 
@@ -81,11 +81,11 @@ Keep the existing distribution available during migration. Do not retire it whil
 
 ### S3 — Retire the separate distribution
 
-**Ships:** Existing users have a migration notice at the old repository and the new release's upgrade instructions.
+**Ships:** Setup offers optional model customization for the bundled agents. Existing users have a migration notice at the old repository and the new release's upgrade instructions.
 
-**Scope:** Validate that the old checkout and package are no longer prerequisites, then document migration and preserve old tags and history.
+**Scope:** The skills install delivers all five roles. Setup wires approved missing agents and, once ready, asks: “Your agents are ready. Would you like to customize their models?” Replace the blanket refusal of user-requested edits with D6's native flow. Update the guidance and tests without adding a separate integration. Verify the old checkout and package are no longer prerequisites, document migration and preserve old tags and history.
 
-**Done when:** The replacement is released and verified from a clean install, and the legacy notice points to it. Any remote archival happens only after confirming the cutover; no deletion.
+**Done when:** Setup leaves model settings untouched on decline. On opt-in the assistant can recommend available models and apply the user's choices to the intended native settings without changing unrelated fields. The released replacement is verified on a clean install and upgrade, and the legacy notice points to it. Any remote archival happens only after confirming the cutover; no deletion.
 
 ### S4 — Independently audit the cutover
 
@@ -104,6 +104,8 @@ Keep the existing distribution available during migration. Do not retire it whil
 **Done when:** Pi and Claude Code demonstrate approved assignments at dispatch, no change on decline, inspection and clearing of a choice, and preservation of existing pins on migration. Different users of the same project can keep separate effective choices without changing shared settings; where a private project scope is unavailable, the workflow reports that rather than emulating it. Retirement still requires clean-install proof of the released replacement.
 
 ### S6 — Guarded role-model changes
+
+**Withdrawn — R03.** The original proposal below is historical, not a delivery requirement. The harness owns model selection and dispatch. S5's recommendations stand; its carry-forward requirement for a separate guarded-write slice no longer gates S3. S3 still requires fresh-install and upgrade verification of the released replacement, and S4 still requires an independent audit.
 
 **Ships:** Users can act on S5's read-only guidance without editing native files. They can pin or change a role's model, clear their choice to restore native behavior, or have the role follow the current session as its model changes.
 
@@ -139,3 +141,5 @@ Append-only. One entry per checked slice, added by `mode:check`.
 |---|------|-------|--------|---------|--------|
 | [R01](revisions/R01-guided-model-setup.md) | 2026-12-25 | scope | Slice order and D6 | Add guided model setup and optional shared role guidance before retirement | applied |
 | [R02](revisions/R02-guarded-model-changes.md) | 2026-12-26 | scope | Slice order and S6 | Require guarded role-model changes after S5 and before S3 retirement | applied |
+| [R03](revisions/R03-withdraw-model-management.md) | 2026-12-27 | scope | S6 and slice order | Withdraw S6 and restore S3 after S5 | applied |
+| [R04](revisions/R04-native-model-edits.md) | 2026-12-27 | amend | D6 and S3 | Allow user-approved native model edits | applied |
