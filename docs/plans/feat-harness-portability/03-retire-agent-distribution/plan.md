@@ -50,7 +50,7 @@ None.
 |-------|------|--------|
 | P1 | Offer optional native model customization | Done |
 | P2 | Deliver the upgrade guide and migration checks | Done |
-| P3 | Verify the published replacement | In progress |
+| P3 | Verify the published replacement | Done |
 | P4 | Redirect existing users and retire the npm distribution | Pending |
 
 ## Phases
@@ -120,8 +120,8 @@ None.
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P3-Q1 | In a clean offline Pi fixture, install the published release. Confirm all five agents are available, declining leaves defaults intact and an agent completes a task without the old checkout or package. | Manual | Pending | |
-| P3-Q2 | Upgrade a disposable legacy install using the published guide. Confirm custom roles and choices survive, apply a selected available model, then confirm native settings and successful dispatch with both legacy sources unavailable. | Manual | Pending | |
+| P3-Q1 | In a clean offline Pi fixture, install the published release. Confirm all five agents are available, declining leaves defaults intact and an agent completes a task without the old checkout or package. | Manual | Done | User confirmed: “Approved and confirmed” |
+| P3-Q2 | Upgrade a disposable legacy install using the published guide. Confirm custom roles and choices survive, apply a selected available model, then confirm native settings and successful dispatch with both legacy sources unavailable. | Manual | Done | User confirmed: “Approved and confirmed” |
 
 ### P4 — Redirect existing users and retire the npm distribution
 
