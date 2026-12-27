@@ -10,9 +10,9 @@ Read the shared sections in `SKILL.md` first, including `references/harness.md` 
 
 ## Consent and write boundary
 
-- **Opt-in only.** Enter this path only on a direct natural-language request to inspect or recommend role models. Never run it during `init`, `check`, `wiring`, or dispatch, and never let setup's wiring approval authorize a model change. An invitation after initial setup is an offer, not a request or permission.
+- **Opt-in only.** Enter on a direct request to inspect or recommend, or acceptance of the readiness question after wiring. Never run it during `check`, wiring, or dispatch; wiring approval does not authorize a model change.
 - **Read-only in this path.** Inspection and recommendations write no setting, role definition, model field, trust state, permission, provider choice, config key, or project document. They read no credential, token, key, auth store, or environment secret, and make no network write.
-- **Change requests stop here.** When the user asks to set, apply, change, clear, or configure follow-session behavior, stop with no preview, write, scope broadening, rerouting to init or repair, or hand-edit instruction. Do not claim any approval to write. An existing inheritance rule may be explained observationally, but that explanation is not a configuration step. If a request mixes inspection or recommendation with a change, offer the read-only inspection separately without implying approval for any change. Never replace or rewrite a role definition to change its model.
+- **Changes are separate.** An explicit request to set, apply, change, clear, or configure follow-session behavior follows `references/apply-role-models.md`, not this read-only path. Advice or acceptance of recommendations alone is not approval to write.
 
 ## Inspect documented runtime-native facts
 
@@ -57,7 +57,7 @@ Never present a shared, tracked, managed, or ambiguous destination as private. R
 Present one compact report with two clearly separated parts:
 
 1. **Current** — name the running harness and version, the evidence source, and any documented read-only inspection used (and what it showed) or why none was available; then one line per role, naming the effective model (or `unknown` / `unavailable`), its documented source or inherited/default status, whether it is an explicit pin, and whether it is verified or unverifiable. Name any fact that blocked resolution and any supported private scopes. If the user asked for recommendations, say whether opted-in team guidance was found and where.
-2. **Proposed** — clearly labeled recommendations or options that are not applied, with the reason and the documented verified option each relies on. Never mix proposed values into the current column. For a request to set, apply, change, clear, or configure follow-session behavior, stop without a preview or write; do not propose values for that request.
+2. **Proposed** — clearly labeled recommendations or options that are not applied, with the reason and the documented verified option each relies on. Never mix proposed values into the current column. For a request to set, apply, change, clear, or configure follow-session behavior, exit advice without writing and route the explicit request to `references/apply-role-models.md` for its separate preview and approval.
 
 Any refresh or reload step is reported only when the running harness's documentation for its version states it; never hand out an unverified reload instruction.
 
@@ -88,8 +88,8 @@ Treat that section only as provider-neutral advice about what each role needs (f
 
 | Rule | Requirement |
 |---|---|
-| Opt-in and separate | Run only on a direct request; never start from `init`, `check`, wiring, dispatch, or the invitation. |
-| Read-only here | No settings, model-field, trust, permission, provider, config, or document writes, no preview, and no credentials or network writes; requests to set, apply, change, clear, or configure follow-session behavior stop without rerouting to init or repair or suggesting hand edits. |
+| Opt-in and separate | Run only on a direct request or acceptance of the readiness question; never start during check, wiring or dispatch. |
+| Read-only here | No settings, model-field, trust, permission, provider, config, or document writes, no write preview, and no credentials or network writes; explicit change requests use the separate apply path. |
 | Evidence, not guesses | Use only documented facts for the running harness and version, cite the evidence source, use documented read-only inspection when available, report `unknown` or `unavailable` per role, never guess an alias/provider/substitution, and never give an unverified reload instruction. |
 | Pre-output availability gate | Every concrete recommendation under Recommended, Use my current model for everything, or Customize requires current-session availability evidence from a currently accessible documented read-only capability; recognized syntax, known aliases, configured pins, and file or fixture contents are not availability evidence. If verification is unavailable, withhold named recommendations including tentative, example, illustrative, or conditional suggestions, keep existing pins, report the gap, and never defer checking to save/apply or request write access for it. |
 | Preserve existing choices | Recommended keeps existing explicit choices, flags unusable pins without replacing them, and never replaces a role to change its model. |
