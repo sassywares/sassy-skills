@@ -49,7 +49,7 @@ None.
 | Phase | Goal | Status |
 |-------|------|--------|
 | P1 | Offer optional native model customization | Done |
-| P2 | Deliver the upgrade guide and migration checks | In progress |
+| P2 | Deliver the upgrade guide and migration checks | Done |
 | P3 | Verify the published replacement | Pending |
 | P4 | Redirect existing users and retire the npm distribution | Pending |
 
@@ -98,8 +98,8 @@ None.
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P2-Q1 | In scratch installs with checkout and package links, follow the guide. Confirm custom definitions and model choices survive and setup offers only missing agents. | Manual | Pending | |
-| P2-Q2 | Stop a trial migration before completion and follow the recovery steps. Confirm the original agents are usable again and unrelated files remain intact. | Manual | Pending | |
+| P2-Q1 | In scratch installs with checkout and package links, follow the guide. Confirm custom definitions and model choices survive and setup offers only missing agents. | Manual | Done | User confirmed: “all approved” |
+| P2-Q2 | Stop a trial migration before completion and follow the recovery steps. Confirm the original agents are usable again and unrelated files remain intact. | Manual | Done | User confirmed: “all approved” |
 
 ### P3 — Verify the published replacement
 
