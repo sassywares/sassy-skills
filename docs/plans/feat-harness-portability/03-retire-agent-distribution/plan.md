@@ -49,7 +49,7 @@ None.
 | Phase | Goal | Status |
 |-------|------|--------|
 | P1 | Offer optional native model customization | Done |
-| P2 | Deliver the upgrade guide and migration checks | Pending |
+| P2 | Deliver the upgrade guide and migration checks | In progress |
 | P3 | Verify the published replacement | Pending |
 | P4 | Redirect existing users and retire the npm distribution | Pending |
 
@@ -78,6 +78,8 @@ None.
 | P1-Q2 | With offline model choices available, select one for a role and ask to apply it. Reopen native settings: only the intended choice changed. Ask for an unavailable option and confirm an explanation rather than a substitute. | Manual | Done | User confirmed: “yes, both pass” |
 
 ### P2 — Deliver the upgrade guide and migration checks
+
+**Execution note (2026-12-27):** After two worker timeouts, the user approved resuming from the README draft with smaller assignments.
 
 **Goal:** Give existing users a reversible path from legacy links to the bundled roles.
 
