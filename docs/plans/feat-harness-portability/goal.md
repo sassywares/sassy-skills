@@ -57,7 +57,7 @@ Keep the existing distribution available during migration. Do not retire it whil
 | S1 | Bundle and wire roles | The existing install plus setup can use the complete role roster without `sassy-agents`. | — | [Plan](01-bundle-roles/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/15) | Done |
 | S2 | Finish the workflow portability audit | Shared workflows use capability-based instructions, with representative proof across harnesses. | S1 | [Plan](02-workflow-portability/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/17) | Done |
 | S3 | Retire the separate distribution | Users can customize bundled agents through their harness, and the old repository points to the verified replacement. | S5 | [Plan](03-retire-agent-distribution/plan.md) · [Delivery](https://github.com/sassywares/sassy-skills/pull/27) · [Follow-up](https://github.com/sassywares/sassy-skills/pull/28) | Done |
-| S4 | Independently audit the cutover | Every live pointer in the migrated workflow is verified against what actually ships. | S3 | — | Pending |
+| S4 | Independently audit the cutover | Every live pointer in the migrated workflow is verified against what actually ships. | S3 | [Plan](04-cutover-audit/plan.md) | Planned |
 | S5 | Guide role model setup | Users can choose role models without editing native files or imposing their choices on teammates. | S2 | [Plan](05-guided-model-setup/plan.md) · [Delivery](https://github.com/sassywares/sassy-skills/pull/19) · [Recovery](https://github.com/sassywares/sassy-skills/pull/24) | Done |
 | S6 | Guarded role-model changes | Withdrawn: model selection and dispatch belong to the harness. | S5 | [Plan](06-guarded-role-models/plan.md) | Withdrawn — R03 |
 
