@@ -51,7 +51,7 @@ None.
 | P1 | Offer optional native model customization | Done |
 | P2 | Deliver the upgrade guide and migration checks | Done |
 | P3 | Verify the published replacement | Done |
-| P4 | Redirect existing users and retire the npm distribution | In progress |
+| P4 | Redirect existing users and retire the npm distribution | Done |
 
 ## Phases
 
@@ -142,5 +142,5 @@ None.
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P4-Q1 | Open the old repository and follow its notice to the verified instructions. Confirm the repository is not archived and the README change introduced no new release or tag. | Manual | Pending | |
-| P4-Q2 | Compare the npm version list before and after retirement. Confirm all versions remain available, each displays the migration pointer and none was added or removed. | Manual | Pending | |
+| P4-Q1 | Open the old repository and follow its notice to the verified instructions. Confirm the repository is not archived and the README change introduced no new release or tag. | Manual | Done | User confirmed: “all approved” |
+| P4-Q2 | Compare the npm version list before and after retirement. Confirm all versions remain available, each displays the migration pointer and none was added or removed. | Manual | Done | User confirmed: “all approved” |
