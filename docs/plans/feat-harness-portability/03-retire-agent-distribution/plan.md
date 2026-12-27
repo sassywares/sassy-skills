@@ -50,7 +50,7 @@ None.
 |-------|------|--------|
 | P1 | Offer optional native model customization | Done |
 | P2 | Deliver the upgrade guide and migration checks | Done |
-| P3 | Verify the published replacement | Pending |
+| P3 | Verify the published replacement | In progress |
 | P4 | Redirect existing users and retire the npm distribution | Pending |
 
 ## Phases
