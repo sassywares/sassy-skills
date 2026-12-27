@@ -8,7 +8,7 @@
 
 # P3 — Released-package offline evidence
 
-**Checkpoint: manual Q1 and Q2 remain pending; retirement is gated on P3 approval and QA.** These are deterministic, scripted fixture exercises, not autonomous model reasoning, live model calls, or manual QA. No legacy distribution was retired. Disposal was checked: private scratch, fixtures, local origins and raw receipts were removed; the worktree count remained 15 and the managed root was rechecked.
+**Historical checkpoint:** At the time of these exercises, manual Q1 and Q2 and P3 approval were pending, and no legacy distribution had been retired. P3 QA was subsequently confirmed and approval recorded in `4b9829e`; P4 retirement and approval followed below. These are deterministic, scripted fixture exercises, not autonomous model reasoning, live model calls, or manual QA. Disposal was checked: private scratch, fixtures, local origins and raw receipts were removed; the worktree count remained 15 and the managed root was rechecked.
 
 ## Provenance and environment
 
@@ -35,7 +35,7 @@ The dispatch sandbox denied network and named host role/discovery and workspace 
 
 The clean first dispatch failed because the fixture setup provider auto-loaded and looked for undefined receipt paths; after moving that fixture provider aside, the hardened clean launcher exited 2 because it looked in `isolated-receipts` rather than the provider's `receipts`. The receipt path was fixed and retried once to fresh output, producing child PID 60314. The first upgrade driver exited 0 but its model tool receipt failed: an xcrun cache permission error and refusal to inspect fixture `auth.json`; apply did not run. The fixture was corrected to use an explicit allowlisted role/settings inventory excluding sensitive paths, not credential inspection. A model-only retry with fixture `TMPDIR` succeeded, though preview/apply stderr still contained xcrun cache permission warnings. An initial independent discovery call supplied an absolute path where a fixture name was required, exited 2, and was corrected. Upgrade dispatch then succeeded first try. Earlier failures are not successful setup or model-write evidence; the later receipts supersede only the affected attempts.
 
-No real settings or legacy files were changed. Scripted approvals and tools do not demonstrate that a model independently interpreted the skill or safely performed native configuration; no live provider, complete host-read isolation, package auto-discovery, or manual harness QA is claimed. At this checkpoint, manual Q1 and Q2 remain pending; retirement remains gated on P3 approval and QA.
+No real settings or legacy files were changed. Scripted approvals and tools do not demonstrate that a model independently interpreted the skill or safely performed native configuration; no live provider, complete host-read isolation, package auto-discovery, or manual harness QA is claimed. At this historical checkpoint, manual Q1 and Q2 and P3 approval were still pending; they were subsequently confirmed and recorded in `4b9829e`.
 
 # P4 — Public retirement evidence (2026-12-27)
 
@@ -45,4 +45,4 @@ No real settings or legacy files were changed. Scripted approvals and tools do n
 - The actual deprecation command failed with `EOTP`, requiring interactive approval. A subsequent public registry recheck still showed zero deprecated versions, the same eight versions and shasums, and `latest` at `0.2.2`.
 - The user reported completing the interactive step. On 2026-12-27, an independent public registry comparison against the pre-deprecation inventory found the same eight versions, including `0.0.0-stage`, with `latest` still `0.2.2`. All eight carried identical deprecation notices, each with a line break before the exact URL `https://github.com/sassywares/sassy-skills/blob/v0.19.10/README.md#one-time-upgrade-from-legacy-agents`. All eight tarballs were downloaded in memory; each matched its pre-change SHA-1 shasum and current SHA-512 integrity.
 - The public GitHub notice and destination heading and instructions were reverified. Main remained at `c77db4826015d462ea9ae4ef97c18fb20f53a144`, all seven tag refs and object IDs were unchanged, there were no releases, and the repository remained unarchived with push allowed.
-- P4 manual QA and approval remain pending. S3 remains incomplete; do not archive the repository until S4's independent audit passes.
+- P4 manual QA was subsequently confirmed and approval recorded in `05b373a`. Do not archive the repository until S4's independent audit passes.
