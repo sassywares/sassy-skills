@@ -1,6 +1,6 @@
 ---
 type: feat
-status: active
+status: done
 created: 2026-12-27
 updated: 2026-12-27
 goal: ../goal.md
@@ -50,8 +50,8 @@ None.
 |-------|------|--------|
 | P1 | Offer optional native model customization | Done |
 | P2 | Deliver the upgrade guide and migration checks | Done |
-| P3 | Verify the published replacement | Pending |
-| P4 | Redirect existing users and retire the npm distribution | Pending |
+| P3 | Verify the published replacement | Done |
+| P4 | Redirect existing users and retire the npm distribution | Done |
 
 ## Phases
 
@@ -120,8 +120,8 @@ None.
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P3-Q1 | In a clean offline Pi fixture, install the published release. Confirm all five agents are available, declining leaves defaults intact and an agent completes a task without the old checkout or package. | Manual | Pending | |
-| P3-Q2 | Upgrade a disposable legacy install using the published guide. Confirm custom roles and choices survive, apply a selected available model, then confirm native settings and successful dispatch with both legacy sources unavailable. | Manual | Pending | |
+| P3-Q1 | In a clean offline Pi fixture, install the published release. Confirm all five agents are available, declining leaves defaults intact and an agent completes a task without the old checkout or package. | Manual | Done | User confirmed: “Approved and confirmed” |
+| P3-Q2 | Upgrade a disposable legacy install using the published guide. Confirm custom roles and choices survive, apply a selected available model, then confirm native settings and successful dispatch with both legacy sources unavailable. | Manual | Done | User confirmed: “Approved and confirmed” |
 
 ### P4 — Redirect existing users and retire the npm distribution
 
@@ -142,5 +142,5 @@ None.
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P4-Q1 | Open the old repository and follow its notice to the verified instructions. Confirm the repository is not archived and the README change introduced no new release or tag. | Manual | Pending | |
-| P4-Q2 | Compare the npm version list before and after retirement. Confirm all versions remain available, each displays the migration pointer and none was added or removed. | Manual | Pending | |
+| P4-Q1 | Open the old repository and follow its notice to the verified instructions. Confirm the repository is not archived and the README change introduced no new release or tag. | Manual | Done | User confirmed: “all approved” |
+| P4-Q2 | Compare the npm version list before and after retirement. Confirm all versions remain available, each displays the migration pointer and none was added or removed. | Manual | Done | User confirmed: “all approved” |
