@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-setup@0.19.8
+generated_by: sassy-setup@0.19.10
 ---
 
 # Mode: check — verify an existing setup, write nothing
