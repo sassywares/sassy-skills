@@ -83,6 +83,12 @@ no_invitation() { # no_invitation <name> <out>
 # These assertions pin the shipped procedural contract, not a native writer.
 has "setup separates advice and requested edits" "$SETUP" 'A distinct request to apply, set, change, clear, or configure inheritance follows `references/apply-role-models.md`'
 has "setup separates model requests from setup and check" "$SETUP" 'A direct model request is separate from `init`, `check`, and wiring'
+has "setup selects one mode reference with shared references" "$SETUP" 'exactly one mode reference, plus shared and applicable conditional references'
+has "only init and check run shared steps" "$SETUP" 'Only `init` and `check` run shared steps 7–9'
+has "direct model route includes harness and skips setup steps" "$SETUP" 'model reference and `references/harness.md`, not steps 7–9'
+has "removed key cleanup is nonblocking but drift blocks" "$CHECK" 'The cleanup action is nonblocking; separately reported drift remains'
+has "declined findings remain visible" "$CHECK" 'declining an action does not suppress it'
+lacks "findings are not all actions" "$CHECK" 'every run as a nonblocking action'
 has "setup readiness includes partial completion" "$SETUP" 'including completion of an earlier partial setup'
 has "init asks the readiness question" "$INIT" "$INVITE"
 has "init requires all roles ready" "$INIT" 'Do not ask while any role remains missing, stale, conflicting, blocked or unavailable, or after failed setup; never prompt during a routine check.'
