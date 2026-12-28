@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.19.12
+# generated_by: sassy-setup@0.19.13
 # lib/project.sh — the read-only execution lookup for one project-owned skill.
 # Sourced by detect.sh. Never sets shell options; uses the shared resolver in
 # common.sh so checks, configuration validation, and a run agree on the path.

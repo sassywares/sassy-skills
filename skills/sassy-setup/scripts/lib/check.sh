@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.19.12
+# generated_by: sassy-setup@0.19.13
 # lib/check.sh — the --check mode: validate the config against the tree.
 # Sourced by detect.sh. Never sets shell options; reads the paths it set.
 

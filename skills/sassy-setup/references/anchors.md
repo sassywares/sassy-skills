@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-setup@0.19.12
+generated_by: sassy-setup@0.19.13
 ---
 
 # Strategy anchor

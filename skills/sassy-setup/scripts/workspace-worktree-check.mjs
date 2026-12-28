@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// generated_by: sassy-setup@0.19.12
+// generated_by: sassy-setup@0.19.13
 // Verify an installed `.sassywares/workspace/worktree/` set against the copy
 // this skill ships. A stale or edited set is drift, never a silent upgrade.
 //
