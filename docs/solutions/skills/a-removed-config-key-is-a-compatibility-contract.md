@@ -9,8 +9,9 @@ created: 2026-12-07
 
 `check.accept` was a per-project suppression list in `.sassywares/config.yaml`,
 and `sassy-setup` generated a `# --- Check ---` block for it. Both were removed:
-every finding is now reported on every run as a nonblocking action, and the
-template writes no check block at all.
+every finding is now reported on every run without suppression. The removed-key
+cleanup is a nonblocking action; separate drift remains blocking and notes remain
+notes. The template writes no check block at all.
 
 Existing projects still carry the block. So the removal was not a schema
 deletion plus a doc edit — it had to leave that block harmless, preserved, and
