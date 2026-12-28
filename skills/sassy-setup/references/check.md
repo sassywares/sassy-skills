@@ -73,8 +73,9 @@ The count is emitted actions, not distinct labels: one label raised twice is two
 ## `check.accept` — removed
 
 The key is gone, and there is no replacement. Every finding is reported on
-every run as a nonblocking action; declining one is never a failure, and no
-config value records the decision or suppresses the line.
+every run; declining an action does not suppress it or record a decision in
+config. The cleanup action is nonblocking; separately reported drift remains
+blocking, and notes remain notes.
 
 An older config may still carry the block. That is compatible, never drift: the
 check reports one action labelled `check.accept` naming the deletion, and

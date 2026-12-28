@@ -77,6 +77,25 @@ for label, text, terms in (
     for term in terms:
         if term not in text:
             fail(f'{label}: missing commit-safety contract: {term}')
+legacy = readme.split('### One-time upgrade from legacy agents', 1)[1].split('### While editing the suite', 1)[0]
+paragraphs = legacy.strip().split('\n\n')
+if 'sassy-setup mode:check' not in paragraphs[0] or 'sassy-setup mode:init' in paragraphs[0]:
+    fail('legacy: check must precede preservation and backup without premature init')
+if 'backup' not in paragraphs[1] or 'sassy-setup mode:init' not in paragraphs[2] or 'approved missing-role wiring' not in paragraphs[2]:
+    fail('legacy: post-backup wiring instruction must explicitly invoke approved init')
+rule = next((line for line in setup.splitlines() if line.startswith('| Commit only what setup owns |')), '')
+step8 = setup.split('8. **Commit what setup owns.**', 1)[1].split('\n9. **Report.**', 1)[0]
+for term in ('only when step 7 is clean', 'uncommitted pin', 'config edited since the last commit', 'scaffold nobody committed', 'already dirty when `mode:check`', 'matching suite-only roster files', 'complete working-tree diff', 'untracked contents', 'index', 'mixed dirty lock', 'preserving unrelated staged and unstaged content', 'mixed files and existing index entries', 'exact proposed content', 'ownership is uncertain', 'block it', 'never `git add -A`', 'never `git add .`'):
+    if term not in step8:
+        fail(f'setup step 8: missing commit-safety contract: {term}')
+for term in ('step 8', 'named-file', 'ownership', 'user consent', 'no blanket vendored or lock staging'):
+    if term not in rule:
+        fail(f'setup commit hard rule: missing {term}')
+if 'pre-existing' not in rule or 'eligibility' not in rule:
+    fail('setup commit hard rule: pre-existing eligibility must be routed to step 8')
+if re.search(r'sole exception|never stage (?:any )?(?:other )?untouched pre-existing file|sassy-\*', rule, re.I):
+    fail('setup commit hard rule: conflicting pre-existing eligibility restriction')
+print('PASS: legacy post-backup init and setup commit hard rule')
 print('PASS: check-mode existing suite pin and mixed-lock safety prose')
 print('PASS: explicit add scopes and source-limited update/check/remove examples')
 print('LIMIT: structural proof only; no Skills CLI or setup staging executed or behavior verified')
