@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-setup@0.19.10
+generated_by: sassy-setup@0.19.11
 ---
 
 # Harness conventions
