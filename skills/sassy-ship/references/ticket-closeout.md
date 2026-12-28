@@ -27,7 +27,7 @@ fail-closed rule. This file is the order and the failure handling.
 
 ## Parent approval relay
 
-A noninteractive worker cannot ask the user directly. Before each optional upload
+Follow the `sassy-ship` skill's **Parent decision relay** for every decision here, including an uncertain primary comment; a noninteractive worker cannot ask the user directly. Before each optional upload
 or follow-up create, return `needs-decision` to the parent with the exact
 proposal (artifact identity and destination, or full follow-up title and body),
 the explicit decision request, ticket and delivery identity, and all prior results
@@ -167,6 +167,8 @@ the report (D15, D26).
 A known `error` and an uncertain result are different: an `error` says the write
 did not happen, so a retry is safe after the user is offered it. An uncertain
 result says nothing about whether it happened, so it is a question first.
+
+For a noninteractive worker, return `needs-decision` with the exact options below, ticket and delivery identity, prepared body, dedupe key and marker, and prior results. The parent relays the user's exact explicit choice; on resume recheck tracker evidence and delivery identity before acting. Without an answer or on skip, do not retry: report incomplete with the prepared body and continue independent safe hooks and babysit. An interactive standalone run asks directly.
 
 An **uncertain** result is the dangerous one: the comment may exist. Say so in
 one line, and offer exactly these outs — use the existing comment if it can be

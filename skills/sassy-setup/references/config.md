@@ -523,9 +523,15 @@ A goal folder renamed to the `<type>-<slug>/` shape takes its `hooks.goal` keys 
 
 ### When they do not fire
 
-`before_merge` and `after_merge` need a merge in this run. `pr.merge` defaults to
-`false`, so a project that declares them without enabling merging has inert
-hooks — the run says so in one line rather than skipping silently. That is the
+`before_merge` fires only when this run will merge a ready PR. `after_merge`
+fires when this run observes the PR merged, including one already merged when
+observed; it does not require this run to perform the merge. Do not repeat a
+hook already completed in the same run for the same PR, hook entry, and head
+identity. A changed head or another PR is a distinct invocation; in workspace
+fan-out track each applicable repo and PR separately, never suppressing a hook
+globally. `pr.merge` defaults to `false`, so
+`before_merge` is inert without merge authorization; the run reports that rather
+than skipping silently. That is the
 usual shape of an `after_merge` step: `commit.branch: new` never reaches a bare
 push, so a project whose close-out must release from the base hangs it here
 rather than on `hooks.push`, and the step resolves its own checkout of the base. `hooks.goal`

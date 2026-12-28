@@ -33,6 +33,12 @@ argument-hint: "<plan path or topic> [steps:compound,docs,commit,pr,babysit] [ba
 
 **Ticket closeout.** Ship owns the one ticket update: after step 5 has produced a PR URL or pushed commit, step 6 loads `references/ticket-closeout.md` and posts one factual summary, deduplicated, with the delivery link and only the artifacts the user separately approved. The PR is the source for its own state, so a later merge is never posted as a second update. A failed or uncertain write leaves the delivery exactly as it is and reports the ticket closeout incomplete with the prepared update for retry. With no identity, step 6 does not run.
 
+## Parent decision relay
+
+When a delegated noninteractive step needs a user decision, it must not ask a nested question or wait at a gate. Return `needs-decision` to the interactive parent with the precise question and options, relevant context and exact proposal, and completed results (including side effects and uncertain outcomes). The parent presents these to the user, even in `mode:auto`, and passes only the user's exact explicit answer and prior results back to resume; silence, an unavailable interaction, or an ambiguous answer is not approval. Standalone interactive runs ask the user directly. This protocol adds no permission and never bypasses an existing gate.
+
+On resume revalidate the proposal, identities, state and applicable gates; changed facts require a fresh decision. Continue from proven results, never repeat completed commits, pushes or hooks, or blindly repeat an uncertain comment. If no answer or a refusal prevents the gated action, stop that action safely and report what remains; independent safe hooks and foreground watching may continue where their own rules permit. For ticket uncertainty preserve the prepared body and dedupe safeguards. A worker that itself delegates relays the request upward to the interactive parent, not to another noninteractive gate.
+
 ## Target — resolve it once
 
 A staged plan is not a delivery target. Resolve it as a plan, never a brief: send a `draft` back to `sassy-plan` and an `active` plan to `sassy-work` to land it in the selected checkout.

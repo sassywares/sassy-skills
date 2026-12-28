@@ -218,12 +218,23 @@ done
 # does not exist, so the run is drift, exits 1, prints the cleanup action, and
 # prints no verdict line.
 C2="$TMP/legacy-drift"; mkproject "$C2" "$CFG_LEGACY_DRIFT"
+cp "$C2/.sassywares/config.yaml" "$TMP/legacy-drift-before"
+git -C "$C2" status --porcelain > "$TMP/legacy-status-before"
+git -C "$C2" diff --cached > "$TMP/legacy-index-before"
 out="$(bash "$DETECT" --root "$C2" --check 2>&1)"; rc=$?
 expect_rc "(c2) a legacy key with real drift exits 1" 1 "$rc"
 expect_contains "(c2) the real drift is reported" \
   "drift: git.repo 'missing-remote' is not a remote of this repo" "$out"
 expect_contains "(c2) the cleanup action still prints beside drift" "action: check.accept" "$out"
+expect_contains "(c2) cleanup does not mislabel drift" "This cleanup alone is nonblocking; drift still blocks" "$out"
+expect_not_contains "(c2) no blanket nonblocking claim" "findings are reported on every run as nonblocking actions" "$out"
 expect_not_contains "(c2) a drift run prints no verdict line" "verdict:" "$out"
+expect_cmp() { cmp -s "$2" "$3" && pass "$1" || fail "$1" "$4"; }
+expect_cmp "(c2) config unchanged" "$TMP/legacy-drift-before" "$C2/.sassywares/config.yaml" "config changed"
+git -C "$C2" status --porcelain > "$TMP/legacy-status-after"
+git -C "$C2" diff --cached > "$TMP/legacy-index-after"
+expect_cmp "(c2) status unchanged" "$TMP/legacy-status-before" "$TMP/legacy-status-after" "status changed"
+expect_cmp "(c2) index unchanged" "$TMP/legacy-index-before" "$TMP/legacy-index-after" "index changed"
 
 # (d) --sync --write keeps the legacy block byte for byte and adds the missing
 # template blocks, so an old config is never rewritten behind its owner.
@@ -525,12 +536,30 @@ git -C "$O" rm --cached -q skills-lock.json
 out="$(bash "$DETECT" --root "$O" --check 2>&1)"; rc=$?
 expect_rc "(n) an untracked lock exits 0" 0 "$rc"
 expect_contains "(n) an untracked lock is an action" \
-  "action: lock — skills-lock.json is not tracked yet — the setup commit carries it" "$out"
-expect_contains "(n) the lock action names its fix" \
-  "Fix: git add skills-lock.json" "$out"
+  "action: lock — skills-lock.json is not tracked yet" "$out"
+expect_contains "(n) the lock action requires inspection and separation" \
+  "inspect its complete contents; block a mixed or uncertain lock" "$out"
+expect_not_contains "(n) no blanket staging advice" "git add skills-lock.json" "$out"
 expect_not_contains "(n) the lock action carries no accept closing" "accept: add" "$out"
 expect_line "(n) the lock action reaches the verdict" \
   "verdict: 1 action, not drift — config matches the tree: lock" "$out"
+
+# A mixed untracked lock must retain the foreign entry and index unchanged.
+node -e 'const fs=require("fs"), p=process.argv[1], x=JSON.parse(fs.readFileSync(p)); x.skills.foreign={source:"other/repo",sourceType:"local",computedHash:"abc"}; fs.writeFileSync(p,JSON.stringify(x,null,2)+"\n")' "$O/skills-lock.json"
+cp "$O/skills-lock.json" "$TMP/mixed-lock-before"
+git -C "$O" status --porcelain > "$TMP/mixed-status-before"
+git -C "$O" diff --cached > "$TMP/mixed-index-before"
+out="$(bash "$DETECT" --root "$O" --check 2>&1)"; rc=$?
+expect_rc "mixed untracked lock remains nonblocking" 0 "$rc"
+expect_contains "mixed lock is an action" "action: lock" "$out"
+expect_contains "mixed lock can be blocked" "block a mixed or uncertain lock" "$out"
+expect_contains "mixed lock requires gate approval" "preview and approve only an entirely attributable file" "$out"
+expect_not_contains "mixed lock has no blanket staging advice" "git add skills-lock.json" "$out"
+expect_cmp "mixed lock unchanged" "$TMP/mixed-lock-before" "$O/skills-lock.json" "lock changed"
+git -C "$O" status --porcelain > "$TMP/mixed-status-after"
+git -C "$O" diff --cached > "$TMP/mixed-index-after"
+expect_cmp "mixed status unchanged" "$TMP/mixed-status-before" "$TMP/mixed-status-after" "status changed"
+expect_cmp "mixed index unchanged" "$TMP/mixed-index-before" "$TMP/mixed-index-after" "index changed"
 
 # Full detector ownership: isolate HOME and mutate only this disposable fixture.
 Q="$TMP/lock-ownership"; mkready "$Q" "$CFG_OK"

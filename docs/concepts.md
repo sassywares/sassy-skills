@@ -281,7 +281,7 @@ Work too big for one plan — a migration, an epic — run by `sassy-goal` as a 
 
 ## Slice
 
-One step of a goal: its own plan (`NN-<slug>/plan.md`, staged only when `mode:next` starts it), branch, and PR, and it must ship something complete on its own — never a half-built layer. One slice is in flight at a time: `Pending` > `Planned` > `Shipped` > `Done`.
+One step of a goal: its own plan (`NN-<slug>/plan.md`, staged only when `mode:next` starts it) and an actual delivery path, normally a branch and PR but not universally; it must ship something complete on its own — never a half-built layer. One slice is in flight at a time: `Pending` > `Planned` > `Shipped` > `Done`.
 
 ## Carry-forward
 

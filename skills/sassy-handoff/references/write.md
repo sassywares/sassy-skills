@@ -7,7 +7,7 @@ generated_by: sassy-handoff@0.19.4
 # Mode: write — capture the session for a fresh one
 
 1. **Determine the continuation goal.**
-   - When the user stops after a phase: the next phase that is not `Done`, continued by invoking `sassy-work <plan> phase:<n>`.
+   - When the user stops after a phase and wants one next phase: the next phase that is not `Done`, with `sassy-work <plan> mode:phase phase:<n>`. Preserve an explicitly requested ship (`mode:ship`) instead; do not turn it into one-phase work.
    - After a `sassy-plan` run that kept the work in a brief instead of writing a plan: continue from that brief. There is no plan path, so the brief itself — goal, decisions, constraints, done-when — goes in the file.
    - Otherwise: the user's stated objective for the next session.
    - If the goal is genuinely unclear, ask. Do not fabricate a handoff.
@@ -27,7 +27,7 @@ generated_by: sassy-handoff@0.19.4
 
 4. **Hand it to the user.** Report the absolute path, then render the continuation instruction for `sassy-handoff mode:read <absolute path>` per the `sassy-setup` skill's `references/harness.md`.
 
-   The file stores the portable skill name, arguments, and path as data; never hard-code another harness's command into it or print a line for a harness you are not in. Tell the user to start a fresh session and invoke that instruction the way their harness documents.
+   The file stores the portable skill name, arguments, and path as data; never hard-code another harness's command into it or print a line for a harness you are not in. Before claiming a continuation skill is available, check availability in the running harness per `references/harness.md`; if unknown or unavailable, say so without guessing. Tell the user to start a fresh session and invoke that instruction the way their harness documents; never execute the continuation automatically.
 
 ## Rules
 

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Git mechanics proof only: this does not execute setup or agent staging.
+set -eu
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+mkdir "$TMP/repo"
+git -C "$TMP/repo" init -q
+git -C "$TMP/repo" config user.name Fixture
+git -C "$TMP/repo" config user.email fixture@example.invalid
+printf 'suite=old\nforeign=old\n' > "$TMP/repo/skills-lock.json"
+git -C "$TMP/repo" add skills-lock.json
+git -C "$TMP/repo" -c core.hooksPath=/dev/null commit -qm base
+printf 'suite=new\nforeign=old\n' > "$TMP/repo/skills-lock.json"
+git -C "$TMP/repo" add skills-lock.json
+printf 'suite=new\nforeign=unapproved\n' > "$TMP/repo/skills-lock.json"
+git -C "$TMP/repo" -c core.hooksPath=/dev/null commit -qm pathspec -- skills-lock.json
+git -C "$TMP/repo" show HEAD:skills-lock.json | grep -q '^foreign=unapproved$'
+printf 'suite=new\nforeign=unapproved\n' > "$TMP/repo/untracked-lock.json"
+git -C "$TMP/repo" add untracked-lock.json
+git -C "$TMP/repo" -c core.hooksPath=/dev/null commit -qm untracked -- untracked-lock.json
+git -C "$TMP/repo" show HEAD:untracked-lock.json | grep -q '^foreign=unapproved$'
+python3 - "$ROOT/skills/sassy-setup/SKILL.md" <<'PY'
+import pathlib, sys
+text = pathlib.Path(sys.argv[1]).read_text().split('8. **Commit what setup owns.**', 1)[1].split('\n9. **Report.**', 1)[0]
+for term in ('mixed tracked or untracked file', 'conflicting pre-staged version', 'Never rely on partial staging', 'Immediately before delegation revalidate', 'entire content is attributable', 'index state is safe'):
+    assert term in text, term
+PY
+printf '%s\n' 'PASS: pathspec and untracked file-list hazards; setup structural block (not agent execution)'

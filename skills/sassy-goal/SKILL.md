@@ -33,7 +33,7 @@ A goal is a `<type>-<slug>/` folder: `goal.md` plus one directory per started sl
 
 `goal.md` carries its own frontmatter `status` — `draft` while it is being written, `active` once it is settled, `done` once it is verified — and `references/goal-format.md` owns which mode writes each and which modes read it. A goal is written while it is grilled: `mode:write` creates it as `draft` and appends a section per settled branch, so the file, not the conversation, is the ledger. `mode:write` flips it to `active` only on the confirmed read-back, and `mode:revise` reopens a `done` goal to `active` only when it applies an accepted revision; only first-slice execution lands it in the repo. After landing, use the goal from the selected checkout, then the merged base for future slices.
 
-Slice statuses run `Pending` > `Planned` > `Shipped` > `Done`, plus `Blocked`. `mode:next` sets `Planned`, `sassy-ship` sets `Shipped` (and babysits the slice PR without merging), `mode:check` sets `Done` and records the PR link.
+Slice statuses run `Pending` > `Planned` > `Shipped` > `Done`, plus `Blocked`. `mode:next` sets `Planned`, `sassy-ship` sets `Shipped` (and babysits an open slice PR without merging), `mode:check` sets `Done` and records the delivery PR link when one exists.
 
 ## Modes
 
@@ -64,6 +64,8 @@ write → next → work → ship → check → next → … → ship → check �
 - **A remote** — dispatch a `worker`: *load the `sassy-commit-push-pr` skill and follow it with `branch:current` and `babysit:off`*, which commits, pushes, and updates the slice's open PR. Under `commit.branch: current` there is no PR: the worker loads `sassy-commit` with `branch:current`, then pushes the head to its upstream — never forced; a non-fast-forward rejection is a stop-and-report.
 - **`workspace`** — commit each affected repo on the run's shared branch, run `.sassywares/workspace/snapshot` for `goal.md` and the docs at the root, then push each repo. A missing or outdated snapshot script is a blocker: say to run `sassy-setup`.
 - **`none`** — nothing persists. Report that `goal.md` and any fixes are uncommitted, and carry on: the mode still runs its hooks and reports.
+
+Report what actually persisted: commits and pushes, workspace snapshot, or uncommitted changes as applicable. Give only actual PR URLs, never synthetic links; offer a watch only for an actual open PR, not a direct push, no-repo run, or already-merged delivery.
 
 ## Hooks
 

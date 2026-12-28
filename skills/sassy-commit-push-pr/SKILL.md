@@ -49,6 +49,8 @@ Only an exit-0 empty list means "no open PR". A non-zero exit means **unknown** 
 
 **Refused topologies.** From a `workspace` root there is no single PR to open — refuse in one line and point at `sassy-ship`, which owns the per-repo fan-out. With `git.repo: none`, refuse and say why. Neither ever pushes directly to a base branch.
 
+**Decision relay.** If invoked noninteractively, follow the `sassy-ship` skill's **Parent decision relay** for base confirmation, hook decisions and any babysit decision; return before the gated operation. Confirm an unmapped remote HEAD before any operation depending on that base, including create hooks, push and PR creation. On resume re-probe the base and revalidate the exact answer; a changed base needs fresh confirmation. Standalone interactive runs ask directly.
+
 ## Steps
 
 1. **Commit** — follow `sassy-commit` with the branch choice from the policy above (named files only, outcome-stating message). Honor an `exclude:<paths>` token if present.
