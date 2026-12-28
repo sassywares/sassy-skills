@@ -223,6 +223,11 @@ has "retry re-inspects first and writes only still-missing approved definitions"
 has "repeat or check-only changes no agent file" "$HARNESS" \
   "A repeat run or check-only run changes no agent file."
 
+has "routing ban does not prohibit approved missing role creation" "$SETUP" \
+  "routing never touches \`CLAUDE.md\` or a per-harness agent file. This does not prohibit step 5's approved missing-only native role creation."
+has "init separates routing from approved role creation" "$INIT" \
+  "This routing restriction does not prohibit the approved missing-only native role creation below."
+
 # --- Shared dispatch boundary ---------------------------------------------
 has "dispatch resolves current canonical role before invocation" "$HARNESS" \
   "Before dispatch, establish that the effective role is the current canonical definition"

@@ -163,7 +163,7 @@ mode_check() {
   # it. There is no suppression left to replace it — every finding is reported
   # on every run.
   if [[ -n "$(legacy_check_block "$CONFIG")" ]]; then
-    act "check.accept" "check.accept is gone — findings are reported on every run as nonblocking actions, and nothing accepts one. Delete the 'check:' block from .sassywares/config.yaml"
+    act "check.accept" "check.accept is gone — every finding is reported on every run, and nothing suppresses one. This cleanup alone is nonblocking; drift still blocks. Delete the 'check:' block from .sassywares/config.yaml"
   fi
 
   configured_repo="$(config_value repo 2>/dev/null || true)"
@@ -1225,7 +1225,7 @@ mode_check() {
       lock_probe=0
       node "$SKILL_DIR/scripts/lockcheck.mjs" --root "$ROOT" --roster "$SUITE_ROSTER" --has-suite-pins >/dev/null 2>&1 || lock_probe=$?
       case "$lock_probe" in
-        0) act "lock" "skills-lock.json is not tracked yet — the setup commit carries it. Fix: git add skills-lock.json" ;;
+        0) act "lock" "skills-lock.json is not tracked yet — inspect its complete contents; block a mixed or uncertain lock, and preview and approve only an entirely attributable file with a safe index at the normal setup commit gate" ;;
         1|2) ;; # No suite ownership, or malformed lock already reported above.
         *) bad "could not determine skills-lock.json ownership — the untracked pin is unverified" ;;
       esac

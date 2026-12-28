@@ -7,22 +7,28 @@ Project config and tooling for the Sassy Skills suite. Written by `sassy-setup`.
 Installed from upstream with the open `skills` CLI, in one of two scopes:
 
 - **Project** — vendored into `.agents/skills/` and pinned in `skills-lock.json`,
-  both committed, so every clone runs the same skills. `.claude/skills` is a link
-  created at install time and is not committed.
-- **User** — `~/.agents/skills/` (plus `~/.claude/skills/` links), for one person
-  across every project on their machine. Nothing is committed here.
+  both committed, so every clone runs the same skills.
+- **User** — `~/.agents/skills/`, for one person across every project on their
+  machine. Nothing is committed here. The global lock defaults to
+  `~/.agents/.skill-lock.json`, or `$XDG_STATE_HOME/skills/.skill-lock.json`
+  when `XDG_STATE_HOME` is set.
+
+Before a frozen restore, inspect and preserve edits in all affected installed copies, including unrelated skills. It covers the whole project lock and can replace locally edited files. Frozen mode validates fetched content against locked hashes, failing on missing hashes or a mismatch; it does not preserve local edits.
 
 ```bash
-npx skills add sassywares/sassy-skills      # project install (-g for user scope)
-npx skills update -p -y                      # pull the latest (-g -y for user scope)
-npx skills experimental_install              # restore exactly what the project lock pins
+npx skills add sassywares/sassy-skills -p -y  # project install or repin
+npx skills add sassywares/sassy-skills -g -y  # user install
+npx skills update -p -y --source sassywares/sassy-skills  # update project suite only
+npx skills update -g -y --source sassywares/sassy-skills  # update user suite only
+npx skills install --frozen-lockfile           # restore project lock after preserving edits
 ```
+
 
 Refreshing the suite is your decision — nothing here updates itself. With both
 scopes installed, which copy a harness runs follows its documented scope
 precedence and trust rules — check your harness's documentation.
 
-The installer writes the suite under `.agents/skills/` and creates per-agent links such as `.claude/skills/` where it supports them. Consult your harness's documentation for the directories it discovers, their precedence and trust gates, and how it picks up new or changed skills and agents; no single reload command is assumed (the installed `sassy-setup` skill's `references/harness.md` has the shared rule).
+Depending on selected agents and install mode, the installer may create per-agent links or copies such as `.claude/skills/`; they are not guaranteed. Consult your harness's documentation for the directories it discovers, their precedence and trust gates, and how it picks up new or changed skills and agents; no single reload command is assumed (the installed `sassy-setup` skill's `references/harness.md` has the shared rule).
 
 ## Agents
 
@@ -41,7 +47,7 @@ never wires.
 
 ## Missing skills
 
-If a skill tells you another skill is missing, run `npx skills add sassywares/sassy-skills` (add `-g` for user scope, or run `npx skills experimental_install` to restore exactly what the project lock pins), then refresh your harness the way its documentation says.
+If a skill tells you another skill is missing, use the scope-specific add command above, or consider the frozen restore only after the whole-lock inspection and preservation above. Then refresh your harness as its documentation says.
 
 ## Config
 
@@ -51,7 +57,7 @@ If a skill tells you another skill is missing, run `npx skills add sassywares/sa
 .agents/skills/sassy-setup/scripts/detect.sh --root . --check   # ~/.agents/skills/... for user scope
 ```
 
-Or ask for `mode:check` on the setup skill, which runs the same check and reports it. Neither moves the pin: `npx skills check` is an alias of `update`.
+The detector is offline and read-only. You can also ask for `mode:check` on the setup skill: it runs the detector and reports findings, and may commit already-dirty setup-owned files under its commit gate. Neither moves the pin. Separately, skills CLI 1.12.2 `npx skills check` checks upstream and local changes without installing; it is not the setup config check.
 
 ## Workspace scripts
 

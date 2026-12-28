@@ -87,7 +87,7 @@ Settled. Pick one:
 
 The plan already exists outside the repo and is already `active` — the confirmed read-back flipped it. Neither choice writes it into the repo; execution lands it only after resolving the branch and checkout. Option 2 hands its path to the executor, so what happens next is recorded in the plan's `revisions/` instead of in a conversation that ends. Say that in one line when presenting the picker.
 
-The user must pick explicitly. There is no default and no auto-selection. If no human is present to answer (rare, e.g. a scripted invocation), take option 2 and say so; every branch you resolved without the user is recorded as an assumption, never as a decision.
+The user must pick explicitly. There is no default and no auto-selection. If there is no explicit pick, including unattended execution, stop and preserve the confirmed plan and pending options; do not start work or commit. As before, every branch you resolved without the user is recorded as an assumption, never as a decision.
 
 ### Option 1 — Done for now
 

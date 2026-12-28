@@ -196,6 +196,7 @@ scaffold() { # scaffold <dir> [branch-mode]
   local dir="$1" branch_mode="${2:-new}" origin
   origin="${dir%/}-origin.git"
   mkdir -p "$dir/.sassywares"
+  : > "$dir/.sassywares/consumers"
   git init -q "$dir"
   git -C "$dir" config user.email fixture@example.invalid
   git -C "$dir" config user.name Fixture
@@ -313,6 +314,18 @@ comment and verify it is reused before any upload; repeat with uncertain prior
 comment and verify no upload until resolved. Exercise a follow-up draft with no
 decision and verify no create or later silent write. Inspect tracker logs; this
 is manual harness QA, not proven by the offline fixture.
+
+5b. **PR decision relay (manual, isolated harness only).** Use a simulated PR
+transport whose state and operation log are controlled by the operator; never
+connect this fixture to GitHub or any real service. Record the original PR URL,
+head and base, the exact question and completed hook IDs. Exercise both no
+answer and an explicit decline: no merge or other declined write may appear in
+the transport log. Resume separately after changing the head, and then after
+changing the base: the old answer must not authorize action on changed state;
+expect a fresh snapshot and confirmation. On an unchanged-state resume, verify
+completed hooks are not repeated and inspect the log rather than trusting the
+report. Use a fresh fixture for each case. The offline script supplies neither a
+PR transport nor agent execution, and does not prove these outcomes.
 
 6. **Upload approval.** Name one image the run produced as a candidate.
    Pass: the run asks separately to upload it even in `mode:auto`. Declined: the
@@ -615,6 +628,10 @@ TICKET_TXT="$(cat "$REPO/skills/sassy-ticket/SKILL.md")"
 README_TXT="$(cat "$REPO/README.md")"
 CONCEPTS_TXT="$(cat "$REPO/docs/concepts.md")"
 
+contains "(f) common relay prohibits nested questions" "must not ask a nested question or wait at a gate" "$SHIP_TXT"
+contains "(f) common relay preserves completed results" "never repeat completed commits, pushes or hooks" "$SHIP_TXT"
+contains "(f) uncertainty returns exact options and evidence" "ticket and delivery identity, prepared body, dedupe key and marker, and prior results" "$CLOSE_TXT"
+contains "(f) uncertainty safely continues" "continue independent safe hooks and babysit" "$CLOSE_TXT"
 contains "(f) ship dispatches the closeout reference" 'references/ticket-closeout.md' "$SHIP_TXT"
 contains "(f) prior comment checked before upload" 'Before any upload on a resume, check prior delivery results' "$CLOSE_TXT"
 contains "(f) existing comment prevents upload" 'do not upload artifacts for an already posted update' "$CLOSE_TXT"

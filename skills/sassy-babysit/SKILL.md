@@ -33,6 +33,8 @@ An explicit token always beats the config.
 
 **Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
 
+**Decision relay.** For a noninteractive delegated watch, follow the `sassy-ship` skill's **Parent decision relay** for conflicts and `needs-decision` expansions: return the precise question, PR/head context and completed results instead of asking or waiting in the worker. On an exact answer, re-snapshot and revalidate before acting; do not repeat completed pushes or hooks. If unanswered or declined, stop the gated correction safely; continue only independent safe watching or terminal hooks permitted below. Standalone interactive runs ask directly.
+
 ## Step 1 — Resolve and arm
 
 1. `gh repo view` must succeed, else say GitHub-only and stop.

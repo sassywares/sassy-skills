@@ -13,13 +13,16 @@ Installed from upstream with the open `skills` CLI, in one of two scopes:
   `~/.agents/.skill-lock.json`, or `$XDG_STATE_HOME/skills/.skill-lock.json`
   when `XDG_STATE_HOME` is set.
 
+Before a frozen restore, inspect and preserve edits in all affected installed copies, including unrelated skills. It covers the whole project lock and can replace locally edited files. Frozen mode validates fetched content against locked hashes, failing on missing hashes or a mismatch; it does not preserve local edits.
+
 ```bash
 npx skills add sassywares/sassy-skills -p -y  # project install or repin
 npx skills add sassywares/sassy-skills -g -y  # user install
 npx skills update -p -y --source sassywares/sassy-skills  # update project suite only
 npx skills update -g -y --source sassywares/sassy-skills  # update user suite only
-npx skills install --frozen-lockfile           # restore project lock without changing it
+npx skills install --frozen-lockfile           # restore project lock after preserving edits
 ```
+
 
 Refreshing the suite is your decision — nothing here updates itself. With both
 scopes installed, which copy a harness runs follows its documented scope
@@ -45,7 +48,7 @@ skills only, not role definitions.
 
 ## Missing skills
 
-If a skill tells you another skill is missing, use the scope-specific add command above, or `npx skills install --frozen-lockfile` to restore the project lock, then refresh your harness as its documentation says. Frozen restore covers the whole project lock, not just this suite, and fails rather than changing it.
+If a skill tells you another skill is missing, use the scope-specific add command above, or consider the frozen restore only after the whole-lock inspection and preservation above. Then refresh your harness as its documentation says.
 
 ## Config
 

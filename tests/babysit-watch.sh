@@ -25,6 +25,7 @@ case "$event" in
   pending) printf '%s\n' '{"state":"OPEN","headRefOid":"abc","statusCheckRollup":[{"status":"IN_PROGRESS"}]}' ;;
   ready) printf '%s\n' '{"state":"OPEN","headRefOid":"abc","statusCheckRollup":[{"status":"COMPLETED","conclusion":"SUCCESS"}]}' ;;
   new-head) printf '%s\n' '{"state":"OPEN","headRefOid":"def","statusCheckRollup":[]}' ;;
+  ready-new-head) printf '%s\n' '{"state":"OPEN","headRefOid":"def","statusCheckRollup":[{"status":"COMPLETED","conclusion":"SUCCESS"}]}' ;;
   merged) printf '%s\n' '{"state":"MERGED","headRefOid":"abc","statusCheckRollup":[]}' ;;
   error) printf '%s\n' 'fixture: API unavailable' >&2; exit 7 ;;
   *) exit 98 ;;
@@ -63,6 +64,13 @@ fixture pending new-head
 [[ $("$WATCH" "$PR_URL" --wait) == *'"headRefOid":"def"'* ]]
 expect probe wait probe
 
+# Even a successful check on a different head is returned as new state, not
+# silently collapsed into the earlier ready snapshot. The fake gh refuses writes;
+# this tests observation only, not whether an agent re-confirms a decision.
+fixture ready ready-new-head
+[[ $("$WATCH" "$PR_URL" --wait) == *'"headRefOid":"def"'* ]]
+expect probe wait probe
+
 fixture pending merged
 [[ $("$WATCH" "$PR_URL" --wait) == *'"state":"MERGED"'* ]]
 expect probe wait probe
@@ -94,5 +102,11 @@ assert_contains "$BABY" 'run `scripts/watch-pr <PR URL> --wait` in the foregroun
 assert_contains "$BABY" 'only when explicitly requested, run one tick'
 assert_contains "$BABY" 'With `merge:off`, report ready and leave the PR open. With `merge:on`, follow the merge workflow'
 assert_contains "$BABY" 'report merged only after observing `MERGED`'
+assert_contains "$CPP" 'Confirm an unmapped remote HEAD before any operation depending on that base'
+assert_contains "$CPP" 'a changed base needs fresh confirmation'
+assert_contains "$BABY" 'return the precise question, PR/head context and completed results'
+assert_contains "$BABY" 're-snapshot and revalidate before acting'
+assert_contains "$SHIP" "passes only the user's exact explicit answer and prior results back to resume"
+assert_contains "$SHIP" 'independent safe hooks and foreground watching may continue'
 
-printf 'babysit-watch: foreground polls, bounded refresh, head and terminal changes, API failure, and caller contracts passed\n'
+printf 'babysit-watch: real read-only waiter against fake PR state passed; caller contracts are text only (base and decisions require harness QA)\n'
