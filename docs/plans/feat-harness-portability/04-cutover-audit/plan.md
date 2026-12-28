@@ -1,6 +1,6 @@
 ---
 type: feat
-status: active
+status: done
 created: 2026-12-27
 updated: 2026-12-28
 goal: ../goal.md
@@ -46,7 +46,7 @@ Trace the live instructions a user or agent follows from installation through se
 |-------|------|--------|
 | P1 | Publish corrections where users get their instructions | Done |
 | P2 | Independently verify the published workflow | Done |
-| P3 | Archive the legacy repository after the audit passes | In progress |
+| P3 | Archive the legacy repository after the audit passes | Done |
 
 ## Phases
 
@@ -111,4 +111,4 @@ Trace the live instructions a user or agent follows from installation through se
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P3-Q1 | Confirm GitHub shows the repository as archived, follow its notice to the verified guide, and compare retained tags and deprecated package versions with the pre-archive record. | Manual | Pending | |
+| P3-Q1 | Confirm GitHub shows the repository as archived, follow its notice to the verified guide, and compare retained tags and deprecated package versions with the pre-archive record. | Manual | Done | User accepted the post-archive verification: “yes”. Read-only archive, live guide, seven tags and eight deprecated versions verified. |
