@@ -1,8 +1,8 @@
 ---
 type: feat
-status: active
+status: done
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 goal: ../goal.md
 slice: S4
 ---
@@ -44,9 +44,9 @@ Trace the live instructions a user or agent follows from installation through se
 
 | Phase | Goal | Status |
 |-------|------|--------|
-| P1 | Publish corrections where users get their instructions | In progress |
-| P2 | Independently verify the published workflow | In progress |
-| P3 | Archive the legacy repository after the audit passes | Pending |
+| P1 | Publish corrections where users get their instructions | Done |
+| P2 | Independently verify the published workflow | Done |
+| P3 | Archive the legacy repository after the audit passes | Done |
 
 ## Phases
 
@@ -68,7 +68,7 @@ Trace the live instructions a user or agent follows from installation through se
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P1-Q1 | Follow the published Pi Extensions quick start to Skills setup, not a separate installer. Compare each corrected source and affected package with the recorded delivery. | Manual | Pending | |
+| P1-Q1 | Follow the published Pi Extensions quick start to Skills setup, not a separate installer. Compare each corrected source and affected package with the recorded delivery. | Manual | Done | User confirmed the published route and delivery comparison: “approved all”. |
 
 ### P2 — Verify the published workflow independently
 
@@ -90,8 +90,8 @@ Trace the live instructions a user or agent follows from installation through se
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P2-Q1 | Inspect the independent report for coverage of all three repositories, a verifiable destination for each live pointer and a published resolution for every finding. Confirm no fresh runtime pass is claimed. | Manual | Pending | |
-| P2-Q2 | For each workflow-blocking bug, check the targeted regression evidence and independent recheck of the published fix. If none, confirm the report identifies no such blockers. | Manual | Pending | |
+| P2-Q1 | Inspect the independent report for coverage of all three repositories, a verifiable destination for each live pointer and a published resolution for every finding. Confirm no fresh runtime pass is claimed. | Manual | Done | User accepted the independent reference and artifact report: “approved all”. No S3 replay. |
+| P2-Q2 | For each workflow-blocking bug, check the targeted regression evidence and independent recheck of the published fix. If none, confirm the report identifies no such blockers. | Manual | Done | User confirmed the targeted regression evidence and published rechecks: “approved all”. |
 
 ### P3 — Archive the legacy repository
 
@@ -111,4 +111,4 @@ Trace the live instructions a user or agent follows from installation through se
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P3-Q1 | Confirm GitHub shows the repository as archived, follow its notice to the verified guide, and compare retained tags and deprecated package versions with the pre-archive record. | Manual | Pending | |
+| P3-Q1 | Confirm GitHub shows the repository as archived, follow its notice to the verified guide, and compare retained tags and deprecated package versions with the pre-archive record. | Manual | Done | User accepted the post-archive verification: “yes”. Read-only archive, live guide, seven tags and eight deprecated versions verified. |
