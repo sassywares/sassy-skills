@@ -57,7 +57,7 @@ Keep the existing distribution available during migration. Do not retire it whil
 | S1 | Bundle and wire roles | The existing install plus setup can use the complete role roster without `sassy-agents`. | — | [Plan](01-bundle-roles/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/15) | Done |
 | S2 | Finish the workflow portability audit | Shared workflows use capability-based instructions, with representative proof across harnesses. | S1 | [Plan](02-workflow-portability/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/17) | Done |
 | S3 | Retire the separate distribution | Users can customize bundled agents through their harness, and the old repository points to the verified replacement. | S5 | [Plan](03-retire-agent-distribution/plan.md) · [Delivery](https://github.com/sassywares/sassy-skills/pull/27) · [Follow-up](https://github.com/sassywares/sassy-skills/pull/28) | Done |
-| S4 | Independently audit the cutover | Every live pointer in the migrated workflow is verified against what actually ships. | S3 | [Plan](04-cutover-audit/plan.md) | Shipped |
+| S4 | Independently audit the cutover | Every live pointer in the migrated workflow is verified against what actually ships. | S3 | [Plan](04-cutover-audit/plan.md) · [PR](https://github.com/sassywares/sassy-skills/pull/34) | Done |
 | S5 | Guide role model setup | Users can choose role models without editing native files or imposing their choices on teammates. | S2 | [Plan](05-guided-model-setup/plan.md) · [Delivery](https://github.com/sassywares/sassy-skills/pull/19) · [Recovery](https://github.com/sassywares/sassy-skills/pull/24) | Done |
 | S6 | Guarded role-model changes | Withdrawn: model selection and dispatch belong to the harness. | S5 | [Plan](06-guarded-role-models/plan.md) | Withdrawn — R03 |
 
@@ -140,6 +140,12 @@ Append-only. One entry per checked slice, added by `mode:check`.
 - **New decisions / constraints:** R03 and R04 supersede S5's separate write-slice requirement. Setup may apply explicitly approved native choices; the harness owns model selection and dispatch. S6 remains withdrawn.
 - **Impact on later slices:** Start S4 only after #28 merges. Keep `sassywares/sassy-agents` writable until the independent cutover audit passes; only then may it be archived.
 - **Gaps:** Independent validation returned **Partial**. The user accepted the P3 evidence limits because the offline results and separately confirmed manual QA meet the agreed scope. Both fixtures discovered all five roles and dispatched a reviewer, but scripted wiring and model edits do not independently prove the ordinary install-to-setup path or a guarded native edit by setup itself. Isolation excluded named legacy sources, not every possible fallback. This entry resolves the missing carry-forward; no gaps deferred.
+
+### S4 — 2026-12-28
+- **Changed vs plan:** The corrections shipped in stages before the final ledger [PR #34](https://github.com/sassywares/sassy-skills/pull/34). Independent validation of `8fb6ba65..1c1111fe` and the [published evidence](04-cutover-audit/evidence.md) found all ten findings and the migration pointer resolved. The user confirmed P1 and P2 and authorized archival, then separately accepted the post-archive checks.
+- **New decisions / constraints:** Keep the [upgrade link](https://github.com/sassywares/sassy-skills#one-time-upgrade-from-legacy-agents) version-independent. Preserve the heading and Hermes exception. The archive retains its history and seven tags; all eight deprecated npm versions remain available.
+- **Impact on later slices:** None. S4 is the last in-scope slice. S6 remains withdrawn under R03.
+- **Gaps:** None deferred or newly accepted. The independent reference and package audit, including Pi v0.4.10 after archival, does not replace or expand S3's accepted runtime evidence.
 
 ## Revisions
 
