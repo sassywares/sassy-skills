@@ -63,8 +63,11 @@ for name in ('README', 'template', 'local guide', 'setup'):
         if name == 'setup' and scope == '-g':
             continue
         require(name, 'update', scope, ('--source', source, '-y'))
-for scope in ('-p', '-g'):
-    require('README', 'check', scope, ('--source', source))
+for name in ('README', 'template', 'local guide'):
+    for scope in ('-p', '-g'):
+        require(name, 'check', scope, ('--source', source))
+    if name != 'README' and ['check'] in found[name]:
+        fail(f'{name}: bare CLI check omits scope and source')
 require('README', 'remove', '-p', (source,))
 require('README', 'remove', '-g', (source,))
 setup = files['setup'].read_text()

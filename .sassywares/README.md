@@ -57,7 +57,7 @@ If a skill tells you another skill is missing, use the scope-specific add comman
 .agents/skills/sassy-setup/scripts/detect.sh --root . --check   # ~/.agents/skills/... for user scope
 ```
 
-The detector is offline and read-only. You can also ask for `mode:check` on the setup skill: it runs the detector and reports findings, and may commit already-dirty setup-owned files under its commit gate. Neither moves the pin. Separately, skills CLI 1.12.2 `npx skills check` checks upstream and local changes without installing; it is not the setup config check.
+The detector is offline and read-only. You can also ask for `mode:check` on the setup skill: it runs the detector and reports findings, and may commit already-dirty setup-owned files under its commit gate. Neither moves the pin. Separately, skills CLI 1.12.2 `npx skills check -p --source sassywares/sassy-skills` checks upstream and local changes without installing in project scope; use `npx skills check -g --source sassywares/sassy-skills` for user scope. Neither is the setup config check.
 
 ## Workspace scripts
 
