@@ -104,9 +104,13 @@ for label, text, terms in (
             fail(f'{label}: missing commit-safety contract: {term}')
 legacy = readme.split('### One-time upgrade from legacy agents', 1)[1].split('### While editing the suite', 1)[0]
 paragraphs = legacy.strip().split('\n\n')
-if 'sassy-setup mode:check' not in paragraphs[0] or 'sassy-setup mode:init' in paragraphs[0]:
+if not all(term in paragraphs[0] for term in ('**Hermes exception:**', 'Preserve existing Hermes links, their source, and effective model and profile choices', 'separate replacement has been independently verified', 'do not automatically migrate Hermes', 'do not use their backup, init, or recovery instructions to move Hermes links')):
+    fail('legacy: Hermes exception must precede the migration instructions')
+if 'apply only to Pi and Claude Code' not in paragraphs[1] or 'For each harness' in legacy or 'including Hermes' in legacy:
+    fail('legacy: migration and recovery must be scoped to Pi and Claude Code')
+if 'sassy-setup mode:check' not in paragraphs[1] or 'sassy-setup mode:init' in paragraphs[1]:
     fail('legacy: check must precede preservation and backup without premature init')
-if 'backup' not in paragraphs[1] or 'sassy-setup mode:init' not in paragraphs[2] or 'approved missing-role wiring' not in paragraphs[2]:
+if 'backup' not in paragraphs[2] or 'sassy-setup mode:init' not in paragraphs[3] or 'approved missing-role wiring' not in paragraphs[3]:
     fail('legacy: post-backup wiring instruction must explicitly invoke approved init')
 rule = next((line for line in setup.splitlines() if line.startswith('| Commit only what setup owns |')), '')
 step8 = setup.split('8. **Commit what setup owns.**', 1)[1].split('\n9. **Report.**', 1)[0]
