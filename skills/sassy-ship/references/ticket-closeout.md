@@ -25,6 +25,28 @@ Read the `sassy-setup` skill's `references/tickets.md` for the `comment`,
 `upload`, and `create` operations, their request/result shape, and the
 fail-closed rule. This file is the order and the failure handling.
 
+## Parent approval relay
+
+A noninteractive worker cannot ask the user directly. Before each optional upload
+or follow-up create, return `needs-decision` to the parent with the exact
+proposal (artifact identity and destination, or full follow-up title and body),
+the explicit decision request, ticket and delivery identity, and all prior results
+including uploaded URLs, comment identity or prepared body, and any uncertain
+writes. Do not perform the proposed write while awaiting a decision. The parent
+shows that exact proposal and asks the user, even in `mode:auto`; silence or an
+unavailable interaction is not approval. If no decision can be obtained, omit that optional write, record the exact proposal and ambiguity as deferred, post the factual text update when safe, and continue configured hooks and babysit. Never silently execute the deferred write later; it requires a fresh explicit decision.
+
+The parent resumes with the exact proposal, explicit approval or refusal, and
+prior results; a new worker may resume from that handoff without assuming a
+persistent session. Approval applies only to that proposal. If its scope or
+destination changes, return the changed proposal for fresh approval. On refusal,
+do not send the corresponding write. Reuse confirmed prior results rather than
+repeating uploads, comments, or creates. If an upload or create result is
+uncertain, do not blindly retry: establish whether it exists using available
+tracker evidence or return `needs-decision` with the uncertainty and options;
+never invent an identity. Apply the comment dedupe and uncertainty rules below.
+Before any upload on a resume, check prior delivery results and tracker evidence: reuse a confirmed existing primary comment and do not upload artifacts for an already posted update. If prior comment status is uncertain, resolve it under step 5 before any upload; do not infer absence. Run the configured hooks and babysit as specified by ship.
+
 ## 1. The delivery link comes first
 
 The update links every delivery, never a plan to deliver. Take the PR URL from
@@ -44,9 +66,9 @@ browsable URL, that is a blocker, not a reason to post an update without one.
   the failed-post path below, not a reason to rebuild the update from memory
   (D26).
 
-## 2. Prepare the update, then post it
+## 2. Decide and upload artifacts, then prepare and post
 
-Prepare the body with this skill's `scripts/closeout-comment`, never by hand:
+First apply the artifact gate in step 3, including the prior-delivery check above. Only after decisions and approved uploads, prepare the body with this skill's `scripts/closeout-comment`, never by hand:
 it renders the facts, the link, the approved artifacts, and the dedupe marker
 deterministically, so a retry is byte-identical.
 
@@ -92,7 +114,7 @@ or image a dogfood run already captured, or a file the user named at the gate.
 Never go capture one at closeout, and never attach anything the user has not
 seen.
 
-For each candidate, ask approval to upload that specific artifact. Only then
+For each candidate, obtain explicit approval to upload that specific artifact through the parent relay above. Only then
 resolve `upload` the same way and send `approval.upload: true` with the artifact
 in `context`. Do this before preparing the body, so an approved, uploaded
 artifact's returned URL lands in the body.
@@ -101,6 +123,7 @@ artifact's returned URL lands in the body.
 |---|---|
 | Uploaded | Its URL goes into `--artifact`; the comment links it |
 | Declined | Nothing is uploaded; the comment posts as text and the omission is reported |
+| Missing decision | Omit the upload, record proposal and ambiguity as deferred, and post text when safe; no later write without a fresh decision |
 | Operation unavailable or unsupported | Same as declined: post the text update, report the omission (D14) |
 | Upload failed | Same as declined; report it and keep delivery intact |
 
@@ -163,10 +186,10 @@ run report, not invented here — surface it and offer a separate ticket with th
 normal draft gate (D22):
 
 1. Show the full draft: one-line title and body, scoped to the follow-up.
-2. Ask; the user may decline.
+2. Obtain the user's decision through the parent relay above; the user may decline.
 3. On approval, resolve `create` and send the draft with
    `approval.draft: true`. Report the created ticket and its URL.
-4. A declined offer, a failed create, or no discovered issue changes nothing
+4. A missing decision defers the exact draft and ambiguity without a create; never silently create later. A declined offer, a failed create, or no discovered issue changes nothing
    about the delivery; a declined follow-up is named in the run's final report
    and nowhere else.
 

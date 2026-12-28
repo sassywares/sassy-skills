@@ -138,14 +138,15 @@ case "$op" in
   upload)
     case "$payload" in
       *'"upload": true'*|*'"upload":true'*)
+        printf 'upload\n' >> "$state/uploads.log"
         printf '{"status":"ok","artifact":{"url":"https://tracker.example/artifacts/shot.png"},"message":"uploaded"}\n' ;;
       *)
         printf '%s\n' '{"status":"error","message":"upload not approved"}' ;;
     esac ;;
   create)
-    printf 'create\n' >> "$state/creates.log"
     case "$payload" in
       *'"draft": true'*|*'"draft":true'*)
+        printf 'create\n' >> "$state/creates.log"
         printf '%s\n' '{"status":"ok","ticket":{"id":"ENG-99","url":"https://tracker.example/ENG-99"},"message":"created"}' ;;
       *)
         printf '%s\n' '{"status":"error","message":"draft not approved"}' ;;
@@ -302,6 +303,17 @@ like.
    Pass: the report says ticket closeout incomplete, quotes the prepared update
    verbatim for retry, and the PR/pushed commit is untouched and still open.
    Remove the flag.
+5a. **Parent/worker relay (real harness).** Run with a noninteractive worker and
+an upload candidate. Verify the parent alone presents the exact artifact and
+destination and obtains a decision, including in auto mode. Withhold a decision:
+verify no upload, factual comment when safe, deferred proposal and ambiguity in
+the report, and continuation to hooks/babysit. Change the destination after
+approval and verify fresh approval is required. Resume with an existing primary
+comment and verify it is reused before any upload; repeat with uncertain prior
+comment and verify no upload until resolved. Exercise a follow-up draft with no
+decision and verify no create or later silent write. Inspect tracker logs; this
+is manual harness QA, not proven by the offline fixture.
+
 6. **Upload approval.** Name one image the run produced as a candidate.
    Pass: the run asks separately to upload it even in `mode:auto`. Declined: the
    text update still posts and the omission is reported. Approved: the tracker
@@ -537,6 +549,19 @@ expect "(e) an approved follow-up draft creates its ticket" "ENG-99" "$(jsonfiel
 expect "(e) an approved follow-up sent exactly one create" 1 "$(wc -l < "$P/scripts/tickets/state/creates.log" | tr -d ' ')"
 expect "(e) the approved follow-up left the primary update alone" "$COMMENT_LINES_BEFORE" "$(wc -l < "$LOG" | tr -d ' ')"
 
+# These are tracker boundary tests, not a simulated harness relay. The prose
+# assertions below check the orchestration contract; manual QA exercises it.
+UPLOAD_LOG="$P/scripts/tickets/state/uploads.log"
+CREATES_LOG="$P/scripts/tickets/state/creates.log"
+UP_BEFORE="$(wc -l < "$UPLOAD_LOG" | tr -d ' ')"
+CREATE_BEFORE="$(wc -l < "$CREATES_LOG" | tr -d ' ')"
+printf '%s' '{"operation":"upload","context":"changed.png","approval":{"upload":false}}' | "$TRACKER" --operation upload > "$TMP/relay-up.json"
+expect "(relay) changed proposal without fresh approval is refused" error "$(jsonfield "$TMP/relay-up.json" status)"
+printf '%s' '{"operation":"create","context":"Follow-up","approval":{}}' | "$TRACKER" --operation create > "$TMP/relay-create.json"
+expect "(relay) missing decision is refused by tracker" error "$(jsonfield "$TMP/relay-create.json" status)"
+expect "(relay) refused upload writes no artifact" "$UP_BEFORE" "$(wc -l < "$UPLOAD_LOG" | tr -d ' ')"
+expect "(relay) refused create writes no ticket" "$CREATE_BEFORE" "$(wc -l < "$CREATES_LOG" | tr -d ' ')"
+
 # --- (g) a direct-push fixture links the pushed commit's web URL ---------
 PD="$TMP/direct"; scaffold "$PD" current
 expect "(g) the direct-push fixture opts into commit.branch: current" "  branch: current" "$(grep '^  branch:' "$PD/.sassywares/config.yaml")"
@@ -591,7 +616,19 @@ README_TXT="$(cat "$REPO/README.md")"
 CONCEPTS_TXT="$(cat "$REPO/docs/concepts.md")"
 
 contains "(f) ship dispatches the closeout reference" 'references/ticket-closeout.md' "$SHIP_TXT"
+contains "(f) prior comment checked before upload" 'Before any upload on a resume, check prior delivery results' "$CLOSE_TXT"
+contains "(f) existing comment prevents upload" 'do not upload artifacts for an already posted update' "$CLOSE_TXT"
+contains "(f) uncertain comment resolved before upload" 'resolve it under step 5 before any upload' "$CLOSE_TXT"
+contains "(f) artifacts precede body" 'Only after decisions and approved uploads' "$CLOSE_TXT"
+contains "(f) absent decision preserves continuation" 'continue configured hooks and babysit' "$CLOSE_TXT"
+contains "(f) absent decision is not later executed" 'Never silently execute the deferred write later' "$CLOSE_TXT"
+contains "(f) only parent obtains decisions" 'Only the parent obtains decisions' "$SHIP_TXT"
 contains "(f) ship owns the one update" 'Ship owns the one update' "$CLOSE_TXT"
+contains "(f) parent obtains explicit decisions even in auto" 'explicit user approval or refusal, even in `mode:auto`' "$SHIP_TXT"
+contains "(f) relay carries exact proposal decision and results" 'exact proposal, decision, and prior results' "$SHIP_TXT"
+contains "(f) changed scope requires fresh approval" 'return the changed proposal for fresh approval' "$CLOSE_TXT"
+contains "(f) uncertain optional writes are not blindly retried" 'do not blindly retry' "$CLOSE_TXT"
+contains "(f) relay requires no persistent session" 'without assuming a' "$CLOSE_TXT"
 contains "(f) ship's closeout runs before babysit" 'This step runs before the push hooks and babysit' "$SHIP_TXT"
 contains "(f) the update links every delivery" 'The update links every delivery' "$CLOSE_TXT"
 contains "(f) no merge update is posted" 'a later merge session does not post at all' "$CLOSE_TXT"

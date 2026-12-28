@@ -1221,8 +1221,14 @@ mode_check() {
     # Only a project-scope install has a lock; a user-scope one has nothing here.
     if [[ -n "$(git -C "$ROOT" ls-files -- skills-lock.json 2>/dev/null)" ]]; then
       note "  skills-lock.json is tracked"
-    elif [[ -f "$ROOT/skills-lock.json" ]]; then
-      act "lock" "skills-lock.json is not tracked yet — the setup commit carries it. Fix: git add skills-lock.json"
+    elif [[ -f "$ROOT/skills-lock.json" ]] && command -v node >/dev/null 2>&1; then
+      lock_probe=0
+      node "$SKILL_DIR/scripts/lockcheck.mjs" --root "$ROOT" --roster "$SUITE_ROSTER" --has-suite-pins >/dev/null 2>&1 || lock_probe=$?
+      case "$lock_probe" in
+        0) act "lock" "skills-lock.json is not tracked yet — the setup commit carries it. Fix: git add skills-lock.json" ;;
+        1|2) ;; # No suite ownership, or malformed lock already reported above.
+        *) bad "could not determine skills-lock.json ownership — the untracked pin is unverified" ;;
+      esac
     fi
     if [[ -e "$ROOT/.claude/skills" ]] && ! git -C "$ROOT" check-ignore -q -- .claude/skills 2>/dev/null; then
       note "  .claude/skills is not gitignored — install-time links may get committed"

@@ -380,7 +380,7 @@ if [ "$rc" -eq 0 ]; then
 else
   fail "clean suite passes the D9 portability guard" "exit $rc: $(cat "$CLEAN_SCAN")"
 fi
-if grep -Fq -- '~/.claude/skills/sassy-*' "$INIT" \
+if grep -Fq -- '.agents/skills/' "$INIT" \
   && grep -Fq -- 'disable-model-invocation' "$REPO/skills/sassy-skill/SKILL.md" \
   && grep -Fq -- 'PI_CODING_AGENT' "$HARNESS"; then
   pass "clean scan includes legitimate examples and installer-owned paths"

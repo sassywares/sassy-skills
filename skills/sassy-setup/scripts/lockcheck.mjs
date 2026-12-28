@@ -35,11 +35,14 @@ const isSuite = (name) => (roster ? roster.has(name) : /^sassy-/.test(name));
 
 const argv = process.argv.slice(2);
 let root = process.cwd();
+let hasSuitePins = false;
 for (let i = 0; i < argv.length; i += 1) {
   if (argv[i] === "--roster") {
     const names = (argv[i + 1] ?? "").split(",").filter(Boolean);
     roster = names.length > 0 ? new Set(names) : null;
     i += 1;
+  } else if (argv[i] === "--has-suite-pins") {
+    hasSuitePins = true;
   } else if (argv[i] === "--root") {
     root = argv[i + 1];
     i += 1;
@@ -59,9 +62,7 @@ function suiteIn(dir) {
   );
 }
 
-async function main() {
-  const lockPath = join(root, "skills-lock.json");
-  if (!existsSync(lockPath) && suiteIn(join(root, ".agents", "skills")).length === 0) {
+function reportUserScope() {
     const userScope = [join(homedir(), ".agents", "skills"), join(homedir(), ".claude", "skills")]
       .map((dir) => [dir, suiteIn(dir).length])
       .filter(([, count]) => count > 0);
@@ -71,10 +72,19 @@ async function main() {
     } else {
       note(`suite not found in the project or user scope — sassy-setup mode:init installs it`);
     }
+}
+
+async function main() {
+  const lockPath = join(root, "skills-lock.json");
+  const suite = join(root, ".agents", "skills");
+  const vendored = hasSuitePins || !existsSync(suite) ? [] : readdirSync(suite).filter(isSuite);
+  if (hasSuitePins) process.exitCode = 1;
+  if (!existsSync(lockPath) && vendored.length === 0) {
+    if (!hasSuitePins) reportUserScope();
     return;
   }
   if (!existsSync(lockPath)) {
-    drift(`suite skill folders in .agents/skills but no skills-lock.json — re-pin with npx skills add ${SUITE}`);
+    drift(`suite skill folders in .agents/skills but no skills-lock.json — re-pin with npx skills add ${SUITE} -p`);
     return;
   }
 
@@ -82,21 +92,34 @@ async function main() {
   try {
     lock = JSON.parse(await readFile(lockPath, "utf8"));
   } catch {
-    drift(`skills-lock.json is not valid JSON — re-install with npx skills add ${SUITE}`);
+    if (hasSuitePins) process.exitCode = 2;
+    drift(`skills-lock.json is unreadable or invalid JSON — inspect and repair it before changing installations`);
     return;
   }
 
-  const pinned = Object.entries(lock.skills ?? {}).filter(
+  const object = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  if (!object(lock) || ![1, 2].includes(lock.version) || !object(lock.skills) ||
+      Object.values(lock.skills).some((entry) => !object(entry) || typeof entry.source !== "string" || !entry.source.trim() || typeof entry.computedHash !== "string" || !entry.computedHash.trim())) {
+    if (hasSuitePins) process.exitCode = 2;
+    drift(`skills-lock.json has an unsupported or malformed shape — inspect and repair it before changing installations`);
+    return;
+  }
+
+  const pinned = Object.entries(lock.skills).filter(
     ([name]) => isSuite(name),
   );
+  if (hasSuitePins) {
+    if (pinned.some(([, entry]) => entry.source === SUITE)) process.exitCode = 0;
+    return;
+  }
   if (pinned.length === 0) {
-    drift(`skills-lock.json pins no suite skill — install with npx skills add ${SUITE}`);
+    if (vendored.length === 0) reportUserScope();
+    else drift(`skills-lock.json pins no suite skill — install with npx skills add ${SUITE} -p`);
     return;
   }
 
-  const suite = join(root, ".agents", "skills");
   if (!existsSync(suite)) {
-    drift(`no .agents/skills — the vendored copies are missing; install with npx skills add ${SUITE}`);
+    drift(`no .agents/skills — the vendored copies are missing; install with npx skills add ${SUITE} -p`);
     return;
   }
 
@@ -112,7 +135,7 @@ async function main() {
 
   for (const [name, entry] of pinned) {
     if (!installedNames.has(name)) {
-      drift(`vendored ${name} is missing from .agents/skills — re-install with npx skills add ${SUITE}`);
+      drift(`vendored ${name} is missing from .agents/skills — re-install with npx skills add ${SUITE} -p`);
       continue;
     }
     const dir = join(suite, name);
@@ -125,12 +148,12 @@ async function main() {
       otherEra += 1;
       continue;
     }
-    drift(`${name} does not match the pin — edited locally or half-installed; re-install, or re-pin with npx skills add ${SUITE}`);
+    drift(`${name} does not match the pin — edited locally or half-installed; re-install, or re-pin with npx skills add ${SUITE} -p`);
   }
 
   for (const name of installed) {
     if (!pinnedNames.has(name)) {
-      drift(`${name} is installed but not pinned in skills-lock.json — npx skills add ${SUITE} pins it`);
+      drift(`${name} is installed but not pinned in skills-lock.json — npx skills add ${SUITE} -p pins it`);
     }
   }
 
@@ -138,7 +161,7 @@ async function main() {
     note(`${matched}/${pinned.length} suite skill folders match skills-lock.json byte for byte`);
   }
   if (otherEra > 0) {
-    note(`${otherEra} of them matched the other skills-lock hash era — the next npx skills add ${SUITE} migrates the lock`);
+    note(`${otherEra} of them matched the other skills-lock hash era — the next npx skills add ${SUITE} -p migrates the lock`);
   }
 
   const sources = [...new Set(pinned.map(([, entry]) => String(entry.source ?? "unknown")))];
@@ -148,7 +171,10 @@ async function main() {
 }
 
 main()
-  .catch((error) => drift(`could not verify the pin: ${error.message}`))
+  .catch((error) => {
+    if (hasSuitePins) process.exitCode = 3;
+    drift(`could not verify the pin: ${error.message}`);
+  })
   .finally(() => {
-    if (lines.length > 0) process.stdout.write(`${lines.join("\n")}\n`);
+    if (!hasSuitePins && lines.length > 0) process.stdout.write(`${lines.join("\n")}\n`);
   });

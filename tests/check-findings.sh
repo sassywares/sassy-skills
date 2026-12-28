@@ -532,6 +532,54 @@ expect_not_contains "(n) the lock action carries no accept closing" "accept: add
 expect_line "(n) the lock action reaches the verdict" \
   "verdict: 1 action, not drift — config matches the tree: lock" "$out"
 
+# Full detector ownership: isolate HOME and mutate only this disposable fixture.
+Q="$TMP/lock-ownership"; mkready "$Q" "$CFG_OK"
+git -C "$Q" rm --cached -q skills-lock.json
+mkdir -p "$TMP/empty-home"
+cp "$Q/skills-lock.json" "$TMP/suite-lock.json"
+rm -rf "$Q/.agents/skills"
+printf '%s\n' '{"version":2,"skills":{"other":{"source":"other/repo","sourceType":"local","computedHash":"abc"}}}' > "$Q/skills-lock.json"
+out="$(HOME="$TMP/empty-home" bash "$DETECT" --root "$Q" --check 2>&1)"
+expect_not_contains "unrelated untracked lock has no lock action" "action: lock" "$out"
+expect_not_contains "unrelated untracked lock has no lock drift" "drift: skills-lock.json" "$out"
+expect_not_contains "unrelated lock does not invent user install" "suite installed in user scope" "$out"
+printf '%s\n' '{broken' > "$Q/skills-lock.json"
+out="$(HOME="$TMP/empty-home" bash "$DETECT" --root "$Q" --check 2>&1)"
+expect_contains "malformed lock is drift" "invalid JSON" "$out"
+expect_not_contains "malformed lock has no commit advice" "action: lock" "$out"
+expect_not_contains "malformed lock has no install advice" "npx skills add" "$out"
+printf '%s\n' '{"version":2,"skills":{"other":{"source":"other/repo"}}}' > "$Q/skills-lock.json"
+out="$(HOME="$TMP/empty-home" bash "$DETECT" --root "$Q" --check 2>&1)"
+expect_contains "malformed entry is drift" "malformed shape" "$out"
+expect_not_contains "malformed entry has no commit advice" "action: lock" "$out"
+printf '%s\n' '{"version":2,"skills":{"other":{"source":"other/repo","computedHash":"abc"}}}' > "$Q/skills-lock.json"
+mkdir -p "$Q/.agents/skills/sassy-setup"
+out="$(HOME="$TMP/empty-home" bash "$DETECT" --root "$Q" --check 2>&1)"; rc=$?
+expect_rc "partial project with foreign lock fails" 1 "$rc"
+expect_contains "partial project with foreign lock is drift" "pins no suite skill" "$out"
+expect_not_contains "partial project does not fall back" "suite not found in the project or user scope" "$out"
+touch "$Q/.agents/skills/sassy-setup/SKILL.md"
+out="$(HOME="$TMP/empty-home" bash "$DETECT" --root "$Q" --check 2>&1)"
+expect_contains "vendored suite without pin is drift" "pins no suite skill" "$out"
+expect_not_contains "unrelated lock with vendored suite has no commit advice" "action: lock" "$out"
+rm -rf "$Q/.agents/skills"
+cp "$TMP/suite-lock.json" "$Q/skills-lock.json"
+out="$(HOME="$TMP/empty-home" bash "$DETECT" --root "$Q" --check 2>&1)"
+expect_contains "suite pins without files are drift" "vendored copies are missing" "$out"
+expect_contains "untracked genuine suite pins are an action" "action: lock" "$out"
+mkdir -p "$TMP/bin-probe"
+REAL_NODE="$(command -v node)"
+cat > "$TMP/bin-probe/node" <<EOF
+#!/usr/bin/env bash
+case "\$*" in *--has-suite-pins*) exit 42 ;; esac
+exec "$REAL_NODE" "\$@"
+EOF
+chmod +x "$TMP/bin-probe/node"
+out="$(HOME="$TMP/empty-home" PATH="$TMP/bin-probe:$PATH" bash "$DETECT" --root "$Q" --check 2>&1)"; rc=$?
+expect_rc "ownership probe failure fails closed" 1 "$rc"
+expect_contains "ownership probe failure is diagnosed" "could not determine skills-lock.json ownership" "$out"
+expect_not_contains "ownership probe failure does not claim action" "action: lock" "$out"
+
 # (o) A hook that can never fire is an action, with the same message.
 CFG_HOOKS="$CFG_OK
 hooks:
