@@ -47,6 +47,74 @@ hooks:
     "*":
       after_push: [sassy-tmp-release]'
 
+# Isolated lock checks: unrelated project pins do not imply a suite install.
+L="$TMP/lock-only"; mkdir -p "$L/home" "$L/project/.agents/skills/other"
+LC="$REPO/skills/sassy-setup/scripts/lockcheck.mjs"
+printf '{"version":2,"skills":{"other":{"source":"example","computedHash":"abc"}}}\n' > "$L/project/skills-lock.json"
+lockcheck() { HOME="$L/home" node "$LC" --root "$L/project" --roster sassy-setup,sassy-commit; }
+out="$(lockcheck)"
+if [[ "$out" == *'suite not found in the project or user scope'* && "$out" != *'drift'* && "$out" != *'suite installed in user scope'* ]]; then
+  pass "unrelated lock without suite reports absence, not drift"
+else fail "unrelated lock without suite reports absence, not drift" "$out"; fi
+mv "$L/project/skills-lock.json" "$L/lock.json"
+out2="$(lockcheck)"
+if [[ "$out" == "$out2" ]]; then pass "unrelated lock agrees with no lock"; else fail "unrelated lock agrees with no lock" "$out2"; fi
+mv "$L/lock.json" "$L/project/skills-lock.json"
+mkdir -p "$L/home/.agents/skills/sassy-setup"
+touch "$L/home/.agents/skills/sassy-setup/SKILL.md"
+out="$(lockcheck)"
+if [[ "$out" == *'suite installed in user scope'* && "$out" != *'drift'* ]]; then pass "unrelated lock reports observed user scope"; else fail "unrelated lock reports observed user scope" "$out"; fi
+mkdir -p "$L/project/.agents/skills/sassy-commit"
+touch "$L/project/.agents/skills/sassy-commit/SKILL.md"
+out="$(lockcheck)"
+if [[ "$out" == *'drift'*'pins no suite skill'* && "$out" == *' -p'* ]]; then pass "unrelated lock with vendored suite is drift"; else fail "unrelated lock with vendored suite is drift" "$out"; fi
+printf '{broken\n' > "$L/project/skills-lock.json"
+rm -rf "$L/project/.agents/skills/sassy-commit"
+out="$(lockcheck)"
+if [[ "$out" == *'drift'*'invalid JSON'* && "$out" != *'npx skills add'* ]]; then pass "malformed unrelated lock remains drift"; else fail "malformed unrelated lock remains drift" "$out"; fi
+for invalid in 'null' '[]' '{}' '{"version":2,"skills":[]}' '{"version":2,"skills":{"other":null}}' '{"version":3,"skills":{}}'; do
+  printf '%s\n' "$invalid" > "$L/project/skills-lock.json"
+  out="$(lockcheck)"
+  if [[ "$out" == *'drift'*'malformed shape'* && "$out" != *'npx skills add'* ]]; then pass "malformed lock shape is drift: $invalid"; else fail "malformed lock shape is drift: $invalid" "$out"; fi
+done
+
+# Public authored upstream shape examples, not claims of historic CLI output.
+# vercel-labs/skills cf40f6eb937e8ec9212250622e95d59b276f6802:
+# tests/local-lock.test.ts:139-147 and tests/install-from-lock.test.ts:370-383.
+for fixture in \
+  '{"version":1,"skills":{"alpha":{"source":"org/alpha","sourceType":"github","computedHash":"old-hash"}}}' \
+  '{"version":2,"skills":{"alpha":{"source":"acme/skills","sourceType":"github","skillPath":"skills/alpha/SKILL.md","computedHash":"stale-hash"}}}' \
+  '{"skills":{"fixture-alpha":{"computedHash":"3314a8fa804b9b41f295e0d27b4747de26a886d4d7f3402e225382c369cd75d0","source":"../source","sourceType":"local"}},"version":2}'; do
+  printf '%s\n' "$fixture" > "$L/project/skills-lock.json"
+  out="$(lockcheck)"
+  HOME="$L/home" node "$LC" --root "$L/project" --roster sassy-setup,sassy-commit --has-suite-pins >/dev/null; rc=$?
+  if [[ "$out" == *'suite installed in user scope'* && "$rc" == 1 ]]; then pass "foreign lock shape and ownership"; else fail "foreign lock shape and ownership" "$out rc=$rc"; fi
+  mkdir -p "$L/project/.agents/skills/sassy-commit"
+  out="$(lockcheck)"
+  if [[ "$out" == *'drift'*'pins no suite skill'* ]]; then pass "partial project entry is drift"; else fail "partial project entry is drift" "$out"; fi
+  rm -rf "$L/project/.agents/skills/sassy-commit"
+  ln -s "$L/missing" "$L/project/.agents/skills/sassy-commit"
+  out="$(lockcheck)"
+  if [[ "$out" == *'drift'*'pins no suite skill'* ]]; then pass "dangling project entry is drift"; else fail "dangling project entry is drift" "$out"; fi
+  rm "$L/project/.agents/skills/sassy-commit"
+done
+# Adapt the two upstream shapes to a suite pin and assert both paths.
+for version in 1 2; do
+  if [[ "$version" == 1 ]]; then
+    printf '%s\n' '{"version":1,"skills":{"sassy-setup":{"source":"sassywares/sassy-skills","sourceType":"github","computedHash":"old-hash"}}}' > "$L/project/skills-lock.json"
+  else
+    printf '%s\n' '{"version":2,"skills":{"sassy-setup":{"source":"sassywares/sassy-skills","sourceType":"github","skillPath":"skills/sassy-setup/SKILL.md","computedHash":"stale-hash"}}}' > "$L/project/skills-lock.json"
+  fi
+  out="$(lockcheck)"
+  HOME="$L/home" node "$LC" --root "$L/project" --roster sassy-setup,sassy-commit --has-suite-pins >/dev/null; rc=$?
+  if [[ "$out" == *'drift'*'sassy-setup is missing'* && "$rc" == 0 ]]; then pass "v$version suite shape and ownership"; else fail "v$version suite shape and ownership" "$out rc=$rc"; fi
+done
+rm "$L/project/skills-lock.json"
+mkdir -p "$L/project/.agents/skills/sassy-commit"
+out="$(lockcheck)"
+if [[ "$out" == *'drift'*'no skills-lock.json'* ]]; then pass "partial project without lock is drift"; else fail "partial project without lock is drift" "$out"; fi
+rm -rf "$L/project/.agents/skills/sassy-commit"
+
 # (a) project scope: project skills are not "ours", and the pin is really read
 A="$TMP/a"; mkproject "$A" "$CFG_OK"
 out="$(bash "$A/.agents/skills/sassy-setup/scripts/detect.sh" --root "$A" --check 2>&1)"

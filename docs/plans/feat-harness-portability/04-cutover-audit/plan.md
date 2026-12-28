@@ -45,7 +45,7 @@ Trace the live instructions a user or agent follows from installation through se
 | Phase | Goal | Status |
 |-------|------|--------|
 | P1 | Publish corrections where users get their instructions | In progress |
-| P2 | Independently verify the published workflow | Pending |
+| P2 | Independently verify the published workflow | In progress |
 | P3 | Archive the legacy repository after the audit passes | Pending |
 
 ## Phases

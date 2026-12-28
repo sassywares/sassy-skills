@@ -44,7 +44,7 @@ It covers the whole path from a rough idea to a shipped PR, and from a bug repor
 
 Examples use simple slash commands; if your harness spells skill invocation differently, use its documented spelling for the same skill name and arguments.
 
-An optional first step: `/sassy-setup` detects the project and writes `.sassywares/config.yaml`, so plans, learnings, and PR bases land where your repo actually keeps them. Skipping it is fine — every key falls back to a documented default.
+Project configuration is optional: `/sassy-setup` can detect the project and write `.sassywares/config.yaml`, so plans, learnings, and PR bases land where your repo actually keeps them; omitted keys use documented defaults. Separately, workflows requiring specialized roles need those roles ready in the running harness; installing the suite alone does not register them.
 
 ```text
 /sassy-plan Add workspace invitations
@@ -456,7 +456,7 @@ In a `workspace` there is exactly one ignore file, and it is not at the root:
 
 ### The routing block
 
-Setup also writes `AGENTS.md` — the file an agent reads before anyone tells it a suite exists — with a routing block between `<!-- sassywares:skills v6 -->` markers: what the suite is, where each anchor lives, and which gates a run keeps. A project with no `AGENTS.md` gets the whole file from the shipped template; a project that already has one gets the block appended, and no other line of that file changes. Every path in it comes from the resolved `artifacts.*` values, so a project that moved its plans, its glossary, or its strategy is described correctly, and the strategy route is named whether or not the file has been written yet, with `sassy-strategy` beside it. It is `AGENTS.md` only: no per-harness copy, and a `CLAUDE.md` is never touched.
+Setup also writes `AGENTS.md` — the file an agent reads before anyone tells it a suite exists — with a routing block between `<!-- sassywares:skills v7 -->` markers: what the suite is, where each anchor lives, and which gates a run keeps. A project with no `AGENTS.md` gets the whole file from the shipped template; a project that already has one gets the block appended, and no other line of that file changes. Every path in it comes from the resolved `artifacts.*` values, so a project that moved its plans, its glossary, or its strategy is described correctly, and the strategy route is named whether or not the file has been written yet, with `sassy-strategy` beside it. It is `AGENTS.md` only: no per-harness copy, and a `CLAUDE.md` is never touched.
 
 The write is idempotent — a second run that finds the same block leaves the file alone — and any difference, a hand-edited row or an older marker version, is shown as a diff and asked about, never replaced blind. The version in the marker is what makes a stale block reportable: `mode:check` reports a missing or out-of-date block as an exit-0 action — never drift, and never a block — and `--sync --write` is what replaces it in place, byte for byte outside the markers. `--no-agents` scopes that run to the config and `--agents` to the block alone, so a project that declines one half can still fix the other. A project that has decided to keep its own file simply leaves the block out: `mode:check` reports it as an exit-0 action on every run — never drift, never a gate — and nothing records the decision for it. If the blocks can’t be compared, setup reports the error instead of calling the block stale; sync leaves `AGENTS.md` untouched until the comparison succeeds.
 
@@ -517,7 +517,7 @@ Corrections to already-reviewed work take the focused correction path instead. T
 
 The branch is cut once, before the first change, by `sassy-work` — never at commit time — and `sassy-ship` never creates it. `commit.branch` (default `new`) decides whether the run cuts one at all; see [Branching](#branching). A run carrying a ticket names that branch from your explicit name first, then the project's documented convention, then the tracker's own branch name, then `<type>/<ticket-id>-<slug>` — and never renames a branch that already exists.
 
-`sassy-ship` is the close-out. It summarizes what is about to ship and waits, unless the caller passed `mode:auto`.
+`sassy-ship` is the close-out. It summarizes what is about to ship and waits, unless the caller passed `mode:auto`. Even in auto mode, decisions requiring separate consent return to the parent to ask you; auto does not grant that consent.
 
 The project's direction enters before the first question. `sassy-plan` reads the strategy — `artifacts.strategy`, default `docs/strategy.md` — before the grill and again at its non-goals sweep; `sassy-goal` reads it when it writes a goal, `sassy-docs mode:review` reports on it, and `sassy-setup` notes whether it exists and offers the interview when you set a project up. A quoted strategy line the work would meet becomes a question with three outs — change the work, make it a track through `sassy-strategy`, or override it, recorded in the plan with the line, its section, the date, and your reason. It is never a veto: no quote, no conflict, and no run fails for a strategy that is absent or `draft` — a draft is reported as unsettled and read as context only. The rules live in the `sassy-setup` skill's [`references/anchors.md`](skills/sassy-setup/references/anchors.md).
 
@@ -619,26 +619,23 @@ The suite installs from this repository with the open `skills` CLI. Install it p
 The team's setup. The CLI vendors the skill files into the project and pins them, so a clone needs no network and every checkout runs the same skills.
 
 ```bash
-npx skills add sassywares/sassy-skills
+npx skills add sassywares/sassy-skills -p
 ```
 
-That writes three things:
-
-- `.agents/skills/sassy-*` — the skill files themselves
-- `.claude/skills/sassy-*` — per-agent links the installer creates for Claude Code
-- `skills-lock.json` — source and content hash per skill
+That writes the selected skill files under `.agents/skills/` and records their source and content hashes in `skills-lock.json`. Depending on selected agents and install mode, it may also create per-agent links or copies, including under `.claude/skills/`. The explicit `-p` prevents a remembered or configured global scope from redirecting the install.
 
 Which directories a harness discovers, and the precedence between its scopes, follows that harness's documentation rather than an assumption here; the installed `sassy-setup` skill's `references/harness.md` holds the shared rule.
 
-Commit the vendored skills and the lock; ignore `.claude/skills`, which is a link created at install time.
+Commit the vendored skills and lock; ignore `.claude/skills` only when it is a generated link, not authored content.
 
 ```bash
-npx skills update -p -y           # pull the latest from this repo
-npx skills experimental_install   # restore exactly what the lock pins
-npx skills remove --all           # take the suite out again
+npx skills check -p --source sassywares/sassy-skills       # read-only upstream and local check
+npx skills update -p --source sassywares/sassy-skills -y   # update suite pins
+npx skills install --frozen-lockfile                      # restore the project lock, failing on mismatch
+npx skills remove sassywares/sassy-skills                 # remove this source from project scope
 ```
 
-`npx skills check` is an alias for `update`: it moves the pin, it does not validate it. To check a project's setup without touching the pin, run `sassy-setup` with `mode:check`.
+Removal defaults to project scope; `remove` has no `-p` flag. The frozen restore covers the whole project lock and fails on missing hashes or a mismatch; it is not a suite-only operation. `skills check` is read-only, unlike `update`. `sassy-setup mode:check` checks project configuration and suite detection and pins, and separately inspects and reports native roles without wiring them; the detector itself does not inspect roles. An unrelated valid local lock with no suite pins or vendored suite is not itself a suite installation or drift.
 
 ### Globally
 
@@ -648,15 +645,12 @@ Your own setup, in every project on this machine, with nothing committed anywher
 npx skills add sassywares/sassy-skills -g
 ```
 
-That writes:
-
-- `~/.agents/skills/sassy-*` — the skill files
-- `~/.claude/skills/sassy-*` — per-agent links the installer creates for Claude Code
-- `~/.agents/.skill-lock.json` — the global lock
+That installs the selected skill files under `~/.agents/skills/`. Selected agents may also receive links or copies. The global lock is `$XDG_STATE_HOME/skills/.skill-lock.json` when `XDG_STATE_HOME` is set, otherwise `~/.agents/.skill-lock.json`.
 
 ```bash
-npx skills update -g -y           # pull the latest from this repo
-npx skills remove -g --all        # take the suite out again
+npx skills check -g --source sassywares/sassy-skills
+npx skills update -g --source sassywares/sassy-skills -y
+npx skills remove -g sassywares/sassy-skills
 ```
 
 A global install is yours alone: teammates do not get it, and it moves whenever you update rather than with the project.
@@ -665,22 +659,22 @@ A global install is yours alone: teammates do not get it, and it moves whenever 
 
 A skill installed in both places is listed once, not twice; the harness resolves which copy wins according to its documented scopes and precedence. Check your harness's documentation for that precedence — for example, a harness that prefers the user-scope copy means the project's pin does not decide which version it runs there. When a project's pinned version must be the one that runs, skip the global install on that machine.
 
-`sassy-setup` handles either scope, the same way it handles the agents: if the suite is already installed it reports where, and if not it asks where to install it, recommending global. A project install also gets the ignore line, the verified pin, and the commit. `mode:check` verifies the pin only for a project install; a global one has nothing to pin.
+`sassy-setup` reports where the suite is installed and offers a scope when it is missing. A project install checks the pin and includes the vendored files and lock in setup's commit; a generated Claude link may receive an ignore line. A global install has no project pin. The v7 project routing block renders the six configured artifact paths: strategy, concepts, plans, solutions, handbooks, and sketches. Under its normal commit gate, setup may include an identified project suite pin changed during installation or already dirty before `mode:check`, plus matching suite-only files; it never blanket-stages vendored files or an unrelated-only lock. Setup inspects the complete diff, untracked contents and index; mixed lock changes must be safely separated with unrelated content preserved or left blocked, never automatically staged together or handled by rewriting history. The detector is read-only; this separate setup commit gate is not.
 
 <a id="upgrading-legacy-agents"></a>
 ### One-time upgrade from legacy agents
 
-Keep the old checkout or installed `@sassywares/agents` package available throughout the trial. Install this suite as above; delivery alone does not register agents. For each harness, consult its documentation for effective scopes, precedence and trust, and inventory the five role names and their destinations before changing anything. Inspect each candidate with `ls -l` and `readlink`; resolve relative targets from the link's parent and confirm the target is the corresponding role in your actual legacy checkout's `pi/` or `claude/` directory, or the installed package's equivalent. Defaults were user-scope `~/.pi/agent/agents/` and `~/.claude/agents/`, but overrides and project scopes may differ. Do not assume a same-named file is a legacy link. Preserve regular files, custom roles, other links, scope, model choices and settings; a custom role may need explicit resolution before it can serve as a suite role.
+Keep the old checkout or installed `@sassywares/agents` package available throughout the trial, including for Hermes. Install this suite as above; delivery alone does not register agents. Run `sassy-setup mode:check` first, then explicitly start `sassy-setup mode:init` for any approved wiring; check does not migrate or write roles. Before moving anything, record each linked role's effective model and profile choices as well as its link target and scope, and preserve those choices through any separately approved native changes. For each harness, consult its documentation for effective scopes, precedence and trust, and inventory the five role names and their destinations before changing anything. Inspect each candidate with `ls -l` and `readlink`; resolve relative targets from the link's parent and confirm the target is the corresponding role in your actual legacy checkout's `pi/` or `claude/` directory, or the installed package's equivalent. Defaults were user-scope `~/.pi/agent/agents/` and `~/.claude/agents/`, but overrides and project scopes may differ. Do not assume a same-named file is a legacy link. Preserve regular files, custom roles, other links, scope, model choices and settings; a custom role may need explicit resolution before it can serve as a suite role.
 
-Make a private, empty backup directory **outside every harness discovery path**. Record each confirmed link's original absolute pathname and exact `readlink` text, and move only those links there without overwriting anything (use unique backup names and stop if a destination exists). Moving a relative link may make it temporarily dangling; retain its exact text and original parent for restoration. Leave the source and all non-links untouched. If identity, scope, trust, or a destination is unclear, stop and resolve it rather than guessing.
+Before moving any link, obtain explicit approval for the identified links and confirm their effective model and profile choices can be preserved. Make a private, empty backup directory **outside every harness discovery path**. Record each confirmed link's original absolute pathname and exact `readlink` text, and move only those links there without overwriting anything (use unique backup names and stop if a destination exists). Moving a relative link may make it temporarily dangling; retain its exact text and original parent for restoration. Leave the source and all non-links untouched. If identity, scope, trust, or a destination is unclear, stop and resolve it rather than guessing.
 
 Run `sassy-setup` in the intended context. Review its inventory and exact proposed destinations and approve only genuinely missing roles you want there; decline or resolve conflicts explicitly. Setup never overwrites or shadows occupied definitions. It may wire only some roles: record which new paths it actually created, and preserve existing choices. Independently inspect the effective native definitions and exercise dispatch using the harness's documented method with the legacy source temporarily inaccessible **in an isolated environment**. Confirm all intended roles work and no effective definition depends on the old checkout or package. A config check alone does not prove registration or dispatch. Keep the old source until this verification succeeds; if it cannot be established, keep it and use recovery.
 
-**Recovery, including a partial trial:** stop setup and inspect each original destination. Never overwrite an occupant. If a destination contains a trial-created definition, set it aside outside discovery only after confirming its identity and obtaining approval; otherwise leave it and resolve the conflict yourself. Restore each saved link only into its vacant original pathname, without clobbering (for example, recreate it exclusively using its recorded exact `readlink` text, then verify the link and target before removing its backup). Restoring at the original parent preserves relative links. If any destination or backup has changed, stop for explicit resolution; do not delete new work. Verify the original effective roles and unchanged custom definitions/settings using the harness, and retain backups and the old source until verified.
+**Recovery, including a partial trial:** stop setup and obtain separate explicit native approval for recovery and restoration, including Hermes; installation or wiring approval does not authorize it. Inspect each original destination. Never overwrite an occupant. If a destination contains a trial-created definition, set it aside outside discovery only after confirming its identity and obtaining approval; otherwise leave it and resolve the conflict yourself. Restore each saved link only into its vacant original pathname, without clobbering (for example, recreate it exclusively using its recorded exact `readlink` text, then verify the link and target before removing its backup). Restoring at the original parent preserves relative links. If any destination or backup has changed, stop for explicit resolution; do not delete new work. Verify the original effective roles and unchanged custom definitions/settings using the harness, and retain backups and the old source until verified.
 
 ### While editing the suite
 
-`.pi/settings.json` in this repo declares `./skills`, so pi loads your working copy directly. Consumers see a change once it is pushed to `main` and they run `npx skills update` — no release step in between.
+`.pi/settings.json` in this repo declares `./skills`, so pi loads your working copy directly. Consumers see a change once it is pushed to `main` and they update the suite in the intended scope using the source-filtered command above — no release step in between.
 
 ### Also published as a package
 
