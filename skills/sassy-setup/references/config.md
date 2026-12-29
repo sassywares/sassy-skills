@@ -16,6 +16,26 @@ meaning and its allowed values, and `detect.sh` emits those comments as part of
 the proposal. Keep them. For a teammate opening the file, the comments *are* the
 documentation, and a stripped config is an incomplete one.
 
+## Checking one file offline
+
+`scripts/detect.sh [--root DIR] --validate-config[=KEY]` needs Node.js 18+
+and the bundled parser. Read only `DIR/.sassywares/config.yaml` (default
+cwd); no parent search, probing, defaults, execution or authorization.
+Expect one UTF-8 YAML 1.2 mapping (up to 1 MiB, 32 levels), string keys,
+typed values and no duplicates, explicit tags, anchors, aliases or merges.
+Quote wildcard keys and numeric-looking names. Both flow and block lists
+work. Unknown keys fail validation. The schema reserves `scope: defaults`
+or `scope: project` and boolean `inherit` as layer metadata; legacy modes
+do not interpret them.
+
+Success: `{"valid":true}`. A dotted key of literal, dot-free segments such
+as `pr.merge` adds just its declared `value`; request the enclosing map for
+keys containing dots. Errors go to stderr: 1 for a missing file, invalid
+declaration or absent requested key; 2 for usage or runtime prerequisites.
+Do not combine with other modes. Use `--check` for project consistency:
+single-file validation does not check topology, required siblings, Git refs,
+path containment on disk, or extension availability.
+
 ## Discovery
 
 Walk up from the working directory until `.sassywares/config.yaml` is found.

@@ -7,6 +7,10 @@
 #
 # Usage:
 #   detect.sh [--root DIR]            print a proposed config to stdout
+#   detect.sh [--root DIR] --validate-config[=KEY]
+#                                    validate DIR/.sassywares/config.yaml only;
+#                                    optional dotted declared value, JSON output
+#                                    (Node.js 18+, no discovery or permissions)
 #   detect.sh [--root DIR] --check [--head BRANCH] [--goal FOLDER]
 #                                    compare the existing config, and the
 #                                    vendored pin, to reality; --head and
@@ -83,9 +87,21 @@ SYNC=0
 SINGLE=0
 AGENTS_ONLY=0
 NO_AGENTS=0
+VALIDATE=0
+VALIDATE_KEY=""
+LEGACY_ARGS=0
 
 while (( $# )); do
   case "$1" in
+    --root|--root=*|--validate-config|--validate-config=*) ;;
+    *) LEGACY_ARGS=1 ;;
+  esac
+  case "$1" in
+    --validate-config|--validate-config=*)
+      (( ! VALIDATE )) && [[ "$1" != --validate-config= ]] \
+        || { echo "use --validate-config once, optionally with =KEY" >&2; exit 2; }
+      VALIDATE=1
+      if [[ "$1" == *=* ]]; then VALIDATE_KEY="${1#*=}"; fi ;;
     --root)   shift; [[ $# -ge 1 ]] || { echo "missing DIR after --root" >&2; exit 2; }; ROOT_ARG="$1" ;;
     --root=*) ROOT_ARG="${1#*=}" ;;
     --head)   shift; [[ $# -ge 1 ]] || { echo "missing BRANCH after --head" >&2; exit 2; }; HEAD_ARG="$1" ;;
@@ -151,8 +167,38 @@ START="${ROOT_ARG:-$PWD}"
 # Absolute, or the walk-up loop below re-reads "." forever.
 START="$(cd "$START" && pwd -P)"
 
-SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SELF="${BASH_SOURCE[0]}"
+# The script file is resolved first, so lib/ is found through either a
+# skill-directory link or a direct file symlink.
+SCRIPT_DIR="$(
+  _self="$SELF"
+  while [[ -L "$_self" ]]; do
+    _dir="$(cd -P "$(dirname "$_self")" && pwd)"
+    _self="$(readlink "$_self")"
+    [[ "$_self" == /* ]] || _self="$_dir/$_self"
+  done
+  cd -P "$(dirname "$_self")" && pwd
+)"
+load() {
+  local f="$SCRIPT_DIR/lib/$1" fn="$2"
+  [[ -r "$f" ]] || { echo "detect.sh: missing module $f — the sassy-setup skill is incomplete; reinstall it" >&2; exit 2; }
+  bash -n "$f" 2>/dev/null \
+    || { echo "detect.sh: broken module $f — syntax error; the sassy-setup skill is incomplete; reinstall it" >&2; exit 2; }
+  # shellcheck source=/dev/null
+  . "$f"
+  declare -F "$fn" >/dev/null \
+    || { echo "detect.sh: incomplete module $f — missing $fn; the sassy-setup skill is incomplete; reinstall it" >&2; exit 2; }
+}
+
+# Single-file validation must not probe ancestors, Git or the legacy parser.
+if (( VALIDATE )); then
+  (( ! LEGACY_ARGS )) || { echo "--validate-config accepts only --root DIR" >&2; exit 2; }
+  load runtime.sh mode_validate_config
+  mode_validate_config "$START" "$VALIDATE_KEY"
+  exit 0
+fi
+
+SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # The suite roster ships with sassy-setup (assets/roster, one skill name per
 # line). Only these names are "ours"; a project skill that merely starts with
@@ -217,27 +263,6 @@ fi
 # parsing, and the bootstrap paths; a lib defines functions and reads those
 # paths, never recomputes them, and never sets a shell option.
 
-# The script file is resolved first, so lib/ is found through either a
-# skill-directory link or a direct file symlink.
-SCRIPT_DIR="$(
-  _self="$SELF"
-  while [[ -L "$_self" ]]; do
-    _dir="$(cd -P "$(dirname "$_self")" && pwd)"
-    _self="$(readlink "$_self")"
-    [[ "$_self" == /* ]] || _self="$_dir/$_self"
-  done
-  cd -P "$(dirname "$_self")" && pwd
-)"
-load() {
-  local f="$SCRIPT_DIR/lib/$1" fn="$2"
-  [[ -r "$f" ]] || { echo "detect.sh: missing module $f — the sassy-setup skill is incomplete; reinstall it" >&2; exit 2; }
-  bash -n "$f" 2>/dev/null \
-    || { echo "detect.sh: broken module $f — syntax error; the sassy-setup skill is incomplete; reinstall it" >&2; exit 2; }
-  # shellcheck source=/dev/null
-  . "$f"
-  declare -F "$fn" >/dev/null \
-    || { echo "detect.sh: incomplete module $f — missing $fn; the sassy-setup skill is incomplete; reinstall it" >&2; exit 2; }
-}
 
 load common.sh is_suite_skill
 load yaml.sh yaml_flat

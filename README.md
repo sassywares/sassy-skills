@@ -159,6 +159,18 @@ Each does one job and takes `mode:manual` (default: ask which to fix), `mode:aut
 
 ## Project config
 
+**Offline file validation.** With Node.js 18 or newer on PATH, run the
+`sassy-setup` skill’s `scripts/detect.sh --root DIR --validate-config`.
+It checks only `DIR/.sassywares/config.yaml` (default: the current directory)
+and rejects files larger than 1 MiB. The YAML parser ships with the skill;
+there is no project dependency install.
+Success prints `{"valid":true}`; append `=pr.merge` to the flag to include
+that declared value, for example `{"valid":true,"value":false}`. Missing or
+invalid input exits 1; usage or an incomplete runtime exits 2. This is a
+read-only syntax and schema check, not inheritance, a permission decision,
+or a substitute for `--check` against the actual tree. Existing detector
+modes still use their previous prerequisites.
+
 Every skill resolves one file, `.sassywares/config.yaml`, found by walking up from where you are. It is optional — no file means the documented defaults.
 
 ```yaml

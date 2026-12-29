@@ -1,0 +1,61 @@
+# Configuration inventory — single-file baseline
+
+This is the migration checklist, not an alternative resolution algorithm. Paths below are relative to `skills/` unless noted. Only the new validation mode uses the runtime at this point. No project or personal files are migrated; none of the APIs below authorize actions.
+
+## Reader contract
+
+`sassy-setup/scripts/runtime/` contains native Node.js modules. `config.mjs` exports `readConfig(absoluteFile)` and `parseConfig(yamlText)`. Both return `{ declarations, issues }` for a structurally readable layer. Maps have null prototypes; retain path segments (branch patterns can contain dots). An issue is `{ path: string[], reason }`. Do not use an invalid value or fall back past it. Structural failures throw; callers must not silently skip a broken file. The CLI fails the whole validation on any issue. `schema.mjs` exports `schema`, `validateLayer` and `assertSchema`; every rule needs shape, fallback, owner, inheritance and trust. `null` as metadata means no static default. A probe is descriptive, not a Git or filesystem call. The schema records coordinated ownership, not an instruction to treat independent repos as workspaces.
+
+`local` fences a subtree (membership, topology and source directives); `merge` is a map and `replace` is an entire value, including an empty list. `scope` and `inherit` are reserved declarations, not discovery switches yet. The direct-push class applies to `commit.branch: current`, not ordinary branch selection. Hook, lifecycle and ticket classes name extension declarations; target resolution and approval are separate. `check.accept` remains readable but inert. No part of a declaration is evidence of permission.
+
+## Detector and mutation boundaries
+
+All modes below are in `sassy-setup/scripts/detect.sh`; module names refer to `scripts/lib/`. Preserve stdout protocols, stderr diagnostics, flags and exit statuses when routing each mode. `tests/runtime-delivery.sh` smokes these paths; the named suites below cover additional existing contracts.
+
+| Entry / module | Current read or write | Migration check |
+|---|---|---|
+| `--root DIR` / bootstrap, `common.sh`, `yaml.sh` | Legacy nearest config, Git or nested-root topology, shell YAML flattening, probes, pattern matching | Replace independent discovery and effective reads, including nested files. Keep raw document editing separate. |
+| No mode / `proposal.sh` | Emits commented candidate YAML from probes and defaults; no writes | Do not turn inherited preferences into local declarations. Exercise repo, workspace, no-Git proposals. |
+| `--check [--head H] [--goal F]` / `check.sh` | Reports drift, actions, notes and verdict, selected base and hooks, installs and lock checks; nonzero on drift | `check-findings.sh`, `sassy-setup-roster.sh`, `agents-md.sh`, `dogfood.sh`, `worktree-check.sh`. Check is not a writer. |
+| `--branch [--head H] [--policy infer or current or new] [--name N]` / `branch.sh` | Prints policy, branch state/action, start point and base; never cuts a branch | Keep explicit policy distinct from configured close-out; check shared policy vs member base. |
+| `--worktree-script create` or `remove` / `worktree.sh` | Prints selected executable, with legacy built-in fallback / missing wrapper warning | `worktree-create.sh`, `workspace-worktree.sh`, `worktree-cleanup.sh`; distinguish root hooks from standalone wrappers. |
+| `--project-skill NAME` / `project.sh` | Absolute in-bound project extension file, exit 3 on unsafe/unusable resolution | `project-skill.sh`; keep context and upper boundary explicit, never dispatch by name alone. |
+| `--ticket-op OP` / `ticket.sh` | `none`, `generic`, project skill + args or script path; 3 for unusable override, no fallback or execution | `ticket.sh`, `ticket-delivery.sh`, `ticket-closeout.sh`; resolution is not tracker freshness. |
+| `--sync [--write] [--agents or --no-agents]` / `sync.sh`, `agents-md.sh` | Preview by default; `--write` updates config and/or routing block. Keeps accepted source lines and comments. | Separate approved target-file edits from effective decisions. Preserve unrelated declarations, retired keys, user text and routing-block guards. |
+| `--validate-config[=KEY]` / `runtime.sh` → `runtime/cli.mjs` | Exact file under root, JSON success or one selected declaration. No ancestor probe, fallback, or writes. | `runtime-schema.mjs`, `runtime-delivery.sh`; 1 input, 2 usage/prerequisites. Not an effective query. |
+
+## Remaining callers to account for
+
+Each skill name includes its `SKILL.md`; abbreviated reference names denote that skill’s `references/*.md`. Check declared-source writers separately from effective-value readers.
+
+| Keys / purpose | Readers and mutation sites |
+|---|---|
+| Entire file, topology, approvals | `sassy-setup` init/check and config references; init authors approved project config from proposal, check can hand off approved fixes to sync. `assets/agents-md.md`, `assets/sassywares-readme.md` and generated routing text describe lookup; they do not grant permissions. |
+| `artifacts.plans`, `.sketches`, `.strategy` | `sassy-setup` anchors, plan-resolution, plan-staging; `sassy-plan` plan-format, revision-format, sketches; `sassy-work` revision-outcomes; `sassy-goal` write, next, check, close, goal-format; `sassy-strategy` write/check; `sassy-sketch` keep, plan-keep, revise and **`scripts/keep`** (independent path resolution). Distinguish staged vs landed and standalone vs plan-linked locations. |
+| `artifacts.solutions`, `.concepts`, `.handbooks`, `knowledge.read/write` | `sassy-compound` concepts; `sassy-docs` review; `sassy-scout` and `sassy-setup/assets/roles/scout.md`; `sassy-plan`, `sassy-debug`, `sassy-ship` brief/plan/slice. Pass locations and write policy, not raw hierarchy, to roles. |
+| `git.repo`, `.base_map`, `.remote`, `.mirror_branch`, `repos`, `commit.branch` | `sassy-setup` branching/workspace; `sassy-work`, `sassy-debug`, `sassy-commit`, `sassy-commit-push-pr`, `sassy-ship`, `sassy-goal`, `sassy-babysit`. Also **`sassy-setup/assets/snapshot`**, **`assets/workspace/_lib.sh`**, **`assets/workspace/branches`** and toolbox callers. Preserve snapshot environment overrides, mirror state and no-Git stops. |
+| `pr.babysit/merge/delete_branch`, `hooks.pr` before/after create/merge, `hooks.push` after_push, `hooks.work` before_start, `hooks.goal` before_slice/after_close | `sassy-commit-push-pr`, `sassy-ship`, `sassy-babysit`, `sassy-work`, `sassy-goal` next/close. Match head vs goal key, clear lists explicitly, resolve targets before action, keep all approval gates. |
+| `worktrees.enabled/prune/dir/create/remove/repos/groups`, member create/remove | `sassy-setup` branching/worktree/workspace, `sassy-worktree` create/remove/workspace, `sassy-work`, `sassy-debug`, **`sassy-babysit/scripts/cleanup-worktree`**. Audit **`sassy-setup/assets/{worktree,workspace-worktree}/_lib.sh`**, create/list/resume/expand/reconcile/deliver/remove callers as applicable, installed copies and `assets/templates/` lifecycle scaffolds. Preserve primary authority and pinned active groups; user scripts are not suite copies. |
+| `dogfood.enabled/recipe/recipes/reports/timeout/keep` | `sassy-setup` dogfood, `assets/dogfood-recipe.md`; `sassy-plan`, `sassy-work`, `sassy-dogfood` check/run/discover. Distinguish editing a recipe or proposing a config change from reading effective paths. |
+| `tickets.tracker`, `tickets.operations` read/search/create/comment/upload | `sassy-setup` tickets; `sassy-ticket` configure/offer/reread/supplied, **`scripts/ticket-config`** previews and writes approved source-local entries. `sassy-plan`, `sassy-work`, `sassy-ship` ticket-closeout and PR delivery still need fresh reads and bounded project targets. `ticket-observe` writes separate session data, not settings. |
+| Presence, examples, operational glue | `sassy-overview` identify and **`scripts/lib.sh`** report wiring; `sassy-skill` and `sassy-setup` harness describe conventions. Distinguish presence from resolution. Repository-only `.agents/skills/sassy-skills-closeout` scripts/closeout and selfcheck use detector results; scripts/sync consumer calls are slated for retirement, not a new resolution path. |
+
+## Pinned YAML source and update check
+
+`skills/sassy-setup/scripts/runtime/vendor/yaml.mjs` is a tree-shaken ESM bundle from the **`yaml` 2.9.1** browser ESM distribution (ISC, as declared in the archive’s `package/package.json`; the complete [upstream notice](https://unpkg.com/yaml@2.9.1/LICENSE) is copied verbatim from `package/LICENSE` to `vendor/LICENSE`). No consumer dependencies, code generation at run time, package resolution from the project, or network access. The source tarball was taken from the local npm cache and its SHA-512 verified against [npm registry metadata](https://registry.npmjs.org/yaml/2.9.1) for [this exact archive](https://registry.npmjs.org/yaml/-/yaml-2.9.1.tgz):
+
+```
+sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==
+```
+
+For an intentional update, review [upstream releases](https://github.com/eemeli/yaml/releases), security advisories and license changes. Verify the chosen tarball against its registry `dist.integrity` before extraction (`openssl dgst -sha512 -binary yaml.tgz | openssl base64 -A`, compare without `sha512-`). In a clean temporary directory with a verified **esbuild 0.28.1** maintainer binary, no package scripts or dependency install:
+
+```sh
+tar -xzf yaml.tgz package/browser package/LICENSE package/package.json
+node -p 'require("./package/package.json").license'
+printf 'export { parseDocument, isAlias, isMap, isSeq, isScalar, LineCounter } from "./package/browser/dist/index.js";\n' |
+  esbuild --bundle --format=esm --platform=node --target=node18 --outfile=yaml.mjs
+shasum -a 256 yaml.mjs package/LICENSE
+```
+
+Before release tooling adds any provenance comment, this yields `80182b3126237c3f426c088a0a3783c6d3b44e573a4bdde59016547d0aff8bfc` and `5bba27375d93e9119f76c1015f7672cf9ad5f70952296e0842fb2243d6376869` respectively. Compare the diff, copy both outputs to `vendor/`, refresh these pins and run `node --test tests/runtime-schema.mjs` and `timeout 80 bash tests/runtime-delivery.sh` offline. Verify both delivery forms include the exact parser and license. Do not edit release stamps manually.
