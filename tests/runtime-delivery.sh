@@ -42,7 +42,8 @@ printf '#!/bin/sh\necho v16.0.0\n' >"$TMP/old/node"
 chmod +x "$TMP/old/node"
 for skill in "$COPY" "$PKG"; do
   DETECT="$skill/scripts/detect.sh"
-  for file in vendor/LICENSE vendor/yaml.mjs cli.mjs schema.mjs config.mjs discovery.mjs resolve.mjs; do
+  for file in vendor/LICENSE vendor/yaml.mjs cli.mjs schema.mjs config.mjs discovery.mjs resolve.mjs \
+      checkout.mjs context.mjs run-store.mjs trust.mjs; do
     cmp "$ROOT/skills/sassy-setup/scripts/runtime/$file" "$skill/scripts/runtime/$file"
   done
   run >"$TMP/proposal"
@@ -97,7 +98,7 @@ for skill in "$COPY" "$PKG"; do
     reject 2 'reinstall sassy-setup' --validate-config
     mv "$TMP/original" "$file"
   done
-  for module in discovery resolve; do
+  for module in discovery resolve checkout context run-store; do
     file="$skill/scripts/runtime/$module.mjs"
     mv "$file" "$TMP/original"
     reject 2 'reinstall sassy-setup' --explain pr.merge

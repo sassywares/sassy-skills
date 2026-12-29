@@ -2,8 +2,8 @@
 # generated_by: sassy-setup@0.19.14
 # Detect project topology and emit a proposed .sassywares/config.yaml.
 #
-# Detection is read-only. --sync --write and an explicit terminal trust
-# review have separate, disjoint write boundaries.
+# Detection is read-only. --sync --write, workflow contexts and an explicit
+# terminal trust review have separate, disjoint write boundaries.
 #
 # Usage:
 #   detect.sh [--root DIR]            print a proposed config to stdout
@@ -15,6 +15,11 @@
 #                                    read effective values or their sources (JSON)
 #                                    [--scope project|workspace] [--request JSON]
 #                                    [--session JSON]; Node.js 18+, no grants
+#   detect.sh [--root DIR] --context OPERATION [--run-id ID] [--stats]
+#                                    compact JSON decisions for a workflow;
+#                                    --scope, --session, --request as above;
+#                                    --stats prints reuse counters to stderr
+#   detect.sh --complete-context ID   remove this disposable workflow
 #   detect.sh [--root DIR] --trust-review [--scope project|workspace]
 #                                    review effective permissions (Node.js 18+);
 #                                    no action; private records only after an
@@ -103,22 +108,28 @@ QUERY_KEY=""
 SCOPE=""
 REQUEST=""
 SESSION=""
+RUN_ID=""
+STATS=""
 
 while (( $# )); do
   case "$1" in
-    --root|--root=*|--validate-config|--validate-config=*|--get|--explain|--scope|--request|--session|--trust-review) ;;
+    --root|--root=*|--validate-config|--validate-config=*|--get|--explain|--scope|--request|--session|--trust-review|--context|--run-id|--complete-context|--stats) ;;
     *) LEGACY_ARGS=1 ;;
   esac
   case "$1" in
     --trust-review)
       [[ -z "$QUERY" ]] || { echo "repeated or conflicting runtime option: $1" >&2; exit 2; }
       QUERY=trust-review ;;
-    --get|--explain|--scope|--request|--session)
+    --stats)
+      [[ -z "$STATS" ]] || { echo "repeated --stats" >&2; exit 2; }
+      STATS=1 ;;
+    --get|--explain|--scope|--request|--session|--context|--run-id|--complete-context)
       opt="$1"
       shift
       [[ -n "${1:-}" && "$1" != --* ]] || { echo "missing value after $opt" >&2; exit 2; }
       case "$opt" in
-        --get|--explain) [[ -z "$QUERY" ]] && { QUERY="${opt#--}"; QUERY_KEY="$1"; } ;;
+        --run-id) [[ -z "$RUN_ID" ]] && RUN_ID="$1" ;;
+        --get|--explain|--context|--complete-context) [[ -z "$QUERY" ]] && { QUERY="${opt#--}"; QUERY_KEY="$1"; } ;;
         --scope)   [[ -z "$SCOPE" ]] && SCOPE="$1" ;;
         --request) [[ -z "$REQUEST" ]] && REQUEST="$1" ;;
         --session) [[ -z "$SESSION" ]] && SESSION="$1" ;;
@@ -217,7 +228,15 @@ load() {
 }
 
 # Runtime queries never fall through to legacy discovery or any write mode.
-if [[ -n "$QUERY$SCOPE$REQUEST$SESSION" ]]; then
+if [[ -n "$QUERY$SCOPE$REQUEST$SESSION$RUN_ID$STATS" ]]; then
+  if [[ "$QUERY" == context || "$QUERY" == complete-context ]]; then
+    (( ! LEGACY_ARGS && ! VALIDATE )) && { [[ "$QUERY" == context ]] || [[ -z "$SCOPE$REQUEST$SESSION$RUN_ID$STATS" ]]; } \
+      || { echo "run workflow queries separately from other modes" >&2; exit 2; }
+    load runtime.sh mode_runtime
+    mode_runtime "$QUERY" "$START" "$QUERY_KEY" "${SCOPE:-project}" "$REQUEST" "$SESSION" "$RUN_ID" "$STATS"
+    exit 0
+  fi
+  [[ -z "$RUN_ID$STATS" ]] || { echo "--run-id and --stats require --context" >&2; exit 2; }
   if [[ "$QUERY" == trust-review ]]; then
     (( ! LEGACY_ARGS && ! VALIDATE )) && [[ -z "$REQUEST$SESSION" ]] \
       || { echo "--trust-review accepts only --root and --scope" >&2; exit 2; }

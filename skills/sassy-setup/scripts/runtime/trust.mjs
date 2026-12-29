@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { resolveConfig } from './resolve.mjs';
+import { logicalRoot } from './checkout.mjs';
 import { resolveTarget } from './targets.mjs';
 import { digest, readRecord, updateRecord } from './trust-store.mjs';
 
@@ -54,9 +55,20 @@ function matchGrants(rows, grants) {
 // A selection id locates one exact effect, never grants it. Even identical
 // duplicate steps require separate grants. Removing a different step does not
 // broaden a remaining one or invalidate its approval.
-function scan({ start = process.cwd(), scope, request, session } = {}, selected) {
+function scan({ start = process.cwd(), scope, request, session, cleanup = false } = {}, selected) {
   start = realpathSync(start);
-  const config = resolveConfig({ start, scope, request, session });
+  const config = resolveConfig({ start, scope, request, session, cleanup });
+  return inspect(config, start, cleanup, selected);
+}
+
+// For compact decisions only. Action/review routes always call scan() above,
+// never accept a model from a context and never take approvals from one.
+export function permissionHints(config, start, cleanup, relevant) {
+  const { rows, blocked } = inspect(config, realpathSync(start), cleanup, undefined, relevant);
+  return { rows, blocked };
+}
+
+function inspect(config, start, cleanup, selected, relevant) {
   const { identity } = config;
   const records = new Map();
   const rows = [];
@@ -64,13 +76,18 @@ function scan({ start = process.cwd(), scope, request, session } = {}, selected)
   const blocked = [];
   let snapshot;
   for (const path of config.permissionPaths()) {
+    if (relevant && !relevant(path)) continue;
     try {
       const { leaves: [leaf] } = config.explain(path);
       const { file: source } = leaf.source;
       const steps = requests(leaf);
       if (!steps.length) continue;
       if (!source || realpathSync(source) !== source) throw new Error('permission requires a real configuration source');
-      const project = leaf.trust === 'direct-push' ? identity.projectRoot : leaf.root;
+      const teardown = leaf.trust === 'prune' || (leaf.trust === 'lifecycle' && path.at(-1) === 'remove');
+      if (cleanup && !teardown) continue;
+      if (!cleanup && teardown && config.move) throw new Error('inspect cleanup from the primary checkout');
+      const owner = leaf.trust === 'direct-push' ? identity.projectRoot : leaf.root;
+      const project = cleanup ? owner : logicalRoot(config.move, owner);
       if (identity.member && !config.layers.project.some(layer => layer.file === source)) {
         throw new Error('member does not inherit this permission');
       }

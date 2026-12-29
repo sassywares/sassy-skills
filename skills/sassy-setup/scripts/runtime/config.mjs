@@ -53,7 +53,7 @@ export function parseConfig(source) {
 
 const MAX_BYTES = 1024 * 1024;
 
-export function readConfig(file) {
+export function readConfig(file, cache) {
   const fd = openSync(file, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW);
   try {
     if (!fstatSync(fd).isFile()) throw new Error('expected a regular configuration file');
@@ -67,7 +67,7 @@ export function readConfig(file) {
     }
     if (length > MAX_BYTES) throw new Error('configuration exceeds 1 MiB');
     const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, length));
-    return parseConfig(source);
+    return cache ? cache.layer(file, source, parseConfig) : parseConfig(source);
   } finally {
     closeSync(fd);
   }

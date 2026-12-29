@@ -4,6 +4,36 @@ import { terminalReview } from './terminal-review.mjs';
 import { parseConfig, readConfig } from './config.mjs';
 import { resolveConfig } from './resolve.mjs';
 
+import { context, completeContext, knownOperation } from './context.mjs';
+
+function inputs(start, scope, request, session) {
+  const options = { start, scope };
+  for (const [kind, input] of Object.entries({ request, session })) {
+    if (!input) continue;
+    JSON.parse(input); // JSON only; the same strict decoder catches duplicate keys.
+    options[kind] = parseConfig(input).declarations;
+  }
+  return options;
+}
+
+function workflow([mode, start, key, scope, request, session, runId, stats, ...extra]) {
+  if (!start || !key || extra.length || !['project', 'workspace'].includes(scope) ||
+      (mode === 'context' && !knownOperation(key))) {
+    console.error('expected --context OPERATION [--run-id ID] or --complete-context ID');
+    return 2;
+  }
+  try {
+    const report = stats ? counters => console.error(JSON.stringify(counters)) : undefined;
+    const result = mode === 'complete-context' ? completeContext(key)
+      : context(key, { ...inputs(start, scope, request, session), runId: runId || undefined }, report);
+    console.log(JSON.stringify(result));
+    return 0;
+  } catch (error) {
+    console.error(error.message);
+    return 1;
+  }
+}
+
 function effective([mode, start, key, scope, request, session, ...extra]) {
   const keys = key?.split(',') ?? [];
   if (!start || !keys.length || keys.some(k => k.split('.').includes('')) || extra.length ||
@@ -13,12 +43,7 @@ function effective([mode, start, key, scope, request, session, ...extra]) {
   }
   const diagnostics = new Set();
   try {
-    const options = { start, scope };
-    for (const [kind, input] of Object.entries({ request, session })) {
-      if (!input) continue;
-      JSON.parse(input); // JSON only; the same strict decoder catches duplicate keys.
-      options[kind] = parseConfig(input).declarations;
-    }
+    const options = inputs(start, scope, request, session);
     const result = resolveConfig(options);
     for (const { source, path, reason } of result.issues) {
       diagnostics.add(`${source.file ?? source.kind}: ${path.join('.')}: ${reason}`);
@@ -36,6 +61,7 @@ function effective([mode, start, key, scope, request, session, ...extra]) {
 
 export function main([mode, file, key, ...extra]) {
   if (typeof readConfig !== 'function' || typeof resolveConfig !== 'function') throw new Error('missing runtime reader');
+  if (mode === 'context' || mode === 'complete-context') return workflow([mode, file, key, ...extra]);
   if (mode === 'trust-review') {
     if (!file || !['project', 'workspace'].includes(key) || extra.length) return 2;
     try {

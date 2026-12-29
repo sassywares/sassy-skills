@@ -78,7 +78,7 @@ Let people set personal defaults, share settings across a workspace and override
 | P1 | Runtime and schema | In progress |
 | P2 | Discovery and inheritance | In progress |
 | P3 | Trust and approvals | In progress |
-| P4 | Workflow contexts and checkout continuity | Pending |
+| P4 | Workflow contexts and checkout continuity | In progress |
 | P5 | Global tooling and scoped setup | Pending |
 | P6 | Migrate all configuration callers | Pending |
 | P7 | Release workflow and installation guidance | Pending |

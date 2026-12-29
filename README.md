@@ -219,6 +219,33 @@ identity or membership. Invalid values block affected queries; unreadable
 layers stop resolution. These queries neither grant permissions nor change
 how existing workflows run.
 
+**Opt-in workflow decisions.** The same detector accepts `--root DIR --context work`
+to start a connected workflow. Pass the returned `runId` explicitly as
+`--run-id ID` on each handoff, e.g. `--context ship --run-id ID`, including
+after a pause. Keep the same scope; use `--scope workspace` for coordinated
+runs. Omit the ID for independent work, even in the same chat. The response
+contains the operation’s decisions, not the configuration history. Use
+`--explain KEY` separately for sources. A session mapping carries forward;
+a request applies to just one query. Optional `--stats` prints layer parse
+and hit counts and merge reuse to stderr.
+
+Linked checkouts and verified managed workspaces use the original parent
+layers and the active checkout’s own file. Nested repositories retain their
+own identity and cannot target the enclosing checkout for cleanup. Managed
+workspace lifecycle scripts resolve from the primary workspace or member.
+Paths, branch, HEAD, permissions and executable identities are checked again;
+`--context cleanup` uses the primary checkout, never the run copy or
+transient overrides. Permission
+selections are **not grants**. Every action still needs its workflow gates
+and a fresh authorization check. No context query executes an action.
+
+Use `--complete-context ID` when finished. Disposable state lives in
+`/tmp/sassywares/runtime/<run-id>/context.json`, not in a project. Other
+workflow queries discard abandoned state after 24 hours of inactivity,
+skipping busy or uncertain entries. A missing or expired ID starts fresh:
+carry the new ID and reconfirm choices. A busy handoff must be retried.
+Static queries don't create workflows. Existing callers have not switched.
+
 **Existing workflows** still resolve one file, `.sassywares/config.yaml`, found by walking up from where you are. It is optional — no file means the documented defaults.
 
 ```yaml

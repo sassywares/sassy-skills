@@ -1,7 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
 import { lstatSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
-import { discover, git, isRepo, memberLayer, membershipIssue } from './discovery.mjs';
+import { discover, memberLayer, membershipIssue } from './discovery.mjs';
+import { git, isRepo } from './checkout.mjs';
+import { digest } from './trust-store.mjs';
 import { schema, validateLayer } from './schema.mjs';
 
 const prefix = (a, b) => a.length <= b.length && a.every((key, i) => key === b[i]);
@@ -56,7 +58,7 @@ function override(kind, declarations) {
 // A coordinated workspace owns shared decisions. Check explicit requirements
 // in selected members (all declared members when starting at the workspace).
 // Do not promote their values into the workspace's policy or membership.
-function participants({ identity, workspace, project }) {
+function participants({ identity, workspace, project }, cache) {
   if (identity.scope !== 'workspace') return { members: [] };
   if (identity.member) return { members: project.filter(layer => layer.root === identity.projectRoot) };
   const repos = workspace.declarations.repos;
@@ -64,19 +66,19 @@ function participants({ identity, workspace, project }) {
   const members = [];
   for (const name of mapping(repos) ? Object.keys(repos) : []) {
     if (invalid.some(i => i.path[1] === name)) continue;
-    const layer = memberLayer(workspace, name);
+    const layer = memberLayer(workspace, name, cache);
     if (layer) members.push(layer);
   }
   return { members, membershipError: invalid[0] };
 }
 
-export function resolveConfig(options = {}) {
-  const context = discover(options);
+export function resolveConfig(options = {}, cache) {
+  const context = discover(options, cache);
   const { identity, active, project, home, workspace } = context;
   const { root, projectRoot, workspaceRoot, member } = identity;
-  const overrides = ['session', 'request'].filter(k => options[k] !== undefined)
+  const overrides = options.cleanup ? [] : ['session', 'request'].filter(k => options[k] !== undefined)
     .map(k => override(k, options[k]));
-  const { members, membershipError } = participants(context);
+  const { members, membershipError } = participants(context, cache);
   const issues = [];
   const blocked = [];
   const leaves = [];
@@ -102,13 +104,19 @@ export function resolveConfig(options = {}) {
     });
   }
   const repo = isRepo(projectRoot);
-  function defaults(rule, path, ownerRoot) {
+  const concepts = lstatSync(join(root, 'CONCEPTS.md'), { throwIfNoEntry: false })?.isFile() ?? false;
+  const remote = at(project.find(l => l.root === projectRoot && l.kind === 'project')?.declarations,
+    ['git', 'repo']) ?? 'origin';
+  const ref = typeof remote === 'string' ? `refs/remotes/${remote}/` : null;
+  const remoteHead = repo && typeof remote === 'string' && !['workspace', 'none'].includes(remote)
+    ? git(projectRoot, 'symbolic-ref', '--quiet', ref + 'HEAD') : null;
+  function defaults(rule, path) {
     if (rule.owner === 'workspace' && root !== workspaceRoot) return null;
     if (path.join('.') === 'git.repo') {
       if (root === workspaceRoot) return 'workspace';
       if (!repo) return 'none';
     }
-    if (rule.probe === 'root-concepts' && lstatSync(join(ownerRoot, 'CONCEPTS.md'), { throwIfNoEntry: false })?.isFile()) {
+    if (rule.probe === 'root-concepts' && concepts) {
       return 'CONCEPTS.md';
     }
     return rule.fallback;
@@ -119,7 +127,7 @@ export function resolveConfig(options = {}) {
   function build(rule, path, local = false) {
     local ||= rule.inherit === 'local';
     const repoOwned = !local && rule.owner === 'repo';
-    let ownerRoot = repoOwned ? projectRoot : root;
+    const ownerRoot = repoOwned ? projectRoot : root;
     const chain = repoOwned ? repoLayers : active;
     let sources = local ? chain.filter(l => l.root === root && ['workspace', 'project'].includes(l.kind)) : chain;
     if (rule.owner === 'workspace' && root !== workspaceRoot) sources = [];
@@ -154,20 +162,12 @@ export function resolveConfig(options = {}) {
           }
         }
       }
-      if (rule.probe === 'remote-default' && repo && !keys.has('*') && !invalid) {
-        const remote = at(project.find(l => l.root === projectRoot && l.kind === 'project')?.declarations,
-          ['git', 'repo']) ?? 'origin';
-        if (typeof remote === 'string' && !['workspace', 'none'].includes(remote)) {
-          const base = git(projectRoot, 'symbolic-ref', '--quiet', `refs/remotes/${remote}/HEAD`);
-          const ref = `refs/remotes/${remote}/`;
-          if (base?.startsWith(ref)) {
-            result['*'] = base.slice(ref.length);
-            const key = [...path, '*'];
-            const probe = { kind: 'probe', root: projectRoot, path: key, value: result['*'] };
-            leaves.push({ path: key, root: ownerRoot, owner: rule.owner, trust: rule.item.trust,
-              source: probe, history: [probe], cutoff: chain[0]?.cutoff ? chain[0].file : null });
-          }
-        }
+      if (rule.probe === 'remote-default' && !keys.has('*') && !invalid && remoteHead?.startsWith(ref)) {
+        result['*'] = remoteHead.slice(ref.length);
+        const key = [...path, '*'];
+        const probe = { kind: 'probe', root: projectRoot, path: key, value: result['*'] };
+        leaves.push({ path: key, root: ownerRoot, owner: rule.owner, trust: rule.item.trust,
+          source: probe, history: [probe], cutoff: chain[0]?.cutoff ? chain[0].file : null });
       }
       for (const key of keys) {
         const value = build(rule.item ?? rule.fields[key], [...path, key], local);
@@ -175,7 +175,7 @@ export function resolveConfig(options = {}) {
       }
       return result;
     }
-    const fallback = defaults(rule, path, ownerRoot);
+    const fallback = defaults(rule, path);
     const baseline = { kind: rule.probe && fallback !== rule.fallback ? 'probe' : 'suite', path, value: fallback };
     if (!history.length) history.push(baseline);
     const winner = history.at(-1);
@@ -190,22 +190,41 @@ export function resolveConfig(options = {}) {
         }
       }
     }
-    let value = null;
-    if (!invalid) {
-      try {
-        if (path[0] === 'worktrees' && path[1] === 'repos' && winner.value !== null) {
-          ownerRoot = contained(root, path[2]);
-        }
-        value = anchor(rule.shape, winner.value, ownerRoot, home);
-      } catch (error) {
-        problem(path, error.message, winner);
-      }
-    }
-    leaves.push({ path, root: ownerRoot, owner: rule.owner, trust: rule.trust, when: rule.when,
+    leaves.push({ path, root: ownerRoot, shape: rule.shape, owner: rule.owner, trust: rule.trust, when: rule.when,
       source: winner, history, cutoff: chain[0]?.cutoff ? chain[0].file : null });
-    return value;
+    return invalid ? null : winner.value;
   }
-  const values = build(schema, []);
+  // Cache the unanchored merge, not a checkout, path verdict, probe or grant.
+  // Recompute discovery and all dynamic inputs even on an unchanged handoff.
+  const key = cache && digest(JSON.stringify([schema, context, members, overrides, repo, concepts, remoteHead]));
+  let values;
+  if (cache && cache.model?.key === key) {
+    const saved = structuredClone(cache.model);
+    ({ values } = saved);
+    issues.push(...saved.extra);
+    blocked.push(...saved.blocked);
+    leaves.push(...saved.leaves);
+    cache.stats.reused = true;
+  } else {
+    const count = issues.length;
+    values = build(schema, []);
+    if (cache) cache.model = structuredClone({ key, values, leaves, blocked, extra: issues.slice(count) });
+  }
+  for (const leaf of leaves) {
+    const { path, shape } = leaf;
+    delete leaf.shape;
+    const value = at(values, path);
+    if (value === undefined) continue;
+    try {
+      // Both path queries and trust snapshots use this owner. Managed
+      // lifecycle scripts live in the primary, not in a mutable run copy.
+      if (leaf.trust === 'lifecycle' && context.move?.managed) leaf.root = context.logical;
+      if (path[0] === 'worktrees' && path[1] === 'repos') leaf.root = contained(leaf.root, path[2]);
+      at(values, path.slice(0, -1))[path.at(-1)] = anchor(shape, value, leaf.root, home);
+    } catch (error) {
+      problem(path, error.message, leaf.source);
+    }
+  }
   // A secondary map is never evidence that a project belongs to the workspace.
   for (const [section, key] of [['worktrees', 'repos'], ['dogfood', 'recipes']]) {
     for (const name of Object.keys(values[section][key])) {
@@ -232,7 +251,7 @@ export function resolveConfig(options = {}) {
   }
   const describe = l => ({ ...source(l), cutoff: l.cutoff });
   return {
-    identity, issues, layers: { active: active.map(describe), project: project.map(describe) },
+    identity, issues, move: context.move, logical: context.logical, layers: { active: active.map(describe), project: project.map(describe) },
     // Keep segment boundaries (including dots in hook patterns). Consumers
     // must still query the leaf: invalid dependencies may block its use.
     permissionPaths() {
