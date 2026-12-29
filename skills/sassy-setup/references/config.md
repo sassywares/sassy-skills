@@ -24,9 +24,9 @@ cwd); no parent search, probing, defaults, execution or authorization.
 Expect one UTF-8 YAML 1.2 mapping (up to 1 MiB, 32 levels), string keys,
 typed values and no duplicates, explicit tags, anchors, aliases or merges.
 Quote wildcard keys and numeric-looking names. Both flow and block lists
-work. Unknown keys fail validation. The schema reserves `scope: defaults`
-or `scope: project` and boolean `inherit` as layer metadata; legacy modes
-do not interpret them.
+work. Unknown keys fail validation. Optional `scope` (global, defaults,
+workspace or project) and boolean `inherit` are source metadata for the
+layered queries only; legacy modes do not interpret them.
 
 Success: `{"valid":true}`. A dotted key of literal, dot-free segments such
 as `pr.merge` adds just its declared `value`; request the enclosing map for
@@ -36,9 +36,48 @@ Do not combine with other modes. Use `--check` for project consistency:
 single-file validation does not check topology, required siblings, Git refs,
 path containment on disk, or extension availability.
 
+## Effective queries (read-only, Node.js 18+)
+
+Use `scripts/detect.sh [--root DIR] [--scope project|workspace]` with
+`--get KEY[,KEY...]` or `--explain KEY`. These are inspection modes, not
+inputs to existing workflows. They return JSON with `scope`, `root`,
+`projectRoot`, `workspaceRoot` and `member`, then `values` keyed by the
+requested names or one `key`, `value`, source `layers` and per-leaf history.
+Use the containing map for literal keys with dots or commas. An absent
+optional scalar reads as null. Exit 1 for resolution errors (no partial
+answer), 2 for usage or runtime prerequisites. Diagnostics go to stderr.
+
+- Project scope (default): walk from DIR or cwd to the nearest configured
+  project, direct member named by a workspace’s own `repos` map, or Git root;
+  otherwise use DIR. An ordinary config is a project boundary. A folder
+  with `scope: defaults` supplies settings without creating one. Only the
+  home file can use `scope: global`; home is always personal, never a project
+  because of that file. Use real directories and regular config files, not links.
+- Workspace scope requires an applicable `scope: workspace` or legacy
+  `git.repo: workspace` boundary. The workspace owns shared decisions such as
+  `commit.branch`; incompatible explicit member requirements block the
+  affected query. Check the current member, or all declared present members
+  from the workspace root. Repository-owned values such as `pr.merge` and
+  `git.base_map` use the selected member’s layers, with `repos.<member>`
+  supplying its wildcard base before its own overrides. A project run uses
+  its own effective policy. Topology, membership and source directives never
+  inherit. The active root owns project-relative paths; member paths use the
+  member root. Existing symlinks must not lead outside that boundary.
+- From lowest to highest: suite defaults, personal `~/.sassywares/config.yaml`
+  (including for projects outside home), ancestors from far to near, local
+  declarations, then optional `--session JSON` and `--request JSON` mappings
+  of explicit settings. Omit unspecified keys. Maps merge by key; lists
+  replace, including `[]`; `false` is explicit. `inherit: false` cuts off
+  higher layers, including personal, not descendants. A new query reads
+  current files. Invalid declarations are reported; only dependent reads
+  fail. Unreadable layers and ambiguous discovery stop resolution.
+- These are values and sources, **not approvals**. A request token is not
+  standing configuration (notably for direct pushes below). No command runs
+  an extension, grants permission, registers a project or saves a choice.
+
 ## Discovery
 
-Walk up from the working directory until `.sassywares/config.yaml` is found.
+For existing workflows, walk up from the working directory until `.sassywares/config.yaml` is found.
 Nearest wins. **Never merge files** — one project, one config.
 
 Walking up crosses repo boundaries on purpose: run from `fe/` inside a workspace

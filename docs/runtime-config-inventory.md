@@ -1,12 +1,29 @@
 # Configuration inventory — single-file baseline
 
-This is the migration checklist, not an alternative resolution algorithm. Paths below are relative to `skills/` unless noted. Only the new validation mode uses the runtime at this point. No project or personal files are migrated; none of the APIs below authorize actions.
+This is the migration checklist, not an alternative resolution algorithm. Paths below are relative to `skills/` unless noted. Only single-file validation and read-only effective queries use the runtime at this point. No project or personal files are migrated; none of the APIs below authorize actions.
 
 ## Reader contract
 
 `sassy-setup/scripts/runtime/` contains native Node.js modules. `config.mjs` exports `readConfig(absoluteFile)` and `parseConfig(yamlText)`. Both return `{ declarations, issues }` for a structurally readable layer. Maps have null prototypes; retain path segments (branch patterns can contain dots). An issue is `{ path: string[], reason }`. Do not use an invalid value or fall back past it. Structural failures throw; callers must not silently skip a broken file. The CLI fails the whole validation on any issue. `schema.mjs` exports `schema`, `validateLayer` and `assertSchema`; every rule needs shape, fallback, owner, inheritance and trust. `null` as metadata means no static default. A probe is descriptive, not a Git or filesystem call. The schema records coordinated ownership, not an instruction to treat independent repos as workspaces.
 
-`local` fences a subtree (membership, topology and source directives); `merge` is a map and `replace` is an entire value, including an empty list. `scope` and `inherit` are reserved declarations, not discovery switches yet. The direct-push class applies to `commit.branch: current`, not ordinary branch selection. Hook, lifecycle and ticket classes name extension declarations; target resolution and approval are separate. `check.accept` remains readable but inert. No part of a declaration is evidence of permission.
+`local` fences a subtree (membership, topology and source directives); `merge` is a map and `replace` is an entire value, including an empty list. `scope` and `inherit` are local source directives used only by the effective queries. The direct-push class applies to `commit.branch: current`, not ordinary branch selection. Hook, lifecycle and ticket classes name extension declarations; target resolution and approval are separate. `check.accept` remains readable but inert. No part of a declaration is evidence of permission.
+
+## Effective reader
+
+`discovery.mjs` separates the operation root from the project and workspace.
+`resolve.mjs` exports `resolveConfig({ start, scope, home, session, request })`.
+All options are optional; defaults are cwd, project, user home and no
+overrides. `session` and `request` are nested mappings, not authority or a
+way to change identity. The result has `identity`, `layers.active`,
+`layers.project`, `issues`, `get(['pr.merge', ...])` and `explain(key)`.
+The latter accepts a dotted string or an array of literal segments and
+returns the resolved value and leaf records with raw source/value, history,
+owner, trust classification, active path root and cutoff. A workspace
+member base may have a source path different from its effective path.
+Source-less suite defaults and transient overrides are not config files.
+Check the full issues list for setup; a dependent read throws, as does
+unsafe discovery. Resolve again for fresh state. The queries do not
+implement approval, workflow caching or linked-checkout continuity.
 
 ## Detector and mutation boundaries
 
@@ -22,6 +39,7 @@ All modes below are in `sassy-setup/scripts/detect.sh`; module names refer to `s
 | `--project-skill NAME` / `project.sh` | Absolute in-bound project extension file, exit 3 on unsafe/unusable resolution | `project-skill.sh`; keep context and upper boundary explicit, never dispatch by name alone. |
 | `--ticket-op OP` / `ticket.sh` | `none`, `generic`, project skill + args or script path; 3 for unusable override, no fallback or execution | `ticket.sh`, `ticket-delivery.sh`, `ticket-closeout.sh`; resolution is not tracker freshness. |
 | `--sync [--write] [--agents or --no-agents]` / `sync.sh`, `agents-md.sh` | Preview by default; `--write` updates config and/or routing block. Keeps accepted source lines and comments. | Separate approved target-file edits from effective decisions. Preserve unrelated declarations, retired keys, user text and routing-block guards. |
+| `--get KEYS` or `--explain KEY` / `runtime.sh` → `runtime/cli.mjs` | Read-only projected values or per-leaf provenance in project or workspace scope. | `runtime-resolution.mjs`, `runtime-delivery.sh`; 1 resolution, 2 usage/prerequisites. No permission decisions. |
 | `--validate-config[=KEY]` / `runtime.sh` → `runtime/cli.mjs` | Exact file under root, JSON success or one selected declaration. No ancestor probe, fallback, or writes. | `runtime-schema.mjs`, `runtime-delivery.sh`; 1 input, 2 usage/prerequisites. Not an effective query. |
 
 ## Remaining callers to account for

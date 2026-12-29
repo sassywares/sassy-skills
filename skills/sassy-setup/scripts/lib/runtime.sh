@@ -1,9 +1,9 @@
 # Loaded only for Node runtime modes. No legacy fallback on a broken install.
-mode_validate_config() {
+mode_runtime() {
   local entry="$SCRIPT_DIR/runtime/cli.mjs" version
   if ! command -v node >/dev/null || ! version="$(node --version 2>/dev/null)" ||
      [[ ! "$version" =~ ^v([0-9]+)\. ]] || (( BASH_REMATCH[1] < 18 )); then
-    echo 'detect.sh: --validate-config requires Node.js 18 or newer on PATH' >&2
+    echo "detect.sh: runtime queries require Node.js 18 or newer on PATH" >&2
     exit 2
   fi
   [[ -f "$entry" && -r "$entry" && -s "$entry" ]] || {
@@ -22,5 +22,5 @@ mode_validate_config() {
       console.error(`detect.sh: incomplete runtime — reinstall sassy-setup: ${error.message}`);
       process.exitCode = 2;
     }
-  ' -- "$entry" validate "$1/.sassywares/config.yaml" "$2"
+  ' -- "$entry" "$@"
 }

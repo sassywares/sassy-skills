@@ -1,8 +1,40 @@
 // Internal bridge, not an execution or approval API.
-import { readConfig } from './config.mjs';
+import { parseConfig, readConfig } from './config.mjs';
+import { resolveConfig } from './resolve.mjs';
+
+function effective([mode, start, key, scope, request, session, ...extra]) {
+  const keys = key?.split(',') ?? [];
+  if (!start || !keys.length || keys.some(k => k.split('.').includes('')) || extra.length ||
+      !['project', 'workspace'].includes(scope) || (mode === 'explain' && keys.length !== 1)) {
+    console.error('usage: detect.sh [--root DIR] [--scope project|workspace] --get KEY[,KEY...] or --explain KEY');
+    return 2;
+  }
+  const diagnostics = new Set();
+  try {
+    const options = { start, scope };
+    for (const [kind, input] of Object.entries({ request, session })) {
+      if (!input) continue;
+      JSON.parse(input); // JSON only; the same strict decoder catches duplicate keys.
+      options[kind] = parseConfig(input).declarations;
+    }
+    const result = resolveConfig(options);
+    for (const { source, path, reason } of result.issues) {
+      diagnostics.add(`${source.file ?? source.kind}: ${path.join('.')}: ${reason}`);
+    }
+    const output = mode === 'get' ? { values: result.get(keys) } : { layers: result.layers, ...result.explain(key) };
+    console.log(JSON.stringify({ ...result.identity, ...output }));
+    return 0;
+  } catch (error) {
+    diagnostics.add(error.message);
+    return 1;
+  } finally {
+    for (const message of diagnostics) console.error(message);
+  }
+}
 
 export function main([mode, file, key, ...extra]) {
-  if (typeof readConfig !== 'function') throw new Error('missing runtime readConfig');
+  if (typeof readConfig !== 'function' || typeof resolveConfig !== 'function') throw new Error('missing runtime reader');
+  if (mode === 'get' || mode === 'explain') return effective([mode, file, key, ...extra]);
   const parts = key ? key.split('.') : [];
   if (mode !== 'validate' || !file || extra.length || parts.includes('')) {
     console.error('usage: detect.sh [--root DIR] --validate-config[=KEY]');

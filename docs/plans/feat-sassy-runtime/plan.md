@@ -76,7 +76,7 @@ Let people set personal defaults, share settings across a workspace and override
 | Phase | Goal | Status |
 |-------|------|--------|
 | P1 | Runtime and schema | In progress |
-| P2 | Discovery and inheritance | Pending |
+| P2 | Discovery and inheritance | In progress |
 | P3 | Trust and approvals | Pending |
 | P4 | Workflow contexts and checkout continuity | Pending |
 | P5 | Global tooling and scoped setup | Pending |

@@ -97,7 +97,7 @@ const shapes = {
   text, path, member, pattern,
   boolean: value => typeof value === 'boolean',
   positive: value => Number.isSafeInteger(value) && value > 0,
-  scope: value => value === 'project' || value === 'defaults',
+  scope: value => ['project', 'defaults', 'workspace', 'global'].includes(value),
   policy: value => value === 'current' || value === 'new',
   branch: value => text(value) && !/[\s*]/u.test(value),
   recipe: value => value === false || path(value),

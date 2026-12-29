@@ -42,7 +42,7 @@ printf '#!/bin/sh\necho v16.0.0\n' >"$TMP/old/node"
 chmod +x "$TMP/old/node"
 for skill in "$COPY" "$PKG"; do
   DETECT="$skill/scripts/detect.sh"
-  for file in vendor/LICENSE vendor/yaml.mjs cli.mjs schema.mjs config.mjs; do
+  for file in vendor/LICENSE vendor/yaml.mjs cli.mjs schema.mjs config.mjs discovery.mjs resolve.mjs; do
     cmp "$ROOT/skills/sassy-setup/scripts/runtime/$file" "$skill/scripts/runtime/$file"
   done
   run >"$TMP/proposal"
@@ -61,6 +61,8 @@ for skill in "$COPY" "$PKG"; do
   printf '%s\n' '"pr": {"merge": false} # comment' 'knowledge:' '  read:' '    - "a#b"' '    - docs' \
     'hooks: {pr: {"*": {after_merge: [test-hook]}}}' >"$CONFIG"
   [[ $(run --validate-config=pr.merge) == '{"valid":true,"value":false}' ]]
+  [[ $(run --get pr.merge) == *'"values":{"pr.merge":false}'* ]]
+  [[ $(run --explain pr.merge) == *'"source":{"kind":"project"'* ]]
   [[ $(run --validate-config=knowledge.read) == '{"valid":true,"value":["a#b","docs"]}' ]]
   [[ $(run '--validate-config=hooks.pr.*.after_merge') == '{"valid":true,"value":["test-hook"]}' ]]
   reject 1 'not declared' --validate-config=pr.babysit
@@ -71,6 +73,7 @@ for skill in "$COPY" "$PKG"; do
   PATH="$TMP/tools" run --validate-config >"$TMP/out" 2>"$TMP/err" && fail 'accepted absent Node' || status=$?
   [[ $status == 2 && ! -s "$TMP/out" ]] && grep -q 'Node.js 18' "$TMP/err" || fail 'missing Node diagnostic'
   PATH="$TMP/old:$PATH" reject 2 'Node.js 18' --validate-config
+  PATH="$TMP/old:$PATH" reject 2 'Node.js 18' --get pr.merge
   printf 'pr:\n  merge: false\n  "merge": true\n' >"$CONFIG"
   reject 1 'line 3, column 3: duplicate' --validate-config
   printf 'pr: {merge: !reset true}\n' >"$CONFIG"
@@ -92,6 +95,12 @@ for skill in "$COPY" "$PKG"; do
       printf 'export function parseConfig() {}\n' >"$file"
     fi
     reject 2 'reinstall sassy-setup' --validate-config
+    mv "$TMP/original" "$file"
+  done
+  for module in discovery resolve; do
+    file="$skill/scripts/runtime/$module.mjs"
+    mv "$file" "$TMP/original"
+    reject 2 'reinstall sassy-setup' --explain pr.merge
     mv "$TMP/original" "$file"
   done
   rm "$skill/scripts/runtime/vendor/yaml.mjs"

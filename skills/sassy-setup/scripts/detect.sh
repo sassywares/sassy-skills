@@ -11,6 +11,10 @@
 #                                    validate DIR/.sassywares/config.yaml only;
 #                                    optional dotted declared value, JSON output
 #                                    (Node.js 18+, no discovery or permissions)
+#   detect.sh [--root DIR] --get KEY[,KEY...] | --explain KEY
+#                                    read effective values or their sources (JSON)
+#                                    [--scope project|workspace] [--request JSON]
+#                                    [--session JSON]; Node.js 18+, no grants
 #   detect.sh [--root DIR] --check [--head BRANCH] [--goal FOLDER]
 #                                    compare the existing config, and the
 #                                    vendored pin, to reality; --head and
@@ -90,13 +94,28 @@ NO_AGENTS=0
 VALIDATE=0
 VALIDATE_KEY=""
 LEGACY_ARGS=0
+QUERY=""
+QUERY_KEY=""
+SCOPE=""
+REQUEST=""
+SESSION=""
 
 while (( $# )); do
   case "$1" in
-    --root|--root=*|--validate-config|--validate-config=*) ;;
+    --root|--root=*|--validate-config|--validate-config=*|--get|--explain|--scope|--request|--session) ;;
     *) LEGACY_ARGS=1 ;;
   esac
   case "$1" in
+    --get|--explain|--scope|--request|--session)
+      opt="$1"
+      shift
+      [[ -n "${1:-}" && "$1" != --* ]] || { echo "missing value after $opt" >&2; exit 2; }
+      case "$opt" in
+        --get|--explain) [[ -z "$QUERY" ]] && { QUERY="${opt#--}"; QUERY_KEY="$1"; } ;;
+        --scope)   [[ -z "$SCOPE" ]] && SCOPE="$1" ;;
+        --request) [[ -z "$REQUEST" ]] && REQUEST="$1" ;;
+        --session) [[ -z "$SESSION" ]] && SESSION="$1" ;;
+      esac || { echo "repeated or conflicting runtime option: $opt" >&2; exit 2; } ;;
     --validate-config|--validate-config=*)
       (( ! VALIDATE )) && [[ "$1" != --validate-config= ]] \
         || { echo "use --validate-config once, optionally with =KEY" >&2; exit 2; }
@@ -190,11 +209,19 @@ load() {
     || { echo "detect.sh: incomplete module $f — missing $fn; the sassy-setup skill is incomplete; reinstall it" >&2; exit 2; }
 }
 
+# Runtime queries never fall through to legacy discovery or any write mode.
+if [[ -n "$QUERY$SCOPE$REQUEST$SESSION" ]]; then
+  (( ! LEGACY_ARGS && ! VALIDATE )) && [[ -n "$QUERY" ]] \
+    || { echo "use --get or --explain separately from other modes" >&2; exit 2; }
+  load runtime.sh mode_runtime
+  mode_runtime "$QUERY" "$START" "$QUERY_KEY" "${SCOPE:-project}" "$REQUEST" "$SESSION"
+  exit 0
+fi
 # Single-file validation must not probe ancestors, Git or the legacy parser.
 if (( VALIDATE )); then
   (( ! LEGACY_ARGS )) || { echo "--validate-config accepts only --root DIR" >&2; exit 2; }
-  load runtime.sh mode_validate_config
-  mode_validate_config "$START" "$VALIDATE_KEY"
+  load runtime.sh mode_runtime
+  mode_runtime validate "$START/.sassywares/config.yaml" "$VALIDATE_KEY"
   exit 0
 fi
 

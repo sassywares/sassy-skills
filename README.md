@@ -171,7 +171,25 @@ read-only syntax and schema check, not inheritance, a permission decision,
 or a substitute for `--check` against the actual tree. Existing detector
 modes still use their previous prerequisites.
 
-Every skill resolves one file, `.sassywares/config.yaml`, found by walking up from where you are. It is optional — no file means the documented defaults.
+**Read-only layered queries.** With the same Node prerequisite, use the
+detector’s `--root DIR --get artifacts.plans,pr.babysit` to see effective
+values or `--root DIR --explain pr.babysit` to see the sources and overrides.
+The default `--scope project` finds the nearest project, declared workspace
+member or Git root; `--scope workspace` targets its workspace. Without a
+boundary, project scope uses the starting directory. JSON output identifies
+both the operation root and local project. Relative paths use the active root.
+
+Personal defaults in `~/.sassywares/config.yaml` apply even outside home and
+never define a project. A parent file with `scope: defaults` shares settings
+without becoming a project. Closer declarations override individual map keys;
+`false` overrides, lists replace and `[]` clears. `inherit: false` excludes
+all higher defaults, including personal ones. Optional `--session JSON` and
+`--request JSON` mapping arguments take precedence in that order, not over
+identity or membership. Invalid values block affected queries; unreadable
+layers stop resolution. These queries neither grant permissions nor change
+how existing workflows run.
+
+**Existing workflows** still resolve one file, `.sassywares/config.yaml`, found by walking up from where you are. It is optional — no file means the documented defaults.
 
 ```yaml
 artifacts:                       # where plans, sketches, learnings, handbooks, and the anchors live
