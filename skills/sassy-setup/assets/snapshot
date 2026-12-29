@@ -7,17 +7,13 @@
 # Clones/updates a mirror under .sassywares/workspace/mirror (local-only), syncs
 # the workspace into it, commits, and pushes.
 #
-# Usage: .sassywares/workspace/snapshot [-m MSG] [--dry-run] [--no-push] [--version]
+# Usage: workspace snapshot [-m MSG] [--dry-run] [--no-push] [--version]
 set -euo pipefail
 
 SNAPSHOT_VERSION="3"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-CONFIG="$ROOT/.sassywares/config.yaml"
-WS_DIR="$ROOT/.sassywares/workspace"
-EXCLUDES_FILE="$WS_DIR/.gitignore"
-MIRROR="$WS_DIR/mirror"
+CREATE_REMOTE=0
 
 MSG=""
 DRY_RUN=0
@@ -34,7 +30,7 @@ need() {
 
 usage() {
   cat <<EOF
-Usage: .sassywares/workspace/snapshot [-m MSG] [--dry-run] [--no-push] [--version]
+Usage: workspace snapshot [-m MSG] [--dry-run] [--no-push] [--create-remote] [--version]
 
 Copy workspace glue into a side git mirror and push it. The workspace folder
 itself stays non-git — no .git is created at the root.
@@ -42,6 +38,7 @@ itself stays non-git — no .git is created at the root.
   -m, --message MSG   commit message (default: timestamped snapshot)
   --dry-run           sync + show status/diff, do not commit or push
   --no-push           commit in the mirror only (no push)
+  --create-remote     explicitly allow creation of a missing private GitHub repo
   -V, --version       print this script's version and exit
 
 Env (override the config):
@@ -60,6 +57,7 @@ while (( $# )); do
     -m=*|--message=*) MSG="${1#*=}" ;;
     --dry-run)      DRY_RUN=1 ;;
     --no-push)      NO_PUSH=1 ;;
+    --create-remote) CREATE_REMOTE=1 ;;
     -V|--version)   printf '%s\n' "$SNAPSHOT_VERSION"; exit 0 ;;
     -h|--help)      usage; exit 0 ;;
     *)              die "unknown argument: $1" ;;
@@ -68,40 +66,36 @@ while (( $# )); do
 done
 
 need git
+inputs="$(node "$SCRIPT_DIR/../scripts/runtime/tools.mjs" snapshot "$PWD")" || exit 1
+config_value() { awk -F '\t' -v k="$1" '$1==k{print $2;exit}' <<< "$inputs"; }
+ROOT="$(config_value root)"
+[ -n "$ROOT" ] || die "missing workspace root"
+CONFIG="$ROOT/.sassywares/config.yaml"
+WS_DIR="$ROOT/.sassywares/workspace"
+EXCLUDES_FILE="$WS_DIR/.gitignore"
+MIRROR="$WS_DIR/mirror"
+for d in "$WS_DIR" "$MIRROR" "$MIRROR/.git" "$EXCLUDES_FILE"; do
+  [ ! -L "$d" ] || die "unsafe workspace state: $d"
+done
 need rsync
 
 [[ ! -e "$ROOT/.git" ]] || die "refusing to run while $ROOT/.git exists — remove it first (a workspace must stay non-git)"
 [[ -f "$CONFIG" ]] || die "no config at $CONFIG — run sassy-setup first"
 [[ ! -f "$ROOT/.sassywares/workspace-worktree/identity" ]] || die "refusing to snapshot a managed workspace worktree — snapshot from the primary workspace after reconciliation"
 
-# Read a top-level scalar from the config. Deliberately shallow: this reads the
-# one key it needs, it is not a YAML parser.
-config_value() {
-  local key="$1"
-  [[ -f "$CONFIG" ]] || return 1
-  sed -n "s/^[[:space:]]*${key}:[[:space:]]*//p" "$CONFIG" \
-    | head -n 1 \
-    | sed -E 's/[[:space:]]+#.*$//; s/^["'\'']//; s/["'\'']$//' \
-    | grep -v '^$' || return 1
-}
-
 resolve_remote() {
   if [[ -n "${SASSY_WORKSPACE_REMOTE:-}" ]]; then
     REMOTE="$SASSY_WORKSPACE_REMOTE"
     return 0
   fi
-  if [[ -d "$MIRROR/.git" ]]; then
-    local existing
-    existing="$(git -C "$MIRROR" remote get-url origin 2>/dev/null || true)"
-    if [[ -n "$existing" ]]; then
-      REMOTE="$existing"
-      return 0
-    fi
-  fi
   local configured
   configured="$(config_value remote || true)"
   if [[ -n "$configured" ]]; then
     REMOTE="$configured"
+    return 0
+  fi
+  if [[ -d "$MIRROR/.git" ]]; then
+    REMOTE="$(git -C "$MIRROR" remote get-url origin)" || die "cannot resolve mirror origin"
     return 0
   fi
   die "no mirror remote: set git.remote in $CONFIG, or pass SASSY_WORKSPACE_REMOTE"
@@ -128,14 +122,6 @@ resolve_branch() {
   if [[ -n "${SASSY_WORKSPACE_BRANCH:-}" ]]; then
     BRANCH="$SASSY_WORKSPACE_BRANCH"
     return 0
-  fi
-  if [[ -d "$MIRROR/.git" ]]; then
-    local head
-    head="$(git -C "$MIRROR" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||' || true)"
-    if [[ -n "$head" ]]; then
-      BRANCH="$head"
-      return 0
-    fi
   fi
   local configured
   configured="$(config_value mirror_branch || true)"
@@ -171,18 +157,22 @@ ensure_remote_repo() {
 ensure_mirror() {
   mkdir -p "$WS_DIR"
   if [[ -d "$MIRROR/.git" ]]; then
+    [[ "$(git -C "$MIRROR" remote get-url origin)" == "$REMOTE" &&
+       "$(git -C "$MIRROR" remote get-url --push --all origin)" == "$REMOTE" ]] ||
+      die "existing mirror has a different origin; verify the approved snapshot target before retrying"
+    [[ "$(git -C "$MIRROR" branch --show-current)" == "$BRANCH" ]] ||
+      die "existing mirror is not on the requested branch; review the mirror before retrying"
     ok "mirror ready ($MIRROR)"
     return 0
   fi
   if [[ -e "$MIRROR" ]]; then
-    warn "replacing incomplete mirror at $MIRROR"
-    mv "$MIRROR" "${MIRROR}.incomplete-$(date +%s)"
+    die "incomplete mirror at $MIRROR; preserve and inspect it before retrying"
   fi
-  ensure_remote_repo
+  if (( CREATE_REMOTE && !DRY_RUN )); then ensure_remote_repo; fi
   log "Cloning $REMOTE → $MIRROR"
-  if ! git clone --branch "$BRANCH" --single-branch "$REMOTE" "$MIRROR" 2>/dev/null; then
+  if ! git clone --branch "$BRANCH" --single-branch -- "$REMOTE" "$MIRROR" 2>/dev/null; then
     # A brand-new remote may have no branches yet.
-    git clone "$REMOTE" "$MIRROR"
+    git clone -- "$REMOTE" "$MIRROR"
     git -C "$MIRROR" checkout -B "$BRANCH"
   fi
   ok "cloned mirror"
@@ -204,7 +194,7 @@ sync_into_mirror() {
     [[ -e "$child/.git" || -L "$child/.git" ]] || continue
     args+=(--exclude "/$(basename "$child")/")
   done
-  # Extra excludes, one pattern per line, .gitignore style. The three tracked
+  # Extra excludes, one pattern per line, .gitignore style. The project
   # files are included first so no pattern can drop them from the mirror.
   local -a user_excludes=()
   if [[ -f "$EXCLUDES_FILE" ]]; then
@@ -217,13 +207,12 @@ sync_into_mirror() {
   if (( ${#user_excludes[@]} )); then
     # rsync prunes a directory before it reads the files inside it, so the
     # parent directories are included too. Without them a broad pattern such
-    # as `*` would drop the config and the script from the mirror.
+    # as `*` would drop the config and exclusions from the mirror.
     args+=(
       --include '/.sassywares/'
       --include '/.sassywares/workspace/'
       --include '/.sassywares/config.yaml'
       --include '/.sassywares/workspace/.gitignore'
-      --include '/.sassywares/workspace/snapshot'
       "${user_excludes[@]}"
     )
   fi
@@ -244,7 +233,7 @@ commit_and_push() {
 
   # -f on purpose: .sassywares/workspace/.gitignore is synced into the mirror,
   # where git honors it for that subtree. Without the force, a broad pattern
-  # would leave the config and the script untracked and the snapshot would look
+  # would leave the config and exclusions untracked and the snapshot would look
   # empty.
   git -C "$MIRROR" add -A -f
   if [[ -z "$(git -C "$MIRROR" status --porcelain)" ]]; then
@@ -278,6 +267,7 @@ commit_and_push() {
 resolve_remote
 REMOTE="$(norm_remote "$REMOTE")"
 resolve_branch
+git check-ref-format --branch "$BRANCH" >/dev/null || die "invalid mirror branch"
 ensure_mirror
 sync_into_mirror
 commit_and_push

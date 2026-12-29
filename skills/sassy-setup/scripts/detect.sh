@@ -6,7 +6,10 @@
 # terminal trust review have separate, disjoint write boundaries.
 #
 # Usage:
-#   detect.sh [--root DIR]            print a proposed config to stdout
+#   detect.sh [--root DIR] [--init] [--scope global|defaults|workspace|project]
+#                                    preview one local file; --init --write
+#                                    creates only if missing. --settings JSON
+#                                    supplies explicit fresh overrides.
 #   detect.sh [--root DIR] --validate-config[=KEY]
 #                                    validate DIR/.sassywares/config.yaml only;
 #                                    optional dotted declared value, JSON output
@@ -25,8 +28,8 @@
 #                                    no action; private records only after an
 #                                    explicit response on an interactive terminal
 #   detect.sh [--root DIR] --check [--head BRANCH] [--goal FOLDER]
-#                                    compare the existing config, and the
-#                                    vendored pin, to reality; --head and
+#                                    compare config and user tooling with the
+#                                    tree; --head and
 #                                    --goal scope the hook/base resolution
 #   detect.sh [--root DIR] --branch [--head BRANCH] [--policy P]
 #                                    resolve the branch decision for this run
@@ -44,8 +47,8 @@
 #                                    failing name and boundary when missing or
 #                                    unsafe
 #   detect.sh [--root DIR] --sync [--write] [--agents|--no-agents]
-#                                    merge the existing config onto the template
-#                                    and print it (or write it with --write)
+#                                    preserve the local config byte for byte;
+#                                    sync approved routing with --write
 #                                    --agents syncs only the AGENTS.md block,
 #                                    --no-agents only the config
 #
@@ -58,13 +61,8 @@
 # BRANCH resolves the base/hooks for one branch under --check or --branch. The
 # folder's full name (`<type>-<slug>`) keys hooks.goal, not a branch, and a bare
 # slug does not match.
-# --worktree-script MODE asks one question: which path does a run execute? The
-# config's worktrees.<mode> when it names an executable file, else the built-in
-# .sassywares/worktree/<mode> (workspace topology: workspace/worktree/<mode>;
-# workspace lifecycle hooks are dispatched inside the guarded toolbox). A
-# declared path that is gone warns on stderr and falls back; an absent key falls
-# back silently. It never writes and never creates a directory, so it answers
-# even before setup has installed one.
+# --worktree-script MODE returns a guarded user entry, never a project script.
+# Run it from the intended target. A declared but broken lifecycle blocks use.
 # --ticket-op OPERATION resolves the tickets block the same way, but never
 # falls back: none means no tracker is configured, generic means the harness's
 # connected tools, and a configured skill|script override must be usable or the
@@ -73,17 +71,8 @@
 # The walk starts at this context and stops at the config root, inclusive; it
 # never searches above that root or the harness's personal skill scopes. Missing,
 # invalid, or escaping candidates exit 3 naming the skill and boundary.
-# --sync is the one mode that writes project files. It starts from the same proposal the
-# default mode prints, then keeps every line the current file declares and
-# --check accepts — value and same-line trailing comment, byte for byte — and
-# takes every block, key, comment layer, and example the file lacks from the
-# proposal. A malformed value is not accepted, so it comes from the proposal,
-# exactly as --check judges it. A dry run prints the merged file and writes
-# nothing.
-# --sync owns two files: the config merge and the AGENTS.md routing block.
-# --agents scopes it to the block, --no-agents to the config, so a run that
-# declined one of the two diffs can fix the other with the same command. With
-# neither flag it does both, exactly as before.
+# --sync never backfills an inherited key or rewrites an existing file.
+# Only project/workspace routing is eligible; --no-agents never writes it.
 set -euo pipefail
 
 ROOT_ARG=""
@@ -97,6 +86,8 @@ PROJECT_SKILL=""
 CHECK=0
 BRANCH=0
 SYNC=0
+INIT=0
+SETTINGS=""
 SINGLE=0
 AGENTS_ONLY=0
 NO_AGENTS=0
@@ -157,6 +148,8 @@ while (( $# )); do
     --project-skill=*) PROJECT_SKILL="${1#*=}" ;;
     --branch) BRANCH=1 ;;
     --check)  CHECK=1 ;;
+    --init) INIT=1 ;;
+    --settings) shift; [[ -n "${1:-}" && -z "$SETTINGS" ]] || { echo "expected --settings JSON once" >&2; exit 2; }; SETTINGS="$1" ;;
     --sync)   SYNC=1 ;;
     --write)  SINGLE=1 ;;
     --agents)    AGENTS_ONLY=1 ;;
@@ -176,9 +169,10 @@ START="${ROOT_ARG:-$PWD}"
 # would each silently drop it.
 (( ! SYNC )) || (( ! CHECK && ! BRANCH )) \
   || { echo "--sync is a mode of its own; run it apart from --check and --branch" >&2; exit 2; }
-# --write is read by --sync. Alone it would print the proposal and drop itself.
-(( ! SINGLE )) || (( SYNC )) \
-  || { echo "--write is read with --sync; run them together" >&2; exit 2; }
+(( ! INIT )) || { (( ! BRANCH && ! CHECK && ! SYNC && ! VALIDATE )) && [[ -z "$WT_SCRIPT$TICKET_OP$PROJECT_SKILL$QUERY" ]]; } \
+  || { echo "--init is a separate mode" >&2; exit 2; }
+[[ -z "$SETTINGS" ]] || (( INIT )) || { echo "--settings requires --init" >&2; exit 2; }
+(( ! SINGLE || SYNC || INIT )) || { echo "--write requires --sync or --init" >&2; exit 2; }
 # --agents and --no-agents name opposite halves of --sync: together they
 # contradict, and alone they would print the proposal and drop themselves.
 (( ! AGENTS_ONLY || ! NO_AGENTS )) \
@@ -216,6 +210,12 @@ SCRIPT_DIR="$(
   done
   cd -P "$(dirname "$_self")" && pwd
 )"
+case "$SCRIPT_DIR" in
+  "$HOME"/.agents/skills/sassy-setup/scripts|"$HOME"/.claude/skills/sassy-setup/scripts) ;;
+  */.agents/skills/*|*/.claude/skills/*)
+    echo "unsupported project suite copy; use the user installation" >&2
+    exit 2 ;;
+esac
 load() {
   local f="$SCRIPT_DIR/lib/$1" fn="$2"
   [[ -r "$f" ]] || { echo "detect.sh: missing module $f — the sassy-setup skill is incomplete; reinstall it" >&2; exit 2; }
@@ -228,7 +228,7 @@ load() {
 }
 
 # Runtime queries never fall through to legacy discovery or any write mode.
-if [[ -n "$QUERY$SCOPE$REQUEST$SESSION$RUN_ID$STATS" ]]; then
+if [[ -n "$QUERY$REQUEST$SESSION$RUN_ID$STATS" ]]; then
   if [[ "$QUERY" == context || "$QUERY" == complete-context ]]; then
     (( ! LEGACY_ARGS && ! VALIDATE )) && { [[ "$QUERY" == context ]] || [[ -z "$SCOPE$REQUEST$SESSION$RUN_ID$STATS" ]]; } \
       || { echo "run workflow queries separately from other modes" >&2; exit 2; }
@@ -250,6 +250,9 @@ if [[ -n "$QUERY$SCOPE$REQUEST$SESSION$RUN_ID$STATS" ]]; then
   mode_runtime "$QUERY" "$START" "$QUERY_KEY" "${SCOPE:-project}" "$REQUEST" "$SESSION"
   exit 0
 fi
+if [[ -n "$SCOPE" ]] && { (( BRANCH || VALIDATE )) || [[ -n "$PROJECT_SKILL$TICKET_OP$WT_SCRIPT" ]]; }; then
+  echo "invalid mode with --scope" >&2; exit 2
+fi
 # Single-file validation must not probe ancestors, Git or the legacy parser.
 if (( VALIDATE )); then
   (( ! LEGACY_ARGS )) || { echo "--validate-config accepts only --root DIR" >&2; exit 2; }
@@ -258,7 +261,7 @@ if (( VALIDATE )); then
   exit 0
 fi
 
-SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SKILL_DIR="$(cd "$SCRIPT_DIR/.." && pwd -P)"
 
 # The suite roster ships with sassy-setup (assets/roster, one skill name per
 # line). Only these names are "ours"; a project skill that merely starts with
@@ -276,7 +279,8 @@ ASSET_WORKSPACE="$SKILL_DIR/assets/workspace"
 ASSET_WORKTREE="$SKILL_DIR/assets/worktree"
 ASSET_WORKSPACE_WORKTREE="$SKILL_DIR/assets/workspace-worktree"
 
-# The nearest config wins, walking up. Report where it is if one exists.
+# Only the remaining legacy ticket, extension and branch modes use this walk.
+if (( BRANCH )) || [[ -n "$PROJECT_SKILL$TICKET_OP" ]]; then
 CONFIG=""
 probe="$START"
 while :; do
@@ -317,6 +321,7 @@ else
   shopt -u nullglob
   [[ "$NESTED_FOUND" -eq 1 ]] || TOPOLOGY="none"
 fi
+fi
 
 # --- Modules ---------------------------------------------------------------
 # One file per mode, under lib/. detect.sh owns the shell options, the argument
@@ -329,7 +334,7 @@ load yaml.sh yaml_flat
 load worktree.sh mode_worktree_script
 load ticket.sh mode_ticket_op
 load project.sh mode_project_skill
-load agents-md.sh merged_config
+load agents-md.sh agents_md_sync
 load proposal.sh emit_proposal
 load check.sh mode_check
 load branch.sh mode_branch
@@ -339,15 +344,17 @@ load sync.sh mode_sync
 # One order, and it is load-bearing: --worktree-script answers and returns
 # before any mode, then exactly one of --check, --branch, --sync runs, and the
 # proposal is the fall-through default.
-if [[ -n "$WT_SCRIPT" ]]; then mode_worktree_script; fi
 if [[ -n "$PROJECT_SKILL" ]]; then mode_project_skill "$PROJECT_SKILL"; fi
 if [[ -n "$TICKET_OP" ]]; then mode_ticket_op "$TICKET_OP"; fi
 
+if (( ! BRANCH )); then
+  if [[ -n "$WT_SCRIPT" ]]; then mode_worktree_script; fi
+  if (( ! CHECK && ! SYNC )); then emit_proposal; exit 0; fi
+  setup_inputs
+fi
 resolve_artifacts
 resolve_git_defaults
 
 if (( CHECK )); then mode_check; fi
 if (( BRANCH )); then mode_branch; fi
 if (( SYNC )); then mode_sync; fi
-
-emit_proposal

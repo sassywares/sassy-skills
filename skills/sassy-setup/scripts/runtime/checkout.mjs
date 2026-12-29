@@ -35,7 +35,7 @@ function metadata(path) {
 
 // Neither a .git file, the caller's environment nor an editable manifest is
 // proof of ancestry. Require Git's reciprocal registration in the primary.
-function primaryOf(root) {
+export function primaryOf(root) {
   if (!isRepo(root)) throw new Error(`missing checkout: ${root}`);
   const dot = join(root, '.git');
   if (stat(dot).isDirectory()) {
@@ -67,7 +67,7 @@ function managed(root, selected, home, readPrimary) {
   const workspace = readPrimary(primary);
   if (workspace?.kind !== 'workspace' || stat(join(primary, '.git')) ||
       workspace.issues.some(i => i.path[0] === 'repos' || i.path[0] === 'worktrees' && i.path[1] === 'dir')) fail();
-  const setting = workspace.declarations.worktrees?.dir ?? '~/.sassywares/worktrees';
+  const setting = workspace.pool ?? workspace.declarations.worktrees?.dir ?? '~/.sassywares/worktrees';
   if (typeof setting !== 'string') fail();
   const dir = setting.startsWith('~/') ? join(home, setting.slice(2)) :
     isAbsolute(setting) ? setting : join(primary, setting);

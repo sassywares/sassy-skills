@@ -10,24 +10,19 @@
 # edit it freely. The two slots below are inert comments until you add to them.
 set -euo pipefail
 
-# The suite scripts resolve from the project root, whatever <home> is called.
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-
-# --help and --version belong to the toolbox, not to this wrapper: pass them
-# through before the identity capture below would treat their output as one.
-case "${1:-}" in
-  -h|--help|--version) exec "$ROOT/.sassywares/worktree/remove" "$@" ;;
-esac
-
 target="${1:-}"
-[ -n "$target" ] || { printf 'Usage: %s <slug|branch> [--force]\n' "${BASH_SOURCE[0]}" >&2; exit 2; }
+[ -n "$target" ] || { printf 'Expected a slug or branch\n' >&2; exit 2; }
+
+# The user CLI supplies the matching Git operation and the verified target.
+: "${SASSY_CLI:?invoke via the user CLI}" "${SASSY_WORKTREE_GIT:?missing Git operation}"
+ROOT="${SASSY_ROOT:?missing project root}"
 
 # The identity of the checkout this run is about to delete. Asking the toolbox —
 # rather than rebuilding a slug here — means these are the names `create` minted.
 # Capture only: nothing consumes remove's stdout, so this block is not echoed.
 # Capture before evaluating, so a failed lookup aborts under set -e instead of
 # deleting a tree with the variables unset.
-block="$("$ROOT/.sassywares/worktree/list" --env "$target")"
+block="$("$SASSY_CLI" --root "$ROOT" worktree list --env "$target")"
 eval "$block"
 
 # --- stop, while the checkout still exists ---------------------------------
@@ -39,7 +34,7 @@ eval "$block"
 #   - shut the simulator or device named from $WT_NAMESPACE.
 # ---------------------------------------------------------------------------
 
-"$ROOT/.sassywares/worktree/remove" "$@"
+"$SASSY_WORKTREE_GIT" "$@"
 
 # --- dispose, after the tree is gone ---------------------------------------
 # The checkout is deleted, the branch survives, and WT_NAMESPACE is still set — the

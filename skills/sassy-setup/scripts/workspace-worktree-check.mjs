@@ -36,7 +36,7 @@ if (!installed || !shipped) {
 }
 
 if (!existsSync(installed)) {
-  drift("missing .sassywares/workspace/worktree — re-run setup");
+  drift("missing .sassywares/workspace/worktree — preserve local edits and review the transition to user tooling");
   console.log(lines.join("\n"));
   process.exit(0);
 }
@@ -74,7 +74,7 @@ if (got === want) {
 }
 
 if (stale) {
-  drift("workspace worktree setup is stale — re-run setup");
+  drift("workspace worktree setup is stale — preserve local edits and review the transition to user tooling");
 } else if (ahead) {
   drift("workspace worktree setup is ahead of the shipped set — this skill ships an older workspace tooling version; update the suite or reconcile deliberately");
 }
@@ -85,16 +85,16 @@ const shippedByPath = byPath(shippedFiles);
 
 for (const [path, body] of shippedByPath) {
   if (!installedByPath.has(path)) {
-    drift(`.sassywares/workspace/worktree/${path} is missing from the installed set — re-run setup`);
+    drift(`.sassywares/workspace/worktree/${path} is missing from the installed set — preserve local edits and review the transition to user tooling`);
   } else if (!installedByPath.get(path).equals(body)) {
-    drift(`.sassywares/workspace/worktree/${path} differs from the shipped copy — re-run setup`);
+    drift(`.sassywares/workspace/worktree/${path} differs from the shipped copy — preserve local edits and review the transition to user tooling`);
   }
 }
 for (const path of installedByPath.keys()) {
   if (!shippedByPath.has(path)) {
-    drift(`.sassywares/workspace/worktree/${path} is retired — re-run setup`);
+    drift(`.sassywares/workspace/worktree/${path} is retired — preserve local edits and review the transition to user tooling`);
   }
 }
 
-drift(`.sassywares/workspace/worktree hash ${got} != the shipped ${want} — re-run setup`);
+drift(`.sassywares/workspace/worktree hash ${got} != the shipped ${want} — preserve local edits and review the transition to user tooling`);
 console.log(lines.join("\n"));

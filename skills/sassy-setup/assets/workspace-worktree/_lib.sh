@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Shared helpers for selective workspace checkouts.
 #
-# Installed by sassy-setup under .sassywares/workspace/worktree/. The primary
-# workspace remains authoritative: this helper reads its config and stores only
+# Shipped with the user runtime. The primary workspace remains authoritative
+# for durable membership and lifecycle pins. Each managed workspace stores
 # durable identity, member records, and an approved root-file baseline under
 # .sassywares/workspace-worktree/ in each managed workspace.
 #
@@ -17,43 +17,14 @@ WW_US=$'\037'
 ww_fail() { printf '  ✗ %s\n' "$*" >&2; exit 1; }
 ww_ok()   { printf '  ✓ %s\n' "$*" >&2; }
 
-ww_flat() {
-  awk -v us="$WW_US" '
-    function ind(s,  m) { m = match(s, /^ */); return m ? RLENGTH : 0 }
-    {
-      line = $0; sub(/#.*$/, "", line)
-      if (line ~ /^[[:space:]]*$/) next
-      d = ind(line)
-      body = line; sub(/^[[:space:]]*/, "", body); sub(/[[:space:]]+$/, "", body)
-      if (body ~ /:$/) {
-        key = body; sub(/:$/, "", key); gsub(/"/, "", key)
-        while (sp > 0 && sd[sp] >= d) sp--
-        sd[++sp] = d; sk[sp] = key
-        next
-      }
-      if (body !~ /:/) next
-      key = body; sub(/:.*/, "", key); gsub(/"/, "", key)
-      val = body; sub(/^[^:]*:[[:space:]]*/, "", val); gsub(/^"|"$/, "", val)
-      path = ""
-      for (i = 1; i <= sp; i++) if (sd[i] < d) path = path (path == "" ? "" : us) sk[i]
-      print path (path == "" ? "" : us) key "\t" val
-    }' "${1:-$PRIMARY/.sassywares/config.yaml}" 2>/dev/null
+WW_RUNTIME="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../scripts/runtime" && pwd -P)/tools.mjs"
+ww_yget() {
+  case "$1" in
+    git.repo) printf 'workspace' ;;
+    *) awk -F '\t' -v k="$1" '$1==k {print $2; exit}' <<< "$WW_INPUT" ;;
+  esac
 }
-
-ww_yget_file() { # <file> <dotted-key>
-  ww_flat "$1" | awk -F'\t' -v us="$WW_US" -v k="$2" '
-    BEGIN { gsub(/\./, us, k) }
-    $1 == k { print $2; exit }
-  '
-}
-
-ww_yget() { ww_yget_file "$PRIMARY/.sassywares/config.yaml" "$1"; }
-
-ww_cfg() { # <key-under-worktrees> <default>
-  local v
-  v="$(ww_yget "worktrees.$1" || true)"
-  printf '%s' "${v:-$2}"
-}
+ww_cfg() { ww_yget "worktrees.$1"; }
 
 ww_canon_dir() {
   local d="$1"
@@ -62,31 +33,13 @@ ww_canon_dir() {
 }
 
 ww_find_context() {
-  local dir marker cfg
-  dir="$(pwd -P)"
-  while :; do
-    marker="$dir/.sassywares/workspace-worktree/manifest.tsv"
-    if [ -f "$marker" ] && [ ! -L "$marker" ]; then
-      PRIMARY="$(awk -F'\t' '$1=="primary"{print $2; exit}' "$marker")"
-      [ -n "$PRIMARY" ] || ww_fail "managed workspace marker has no primary root: $marker"
-      PRIMARY="$(ww_canon_dir "$PRIMARY")" || ww_fail "primary workspace no longer exists: $PRIMARY"
-      ROOT="$PRIMARY"
-      return 0
-    fi
-    cfg="$dir/.sassywares/config.yaml"
-    if [ -f "$cfg" ] && [ ! -L "$cfg" ]; then
-      local repo
-      repo="$(ww_yget_file "$cfg" "git.repo" || true)"
-      if [ "$repo" = "workspace" ]; then
-        PRIMARY="$(cd "$dir" && pwd -P)"
-        ROOT="$PRIMARY"
-        return 0
-      fi
-    fi
-    [ "$dir" = "/" ] && break
-    dir="$(dirname "$dir")"
-  done
-  ww_fail "not inside a workspace (no git.repo: workspace config found)"
+  WW_INPUT="$(node "$WW_RUNTIME" group "${1:-$PWD}")" || exit 1
+  PRIMARY="$(ww_yget root)"
+  [ -n "$PRIMARY" ] || ww_fail "incomplete workspace runtime"
+  ROOT="$PRIMARY"
+  # Hook calls may run inside loops reading manifest rows; never offer those
+  # rows to the terminal consent UI as input.
+  exec 9<&0
 }
 
 ww_check_primary() {
@@ -197,67 +150,9 @@ ww_ensure_home() { # <slug>
   printf '%s' "$home"
 }
 
-# Parse the workspace member map for both setup and the toolbox.
 # Each row is name<US>create<US>remove, including empty fields.
 ww_member_config() {
-  awk -v us="$WW_US" '
-    function err(msg) { print "worktrees.repos: " msg > "/dev/stderr"; failed=1; exit 1 }
-    function finish() { if (repo!="") print repo us create us remove; repo=create=remove=""; nc=nr=0 }
-    function group_error() { print "worktrees.groups must be a map of group: [repo, ...]" > "/dev/stderr"; failed=1; exit 1 }
-    {
-      line=$0; sub(/#.*/, "", line); sub(/[[:space:]]+$/, "", line)
-      if (line=="") next
-      if (line ~ /^[^[:space:]]/) {
-        if (members) finish()
-        wt=(line=="worktrees:"); members=groups=0; top=0; next
-      }
-      if (!wt) next
-      d=match(line, /[^ ]/)-1; body=substr(line,d+1)
-      if (body ~ /^\t/) err("indent with spaces")
-      if (!top) top=d
-      if (d==top) {
-        if (members) finish()
-        members=groups=0
-        if (body=="groups:") groups=1
-        else if (body ~ /^groups:/) group_error()
-        if (body ~ /^(create|remove):/) {
-          key=body; sub(/:.*/, "", key)
-          val=body; sub(/^[^:]*: */, "", val)
-          if (root_hook[key]++ || val=="" || val ~ /^[\[{]/) {
-            print "worktrees." key " must name one relative executable path" > "/dev/stderr"; failed=1; exit 1
-          }
-        }
-        if (body ~ /^repos:/) {
-          if (seen++) err("duplicate map")
-          if (body=="repos:") { members=1; mi=hi=0 }
-          else if (body !~ /^repos: *\{\}$/) err("expected a map of repo names to create/remove scripts or {}")
-        }
-        if (body ~ /^(copy|start|stop):/) {
-          sub(/:.*/, "",body)
-          print "worktrees." body " is retired — use workspace create/remove scripts" > "/dev/stderr"; failed=1; exit 1
-        }
-        next
-      }
-      if (groups && body !~ /^[A-Za-z0-9._-]+: *\[[^][]*\]$/) group_error()
-      if (!members) next
-      if (!mi) mi=d
-      if (d==mi) {
-        finish(); hi=0
-        if (body !~ /^[A-Za-z0-9_.-]+:( *\{\})?$/) err("expected a repo name with a script map or {}")
-        repo=body; sub(/:.*/, "", repo)
-        if (repo=="." || repo==".." || names[repo]++) err("invalid or repeated repo name: " repo)
-        empty=(body ~ /\{\}$/)
-      } else {
-        if (!hi) hi=d
-        if (repo=="" || empty || d!=hi || d<=mi || body !~ /^(create|remove): *[^[:space:]]/) err("expected only create/remove paths for " repo)
-        val=body; sub(/^[^:]*: */, "", val)
-        if (val ~ /^".*"$/) { sub(/^"/,"",val); sub(/"$/,"",val) }
-        if (body ~ /^create:/) { if (nc++) err("repeated create for " repo); create=val }
-        else { if (nr++) err("repeated remove for " repo); remove=val }
-      }
-    }
-    END { if (!failed) finish() }
-  ' "$PRIMARY/.sassywares/config.yaml"
+  awk -F '\t' -v us="$WW_US" '$1=="member"{print $2 us $3 us $4}' <<< "$WW_INPUT"
 }
 
 ww_hook_path() { # <@root|repo> <create|remove> -> executable or empty
@@ -411,28 +306,13 @@ ww_call_hook() { # <op> <root> <branch> <scope> <role> <working> <supporting>
   if ! (cd "$cwd" && WW_PRIMARY="$PRIMARY" WW_ROOT="$root" WW_BRANCH="$branch" \
       WW_SLUG="$slug" WW_NAMESPACE="$(ww_namespace "$PRIMARY" "$slug")" \
       WW_REPO="$scope" WW_ROLE="$role" WW_WORKING="$working" WW_SUPPORTING="$supporting" \
-      WW_PATH="$path" "$script") </dev/null >&2; then
+      WW_PATH="$path" node "$WW_RUNTIME" hook "$PRIMARY" "$scope" "$op" "$script") <&9 >&2; then
     ww_fail "project-owned $op failed for '$scope' — checkouts and edits retained; retry after correcting the script"
   fi
   (umask 077; set -C; printf 'ok\n' > "$marker") || ww_fail "could not record $op completion for '$scope'"
 }
 
-ww_repos() { # name<TAB>base from repos: in primary config
-  awk '
-    /^[[:space:]]*#/ { next }
-    /^repos:[[:space:]]*$/ { in_repos = 1; next }
-    !in_repos { next }
-    /^[^[:space:]]/ { exit }
-    /^[[:space:]]*$/ { next }
-    {
-      line = $0
-      sub(/^[[:space:]]+/, "", line)
-      dir = line; sub(/:.*/, "", dir)
-      base = line; sub(/^[^:]*:[[:space:]]*/, "", base); sub(/[[:space:]]+#.*$/, "", base)
-      if (dir != "" && base != "") printf "%s\t%s\n", dir, base
-    }
-  ' "$PRIMARY/.sassywares/config.yaml"
-}
+ww_repos() { awk -F '\t' '$1=="repo"{ print $2 "\t" $3 }' <<< "$WW_INPUT"; }
 
 ww_repo_known() {
   local want="$1" n b
@@ -442,63 +322,26 @@ ww_repo_known() {
   return 1
 }
 
-ww_base_map_file() { # <file> <head>
-  local file="$1" head="$2"
-  [ -f "$file" ] || return 0
-  ww_flat "$file" | awk -F'\t' -v us="$WW_US" -v head="$head" '
-    $1 ~ ("^git" us "base_map" us) {
-      key=$1; sub("^git" us "base_map" us, "", key)
-      val=$2
-      if (key == head) exact=val
-      else if (key == "*") star=val
-      else if (key ~ /\*$/) {
-        stem=key; sub(/\*$/, "", stem)
-        if (index(head, stem) == 1 && length(stem) >= bestlen) { best=val; bestlen=length(stem) }
+ww_repo_base() {
+  awk -F '\t' -v repo="$1" -v head="$2" '
+    $1=="repo" && $2==repo {base=$3}
+    $1=="base" && $2==repo {
+      if ($3==head) exact=$4
+      else if ($3 ~ /\*$/) {
+        stem=substr($3,1,length($3)-1)
+        if (index(head,stem)==1 && length(stem)>n) {best=$4; n=length(stem)}
       }
     }
-    END {
-      if (exact != "") print exact
-      else if (best != "") print best
-      else if (star != "") print star
-    }'
+    END {print exact ? exact : best ? best : base}' <<< "$WW_INPUT"
 }
 
-ww_repo_base() { # <repo> <head>
-  local repo="$1" head="$2" nested v="" n b
-  nested="$PRIMARY/$repo/.sassywares/config.yaml"
-  v="$(ww_base_map_file "$nested" "$head" || true)"
-  if [ -z "$v" ]; then
-    while IFS=$'\t' read -r n b; do
-      [ "$n" = "$repo" ] && v="$b"
-    done < <(ww_repos)
-  fi
-  printf '%s' "$v"
-}
-
-ww_repo_remote() { # <repo>
-  local repo="$1" nested v=""
-  nested="$PRIMARY/$repo/.sassywares/config.yaml"
-  if [ -f "$nested" ]; then
-    v="$(ww_yget_file "$nested" "git.repo" || true)"
-  fi
-  case "$v" in ""|workspace|none) v=origin ;; esac
-  printf '%s' "$v"
+ww_repo_remote() {
+  awk -F '\t' -v repo="$1" '$1=="repo" && $2==repo {print $4;exit}' <<< "$WW_INPUT"
 }
 
 ww_all_configured_bases() {
-  local n b nested
-  while IFS=$'\t' read -r n b; do
-    [ -n "$b" ] && printf '%s\n' "$b"
-  done < <(ww_repos)
-  while IFS=$'\t' read -r n b; do
-    [ -n "$n" ] || continue
-    nested="$PRIMARY/$n/.sassywares/config.yaml"
-    [ -f "$nested" ] || continue
-    ww_flat "$nested" | awk -F'\t' -v us="$WW_US" '
-      {p=split($1,a,us); if (p==3 && a[1]=="git" && a[2]=="base_map" && $2!="") print $2}'
-  done < <(ww_repos)
+  awk -F '\t' '$1=="reserved"{print $2} $1=="base"{print $4}' <<< "$WW_INPUT"
 }
-
 ww_fetch_base_sha() { # <repo> <remote> <base>
   local repo="$1" remote="$2" base="$3" ref sha
   ref="refs/heads/$base"
@@ -523,10 +366,7 @@ ww_list_items() { # inline [a, b] or scalar
   printf '%s\n' "$v" | tr ',' '\n' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/^"//; s/"$//' | grep -v '^$' || true
 }
 
-ww_groups() {
-  ww_flat "$PRIMARY/.sassywares/config.yaml" \
-    | awk -F'\t' -v us="$WW_US" '{n=split($1,a,us); if (n==3 && a[1]=="worktrees" && a[2]=="groups") print a[3] "\t" $2}'
-}
+ww_groups() { awk -F '\t' '$1=="group"{print $2 "\t" $3}' <<< "$WW_INPUT"; }
 
 ww_copy_list() { # read directives from root create without running it
   local script

@@ -239,11 +239,17 @@ test('managed workspace: actual toolbox, relocated member, independent physical 
   opts.push('--run-id', runId);
   const moved = query(active, 'work', ...opts);
   assert.equal(moved.logicalRoot, ws);
-  assert.equal(query(active, 'ship', ...opts).route, 'coordinate-members');
+  assert.equal(moved.stats.reused, false);
+  const unchanged = query(active, 'ship', ...opts);
+  assert.equal(unchanged.route, 'coordinate-members');
+  assert.equal(unchanged.stats.parsed, 0);
+  assert.equal(unchanged.stats.reused, true);
   assert.equal(moved.values['artifacts.plans'], join(active, 'convention'));
   config(active, yaml + '\nartifacts: {plans: local}');
   const fromMember = query(linked, 'work', ...opts);
   assert.equal(fromMember.root, active);
+  assert.equal(fromMember.stats.reused, false);
+  assert.equal(query(linked, 'work', ...opts).stats.reused, true);
   assert.equal(fromMember.checkout.branch, branch);
   assert.equal(fromMember.values['artifacts.plans'], join(active, 'local'));
   assert.equal(query(linked, 'cleanup', ...opts).root, ws);

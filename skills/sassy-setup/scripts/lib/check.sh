@@ -135,7 +135,11 @@ mode_check() {
         rest="${line#*$'\t'}"
         [[ "$line" == *$'\t'* ]] || rest=""
         case "$kind" in
-          drift) bad "$rest" ;;
+          drift)
+            case "${script##*/}" in
+              worktree-check.mjs|workspace-worktree-check.mjs) note "  legacy project tool: $rest" ;;
+              *) bad "$rest" ;;
+            esac ;;
           note)  note "  $rest" ;;
           action)
             al="${rest%%$'\t'*}"; am="${rest#*$'\t'}"
@@ -152,9 +156,11 @@ mode_check() {
   note "root: ${ROOT}"
   note "config: ${CONFIG:-none found (walking up from $START)}"
 
-  if [[ -z "$CONFIG" ]]; then
-    bad "no .sassywares/config.yaml found — run sassy-setup"
-    exit 1
+  check_with_node "$SCRIPT_DIR/runtime/setup.mjs" "Node required for user tooling" tools "$ROOT"
+  if [[ "$SCOPE" == defaults || "$SCOPE" == global ]]; then
+    (( ! drift )) || exit 1
+    note "verdict: clean — valid $SCOPE declarations"
+    exit 0
   fi
 
   # check.accept was removed. An older config may still carry it, and that must
@@ -173,7 +179,7 @@ mode_check() {
     # The tree is a repo: the configured value must name one of its remotes.
     case "$configured_repo" in
       workspace|none) bad "git.repo is '$configured_repo' but this folder is a git repo" ;;
-      *) git -C "$ROOT" remote 2>/dev/null | grep -qx "$configured_repo" \
+      *) git -C "$ROOT" remote 2>/dev/null | grep -Fxq -- "$configured_repo" \
            || bad "git.repo '$configured_repo' is not a remote of this repo" ;;
     esac
   else
@@ -299,105 +305,16 @@ mode_check() {
 
   if [[ "$TOPOLOGY" == "workspace" ]]; then
     [[ -n "$MIRROR_REMOTE" ]] || bad "git.remote is required when git.repo is workspace"
-    installed="$ROOT/.sassywares/workspace/snapshot"
-    if [[ -x "$installed" ]]; then
-      installed_v="$(sed -n 's/^# snapshot-version: //p' "$installed" | head -n 1)"
-      asset_v="$(sed -n 's/^# snapshot-version: //p' "$ASSET_SNAPSHOT" | head -n 1)"
-      if [[ -z "$installed_v" ]]; then
-        bad "installed .sassywares/workspace/snapshot has no version line"
-      elif [[ "$installed_v" != "$asset_v" ]]; then
-        bad "installed snapshot is v${installed_v}, this skill ships v${asset_v} — re-run setup"
-      else
-        note "  snapshot v${installed_v}"
-      fi
-    else
-      bad "missing .sassywares/workspace/snapshot"
-    fi
+    note "  workspace helpers and snapshot: user installation"
 
-    # The git helpers are optional as a set, but a half-installed or stale set is
-    # drift: they read `repos:` from this config, so a version skew means the
-    # project is running a reader written for a different map.
-    installed_lib="$ROOT/.sassywares/workspace/_lib.sh"
-    if [[ -f "$installed_lib" ]]; then
-      lib_v="$(sed -n 's/^# workspace-git-version: //p' "$installed_lib" | head -n 1)"
-      asset_lib_v="$(sed -n 's/^# workspace-git-version: //p' "$ASSET_WORKSPACE/_lib.sh" | head -n 1)"
-      lib_var="$(sed -n 's/^WORKSPACE_GIT_VERSION="\(.*\)"/\1/p' "$installed_lib" | head -n 1)"
-      if [[ -n "$lib_var" && -n "$lib_v" && "$lib_var" != "$lib_v" ]]; then
-        bad ".sassywares/workspace/_lib.sh header says v${lib_v} but the script reports v${lib_var} — the file was half-bumped"
-      fi
-      if [[ -z "$lib_v" ]]; then
-        bad "installed .sassywares/workspace/_lib.sh has no workspace-git-version line"
-      elif [[ -n "$asset_lib_v" && "$lib_v" != "$asset_lib_v" ]]; then
-        bad "installed workspace git helpers are v${lib_v}, this skill ships v${asset_lib_v} — re-run setup"
-      else
-        note "  workspace-git v${lib_v}"
-      fi
-      for helper in branches pull checkout-bases; do
-        if [[ ! -x "$ROOT/.sassywares/workspace/$helper" ]]; then
-          bad "missing or not executable: .sassywares/workspace/$helper"
-        fi
-      done
-    else
-      note "  no workspace git helpers installed (optional)"
-    fi
-
-    # Aliases are optional: the scripts are run by path, and a project that wired
-    # only the ones its runner needs is not drifting. Reported, never failed.
-    # The manifest is never enumerated here — sassy-overview's identify.sh names
-    # the stack and the file that declares it (D20).
-    manifest=""
-    identify="$SKILL_DIR/../sassy-overview/scripts/identify.sh"
-    if [[ -f "$identify" ]]; then
-      stack_line="$(bash "$identify" --root "$ROOT" --key stack 2>/dev/null || true)"
-      while IFS=$'\t' read -r _key stack_val stack_src; do
-        # Only a named-scripts manifest has an alias slot; anything else is
-        # simply not wired, and that is complete.
-        case "$stack_val" in
-          node|php|deno) if [[ "$stack_src" != "-" ]]; then manifest="$stack_src"; fi ;;
-        esac
-      done <<< "$stack_line"
-    else
-      note "  sassy-overview is not installed — workspace aliases unchecked"
-    fi
-    if [[ -n "$manifest" ]]; then
-      missing_aliases=()
-      missing_list=""
-      for script in branches pull checkout-bases snapshot; do
-        if ! grep -q "\"workspace:${script}\"" "$ROOT/$manifest"; then
-          missing_aliases+=("$script")
-          missing_list+="${missing_list:+, }workspace:${script}"
-        fi
-      done
-      if [[ ${#missing_aliases[@]} -eq 0 ]]; then
-        note "  workspace:* aliases in ${manifest}"
-      elif [[ ${#missing_aliases[@]} -lt 4 ]]; then
-        note "  aliases: ${missing_list} not wired in ${manifest} (optional — the scripts run by path)"
-      else
-        note "  no workspace:* aliases in ${manifest} (optional)"
-      fi
-    fi
     while IFS= read -r name; do
       [[ -n "$name" ]] || continue
       base="$(detect_base "$ROOT/$name")"
       listed="$(block_value repos "$name" || true)"
-      # A nested repo's own config is authoritative; `repos` is the inventory and
-      # the fallback for repos that have none.
-      nested="$ROOT/$name/.sassywares/config.yaml"
-      nested_base=""
-      [[ -f "$nested" ]] && nested_base="$(yflat_in "$nested" "git${US}base_map${US}*")"
-
-      if [[ -n "$nested_base" ]]; then
-        if [[ -n "$listed" && "$listed" != "$nested_base" ]]; then
-          bad "repos.$name is '$listed' but $name/.sassywares/config.yaml maps \"*\" to '$nested_base' — the nested config wins; fix or drop the repos entry"
-        elif [[ -z "$listed" ]]; then
-          note "  $name: base '$nested_base' from its own config (no repos entry needed)"
-        else
-          note "  $name: base '$nested_base' (agrees with its own config)"
-        fi
-      elif [[ -z "$listed" ]]; then
-        bad "repos has no entry for '$name' and $name carries no config (remote default: ${base:-unknown})"
+      if [[ -z "$listed" ]]; then
+        bad "repos has no entry for '$name' (remote default: ${base:-unknown})"
       elif [[ -n "$base" && "$listed" != "$base" ]]; then
-        note "  repos.$name '$listed' overrides the remote default '$base' — expected for an integration branch"
+        note "  repos.$name '$listed' overrides the remote default '$base'; local base mappings take precedence"
       fi
     done < <(nested_repos)
   fi
@@ -519,12 +436,7 @@ mode_check() {
     esac
   done
 
-  # knowledge.read fails soft at read time by design, which is exactly why a
-  # broken value has to be visible here: nothing else will ever complain.
-  while IFS= read -r kline; do
-    [[ -n "$kline" ]] || continue
-    bad "knowledge.read must be an inline list — write read: [docs/solutions, docs/concepts.md]"
-  done < <(sed -n '/^knowledge:/,/^[a-z]/p' "$CONFIG" | grep -E '^[[:space:]]*-[[:space:]]' || true)
+  # The runtime accepts both flow and block lists.
   readv="$(yflat "knowledge${US}read" || true)"
   while IFS= read -r kpath; do
     [[ -n "$kpath" ]] || continue
@@ -640,8 +552,8 @@ mode_check() {
   if [[ "$TOPOLOGY" == "workspace" ]]; then
     if wt_findings="$(
       exec 2>&1
-      PRIMARY="$ROOT"
       . "$ASSET_WORKSPACE_WORKTREE/_lib.sh" || exit 1
+      ww_find_context "$ROOT" || exit 1
       ww_config_validate && ww_hook_pairs_validate && ww_copy_surface
     )"; then
       while IFS=$'\t' read -r rel kind; do
@@ -652,14 +564,7 @@ mode_check() {
     fi
   fi
 
-  # worktrees.create/remove name the project's own lifecycle scripts. A declared
-  # path that is missing or not executable degrades to the built-in with a
-  # warning at run time (D3), so it is an action here, never drift.
-  if [[ "$TOPOLOGY" == "workspace" ]]; then
-    wt_folder_label=".sassywares/workspace/worktree"
-  else
-    wt_folder_label=".sassywares/worktree"
-  fi
+  # A broken project hook must never silently select a different action.
   for mode in create remove; do
     [[ "$TOPOLOGY" != "workspace" ]] || continue
     declared="$(yflat "worktrees${US}${mode}" 2>/dev/null || true)"
@@ -674,16 +579,11 @@ mode_check() {
         note "  worktrees.$mode: ${declared#./} carries no sassywares:scaffold header — the run cannot tell whether it prints the WT_* block"
       fi
     else
-      act "worktree-script" "worktrees.$mode '${declared#./}' is missing or not executable — the built-in $wt_folder_label/$mode is used instead. Fix: recreate '${declared#./}', or remove the 'worktrees.$mode' key"
+      bad "worktrees.$mode '${declared#./}' is missing or not executable — restore the approved path or explicitly remove the key; no fallback"
     fi
   done
 
-  # The mechanics are suite-owned and read-only (D4/D5), so `--check` proves the
-  # installed set byte for byte against the folder this skill ships, using the
-  # skills-lock folder hash. A version header cannot: it is hand-maintained, so
-  # an edited byte and an unbumped asset both still read as current. Run whenever
-  # the set is installed — a project that flipped the switch off still carries
-  # files it may not edit — and keep the missing set a switch-on finding.
+  # Legacy toolbox integrity is a transition diagnostic only, never a runtime source.
   wt_lib="$ROOT/.sassywares/worktree/_lib.sh"
   verify_worktree_set() {
     check_with_node "$SKILL_DIR/scripts/worktree-check.mjs" \
@@ -692,7 +592,7 @@ mode_check() {
       --shipped "$ASSET_WORKTREE"
     for helper in create list remove; do
       [[ -x "$ROOT/.sassywares/worktree/$helper" ]] \
-        || bad "missing or not executable: .sassywares/worktree/$helper"
+        || note "  legacy project tool missing or not executable: .sassywares/worktree/$helper"
     done
   }
   wwt_lib="$ROOT/.sassywares/workspace/worktree/_lib.sh"
@@ -703,7 +603,7 @@ mode_check() {
       --shipped "$ASSET_WORKSPACE_WORKTREE"
     for helper in create list resume expand reconcile deliver remove; do
       [[ -x "$ROOT/.sassywares/workspace/worktree/$helper" ]] \
-        || bad "missing or not executable: .sassywares/workspace/worktree/$helper"
+        || note "  legacy project tool missing or not executable: .sassywares/workspace/worktree/$helper"
     done
   }
 
@@ -744,24 +644,14 @@ mode_check() {
       if [[ "$(yflat "commit${US}branch" 2>/dev/null || true)" == "current" ]]; then
         note "  worktrees.enabled with commit.branch: current — a run never cuts a branch, so no run offers a checkout"
       fi
-      if [[ -f "$wwt_lib" ]]; then
-        verify_workspace_worktree_set
-      else
-        bad "worktrees.enabled but .sassywares/workspace/worktree/_lib.sh is missing — re-run setup"
-      fi
+
     elif [[ "$TOPOLOGY" == "repo" ]]; then
       note "  worktrees: a checkout is addressed by the project's own stack, and two checkouts running the same app collide"
       if [[ -z "$(yflat "worktrees${US}create" 2>/dev/null || true)" && -z "$(yflat "worktrees${US}remove" 2>/dev/null || true)" ]]; then
-        note "  worktrees: no create/remove declared — the built-in .sassywares/worktree/create and .sassywares/worktree/remove scripts are the fallback"
+        note "  worktrees: no create/remove declared — using the user Git mechanics"
       fi
       if [[ "$(yflat "commit${US}branch" 2>/dev/null || true)" == "current" ]]; then
         note "  worktrees.enabled with commit.branch: current — a run never cuts a branch, so no run offers a checkout"
-      fi
-
-      if [[ -f "$wt_lib" ]]; then
-        verify_worktree_set
-      else
-        bad "worktrees.enabled but .sassywares/worktree/_lib.sh is missing — re-run setup"
       fi
 
       # A checkout must live outside the working tree — inside it, `git clean
@@ -772,11 +662,14 @@ mode_check() {
       BASE_VALUES="$(yaml_flat "$CONFIG" \
         | awk -F'\t' -v us="$US" '{n=split($1,a,us); if (n==3 && a[1]=="git" && a[2]=="base_map") print $2}' \
         | tr '\n' ' ')"
+      # Git lists the primary first, also when invoked from a linked checkout.
+      # Do not mistake the active checkout for the primary or split spaces.
+      primary_real="$(git -C "$ROOT" worktree list --porcelain | awk 'NR==1{sub(/^worktree /, ""); print}')"
       wt_paths=()
       while IFS=$'\t' read -r wpath wbranch; do
         [[ -n "$wpath" ]] || continue
         wt_paths+=("$wpath")
-        [[ "$wpath" == "$root_real" ]] && continue          # the main checkout
+        [[ "$wpath" == "$primary_real" ]] && continue
         case "$wpath" in
           "$root_real"/*) bad "worktree '$wpath' is inside the working tree — move worktrees.dir outside it" ;;
         esac
@@ -784,27 +677,22 @@ mode_check() {
           *" $wbranch "*) bad "a worktree holds '$wbranch', which base_map names as a base" ;;
         esac
       done < <(git -C "$ROOT" worktree list --porcelain 2>/dev/null \
-                 | awk '/^worktree /{p=$2} /^branch /{b=$2; sub(/^refs\/heads\//,"",b); print p "\t" b; p=""} /^detached/{print p "\t(detached)"; p=""}')
+                 | awk '/^worktree /{p=substr($0,10)} /^branch /{b=$2; sub(/^refs\/heads\//,"",b); print p "\t" b; p=""} /^detached/{print p "\t(detached)"; p=""}')
 
       # A registration whose folder is gone is a ghost `list` still believes in.
       while IFS= read -r ghost; do
         [[ -n "$ghost" ]] || continue
         bad "worktree '$ghost' is prunable — the folder is gone; run: git worktree prune"
       done < <(git -C "$ROOT" worktree list --porcelain 2>/dev/null \
-                 | awk '/^worktree /{p=$2} /^prunable /{print p; p=""}')
+                 | awk '/^worktree /{p=substr($0,10)} /^prunable /{print p; p=""}')
     else
       bad "worktrees.enabled needs a repo or workspace — this folder is '$TOPOLOGY', and a checkout needs git"
     fi
   fi
 
-  # The switch is off, but the tooling is installed: still suite-owned, still
-  # read-only, so still compared. Nothing here needs a repo or an enabled switch.
-  if [[ "$wt_on" != "true" && "$TOPOLOGY" != "workspace" && -f "$wt_lib" ]]; then
-    verify_worktree_set
-  fi
-  if [[ "$wt_on" != "true" && "$TOPOLOGY" == "workspace" && -f "$wwt_lib" ]]; then
-    verify_workspace_worktree_set
-  fi
+  # Warn about local changes before a deliberate transition, even if disabled.
+  if [[ -f "$wt_lib" ]]; then verify_worktree_set; fi
+  if [[ -f "$wwt_lib" ]]; then verify_workspace_worktree_set; fi
 
   # Tickets: one optional tracker and per-operation overrides. A tracker without
   # operations uses the harness's connected tools; operations without a tracker
@@ -1207,45 +1095,6 @@ mode_check() {
     act "hooks" "hooks.push entries are declared but commit.branch is not current — they never run. Fix: install the skill each dead hooks.push.<pattern>.<point> entry names, or remove the entry"
   fi
 
-  # The pin. A config can match the tree perfectly while the vendored suite is
-  # stale, edited, or half-installed, and every skill downstream then runs
-  # something other than what the lock says. Offline, no network.
-  [[ -n "$SUITE_ROSTER" ]] || note "  suite roster not found — falling back to the sassy-* name prefix"
-  check_with_node "$SKILL_DIR/scripts/lockcheck.mjs" \
-    "node not found — the vendored pin is unverified (the skills CLI needs node)" \
-    --root "$ROOT" --roster "$SUITE_ROSTER"
-
-  if [[ "$TOPOLOGY" == "repo" ]]; then
-    # Tracked, not merely present: a clone has to get the pin without a network
-    # call, so an untracked lock is a setup that does not travel.
-    # Only a project-scope install has a lock; a user-scope one has nothing here.
-    if [[ -n "$(git -C "$ROOT" ls-files -- skills-lock.json 2>/dev/null)" ]]; then
-      note "  skills-lock.json is tracked"
-    elif [[ -f "$ROOT/skills-lock.json" ]] && command -v node >/dev/null 2>&1; then
-      lock_probe=0
-      node "$SKILL_DIR/scripts/lockcheck.mjs" --root "$ROOT" --roster "$SUITE_ROSTER" --has-suite-pins >/dev/null 2>&1 || lock_probe=$?
-      case "$lock_probe" in
-        0) act "lock" "skills-lock.json is not tracked yet — inspect its complete contents; block a mixed or uncertain lock, and preview and approve only an entirely attributable file with a safe index at the normal setup commit gate" ;;
-        1|2) ;; # No suite ownership, or malformed lock already reported above.
-        *) bad "could not determine skills-lock.json ownership — the untracked pin is unverified" ;;
-      esac
-    fi
-    if [[ -e "$ROOT/.claude/skills" ]] && ! git -C "$ROOT" check-ignore -q -- .claude/skills 2>/dev/null; then
-      note "  .claude/skills is not gitignored — install-time links may get committed"
-    fi
-  fi
-
-  # A config can match the tree and still be behind the template: whole blocks,
-  # comment layers, and examples a later version added are missing, so the next
-  # reader gets a thinner file than the one sassy-setup documents. It is an
-  # action, never drift — every value the file declares is valid — and the sync
-  # only adds what is missing, so this is the one passing check worth reading.
-  template=""
-  if template="$(merged_config)"; then
-    if [[ "$template" != "$(cat "$CONFIG")" ]]; then
-      act "template" "--sync --write would $(sync_phrase "$template") (values the check accepts stay) — run: $sync_cmd"
-    fi
-  fi
 
   # The routing block: AGENTS.md is what an agent reads before any skill is
   # invoked. A missing or stale block is an action, never drift — the config is

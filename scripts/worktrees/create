@@ -13,14 +13,9 @@
 # edit it freely. Nothing below the suite call runs until you add it.
 set -euo pipefail
 
-# The suite scripts resolve from the project root, whatever <home> is called.
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-
-# --help and --version belong to the toolbox, not to this wrapper: pass them
-# through before the identity capture below would treat their output as one.
-case "${1:-}" in
-  -h|--help|--version) exec "$ROOT/.sassywares/worktree/create" "$@" ;;
-esac
+# The user CLI supplies the matching Git operation and the verified target.
+: "${SASSY_CLI:?invoke via the user CLI}" "${SASSY_WORKTREE_GIT:?missing Git operation}"
+ROOT="${SASSY_ROOT:?missing project root}"
 
 # --- before the checkout exists (before git) --------------------------------
 # Anything that has to exist before the checkout does goes here. Add only what
@@ -34,7 +29,7 @@ esac
 # The toolbox cuts the checkout and prints the identity block. Capture it, echo it
 # unchanged for the caller, then evaluate it so this script — and everything you
 # add below — sees WT_PATH, WT_BRANCH, WT_SLUG, and WT_NAMESPACE.
-block="$("$ROOT/.sassywares/worktree/create" "$@")"
+block="$("$SASSY_WORKTREE_GIT" "$@")"
 printf '%s\n' "$block"
 eval "$block"
 

@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 # Shared helpers for the workspace git scripts: branches, pull, checkout-bases.
 #
-# Installed next to those scripts by sassy-setup, and owned by this project from
-# then on — extend it here rather than forking a copy. The one rule worth keeping
-# is that the repo inventory and the PR bases come from `repos:` in
-# .sassywares/config.yaml; never grow a second base map in this file.
+# The user runtime supplies the active workspace and effective member policies.
 #
 # workspace-git-version: 1
 
@@ -12,10 +9,6 @@ set -euo pipefail
 
 WORKSPACE_GIT_VERSION="1"
 
-WS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd "$WS_DIR/../.." && pwd)"
-CONFIG="$ROOT/.sassywares/config.yaml"
-# Nested repos conventionally push to origin; override for a workspace that does not.
 REMOTE="${WORKSPACE_GIT_REMOTE:-origin}"
 
 log()  { printf '%s\n' "$*"; }
@@ -25,27 +18,13 @@ die()  { printf '  ✗ %s\n' "$*" >&2; exit 1; }
 
 need_git() {
   command -v git >/dev/null 2>&1 || die "git not found"
+  WS_INPUT="$(node "$SCRIPT_DIR/../../scripts/runtime/tools.mjs" workspace "$PWD")" || exit 1
+  ROOT="$(awk -F '\t' '$1=="root"{print $2}' <<< "$WS_INPUT")"
+  [ -n "$ROOT" ] || die "missing workspace root"
 }
 
-[[ -f "$CONFIG" ]] || die "no config at $CONFIG — run sassy-setup"
-
-# Print `<dir><TAB><base>` for every entry under `repos:`, in file order.
-# Deliberately shallow: that one map, not a YAML parser.
 workspace_repos() {
-  awk '
-    /^[[:space:]]*#/ { next }
-    /^repos:[[:space:]]*$/ { in_repos = 1; next }
-    !in_repos { next }
-    /^[^[:space:]]/ { exit }
-    /^[[:space:]]*$/ { next }
-    {
-      line = $0
-      sub(/^[[:space:]]+/, "", line)
-      dir = line; sub(/:.*/, "", dir)
-      base = line; sub(/^[^:]*:[[:space:]]*/, "", base); sub(/[[:space:]]+#.*$/, "", base)
-      if (dir != "" && base != "") printf "%s\t%s\n", dir, base
-    }
-  ' "$CONFIG"
+  awk -F '\t' '$1=="repo"{print $2 "\t" $3 "\t" $4}' <<< "$WS_INPUT"
 }
 
 # Immediate children that are their own git repo but carry no `repos:` entry.

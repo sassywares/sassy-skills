@@ -55,13 +55,17 @@ export function memberLayer(workspace, name, cache) {
   return layer(root, false, cache);
 }
 
-export function discover({ start = process.cwd(), scope = 'project', home = homedir(), cleanup = false } = {}, cache) {
+export function discover({ start = process.cwd(), scope = 'project', home = homedir(), cleanup = false } = {}, cache, primaryPool) {
   if (!['project', 'workspace'].includes(scope)) throw new Error('scope must be project or workspace');
   if (!isAbsolute(home)) throw new Error('expected an absolute home directory');
   home = realpathSync(home);
   start = realpathSync(start);
   if (!statSync(start).isDirectory()) throw new Error(`${start}: expected a directory`);
-  const move = checkout(start, home, primary => layer(primary, false, cache));
+  const move = checkout(start, home, primary => {
+    const workspace = layer(primary, false, cache);
+    if (workspace?.kind === 'workspace' && primaryPool) workspace.pool = primaryPool(primary);
+    return workspace;
+  });
   if (cleanup && move) {
     if (move.nested) throw new Error('cannot target enclosing checkout for nested repository cleanup');
     if (move.managed && scope === 'project') {

@@ -4,7 +4,7 @@
 # Repos that exist on disk but have no `repos:` entry are listed as unmapped —
 # add them to .sassywares/config.yaml rather than letting a base be guessed.
 #
-# Usage: .sassywares/workspace/branches [--version]
+# Usage: workspace branches [--version]
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -13,7 +13,7 @@ source "$SCRIPT_DIR/_lib.sh"
 
 usage() {
   cat <<EOF
-Usage: .sassywares/workspace/branches [--version]
+Usage: workspace branches [--version]
 
 Print the current branch for each repo in the config's \`repos:\` map, with a
 trailing * when the tree is dirty and \`(base: …)\` when it is not on its base.
@@ -32,7 +32,8 @@ esac
 need_git
 
 found=0
-while IFS=$'\t' read -r name base; do
+while IFS=$'\t' read -r name base remote; do
+  REMOTE="${WORKSPACE_GIT_REMOTE:-$remote}"
   [[ -n "$name" ]] || continue
   path="$ROOT/$name"
   if ! repo_has_git "$path"; then

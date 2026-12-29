@@ -53,51 +53,33 @@ def require(name, op, scope, extra=()):
     if not matches:
         fail(f'{name}: missing {op} {scope or "project default"} {extra!r}')
 
-for name in files:
-    for scope in ('-p', '-g'):
-        # README intentionally leaves confirmation interactive; other examples approve it.
-        require(name, 'add', scope, (source,) if name == 'README' else (source, '-y'))
-for name in ('README', 'template', 'local guide', 'setup'):
-    for scope in ('-p', '-g'):
-        # setup spells the user-scope substitution in prose rather than a second command.
-        if name == 'setup' and scope == '-g':
-            continue
-        require(name, 'update', scope, ('--source', source, '-y'))
-for name in ('README', 'template', 'local guide'):
-    for scope in ('-p', '-g'):
-        require(name, 'check', scope, ('--source', source))
-    if name != 'README' and ['check'] in found[name]:
-        fail(f'{name}: bare CLI check omits scope and source')
-require('README', 'remove', '-p', (source,))
+# Setup (including its project README template) is not a delivery mechanism.
+# The maintainer's historical project guide is retired separately with release automation.
+for name in ('init', 'setup', 'template'):
+    if found[name]:
+        fail(f'{name}: setup must not install, update or pin the suite')
+for args in found['README']:
+    if '-p' in args or '-g' not in args:
+        fail(f'README: only user-level delivery is supported: {args!r}')
+require('README', 'add', '-g', (source,))
+require('README', 'update', '-g', ('--source', source, '-y'))
+require('README', 'check', '-g', ('--source', source))
 require('README', 'remove', '-g', (source,))
 setup = files['setup'].read_text()
 check = (root / 'skills/sassy-setup/references/check.md').read_text()
 readme = files['README'].read_text()
-for name in ('README', 'template', 'local guide'):
-    text = files[name].read_text()
-    section = text.split('## Installation', 1)[1].split('\n## ', 1)[0] if name == 'README' else text.split('## Missing skills', 1)[0]
-    command = section.find('npx skills install --frozen-lockfile')
-    if command < 0:
-        fail(f'{name}: missing frozen-restore command in installation guidance')
-    block = section.rfind('```bash', 0, command)
-    if block < 0:
-        fail(f'{name}: frozen-restore command is not in a bash block')
-    for term in ('inspect and preserve edits', 'whole project lock', 'unrelated skills', 'locally edited files', 'fetched content against locked hashes', 'does not preserve local edits'):
-        if term not in section[:block]:
-            fail(f'{name}: frozen-restore safeguard must precede command block: {term}')
-    if 'experimental_install' in text or re.search(r'check` is an alias of `update', text):
-        fail(f'{name}: obsolete installation guidance')
-for name in ('template', 'local guide'):
-    text = files[name].read_text()
-    for term in ('may create per-agent links or copies', 'not guaranteed', 'checks upstream and local changes without installing', 'only after the whole-lock inspection and preservation'):
-        if term not in text:
-            fail(f'{name}: missing installation guidance: {term}')
-if 'configured default can otherwise redirect removal' not in readme:
-    fail('README: missing removal default warning')
+section = readme.split('## Installation', 1)[1].split('\n## ', 1)[0]
+for term in ('bootstrap.mjs" install', 'bootstrap.mjs" remove', 'pi install npm:@sassywares/skills',
+             'never edits shell startup files', 'competing PATH commands', 'explicit approval',
+             'unrelated project skills', 'retained groups', 'Never run a vendored suite'):
+    if term not in section:
+        fail(f'README: missing delivery safeguard: {term}')
+if 'frozen-lockfile' in section:
+    fail('README: unsupported restore of project suite')
 for label, text, terms in (
-    ('setup', setup, ('already dirty when `mode:check`', 'matching suite-only', 'complete working-tree diff', 'untracked contents', 'index', 'mixed tracked or untracked file', 'preserve unrelated', 'Never rely on partial staging', 'rewrite history')),
-    ('check', check, ('pre-existing dirty suite pin', 'matching suite-only', 'complete diff', 'untracked contents and index', 'mixed tracked or untracked lock', 'preserving unrelated content', 'revalidation immediately before delegation')),
-    ('README', readme, ('already dirty before `mode:check`', 'matching suite-only', 'unrelated-only lock', 'complete diff', 'untracked contents and index', 'left blocked', 'detector is read-only')),
+    ('setup', setup, ('Exclude every lock and suite file', 'complete working-tree diff', 'untracked contents', 'index', 'mixed tracked or untracked file', 'preserve unrelated', 'Never rely on partial staging', 'rewrite history')),
+    ('check', check, ('Never stage skills, locks or shared tooling', 'complete diff', 'untracked contents and index', 'Block mixed or uncertain files', 'revalidate immediately before delegation')),
+    ('README', readme, ('suite-only lock entries manually after approval', 'Existing YAML needs no migration')),
 ):
     for term in terms:
         if term not in text:
@@ -114,7 +96,7 @@ if 'backup' not in paragraphs[2] or 'sassy-setup mode:init' not in paragraphs[3]
     fail('legacy: post-backup wiring instruction must explicitly invoke approved init')
 rule = next((line for line in setup.splitlines() if line.startswith('| Commit only what setup owns |')), '')
 step8 = setup.split('8. **Commit what setup owns.**', 1)[1].split('\n9. **Report.**', 1)[0]
-for term in ('only when step 7 is clean', 'uncommitted pin', 'config edited since the last commit', 'scaffold nobody committed', 'already dirty when `mode:check`', 'matching suite-only roster files', 'complete working-tree diff', 'untracked contents', 'index', 'mixed tracked or untracked file', 'preserve unrelated staged, unstaged, and untracked content', 'conflicting pre-staged version', 'exact proposed content', 'ownership uncertainty', 'Immediately before delegation revalidate', 'block it', 'never `git add -A`', 'never `git add .`'):
+for term in ('only when step 7 is clean', 'No suite copies, toolboxes or locks', 'config edited since the last commit', 'scaffold nobody committed', 'complete working-tree diff', 'untracked contents', 'index', 'mixed tracked or untracked file', 'preserve unrelated staged, unstaged, and untracked content', 'conflicting pre-staged version', 'exact proposed content', 'ownership uncertainty', 'Immediately before delegation revalidate', 'block it', 'never `git add -A`', 'never `git add .`'):
     if term not in step8:
         fail(f'setup step 8: missing commit-safety contract: {term}')
 for term in ('step 8', 'named-file', 'ownership', 'user consent', 'no blanket vendored or lock staging'):
@@ -125,7 +107,7 @@ if 'pre-existing' not in rule or 'eligibility' not in rule:
 if re.search(r'sole exception|never stage (?:any )?(?:other )?untouched pre-existing file|sassy-\*', rule, re.I):
     fail('setup commit hard rule: conflicting pre-existing eligibility restriction')
 print('PASS: legacy post-backup init and setup commit hard rule')
-print('PASS: check-mode existing suite pin and mixed-lock safety prose')
-print('PASS: explicit add scopes and source-limited update/check/remove examples')
+print('PASS: setup excludes suite copies and all locks')
+print('PASS: user installation and source-limited update/check/remove examples')
 print('LIMIT: structural proof only; no Skills CLI or setup staging executed or behavior verified')
 PY

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Shared helpers for the worktree scripts: create, list, remove.
 #
-# Installed next to those scripts by sassy-setup. Suite-owned and read-only, so
+# Delivered alongside those scripts at user scope, so
 # every project runs the same mechanics. Three rules worth keeping:
 #
 #   1. One config source. The worktree home and the on/off switch live under
@@ -9,8 +9,8 @@
 #      belong to the project's scripts, not to a key here. Never grow a second
 #      source.
 #   2. Identity is derived here once — never built by hand downstream.
-#   3. Everything resolves against the MAIN checkout, so running any of these
-#      from inside a worktree behaves identically.
+#   3. The primary owns the pool and cleanup. New branches start at the
+#      active checkout's HEAD unless the caller supplies another start point.
 #
 # worktree-version: 13
 
@@ -25,85 +25,16 @@ warn() { printf '  %-9s %s\n' "!" "$*" >&2; }
 die()  { printf '  ✗ %s\n' "$*" >&2; exit 1; }
 hint() { printf '  %-9s %s\n' "→" "$*"; }
 
-# The nearest config, walking up from the cwd — used only to explain a refusal
-# when there is no repo to work in at all.
-wt_find_config() {
-  local dir
-  dir="$(pwd -P)"
-  while :; do
-    if [ -f "$dir/.sassywares/config.yaml" ]; then
-      printf '%s' "$dir/.sassywares/config.yaml"
-      return 0
-    fi
-    [ "$dir" = "/" ] && return 1
-    dir="$(dirname "$dir")"
-  done
-}
-
 need_git() {
   command -v git >/dev/null 2>&1 || die "git not found"
-  local common found cfg_repo
-  common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
-  if [ -z "$common" ]; then
-    # No repo here. A workspace root is that way on purpose, so say why instead of
-    # failing as if the directory were wrong.
-    found="$(wt_find_config || true)"
-    if [ -n "$found" ]; then
-      cfg_repo="$(wt_flat "$found" | awk -F'\t' -v p="git${WLIB_US}repo" '$1 == p { print $2; exit }')"
-      case "$cfg_repo" in
-        workspace|none)
-          die "worktrees need the repo topology — git.repo is '$cfg_repo' here; a nested repo carries its own config"
-          ;;
-      esac
-    fi
-    die "not inside a git repository"
-  fi
-  # The common dir is shared by every worktree; its parent is the main checkout.
-  MAIN="$(cd "$common/.." && pwd -P)"
-  CONFIG="$MAIN/.sassywares/config.yaml"
+  local state active
+  state="$(node "$SCRIPT_DIR/../../scripts/runtime/tools.mjs" repo "$PWD" "${0##*/}")" || exit 1
+  IFS=$'\t' read -r MAIN WT_ENABLED WT_DIR active <<< "$state"
+  [ -n "$MAIN" ] && [ -n "$WT_DIR" ] && [ -n "$active" ] || die "incomplete worktree runtime"
+  cd "$active"
 }
 
-# --- config ---------------------------------------------------------------
-# Flattened to `path<TAB>value`, the same reader sassy-setup's detect.sh uses,
-# so a nested map has exactly one interpretation across the suite.
-WLIB_US=$'\037'
-wt_flat() {
-  awk -v us="$(printf '\037')" '
-    function ind(s,  m) { m = match(s, /^ */); return m ? RLENGTH : 0 }
-    {
-      line = $0; sub(/#.*$/, "", line)
-      if (line ~ /^[[:space:]]*$/) next
-      d = ind(line)
-      body = line; sub(/^[[:space:]]*/, "", body); sub(/[[:space:]]+$/, "", body)
-      if (body ~ /:$/) {
-        key = body; sub(/:$/, "", key); gsub(/"/, "", key)
-        while (sp > 0 && sd[sp] >= d) sp--
-        sd[++sp] = d; sk[sp] = key
-        next
-      }
-      if (body !~ /:/) next
-      key = body; sub(/:.*/, "", key); gsub(/"/, "", key)
-      val = body; sub(/^[^:]*:[[:space:]]*/, "", val); gsub(/^"|"$/, "", val)
-      path = ""
-      for (i = 1; i <= sp; i++) if (sd[i] < d) path = path (path == "" ? "" : us) sk[i]
-      print path (path == "" ? "" : us) key "\t" val
-    }' "${1:-${CONFIG:-/dev/null}}" 2>/dev/null
-}
-
-# wt_get PATH — the value of one flattened config path, or empty. The one lookup
-# every reader uses, so a nested map has exactly one interpretation.
-wt_get() {
-  wt_flat | awk -F'\t' -v p="$1" '$1 == p { print $2; exit }'
-}
-
-# wt_cfg KEY DEFAULT — a dotted path under the `worktrees:` block.
-wt_cfg() {
-  local v
-  v="$(wt_get "worktrees${WLIB_US}$1")"
-  printf '%s' "${v:-$2}"
-}
-
-wt_enabled() { [ "$(wt_cfg enabled false)" = "true" ]; }
+wt_enabled() { [ "$WT_ENABLED" = true ]; }
 
 # --- identity -------------------------------------------------------------
 wt_slug() { printf '%s' "$1" | sed -E 's#[/ ]+#-#g; s#[^A-Za-z0-9._-]#-#g'; }
@@ -131,16 +62,7 @@ wt_print_env() {
 # suffixed folder instead of sharing this one.
 wt_home() {
   local dir base cand parent owner
-  dir="$(wt_cfg dir "$HOME/.sassywares/worktrees")"
-  # The patterns are literal (case does not expand a tilde), so the strip below
-  # removes the two characters the user wrote, not a home directory.
-  # shellcheck disable=SC2088
-  case "$dir" in
-    "~")   dir="$HOME" ;;
-    "~/"*) dir="$HOME/${dir#\~/}" ;;
-    /*)    ;;
-    *)     dir="$MAIN/$dir" ;;
-  esac
+  dir="$WT_DIR"
   # Resolve through the parent, so /tmp and /private/tmp never disagree and the
   # paths match what `git worktree list` prints.
   parent="$(dirname "$dir")"
@@ -189,14 +111,10 @@ wt_find() { # $1 slug or branch -> path<TAB>branch, or nothing
   done < <(wt_all)
 }
 
-# A checkout is ours when it lives under this repo's worktree home AND carries
-# the wiring. Anything else — another tool's worktree, or one cut before setup
-# was committed — is not managed here: we do not list it or delete it.
-wt_managed() { # $1 path
-  case "$1" in
-    "$(wt_home)"/*) [ -f "$1/.sassywares/config.yaml" ] ;;
-    *) return 1 ;;
-  esac
+# wt_all proves registration; the pool alone never proves ownership.
+wt_managed() {
+  [ "$(dirname "$1")" = "$(wt_home)" ] || return 1
+  node "$SCRIPT_DIR/../../scripts/runtime/tools.mjs" managed "$1" "$MAIN"
 }
 
 wt_require_managed() { # $1 slug or branch -> path<TAB>branch, or die

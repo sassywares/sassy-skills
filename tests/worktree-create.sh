@@ -7,8 +7,7 @@
 #     cut from a remote-tracking ref and the branch tracks it, so the branch's own
 #     `git push` aims at the base. Nothing prints until someone pushes at staging.
 #   * `create` used to narrate on stdout, so a caller could not eval its identity.
-#   * a configured `remove` script that is gone used to fail or vanish; the
-#     contract is a built-in fallback with a named warning (D3).
+#   * a missing configured lifecycle must stop; never bypass it.
 #
 # The mutation check at the end proves the upstream assertion is load-bearing:
 # delete `--no-track` from a copy and the branch MUST inherit its base. If the
@@ -19,10 +18,11 @@
 set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-ASSETS="$REPO/skills/sassy-setup/assets/worktree"
-DETECT="$REPO/skills/sassy-setup/scripts/detect.sh"
+
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-worktree.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
+. "$REPO/tests/runtime-user-fixture.sh"
+ASSETS="$SETUP/assets/worktree"
 fails=0
 pass() { printf 'ok   %s\n' "$1"; }
 fail() { printf 'FAIL %s\n' "$1"; [[ -n "${2:-}" ]] && printf '%s\n' "$2" | sed 's/^/     /'; fails=$((fails + 1)); }
@@ -62,19 +62,16 @@ git_q branch -M main
 git_q push -q -u origin main
 MAIN_REAL="$(cd "$MAIN" && pwd -P)"
 
-mkdir -p "$MAIN/.sassywares/worktree"
-cp "$ASSETS"/* "$MAIN/.sassywares/worktree/"
-chmod +x "$MAIN"/.sassywares/worktree/*
+mkdir -p "$MAIN/.sassywares"
 printf 'worktrees:\n  enabled: true\n  dir: %s/worktrees\n' "$TMP" > "$MAIN/.sassywares/config.yaml"
-# The config has to be on origin/main: `create` cuts from there, and a checkout
-# without .sassywares/config.yaml is not managed here — `list` would skip it.
+# Also exercise the original on-branch config shape.
 git_q add .sassywares/config.yaml
 git_q commit -qm "add the sassywares config"
 git_q push -q origin main
 
-WT="$MAIN/.sassywares/worktree/create"
-LIST="$MAIN/.sassywares/worktree/list"
-REMOVE="$MAIN/.sassywares/worktree/remove"
+WT="$ASSETS/create"
+LIST="$ASSETS/list"
+REMOVE="$ASSETS/remove"
 
 # 1. `create` puts exactly the four identity lines on stdout and every human
 #    line on stderr, so a caller can eval stdout while a person reads the rest.
@@ -111,6 +108,8 @@ expect "a branch cut from a base-tracking ref keeps that base, called out not re
 
 # 4. `list --env` hands back byte-identical identity — one formatter, so the two
 #    commands cannot drift.
+# Older managed checkouts have a project config but no individual registration.
+rm "$(git -C "$expected_home/feat-thing" rev-parse --absolute-git-dir)/sassy-worktree.json" || exit 1
 "$LIST" --env feat/thing >"$TMP/env.out" 2>/dev/null; rc=$?
 expect_rc "list --env exits 0" 0 "$rc"
 expect "list --env is byte-identical to what create printed" "$expected" "$(cat "$TMP/env.out")"
@@ -180,16 +179,15 @@ spaced_path="$(cat "$TMP/spaced.path")"
 expect_contains "the printed WT_PATH keeps the space" "/work trees/" "$spaced_path"
 [ -d "$spaced_path" ] && pass "the spaced WT_PATH names the real checkout" || fail "the spaced WT_PATH names the real checkout" "$spaced_path"
 
-# 8. A configured script that is gone degrades to the built-in with a warning
-#    that names the key and the file. Read-only: neither path is created.
+# 8. A missing configured script blocks without creating anything.
 printf 'worktrees:\n  enabled: true\n  dir: %s/worktrees\n  remove: ./scripts/worktrees/remove\n' "$TMP" > "$MAIN/.sassywares/config.yaml"
 "$DETECT" --root "$MAIN" --worktree-script remove >"$TMP/detect.out" 2>"$TMP/detect.err"; rc=$?
-expect_rc "a missing remove script still resolves, exit 0" 0 "$rc"
-expect "the built-in remove path is printed" "$MAIN_REAL/.sassywares/worktree/remove" "$(cat "$TMP/detect.out")"
+expect_rc "a missing remove script blocks" 1 "$rc"
+expect "no bypass path is printed" "" "$(cat "$TMP/detect.out")"
 detect_err="$(cat "$TMP/detect.err")"
 expect_contains "the warning names the config key" "worktrees.remove" "$detect_err"
-expect_contains "the warning names the missing file" "scripts/worktrees/remove is missing or not executable" "$detect_err"
-expect_contains "the warning says the built-in is used" "using the built-in .sassywares/worktree/remove" "$detect_err"
+expect_contains "the warning names the missing file" "scripts/worktrees/remove" "$detect_err"
+expect_contains "no lifecycle fallback is permitted" "no fallback" "$detect_err"
 [ ! -e "$MAIN/scripts/worktrees/remove" ] && pass "resolving creates no directory or file" || fail "resolving creates no directory or file"
 
 # 9. Legacy lifecycle keys are a named error, not a generic unknown key: a
@@ -221,28 +219,25 @@ expect_contains "the hooks.worktree error says it is gone" "hooks.worktree is go
 hww_count="$(grep -o 'hooks.worktree is gone' "$TMP/hww.out" | wc -l | tr -d ' ')"
 expect "the hooks.worktree error is reported once for the whole block" "1" "$hww_count"
 
-# 11. A declared script that exists resolves to its physical path, exits 0, and
-#     warns about nothing.
+# 11. Return only the guarded dispatcher, not the project executable.
 mkdir -p "$MAIN/scripts/worktrees"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$MAIN/scripts/worktrees/create"
 chmod +x "$MAIN/scripts/worktrees/create"
 printf 'worktrees:\n  enabled: true\n  dir: %s/worktrees\n  create: ./scripts/worktrees/create\n' "$TMP" > "$MAIN/.sassywares/config.yaml"
 "$DETECT" --root "$MAIN" --worktree-script create >"$TMP/pos.out" 2>"$TMP/pos.err"; rc=$?
 expect_rc "an existing create script resolves, exit 0" 0 "$rc"
-expect "the declared create script is printed as a physical path" "$MAIN_REAL/scripts/worktrees/create" "$(cat "$TMP/pos.out")"
+expect "only the guarded dispatcher is returned" "$SETUP/scripts/worktree-create" "$(cat "$TMP/pos.out")"
 expect "resolving an existing script warns on nothing" "" "$(cat "$TMP/pos.err")"
 
-# 12. A missing script degrades to the built-in with a warning, for BOTH keys —
-#     and the fallback must run, not just resolve: execute the printed path in a
-#     fresh repo and assert the identity it hands back.
+# 12. Missing declarations block; absent keys select user Git mechanics.
 printf 'worktrees:\n  enabled: true\n  dir: %s/worktrees\n  create: ./scripts/worktrees/nope\n  remove: ./scripts/worktrees/nope\n' "$TMP" > "$MAIN/.sassywares/config.yaml"
 "$DETECT" --root "$MAIN" --worktree-script create >"$TMP/deg-c.out" 2>"$TMP/deg-c.err"; rc=$?
-expect_rc "a missing create script still resolves, exit 0" 0 "$rc"
-expect "the built-in create path is printed" "$MAIN_REAL/.sassywares/worktree/create" "$(cat "$TMP/deg-c.out")"
+expect_rc "missing create blocks" 1 "$rc"
+expect "no create path" "" "$(cat "$TMP/deg-c.out")"
 expect_contains "the create warning names the key" "worktrees.create" "$(cat "$TMP/deg-c.err")"
 "$DETECT" --root "$MAIN" --worktree-script remove >"$TMP/deg-r.out" 2>"$TMP/deg-r.err"; rc=$?
-expect_rc "a missing remove script still resolves, exit 0" 0 "$rc"
-expect "the built-in remove path is printed" "$MAIN_REAL/.sassywares/worktree/remove" "$(cat "$TMP/deg-r.out")"
+expect_rc "missing remove blocks" 1 "$rc"
+expect "no remove path" "" "$(cat "$TMP/deg-r.out")"
 expect_contains "the remove warning names the key" "worktrees.remove" "$(cat "$TMP/deg-r.err")"
 
 FRESH="$TMP/fresh"
@@ -253,8 +248,9 @@ printf 'readme\n' > "$FRESH/README.md"
 git_q -C "$FRESH" add -A
 git_q -C "$FRESH" commit -qm "init"
 git_q -C "$FRESH" branch -M main
+"$DETECT" --root "$FRESH" --worktree-script create >"$TMP/deg-c.out" || exit 1
 ( cd "$FRESH" && "$(cat "$TMP/deg-c.out")" feat/fallback >"$TMP/fallback.out" 2>"$TMP/fallback.err" ); rc=$?
-expect_rc "the built-in create path runs when the declared one is missing" 0 "$rc"
+expect_rc "the user Git entry runs with no configured wrapper" 0 "$rc"
 expect "the fallback prints exactly four WT_* lines" "4" "$(grep -c '^WT_' "$TMP/fallback.out")"
 expect "the fallback hands back the branch it was asked for" "feat/fallback" "$(sed -n 's/^WT_BRANCH=//p' "$TMP/fallback.out")"
 fallback_path="$(sed -n 's/^WT_PATH=//p' "$TMP/fallback.out")"
@@ -287,10 +283,8 @@ PAIR_LOG="$TMP/pair.log"
 git_q init -q --bare "$TMP/pair-remote.git"
 git_q init -q "$PAIR"
 git_q -C "$PAIR" remote add origin "$TMP/pair-remote.git"
-mkdir -p "$PAIR/.sassywares/worktree" "$PAIR/scripts/worktrees"
-cp "$ASSETS"/* "$PAIR/.sassywares/worktree/"
-chmod +x "$PAIR"/.sassywares/worktree/*
-printf 'worktrees:\n  enabled: true\n  dir: %s/pair-worktrees\n' "$TMP" > "$PAIR/.sassywares/config.yaml"
+mkdir -p "$PAIR/.sassywares" "$PAIR/scripts/worktrees"
+printf 'worktrees:\n  enabled: true\n  dir: %s/pair-worktrees\n  create: scripts/worktrees/create\n  remove: scripts/worktrees/remove\n' "$TMP" > "$PAIR/.sassywares/config.yaml"
 printf 'readme\n' > "$PAIR/README.md"
 git_q -C "$PAIR" add -A
 git_q -C "$PAIR" commit -qm "init"
@@ -299,27 +293,27 @@ git_q -C "$PAIR" push -q -u origin main
 cat > "$PAIR/scripts/worktrees/create" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
-"$PAIR/.sassywares/worktree/create" "\$@"
+"\$SASSY_WORKTREE_GIT" "\$@"
 printf 'create\n' >> "$PAIR_LOG"
 EOF
 cat > "$PAIR/scripts/worktrees/remove" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
-env_out="\$("$PAIR/.sassywares/worktree/list" --env "\$1")"
+env_out="\$("\$SASSY_CLI" worktree list --env "\$1")"
 WT_PATH="\$(printf '%s\n' "\$env_out" | sed -n 's/^WT_PATH=//p')"
 printf 'stop\n' >> "$PAIR_LOG"
 [ -d "\$WT_PATH" ] || { echo "the tree is gone before stop" >&2; exit 1; }
-"$PAIR/.sassywares/worktree/remove" "\$1" >/dev/null 2>&1
+"\$SASSY_WORKTREE_GIT" "\$1" >/dev/null 2>&1
 [ ! -e "\$WT_PATH" ] || { echo "the tree is still there after delete" >&2; exit 1; }
 printf 'dispose\n' >> "$PAIR_LOG"
 EOF
 chmod +x "$PAIR/scripts/worktrees/create" "$PAIR/scripts/worktrees/remove"
-
-( cd "$PAIR" && ./scripts/worktrees/create feat/pair >"$TMP/pair.out" 2>"$TMP/pair-create.err" ); rc=$?
+fixture_review "$PAIR"
+( cd "$PAIR" && "$CLI" worktree create feat/pair >"$TMP/pair.out" 2>"$TMP/pair-create.err" ); rc=$?
 expect_rc "the project create script exits 0" 0 "$rc"
 expect "the project create prints the identity exactly once" "1" "$(grep -c '^WT_PATH=' "$TMP/pair.out")"
 expect "the project create prints all four identity lines" "4" "$(grep -c '^WT_' "$TMP/pair.out")"
-( cd "$PAIR" && ./scripts/worktrees/remove feat/pair >/dev/null 2>"$TMP/pair-remove.err" ); rc=$?
+( cd "$PAIR" && "$CLI" worktree remove feat/pair >/dev/null 2>"$TMP/pair-remove.err" ); rc=$?
 expect_rc "the project remove script exits 0" 0 "$rc"
 expect "the project pair runs create, stop, then dispose in order" \
   "$(printf 'create\nstop\ndispose')" "$(cat "$PAIR_LOG")"
@@ -333,9 +327,7 @@ TEMPLATES="$REPO/skills/sassy-setup/assets/templates"
 git_q init -q --bare "$TMP/tpl-remote.git"
 git_q init -q "$TPL"
 git_q -C "$TPL" remote add origin "$TMP/tpl-remote.git"
-mkdir -p "$TPL/.sassywares/worktree" "$TPL/scripts/worktrees"
-cp "$ASSETS"/* "$TPL/.sassywares/worktree/"
-chmod +x "$TPL"/.sassywares/worktree/*
+mkdir -p "$TPL/.sassywares" "$TPL/scripts/worktrees"
 sed 's/<version>/0.0.0-test/; s/<YYYY-MM-DD>/2025-01-01/' "$TEMPLATES/worktrees-create" > "$TPL/scripts/worktrees/create"
 sed 's/<version>/0.0.0-test/; s/<YYYY-MM-DD>/2025-01-01/' "$TEMPLATES/worktrees-remove" > "$TPL/scripts/worktrees/remove"
 chmod +x "$TPL/scripts/worktrees/create" "$TPL/scripts/worktrees/remove"
@@ -345,28 +337,28 @@ git_q -C "$TPL" add -A
 git_q -C "$TPL" commit -qm "init"
 git_q -C "$TPL" branch -M main
 git_q -C "$TPL" push -q -u origin main
-
-( cd "$TPL" && ./scripts/worktrees/create feat/tpl --from origin/main >"$TMP/tpl-create.out" 2>"$TMP/tpl-create.err" ); rc=$?
+fixture_review "$TPL"
+( cd "$TPL" && "$CLI" worktree create feat/tpl --from origin/main >"$TMP/tpl-create.out" 2>"$TMP/tpl-create.err" ); rc=$?
 expect_rc "the untouched template create exits 0" 0 "$rc"
 expect "the untouched template create prints exactly four WT_* lines" "4" "$(grep -c '^WT_' "$TMP/tpl-create.out")"
 expect "the untouched template create prints nothing else on stdout" "" "$(grep -v '^WT_' "$TMP/tpl-create.out" || true)"
-( cd "$TPL" && ./.sassywares/worktree/create feat/tpl >"$TMP/tpl-direct.out" 2>/dev/null ); rc=$?
+( cd "$TPL" && "$ASSETS/create" feat/tpl >"$TMP/tpl-direct.out" 2>/dev/null ); rc=$?
 expect_rc "a direct toolbox create on the same branch exits 0" 0 "$rc"
 expect "the template create matches a direct toolbox create" "$(cat "$TMP/tpl-direct.out")" "$(cat "$TMP/tpl-create.out")"
-( cd "$TPL" && ./.sassywares/worktree/list --env feat/tpl >"$TMP/tpl-env.out" 2>/dev/null ); rc=$?
+( cd "$TPL" && "$ASSETS/list" --env feat/tpl >"$TMP/tpl-env.out" 2>/dev/null ); rc=$?
 expect_rc "list --env exits 0" 0 "$rc"
 expect "the template create matches list --env" "$(cat "$TMP/tpl-env.out")" "$(cat "$TMP/tpl-create.out")"
 for flag in --help --version; do
-  ( cd "$TPL" && ./scripts/worktrees/create "$flag" ) >"$TMP/tpl-c.out" 2>&1; t_rc=$?
-  ( cd "$TPL" && ./.sassywares/worktree/create "$flag" ) >"$TMP/tb-c.out" 2>&1; b_rc=$?
+  ( cd "$TPL" && "$CLI" worktree create "$flag" ) >"$TMP/tpl-c.out" 2>&1; t_rc=$?
+  ( cd "$TPL" && "$ASSETS/create" "$flag" ) >"$TMP/tb-c.out" 2>&1; b_rc=$?
   expect_rc "template create $flag exits like the toolbox" "$b_rc" "$t_rc"
   expect "template create $flag matches the toolbox" "$(cat "$TMP/tb-c.out")" "$(cat "$TMP/tpl-c.out")"
-  ( cd "$TPL" && ./scripts/worktrees/remove "$flag" ) >"$TMP/tpl-r.out" 2>&1; t_rc=$?
-  ( cd "$TPL" && ./.sassywares/worktree/remove "$flag" ) >"$TMP/tb-r.out" 2>&1; b_rc=$?
+  ( cd "$TPL" && "$CLI" worktree remove "$flag" ) >"$TMP/tpl-r.out" 2>&1; t_rc=$?
+  ( cd "$TPL" && "$ASSETS/remove" "$flag" ) >"$TMP/tb-r.out" 2>&1; b_rc=$?
   expect_rc "template remove $flag exits like the toolbox" "$b_rc" "$t_rc"
   expect "template remove $flag matches the toolbox" "$(cat "$TMP/tb-r.out")" "$(cat "$TMP/tpl-r.out")"
 done
-( cd "$TPL" && ./scripts/worktrees/remove feat/tpl >"$TMP/tpl-rm.out" 2>"$TMP/tpl-rm.err" ); rc=$?
+( cd "$TPL" && "$CLI" worktree remove feat/tpl >"$TMP/tpl-rm.out" 2>"$TMP/tpl-rm.err" ); rc=$?
 expect_rc "the template remove exits 0" 0 "$rc"
 expect "the template remove writes nothing to stdout" "" "$(cat "$TMP/tpl-rm.out")"
 [ ! -d "$TPL_HOME/feat-tpl" ] && pass "the template remove deletes the checkout" || fail "the template remove deletes the checkout"
@@ -376,7 +368,7 @@ git -C "$TPL" rev-parse --verify --quiet refs/heads/feat/tpl >/dev/null \
 # abort before the toolbox remove runs, so both trees survive.
 git_q -C "$TPL" worktree add -q --no-track -b feat/x "$TPL_HOME/x-one" origin/main
 git_q -C "$TPL" worktree add -q --no-track -b feat-x "$TPL_HOME/x-two" origin/main
-( cd "$TPL" && ./scripts/worktrees/remove feat-x >"$TMP/tpl-bad.out" 2>"$TMP/tpl-bad.err" ); rc=$?
+( cd "$TPL" && "$CLI" worktree remove feat-x >"$TMP/tpl-bad.out" 2>"$TMP/tpl-bad.err" ); rc=$?
 [ "$rc" -ne 0 ] && pass "a failed identity lookup aborts the template remove" || fail "a failed identity lookup aborts the template remove"
 expect_contains "the failed lookup names both matches" "matches 2 worktrees" "$(cat "$TMP/tpl-bad.err")"
 [ -d "$TPL_HOME/x-one" ] && [ -d "$TPL_HOME/x-two" ] \
@@ -385,16 +377,16 @@ expect_contains "the failed lookup names both matches" "matches 2 worktrees" "$(
 #      a worktrees.dir containing a space must round-trip through create and
 #      remove, and the template must keep printing exactly the toolbox output.
 printf 'worktrees:\n  enabled: true\n  dir: %s/tpl worktrees\n  create: scripts/worktrees/create\n  remove: scripts/worktrees/remove\n' "$TMP" > "$TPL/.sassywares/config.yaml"
-( cd "$TPL" && ./scripts/worktrees/create feat/spaced --from origin/main >"$TMP/tpl-space-create.out" 2>"$TMP/tpl-space-create.err" ); rc=$?
+( cd "$TPL" && "$CLI" worktree create feat/spaced --from origin/main >"$TMP/tpl-space-create.out" 2>"$TMP/tpl-space-create.err" ); rc=$?
 expect_rc "the untouched template create works under a spaced worktrees.dir" 0 "$rc"
-( cd "$TPL" && ./.sassywares/worktree/create feat/spaced >"$TMP/tpl-space-direct.out" 2>/dev/null ); rc=$?
+( cd "$TPL" && "$ASSETS/create" feat/spaced >"$TMP/tpl-space-direct.out" 2>/dev/null ); rc=$?
 expect_rc "direct toolbox create on the spaced branch exits 0" 0 "$rc"
 expect "the spaced template create matches the toolbox output" "$(cat "$TMP/tpl-space-direct.out")" "$(cat "$TMP/tpl-space-create.out")"
 ( eval "$(cat "$TMP/tpl-space-create.out")"; printf '%s\n' "$WT_PATH" > "$TMP/tpl-space-eval.path" )
 expect_contains "the spaced template identity keeps the space when evaluated" "/tpl worktrees/tpl/feat-spaced" "$(cat "$TMP/tpl-space-eval.path")"
 [ -d "$TMP/tpl worktrees/tpl/feat-spaced" ] \
   && pass "the spaced template create produced the checkout" || fail "the spaced template create produced the checkout"
-( cd "$TPL" && ./scripts/worktrees/remove feat/spaced >"$TMP/tpl-space-rm.out" 2>"$TMP/tpl-space-rm.err" ); rc=$?
+( cd "$TPL" && "$CLI" worktree remove feat/spaced >"$TMP/tpl-space-rm.out" 2>"$TMP/tpl-space-rm.err" ); rc=$?
 expect_rc "the untouched template remove works under a spaced worktrees.dir" 0 "$rc"
 [ ! -e "$TMP/tpl worktrees/tpl/feat-spaced" ] \
   && pass "the spaced template remove deleted the checkout" || fail "the spaced template remove deleted the checkout"
@@ -402,12 +394,12 @@ expect_rc "the untouched template remove works under a spaced worktrees.dir" 0 "
 # 16. Mutation check. The upstream assertion above is only worth keeping if
 #     removing `--no-track` reproduces the bug; if the mutant comes out untracked
 #     too, this test would pass a regression and says so.
-mkdir -p "$TMP/mutant"
-cp "$ASSETS"/* "$TMP/mutant/"
-chmod +x "$TMP/mutant"/*
-sed 's/ --no-track//' "$ASSETS/create" > "$TMP/mutant/create"
-chmod +x "$TMP/mutant/create"
-"$TMP/mutant/create" feat/mutant --from origin/main >/dev/null 2>&1
+mkdir -p "$SETUP/assets/mutant"
+cp "$ASSETS"/* "$SETUP/assets/mutant/"
+chmod +x "$SETUP/assets/mutant"/*
+sed 's/ --no-track//' "$ASSETS/create" > "$SETUP/assets/mutant/create"
+chmod +x "$SETUP/assets/mutant/create"
+"$SETUP/assets/mutant/create" feat/mutant --from origin/main >/dev/null 2>&1
 mutant_upstream="$(git -C "$MAIN" config --get branch.feat/mutant.remote || true)"
 if [ "$mutant_upstream" = "origin" ]; then
   pass "mutation: dropping --no-track makes the branch inherit its base, so the assertion is load-bearing"

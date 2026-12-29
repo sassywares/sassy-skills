@@ -72,8 +72,14 @@ function participants({ identity, workspace, project }, cache) {
   return { members, membershipError: invalid[0] };
 }
 
-export function resolveConfig(options = {}, cache) {
-  const context = discover(options, cache);
+export function resolveConfig(options = {}, cache, verifyingPrimary = false) {
+  const context = discover(options, cache, primary => {
+    if (verifyingPrimary) throw new Error('cannot verify managed workspace: recursive primary');
+    // A managed workspace can inherit the pool convention. Never consult the
+    // editable group copy or the unrelated physical parents of its checkout.
+    const config = resolveConfig({ start: primary, scope: 'workspace', home: options.home }, cache, true);
+    return config.get(['worktrees.dir'])['worktrees.dir'];
+  });
   const { identity, active, project, home, workspace } = context;
   const { root, projectRoot, workspaceRoot, member } = identity;
   const overrides = options.cleanup ? [] : ['session', 'request'].filter(k => options[k] !== undefined)
@@ -196,19 +202,21 @@ export function resolveConfig(options = {}, cache) {
   }
   // Cache the unanchored merge, not a checkout, path verdict, probe or grant.
   // Recompute discovery and all dynamic inputs even on an unchanged handoff.
-  const key = cache && digest(JSON.stringify([schema, context, members, overrides, repo, concepts, remoteHead]));
+  // Primary verification shares parsed layers, never the active merge slot.
+  const modelCache = !verifyingPrimary && cache;
+  const key = modelCache && digest(JSON.stringify([schema, context, members, overrides, repo, concepts, remoteHead]));
   let values;
-  if (cache && cache.model?.key === key) {
-    const saved = structuredClone(cache.model);
+  if (modelCache && modelCache.model?.key === key) {
+    const saved = structuredClone(modelCache.model);
     ({ values } = saved);
     issues.push(...saved.extra);
     blocked.push(...saved.blocked);
     leaves.push(...saved.leaves);
-    cache.stats.reused = true;
+    modelCache.stats.reused = true;
   } else {
     const count = issues.length;
     values = build(schema, []);
-    if (cache) cache.model = structuredClone({ key, values, leaves, blocked, extra: issues.slice(count) });
+    if (modelCache) modelCache.model = structuredClone({ key, values, leaves, blocked, extra: issues.slice(count) });
   }
   for (const leaf of leaves) {
     const { path, shape } = leaf;

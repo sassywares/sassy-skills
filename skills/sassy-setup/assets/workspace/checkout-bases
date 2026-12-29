@@ -4,7 +4,7 @@
 # Only switches a repo that is on some other branch. A dirty tree that git would
 # clobber stops that repo with an error; nothing is stashed, reset, or forced.
 #
-# Usage: .sassywares/workspace/checkout-bases [--version]
+# Usage: workspace checkout-bases [--version]
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -13,7 +13,7 @@ source "$SCRIPT_DIR/_lib.sh"
 
 usage() {
   cat <<EOF
-Usage: .sassywares/workspace/checkout-bases [--version]
+Usage: workspace checkout-bases [--version]
 
 For each repo in the config's \`repos:\` map, check out its base branch:
 
@@ -22,7 +22,7 @@ For each repo in the config's \`repos:\` map, check out its base branch:
   - already on the base      → reported, untouched
 
 Uncommitted changes are never discarded. Does not fetch or pull a repo it
-already has on the base — run .sassywares/workspace/pull for that.
+already has on the base — run workspace pull for that.
 EOF
 }
 
@@ -71,7 +71,8 @@ checkout_one() {
 found=0
 failed=0
 
-while IFS=$'\t' read -r name base; do
+while IFS=$'\t' read -r name base remote; do
+  REMOTE="${WORKSPACE_GIT_REMOTE:-$remote}"
   [[ -n "$name" ]] || continue
   path="$ROOT/$name"
   if ! repo_has_git "$path"; then
