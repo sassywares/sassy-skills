@@ -159,6 +159,8 @@ Each does one job and takes `mode:manual` (default: ask which to fix), `mode:aut
 
 ## Project config
 
+The opt-in trust runtime checks the whole permission list again after setup or first-use review. If a permission appeared during the prompt, review again. Keeping one hook declaration and revoking another preserves the kept grant; conflicting overlapping choices stop the update. Approving changed content replaces the superseded grant even when its branch pattern narrowed. Project skill actions receive the inspected entry, helpers and references together, not permission to reopen project files. These checks do not replace workflow approval or migrate existing callers.
+
 **Offline file validation.** With Node.js 18 or newer on PATH, run the
 `sassy-setup` skill’s `scripts/detect.sh --root DIR --validate-config`.
 It checks only `DIR/.sassywares/config.yaml` (default: the current directory)
@@ -170,6 +172,34 @@ invalid input exits 1; usage or an incomplete runtime exits 2. This is a
 read-only syntax and schema check, not inheritance, a permission decision,
 or a substitute for `--check` against the actual tree. Existing detector
 modes still use their previous prerequisites.
+
+**Configuration trust review.** With Node.js 18+, the detector’s
+`--root DIR --trust-review` (optional `--scope project|workspace`) shows
+consequential permissions, their sources and resolved executables. Only
+an explicit answer at an interactive terminal saves choices. Without one
+it returns a read-only JSON preview and exits 1 when a review is pending;
+blocked entries also return 1. No hooks or remote actions run. Choose
+**project** for this project only or **inheritors** for this source and
+all present and future projects inheriting that same permission. Deny
+skips an entry; keep, change scope or revoke an existing grant at review.
+Changing an inherited grant to project-only withdraws that broader grant.
+
+The runtime checks automatic merge, branch deletion, direct push, pruning,
+hooks, lifecycle scripts and ticket adapters immediately before use. Its
+first-use review groups the project's permissions; later prompts concern
+only the missing permission. **Once** covers just the requested action,
+never another invocation. No prompt or approval means no unapproved action.
+Ordinary preferences, unrelated edits and reductions need no new approval.
+A child declaration, an inheritance cutoff or a different executable cannot
+borrow an ancestor’s approval. Runtime trust never replaces workflow gates;
+existing workflows have not yet migrated to these checks.
+
+Review completion and standing grants live outside the project, in private
+`~/.sassywares/trust/<sha256-of-canonical-config-path>.json` records
+(directory mode 700, files 600). Missing, corrupt, unsafe or concurrently
+changing state grants nothing. A completed deny or once review can record
+the reviewed project path but no grant. The runtime never repairs or
+overwrites unsafe records. No existing configuration needs a rewrite.
 
 **Read-only layered queries.** With the same Node prerequisite, use the
 detector’s `--root DIR --get artifacts.plans,pr.babysit` to see effective

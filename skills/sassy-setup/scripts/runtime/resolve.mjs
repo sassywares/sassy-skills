@@ -233,6 +233,12 @@ export function resolveConfig(options = {}) {
   const describe = l => ({ ...source(l), cutoff: l.cutoff });
   return {
     identity, issues, layers: { active: active.map(describe), project: project.map(describe) },
+    // Keep segment boundaries (including dots in hook patterns). Consumers
+    // must still query the leaf: invalid dependencies may block its use.
+    permissionPaths() {
+      return leaves.filter(l => !['identity', 'retired', 'preference'].includes(l.trust))
+        .map(l => l.path.slice());
+    },
     get(keys) { return Object.fromEntries(keys.map(key => [key, query(key, false)])); },
     explain(key) { return query(key, true); },
   };

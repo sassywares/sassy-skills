@@ -1,4 +1,6 @@
-// Internal bridge, not an execution or approval API.
+// No mode executes actions. Only trust-review can request human consent.
+import { reviewTrust } from './trust.mjs';
+import { terminalReview } from './terminal-review.mjs';
 import { parseConfig, readConfig } from './config.mjs';
 import { resolveConfig } from './resolve.mjs';
 
@@ -34,6 +36,17 @@ function effective([mode, start, key, scope, request, session, ...extra]) {
 
 export function main([mode, file, key, ...extra]) {
   if (typeof readConfig !== 'function' || typeof resolveConfig !== 'function') throw new Error('missing runtime reader');
+  if (mode === 'trust-review') {
+    if (!file || !['project', 'workspace'].includes(key) || extra.length) return 2;
+    try {
+      const result = reviewTrust({ start: file, scope: key }, terminalReview);
+      console.log(JSON.stringify(result));
+      return result.blocked.length || (!result.reviewed && result.rows.length) ? 1 : 0;
+    } catch (error) {
+      console.error(error.message);
+      return 1;
+    }
+  }
   if (mode === 'get' || mode === 'explain') return effective([mode, file, key, ...extra]);
   const parts = key ? key.split('.') : [];
   if (mode !== 'validate' || !file || extra.length || parts.includes('')) {

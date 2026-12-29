@@ -54,7 +54,7 @@ export function parseConfig(source) {
 const MAX_BYTES = 1024 * 1024;
 
 export function readConfig(file) {
-  const fd = openSync(file, constants.O_RDONLY | constants.O_NONBLOCK);
+  const fd = openSync(file, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW);
   try {
     if (!fstatSync(fd).isFile()) throw new Error('expected a regular configuration file');
     // The file can grow after fstat. Allow one extra byte to distinguish overflow from EOF.

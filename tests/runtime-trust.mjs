@@ -1,0 +1,443 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import {
+  appendFileSync, chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync,
+  readdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { inspectTrust, reviewTrust, withPermission } from '../skills/sassy-setup/scripts/runtime/trust.mjs';
+
+const runtime = new URL('../skills/sassy-setup/scripts/runtime/trust.mjs', import.meta.url);
+const detect = fileURLToPath(new URL('../detect.sh', runtime));
+const hash = text => createHash('sha256').update(text).digest('hex');
+const write = (path, text, mode = 0o600) => {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text, { mode });
+  return path;
+};
+const config = (root, text) => write(join(root, '.sassywares/config.yaml'), text);
+const extension = (root, name, text) => write(join(root, '.agents/skills', name, 'SKILL.md'), text);
+const choose = (...choices) => ({ challenge }) => ({ challenge, choices });
+const forbidden = () => assert.fail('unexpected action or prompt');
+const rows = options => inspectTrust(options).rows;
+const select = (options, effect) => rows(options).find(row => row.permission.effect === effect).id;
+const mode = path => statSync(path).mode & 0o777;
+
+function fixture(t) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'runtime-trust-')));
+  const home = join(root, 'home');
+  const old = process.env.HOME;
+  t.after(() => {
+    if (old === undefined) delete process.env.HOME;
+    else process.env.HOME = old;
+    rmSync(root, { recursive: true, force: true });
+    assert.equal(existsSync(root), false);
+  });
+  mkdirSync(home, { mode: 0o700 });
+  process.env.HOME = home;
+  const git = (...args) => execFileSync('git', args, {
+    cwd: root, timeout: 5000, env: { HOME: home, PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: '1' },
+  });
+  const start = join(root, 'projects/a');
+  const sibling = join(root, 'projects/b');
+  const remote = join(root, 'remote.git');
+  git('init', '-q', '--bare', remote);
+  for (const repo of [start, sibling]) {
+    git('init', '-q', repo);
+    git('-C', repo, 'remote', 'add', 'origin', remote);
+  }
+  const trust = join(home, '.sassywares/trust');
+  const record = source => join(trust, hash(source) + '.json');
+  return { root, start, sibling, home, trust, record, options: { start }, remote };
+}
+
+test('first use consolidates; deny and once grant nothing durable; stale answers and flags are inert', t => {
+  const { start, trust, options, record } = fixture(t);
+  const source = config(start, 'pr: { merge: true, babysit: false }\nhooks: { pr: { "*": { before_merge: [lint] } } }');
+  extension(start, 'lint', 'fixture action');
+  const log = join(start, 'log');
+  const run = ({ bytes }) => appendFileSync(log, bytes);
+  const id = select(options, 'hook');
+  assert.equal(withPermission({ ...options, allow: true, approved: id }, id, forbidden).status, 'needs-review');
+  assert.equal(existsSync(trust), false);
+  let reply;
+  const use = withPermission(options, id, run, prompt => {
+    assert.equal(prompt.mode, 'first-use');
+    assert.deepEqual(prompt.rows.map(r => r.permission.effect), ['merge', 'hook']);
+    assert.equal(prompt.rows[0].choices.includes('once'), false);
+    return reply = choose('deny', 'once')(prompt);
+  });
+  assert.equal(use.status, 'used');
+  assert.equal(readFileSync(log, 'utf8'), 'fixture action');
+  assert.deepEqual(JSON.parse(readFileSync(record(source))).grants, []);
+  assert.equal(withPermission(options, id, forbidden, () => reply).status, 'needs-review');
+  assert.equal(withPermission(options, id, forbidden, prompt => {
+    assert.equal(prompt.mode, 'use');
+    assert.equal(prompt.rows.length, 1);
+    return choose('deny')(prompt);
+  }).status, 'denied');
+  assert.equal(withPermission(options, id, forbidden).status, 'needs-review');
+  assert.equal(readFileSync(log, 'utf8'), 'fixture action');
+  for (const kind of ['request', 'session']) {
+    const fake = { ...options, [kind]: { pr: { merge: true } } };
+    assert.equal(rows(fake).some(r => r.permission.effect === 'merge'), false);
+    assert.throws(() => withPermission(fake, select(options, 'merge'), forbidden, forbidden));
+  }
+});
+
+test('project versus inheritors, replacement source, isolation, ordinary edits, reductions and expansion', t => {
+  const { home, start, sibling, options, trust, record, remote } = fixture(t);
+  const source = config(home, 'pr: {merge: true}\n');
+  const id = select(options, 'merge');
+  const other = { start: sibling };
+  assert.equal(reviewTrust(options, choose('once')).reviewed, false);
+  assert.equal(reviewTrust(options, choose('project')).reviewed, true);
+  assert.equal(mode(trust), 0o700);
+  assert.equal(mode(record(source)), 0o600);
+  const approved = JSON.parse(readFileSync(record(source)));
+  assert.equal(approved.version, 1);
+  assert.equal(approved.source, source);
+  assert.equal(approved.grants[0].project, start);
+  assert.ok(Date.parse(approved.grants[0].approvedAt));
+  assert.equal(rows(other)[0].allowed, null);
+  assert.throws(() => withPermission(other, id, forbidden));
+  reviewTrust(options, choose('inheritors'));
+  assert.equal(rows(other)[0].allowed, 'inheritors');
+  const log = join(remote, 'fake-action');
+  const act = () => appendFileSync(log, 'm');
+  config(home, 'knowledge: {write: false}\npr: {merge: true, delete_branch: true}');
+  assert.equal(withPermission(options, id, act, forbidden).status, 'used');
+  assert.equal(withPermission(options, select(options, 'delete-branch'), forbidden).status, 'needs-review');
+  config(home, 'pr: {merge: true, delete_branch: false}');
+  assert.equal(withPermission(options, id, act, forbidden).status, 'used');
+  assert.equal(readFileSync(log, 'utf8'), 'mm');
+  config(sibling, 'inherit: false');
+  assert.equal(rows(other).length, 0);
+  config(sibling, 'pr: {merge: true}');
+  assert.equal(rows(other)[0].allowed, null);
+  config(sibling, '{}');
+  reviewTrust(options, choose('project'));
+  assert.equal(rows(other)[0].allowed, null);
+  reviewTrust(options, choose('revoke'));
+  assert.equal(withPermission(options, id, forbidden).status, 'needs-review');
+  config(start, 'pr: {merge: false, babysit: true}\nworktrees: {enabled: true}\ncommit: {branch: new}');
+  assert.deepEqual(rows(options), []);
+  assert.equal(reviewTrust(options, forbidden).reviewed, false);
+});
+
+test('nearest bounded skill, hook path/args/occurrence, script bytes, substitutions and symlinks', t => {
+  const { start, options, root, home } = fixture(t);
+  const inner = join(start, 'nested');
+  mkdirSync(inner);
+  const here = { start: inner };
+  const hooks = steps => config(start, `hooks: {pr: {"feat.v1/*": {after_merge: [${steps}]}}}`);
+  hooks('lint now');
+  extension(root, 'lint', 'above project');
+  extension(home, 'lint', 'personal');
+  assert.equal(rows(here).length, 0);
+  const entry = extension(start, 'lint', 'v1');
+  const helper = write(join(dirname(entry), 'scripts/lint'), 'helper');
+  const id = select(here, 'hook');
+  reviewTrust(here, choose('inheritors'));
+  const row = rows(here)[0];
+  assert.equal(row.permission.target.path, entry);
+  assert.equal(row.permission.target.digest, hash('v1'));
+  assert.deepEqual(row.permission.path, ['hooks', 'pr', 'feat.v1/*', 'after_merge']);
+  hooks('lint now, lint now, lint later');
+  assert.deepEqual(rows(here).map(r => r.allowed), ['inheritors', null, null]);
+  hooks('lint now');
+  assert.equal(withPermission(here, id, ({ bytes }) => bytes.toString(), forbidden).result, 'v1');
+  write(helper, 'substituted');
+  assert.throws(() => withPermission(here, id, forbidden, forbidden));
+  write(helper, 'helper');
+  extension(inner, 'lint', 'v1');
+  assert.equal(rows(here)[0].allowed, null);
+  rmSync(join(inner, '.agents'), { recursive: true });
+  symlinkSync(join(start, '.agents'), join(inner, '.agents'));
+  assert.equal(rows(here).length, 0);
+  assert.match(inspectTrust(here).blocked[0].reason, /linked/);
+  write(entry, 'v2');
+  assert.equal(rows(options)[0].allowed, null);
+  config(start, 'hooks: {pr: {"feat.v1/*": {before_merge: [lint now]}}}');
+  write(entry, 'v1');
+  assert.equal(rows(options)[0].allowed, null);
+  config(start, 'tickets: {tracker: fixture, operations: {read: script:tool, search: "skill:lint arg"}}\nworktrees: {create: tool, remove: tool, prune: true}\ncommit: {branch: current}');
+  const tool = write(join(start, 'tool'), '#!/bin/sh\nprintf fake', 0o700);
+  assert.deepEqual(rows(options).map(r => r.permission.effect),
+    ['direct-push', 'prune', 'lifecycle', 'lifecycle', 'ticket-adapter', 'ticket-adapter']);
+  reviewTrust(options, choose(...rows(options).map(() => 'project')));
+  const adapter = select(options, 'ticket-adapter');
+  const result = withPermission(options, adapter, ({ bytes }) => execFileSync('/bin/sh', ['-s'], {
+    input: bytes, cwd: start, timeout: 2000, encoding: 'utf8',
+  }));
+  assert.equal(result.result, 'fake');
+  chmodSync(tool, 0o600);
+  assert.throws(() => withPermission(options, adapter, forbidden));
+  chmodSync(tool, 0o755);
+  assert.throws(() => withPermission(options, adapter, forbidden));
+  renameSync(tool, tool + '.old');
+  symlinkSync(tool + '.old', tool);
+  assert.throws(() => withPermission(options, adapter, forbidden));
+  rmSync(tool);
+  write(tool, '#!/bin/sh\nprintf fake', 0o700);
+  assert.throws(() => withPermission(options, adapter, forbidden));
+});
+
+test('a narrower event pattern is covered, an additional or broader one is not; replaced content retires old grants', t => {
+  const { start, options } = fixture(t);
+  const hooks = (...patterns) => config(start, JSON.stringify({ hooks: { pr: Object.fromEntries(
+    patterns.map(pattern => [pattern, { before_merge: ['lint'] }])) } }));
+  hooks('feat/*');
+  const entry = extension(start, 'lint', 'a');
+  reviewTrust(options, choose('project'));
+  hooks('feat/main');
+  assert.equal(rows(options)[0].allowed, 'project');
+  hooks('feat/main', 'feat/*');
+  assert.deepEqual(rows(options).map(r => r.allowed), [null, 'project']);
+  hooks('*');
+  assert.equal(rows(options)[0].allowed, null);
+  hooks('feat/*');
+  write(entry, 'b');
+  assert.equal(rows(options)[0].allowed, null);
+  reviewTrust(options, choose('project'));
+  write(entry, 'a');
+  assert.equal(rows(options)[0].allowed, null);
+});
+
+test('a project skill action consumes only the verified entry, helper and reference snapshot', t => {
+  const { start, options } = fixture(t);
+  config(start, 'hooks: {pr: {"*": {before_merge: [lint]}}}');
+  const entry = extension(start, 'lint', 'use scripts/lint');
+  const helper = write(join(dirname(entry), 'scripts/lint'), 'printf original');
+  const reference = write(join(dirname(entry), 'references/input'), 'approved');
+  const id = select(options, 'hook');
+  reviewTrust(options, choose('project'));
+  const run = withPermission(options, id, ({ bytes, files }) => {
+    write(entry, 'replaced');
+    write(helper, 'printf replaced');
+    rmSync(reference);
+    assert.equal(bytes.toString(), 'use scripts/lint');
+    assert.deepEqual(files.paths, ['SKILL.md', 'references/input', 'scripts/lint']);
+    assert.equal(files.read('references/input').toString(), 'approved');
+    assert.throws(() => files.read('../lint/scripts/lint'));
+    assert.throws(() => files.read(helper));
+    assert.throws(() => files.read('not-in-snapshot'));
+    files.read('scripts/lint').fill(0);
+    return execFileSync('/bin/sh', ['-s'], {
+      input: files.read('scripts/lint'), cwd: start, encoding: 'utf8', timeout: 2000,
+    });
+  }, forbidden);
+  assert.equal(run.result, 'original');
+  assert.equal(withPermission(options, select(options, 'hook'), forbidden).status, 'needs-review');
+});
+
+test('revoking an overlapping declaration preserves the matched keep, not the revoked action', t => {
+  const { start, options, record } = fixture(t);
+  extension(start, 'lint', 'v1');
+  const source = config(start, 'hooks: {pr: {"feat/*": {before_merge: [lint]}, "feat/main": {before_merge: [lint]}}}');
+  reviewTrust(options, choose('project', 'project'));
+  const grants = () => JSON.parse(readFileSync(record(source))).grants;
+  const kept = grants().find(g => g.permission.path[2] === 'feat/*');
+  const { rows: reviewed } = reviewTrust(options, ({ challenge, rows }) => ({
+    challenge, choices: rows.map(row => row.permission.path[2] === 'feat/*' ? 'keep' : 'revoke'),
+  }));
+  assert.deepEqual(grants(), [kept]);
+  const broad = reviewed.find(row => row.permission.path[2] === 'feat/*');
+  const narrow = reviewed.find(row => row.permission.path[2] === 'feat/main');
+  assert.equal(withPermission(options, broad.id, () => {}, forbidden).status, 'used');
+  assert.equal(withPermission(options, narrow.id, forbidden).status, 'needs-review');
+});
+
+test('a retained wildcard cannot silently move to a revoked row after two reductions', t => {
+  const { start, options, record } = fixture(t);
+  extension(start, 'lint', 'v1');
+  const source = config(start, 'hooks: {pr: {"*": {before_merge: [lint]}, "feat/*": {before_merge: [lint]}}}');
+  reviewTrust(options, choose('project', 'project'));
+  const before = readFileSync(record(source));
+  config(start, 'hooks: {pr: {"feat/one": {before_merge: [lint]}, "feat/two": {before_merge: [lint]}}}');
+  assert.deepEqual(rows(options).map(row => row.allowed), ['project', 'project']);
+  assert.throws(() => reviewTrust(options, choose('revoke', 'keep')), /conflicting trust choices/);
+  assert.deepEqual(readFileSync(record(source)), before);
+});
+
+test('an added permission invalidates both setup and first-use reviews before completion', t => {
+  const { start, options, record } = fixture(t);
+  const initial = 'pr: {merge: true}';
+  const source = config(start, initial);
+  const id = select(options, 'merge');
+  const add = prompt => {
+    config(start, 'pr: {merge: true, delete_branch: true}');
+    return choose('project')(prompt);
+  };
+  assert.throws(() => reviewTrust(options, add), /stale/);
+  assert.equal(existsSync(record(source)), false);
+  config(start, initial);
+  assert.throws(() => withPermission(options, id, forbidden, add), /stale/);
+  assert.equal(existsSync(record(source)), false);
+  assert.equal(withPermission(options, id, forbidden, prompt => {
+    assert.equal(prompt.mode, 'first-use');
+    assert.equal(prompt.rows.length, 2);
+    return choose('deny', 'deny')(prompt);
+  }).status, 'denied');
+});
+
+test('approving new content on a reduced pattern retires the superseded executable', t => {
+  const { start, options } = fixture(t);
+  const hooks = pattern => config(start, `hooks: {pr: {"${pattern}": {before_merge: [lint]}}}`);
+  hooks('feat/*');
+  const entry = extension(start, 'lint', 'A');
+  const broad = select(options, 'hook');
+  reviewTrust(options, choose('project'));
+  hooks('feat/main');
+  const narrow = select(options, 'hook');
+  write(entry, 'B');
+  reviewTrust(options, choose('project'));
+  assert.equal(rows(options)[0].allowed, 'project');
+  write(entry, 'A');
+  assert.equal(withPermission(options, narrow, forbidden).status, 'needs-review');
+  hooks('feat/*');
+  assert.equal(withPermission(options, broad, forbidden).status, 'needs-review');
+});
+
+test('workspace review binds direct push and repository hooks to the member and respects its cutoff', t => {
+  const { start, sibling } = fixture(t);
+  config(dirname(start), 'scope: workspace\nrepos: {a: main, b: main}\ncommit: {branch: current}\nhooks: {push: {"*": {after_push: [lint]}}}');
+  extension(start, 'lint', 'same');
+  extension(sibling, 'lint', 'same');
+  const a = { start, scope: 'workspace' };
+  const b = { start: sibling, scope: 'workspace' };
+  reviewTrust(a, choose('project', 'inheritors'));
+  assert.deepEqual(rows(a).map(r => r.project), [start, start]);
+  assert.deepEqual(rows(b).map(r => r.allowed), [null, null]);
+  reviewTrust(a, choose('inheritors', 'keep'));
+  assert.deepEqual(rows(b).map(r => r.allowed), ['inheritors', null]);
+  config(sibling, 'inherit: false');
+  assert.deepEqual(rows(b), []);
+  assert.match(inspectTrust(b).blocked[0].reason, /inherit/);
+});
+
+test('unsafe, displaced, corrupt, locked or missing records do not authorize or get repaired', t => {
+  const { home, start, options, trust, record } = fixture(t);
+  const source = config(start, 'pr: {merge: true}');
+  const id = select(options, 'merge');
+  reviewTrust(options, choose('project'));
+  const path = record(source);
+  const approved = readFileSync(path);
+  const unsafe = () => {
+    assert.equal(rows(options).length, 0);
+    assert.throws(() => withPermission(options, id, forbidden, forbidden));
+    assert.equal(reviewTrust(options, forbidden).reviewed, false);
+  };
+  for (const [name, mode] of [[path, 0o600], [trust, 0o700], [join(home, '.sassywares'), 0o700]]) {
+    chmodSync(name, 0o777);
+    unsafe();
+    chmodSync(name, mode);
+  }
+  mkdirSync(path + '.lock');
+  unsafe();
+  rmSync(path + '.lock', { recursive: true });
+  linkSync(path, path + '.copy');
+  unsafe();
+  rmSync(path + '.copy');
+  renameSync(path, path + '.moved');
+  symlinkSync(path + '.moved', path);
+  unsafe();
+  assert.deepEqual(readFileSync(path + '.moved'), approved);
+  rmSync(path);
+  for (const data of ['{', '{}', approved.toString().replace('project"', 'inheritors"'), approved.toString().replace(source, home)]) {
+    write(path, data);
+    unsafe();
+    assert.equal(readFileSync(path, 'utf8'), data);
+  }
+  rmSync(path);
+  assert.equal(withPermission(options, id, forbidden).status, 'needs-review');
+  renameSync(trust, trust + '.moved');
+  symlinkSync(trust + '.moved', trust);
+  unsafe();
+  assert.deepEqual(readdirSync(trust + '.moved'), [hash(source) + '.json.moved']);
+});
+
+test('re-resolve after a pause: source override, changed hook, competing review and checkout identity', t => {
+  const { start, options, home, sibling, record } = fixture(t);
+  const source = config(home, 'hooks: {push: {"*": {after_push: [lint]}}}');
+  const entry = extension(start, 'lint', 'v1');
+  const id = select(options, 'hook');
+  const race = mutate => assert.throws(() => withPermission(options, id, forbidden, prompt => {
+    mutate();
+    return choose('once')(prompt);
+  }), /stale|changed/);
+  race(() => write(entry, 'v2'));
+  write(entry, 'v1');
+  race(() => config(start, readFileSync(source)));
+  config(start, '{}');
+  race(() => { options.start = sibling; });
+  options.start = start;
+  assert.equal(existsSync(record(source)), false);
+  race(() => reviewTrust(options, choose('project')));
+  assert.equal(rows(options)[0].allowed, 'project');
+});
+
+test('two processes reviewing one revision cannot overwrite each other or leave torn state', { timeout: 25000 }, async t => {
+  const { start, trust, options } = fixture(t);
+  config(start, 'pr: {merge: true, delete_branch: true}');
+  const barrier = join(start, 'go');
+  const children = [0, 1].map(i => spawn(process.execPath, ['--input-type=module', '-e', `
+    import { reviewTrust } from ${JSON.stringify(runtime.href)};
+    import { existsSync } from 'node:fs';
+    try {
+      reviewTrust({}, ({challenge}) => {
+        console.log('ready');
+        const deadline = Date.now() + 10000;
+        while (!existsSync('go') && Date.now() < deadline) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+        return {challenge, choices: ${i} ? ['deny','project'] : ['project','deny']};
+      });
+    } catch (error) {
+      process.exitCode = /stale|changed|EEXIST|in progress/.test(error.message) ? 3 : 4;
+    }
+  `], { cwd: start, timeout: 15000 }));
+  t.after(() => children.forEach(child => child.kill()));
+  const exits = children.map(child => once(child, 'exit'));
+  await Promise.all(children.map(child => once(child.stdout, 'data')));
+  write(barrier, 'go');
+  assert.deepEqual((await Promise.all(exits)).map(([status]) => status).sort(), [0, 3]);
+  assert.equal(rows(options).filter(row => row.allowed).length, 1);
+  assert.equal(readdirSync(trust).length, 1);
+});
+
+test('detector refuses piped approvals and conflicting modes; real terminal requires an explicit scoped answer', t => {
+  const { start, trust, options } = fixture(t);
+  config(start, 'pr: {merge: true}');
+  const cli = (...args) => spawnSync('bash', [detect, '--root', start, '--trust-review', ...args], {
+    input: 'project\n', encoding: 'utf8', timeout: 10000,
+  });
+  const result = cli();
+  assert.equal(result.status, 1, result.stderr);
+  assert.equal(result.stderr, '');
+  assert.equal(JSON.parse(result.stdout).reviewed, false);
+  for (const args of [['--request', '{}'], ['--session', '{}'], ['--check'], ['--get', 'pr.merge'], ['--write']]) {
+    assert.equal(cli(...args).status, 2);
+  }
+  assert.equal(existsSync(trust), false);
+  // Python is a test-only PTY driver, not a runtime dependency.
+  const terminal = spawnSync('python3', ['-c', String.raw`
+import os, pty, re, subprocess, sys
+master, slave = pty.openpty()
+p = subprocess.Popen(['bash',sys.argv[1],'--root',sys.argv[2],'--trust-review'], stdin=slave, stderr=slave, stdout=subprocess.PIPE)
+os.close(slave)
+output = b''
+while b'Anything else cancels:' not in output:
+    output += os.read(master,4096)
+code = re.search(rb'Type ([0-9a-f]+) followed',output).group(1)
+os.write(master,code+b' project\n')
+print(p.communicate(timeout=5)[0].decode())
+sys.exit(p.returncode)
+`, detect, start], { timeout: 10000, encoding: 'utf8' });
+  assert.equal(terminal.status, 0, terminal.stderr);
+  assert.equal(JSON.parse(terminal.stdout).reviewed, true);
+  assert.equal(rows(options)[0].allowed, 'project');
+});

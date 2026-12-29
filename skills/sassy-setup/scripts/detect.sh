@@ -2,8 +2,8 @@
 # generated_by: sassy-setup@0.19.14
 # Detect project topology and emit a proposed .sassywares/config.yaml.
 #
-# Read-only. Writes nothing. sassy-setup runs this, asks the few questions the
-# detection cannot answer, then writes the file itself.
+# Detection is read-only. --sync --write and an explicit terminal trust
+# review have separate, disjoint write boundaries.
 #
 # Usage:
 #   detect.sh [--root DIR]            print a proposed config to stdout
@@ -15,6 +15,10 @@
 #                                    read effective values or their sources (JSON)
 #                                    [--scope project|workspace] [--request JSON]
 #                                    [--session JSON]; Node.js 18+, no grants
+#   detect.sh [--root DIR] --trust-review [--scope project|workspace]
+#                                    review effective permissions (Node.js 18+);
+#                                    no action; private records only after an
+#                                    explicit response on an interactive terminal
 #   detect.sh [--root DIR] --check [--head BRANCH] [--goal FOLDER]
 #                                    compare the existing config, and the
 #                                    vendored pin, to reality; --head and
@@ -64,7 +68,7 @@
 # The walk starts at this context and stops at the config root, inclusive; it
 # never searches above that root or the harness's personal skill scopes. Missing,
 # invalid, or escaping candidates exit 3 naming the skill and boundary.
-# --sync is the one mode that writes. It starts from the same proposal the
+# --sync is the one mode that writes project files. It starts from the same proposal the
 # default mode prints, then keeps every line the current file declares and
 # --check accepts — value and same-line trailing comment, byte for byte — and
 # takes every block, key, comment layer, and example the file lacks from the
@@ -102,10 +106,13 @@ SESSION=""
 
 while (( $# )); do
   case "$1" in
-    --root|--root=*|--validate-config|--validate-config=*|--get|--explain|--scope|--request|--session) ;;
+    --root|--root=*|--validate-config|--validate-config=*|--get|--explain|--scope|--request|--session|--trust-review) ;;
     *) LEGACY_ARGS=1 ;;
   esac
   case "$1" in
+    --trust-review)
+      [[ -z "$QUERY" ]] || { echo "repeated or conflicting runtime option: $1" >&2; exit 2; }
+      QUERY=trust-review ;;
     --get|--explain|--scope|--request|--session)
       opt="$1"
       shift
@@ -211,6 +218,13 @@ load() {
 
 # Runtime queries never fall through to legacy discovery or any write mode.
 if [[ -n "$QUERY$SCOPE$REQUEST$SESSION" ]]; then
+  if [[ "$QUERY" == trust-review ]]; then
+    (( ! LEGACY_ARGS && ! VALIDATE )) && [[ -z "$REQUEST$SESSION" ]] \
+      || { echo "--trust-review accepts only --root and --scope" >&2; exit 2; }
+    load runtime.sh mode_runtime
+    mode_runtime trust-review "$START" "${SCOPE:-project}"
+    exit 0
+  fi
   (( ! LEGACY_ARGS && ! VALIDATE )) && [[ -n "$QUERY" ]] \
     || { echo "use --get or --explain separately from other modes" >&2; exit 2; }
   load runtime.sh mode_runtime
