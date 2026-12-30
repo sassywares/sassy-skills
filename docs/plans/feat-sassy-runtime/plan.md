@@ -1,6 +1,6 @@
 ---
 type: feat
-status: active
+status: done
 created: 2026-12-29
 updated: 2026-12-31
 ---

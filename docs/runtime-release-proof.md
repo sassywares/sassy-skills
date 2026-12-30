@@ -2,6 +2,15 @@
 
 The user chose **Starcrew** (`starcrew`) for the CLI only in R01.1. The previous name was not approved. Approval of the 18 Manual QA rows was separate; those rows were not repeated for this correction. No release, merge, publication, consumer action or personal installation was attempted.
 
+## Targeted verification after the CLI naming decision
+
+- **R02–R03 (`49fbe63`):** Both CLI registrations from the archive were installed and checked in turn. The default and alternate names passed, as did the tooling checks and offline Pi 1.12.0 rehearsal.
+- **R04:** Structural checks covered numbered choices in 24 skill bodies and 60 references. Ten targeted scripts passed. This did not exercise a host-native picker.
+- **R05:** The trust and caller tests passed 20/20, including pseudo-terminal checks for contextual permission prompts and inline explanations of blocked actions. Tooling and delivery also passed.
+- **R06:** Delivery and tooling passed again with assertions for theme-native ANSI colors and plain output under `NO_COLOR`, on dumb terminals and with redirected streams. No live Ghostty session was tested.
+
+These were targeted runs, not another full suite or Manual QA pass. Broader branding and renames remain deferred.
+
 ## F1 — final-name verification
 
 Targeted R01.1 checks on the working tree based on `126f750`, not a repeat of the historical suite:
