@@ -276,4 +276,4 @@ Let people set personal defaults, share settings across a workspace and override
 | R02 | 2026-12-30 | amend | P3 | Agent-guided permission review | applied |
 | R03 | 2026-12-30 | amend | P5 | Human-facing CLI output | applied |
 | R04 | 2026-12-30 | amend | P6 | Short choices across the suite | applied |
-| R05 | 2026-12-30 | amend | P3, P5 | Explain blocked items inline and group permission decisions | open |
+| R05 | 2026-12-30 | amend | P3, P5 | Explain blocked items inline and group permission decisions | applied |

@@ -3,12 +3,12 @@ artifact: revision
 r: 5
 date: 2026-12-30
 generated_by: sassy-plan@0.19.13
-status: open
+status: applied
 confirmed: true
 supersedes: [R02.1, R03.1]
 depends_on: []
 phases: [P3, P5]
-commit: null
+commit: 911905fcdd4ba32bbebea7e73db6bed49e28f9a1
 ---
 
 # R05 — Make permission screens legible and relevant
@@ -62,3 +62,6 @@ commit: null
   - Answer: “1” — approved inline explanation beneath the summary (option 1), with the grouped layout and accessible color treatment in the reviewed design. The header belongs in the actual renderer. The project task name appears only on its own screen, with its trigger and consequences; project-specific explanations require verified evidence, not a guess from a name. This approves the presentation only, not a trust grant.
 
 ## Recorded
+
+- R05.1 applied in `911905fcdd4ba32bbebea7e73db6bed49e28f9a1`. Trust and caller tests passed (20/20), as did PTY, delivery and tooling checks.
+- Updated acceptance requirement (supersedes only the presentation of R02.1 and R03.1): **R05.1 — Phase 1 release requirement:** Show a color-aware Starcrew permission heading and counts, then explain each blocked item inline in plain language. Separate the action and consequences, project and source, numbered decisions, and secondary keys with blank lines. Explain project tasks where relevant; no release-specific preamble, unexplained cleanup jargon or guessed behavior. Retain a readable plain version, exact scope and target, consent semantics and machine output.
