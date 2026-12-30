@@ -67,8 +67,21 @@ run_check() { # run_check <dir> <out>
   bash "$DETECT" --root "$1" --check > "$2" 2>&1
 }
 no_invitation() { # no_invitation <name> <out>
-  if literal "$2" "$INVITE" || grep -Eiq 'role model|role-model|guided model|inspect which models' "$2"; then
+  # A runner may name its scratch directory guided-role-models. Remove only
+  # our exact temp prefix, not the rest of a diagnostic or any route in it.
+  local output="$2.normalized" rc=0
+  node -e '
+    const fs = require("node:fs");
+    let text = fs.readFileSync(process.argv[1], "utf8");
+    for (const dir of [process.argv[2], fs.realpathSync(process.argv[2])])
+      text = text.replaceAll(dir + "/", "<fixture>/");
+    process.stdout.write(text);
+  ' "$2" "$TMP" > "$output" || { fail "$1" "cannot read fixture output"; return; }
+  grep -Ein 'role model|role-model|guided model|inspect which models' "$output" || rc=$?
+  if literal "$2" "$INVITE" || [ "$rc" -eq 0 ]; then
     fail "$1" "unexpected role-model invitation or route in $(basename "$2")"
+  elif [ "$rc" -ne 1 ]; then
+    fail "$1" "cannot inspect $(basename "$2")"
   else
     pass "$1"
   fi

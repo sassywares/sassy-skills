@@ -82,7 +82,7 @@ Let people set personal defaults, share settings across a workspace and override
 | P5 | Global tooling and scoped setup | In progress |
 | P6 | Migrate all configuration callers | In progress |
 | P7 | Release workflow and installation guidance | In progress |
-| P8 | Integrated release proof | Pending |
+| P8 | Integrated release proof | In progress |
 
 ## Phases
 
