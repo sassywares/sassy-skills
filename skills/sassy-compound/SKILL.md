@@ -13,6 +13,8 @@ argument-hint: "[optional context] [mode:manual|auto]"
 
 # Sassy Compound
 
+Before asking for a decision, read the choice rules in the `sassy-setup` skill's `references/harness.md`.
+
 **Outcome:** one durable learning written for a solved problem, the concepts file updated if new terms were learned, and `AGENTS.md` pointed at the knowledge store when that pointer is missing and useful.
 
 **Modes.** Default `mode:manual` asks before the `AGENTS.md` pointer edit; `mode:auto` applies that edit silently. Ship passes `mode:auto` after its own gate. Never toggle it yourself.

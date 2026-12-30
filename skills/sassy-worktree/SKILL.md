@@ -18,7 +18,7 @@ argument-hint: "[slug] [mode:list|create|resume|remove|expand|reconcile|start|st
 
 **Config.** Use `--context worktree` with the connected `--run-id` when supplied, per the `sassy-setup` skill’s `references/config.md` workflow contract. `worktrees.enabled` decides whether a checkout is available at all — permission, never an instruction to take one; `worktrees.dir` is read by the scripts, not by you; `worktrees.create` and `worktrees.remove` name the project's own prepare and teardown scripts; in a workspace `worktrees.repos` opts each member into checkouts and may name its repo-local hooks, which are paired `create`/`remove` declarations at root and member scope (both or neither; an explicit no-op is the counterpart); `worktrees.prune` is not this skill's — `sassy-babysit` reads it to remove the run's own checkout after a merged PR and its `after_merge` hooks. Precedence: explicit token > session instruction > config > skill default. Read the `sassy-setup` skill's `references/worktree.md` before the first mode: it owns the directory, the streams, the refusal, and the script-order rules the scripts implement, and its `references/config.md` Lifecycle owns the two keys' shape and refusal.
 
-**Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
+**Harness.** Asking for a decision, loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
 
 ## Modes
 

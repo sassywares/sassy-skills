@@ -25,7 +25,7 @@ argument-hint: "<idea | goal path> [mode:write|revise|next|check|close] [slice:<
 
 **Config.** For configured direct delivery require `useAction` for `push` per affected repo after approval. Use `--context goal` with the connected `--run-id` when supplied, per the `sassy-setup` skill’s `references/config.md` workflow contract. Precedence: explicit token > session instruction > config > skill default. New goals and slice plans use the project store in the `sassy-setup` skill's `references/plan-staging.md`; read it before resolving or creating a goal. `artifacts.plans` is their delivery location; `git.repo` and `commit.branch` decide how check and close persist. `hooks.goal.<goal-folder>` decides the project steps `mode:next` and `mode:close` fire — keyed by the goal folder's full name, `<type>-<slug>`.
 
-**Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
+**Harness.** Asking for a decision, loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
 
 ## The goal
 

@@ -74,7 +74,7 @@ turn a product's documentation into a recommended setup.
 **An already-configured tracker is named, not re-asked.** When the project
 already records `tickets.tracker`, say so and ask the user to confirm it — for
 example, "This project records `acme` as its tracker. Is that the tracker this
-setup should configure?" Do not ask which tracker they want as if nothing were
+setup should configure? **1** Yes · **2** No." Do not ask which tracker they want as if nothing were
 there. The same applies when the project's docs or plans name one unambiguously.
 
 **If the user names a different tracker, evidence conflicts.** Show both pieces

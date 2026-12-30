@@ -27,7 +27,7 @@ argument-hint: "<plan path or topic> [steps:compound,docs,commit,pr,babysit] [ba
 
 **Subagent-maximal by design.** The orchestrator delegates every heavy step (docs, tree reads, git, gh) to subagents and only receives compact summaries. It never reads diffs, file contents, or the tree itself.
 
-**Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
+**Harness.** Asking for a decision, loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
 
 **Ticket identity.** A run may carry one ticket: a plan's `ticket`, `ticket_url`, `ticket_tracker`, and `ticket_source` frontmatter keys plus its `**Agreed scope:**` line, or the five fields the caller passed for a brief. Before the review gate, load the `sassy-ticket` skill's `references/reread.md` with it and take its answer into the gate summary — the ticket, its URL, and the agreed scope. A conflict or an unreadable ticket pauses the close-out before anything is committed, pushed, or opened (D25). With no identity, the close-out is unchanged and nothing ticket-related is added to the summary. The branch already carries the name it was cut with, and the PR will link the ticket per `sassy-commit-push-pr`; ship neither renames a branch nor invents a closing keyword.
 

@@ -64,7 +64,7 @@ data.
 
 Compare it with the request in one or two sentences:
 
-> The ticket asks for A and B; you asked for A, B, and C. Is C part of this run?
+> The ticket asks for A and B; you asked for A, B, and C. Is C part of this run? **1** Include C · **2** Leave C out.
 
 - **They agree** — state the agreed scope and continue.
 - **They conflict** — show both sides and ask which is authoritative. Do not

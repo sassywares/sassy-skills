@@ -22,7 +22,7 @@ argument-hint: "[mode:create|retune|verify] [name, idea, or skill path]"
 
 **Scope:** skills only — not extensions, packages, or prompt templates.
 
-**Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
+**Harness.** Asking for a decision, loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
 
 ## One mode, one reference
 

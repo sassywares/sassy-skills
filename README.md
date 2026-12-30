@@ -669,6 +669,8 @@ The fix gate offers four options:
 
 ## Gates and controls
 
+**Agent choices.** Reply with the number beside an option or answer in your own words. When shown, **D** gives details, **?** explains why, **B** goes back and **Q** cancels. Open questions still take free text. Your choice applies only to the question shown; silence and navigation never count as approval. Permission review stays separate.
+
 | Control | When it applies |
 |---|---|
 | Code approval | Always on for `sassy-work`. |

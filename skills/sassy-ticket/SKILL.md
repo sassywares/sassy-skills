@@ -22,6 +22,8 @@ argument-hint: "[ticket reference or brief] [mode:config]"
 
 # Sassy Ticket
 
+Before asking for a decision, read the choice rules in the `sassy-setup` skill's `references/harness.md`.
+
 **Outcome:** one ticket identity — id, URL, source, tracker — and the scope it
 agrees with the request, held in this run's context; or an explicit decision to
 proceed without a ticket. Nothing is written to the tracker without the approval

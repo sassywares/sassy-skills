@@ -33,7 +33,7 @@ Both modes run **one process**; only the gate's position differs. `phase:<n>` is
 
 The identity follows the run to the close-out: pass it, with the agreed scope, to `sassy-ship`. Posting a ticket update is not this skill's step and is not implied by carrying the identity.
 
-**Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
+**Harness.** Asking for a decision, loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
 
 ## Input
 

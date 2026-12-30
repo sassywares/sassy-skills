@@ -135,7 +135,7 @@ ask at step 6, never a token of its own. There is no `worktree:ask`.
    actually parallel, so guessing wrong moves the work to another directory,
    leaves the uncommitted tree behind, and spends the project's create-script setup
    on a checkout nobody needed. Ask once, here, with the branch named — *this
-   checkout, or a worktree of its own?* — and take the answer, **unless the
+   checkout, or a worktree of its own?* **1** This checkout · **2** Separate worktree — and take the answer, **unless the
    caller forwarded a `worktree:` token**, which is the user answering before
    being asked. Silence is not a yes, and never ask when the answer cannot
    matter: a run already on a non-base branch reuses its branch and its

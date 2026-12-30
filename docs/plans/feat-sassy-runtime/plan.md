@@ -2,7 +2,7 @@
 type: feat
 status: active
 created: 2026-12-29
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Sassy Runtime — shared configuration decisions
@@ -214,6 +214,8 @@ Let people set personal defaults, share settings across a workspace and override
 
 **Done when:** Every inventory entry has a tested route through the runtime or a documented non-resolution purpose. No independent hierarchy resolver remains. Legacy detector modes agree with the new queries.
 
+**R04.1 — Phase 1 release requirement:** Across all agent-facing workflows, present human choices with short numbered actions, letters for navigation (D details, ? why, B back, Q cancel when applicable), accept the displayed key or an unambiguous natural-language answer, and act on the chosen option without making users retype commands. Preserve genuine free input, separate gates, action binding, cancellation and explicit human consent.
+
 #### QA — P6 (Manual)
 
 | ID | Check | Mode | Status | Notes |
@@ -271,3 +273,4 @@ Let people set personal defaults, share settings across a workspace and override
 | R01 | 2026-12-30 | amend | P8 | Use Starcrew as the CLI name only | applied |
 | R02 | 2026-12-30 | amend | P3 | Agent-guided permission review | applied |
 | R03 | 2026-12-30 | amend | P5 | Human-facing CLI output | applied |
+| R04 | 2026-12-30 | amend | P6 | Short choices across the suite | open |

@@ -25,7 +25,7 @@ argument-hint: "[feature description, requirements, or idea to scope] [out:<plan
 
 When entry settled a ticket, write its identity into the plan's frontmatter — `ticket`, `ticket_url`, `ticket_tracker`, and `ticket_source` — in the same edit that opens the draft, and keep those keys the single record of it. `references/plan-format.md` owns the values, the writer, and the readers. The agreed scope is the plan body's `**Agreed scope:**` line under `## Intent`, written in that same edit; it is what a later re-read compares the ticket against, and a change to it is a revision. A plan written ticket-less carries no ticket keys and no scope line, and a ticket that starts later arrives through a revision that records it.
 
-**Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
+**Harness.** Asking for a decision, loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
 
 ## Hard rules
 

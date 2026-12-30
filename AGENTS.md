@@ -190,6 +190,8 @@ Any change to user-visible behavior, install steps, commands or keys, configurat
 
 ## Conventions
 
+- **Agent choices.** Before asking for a decision, follow `skills/sassy-setup/references/harness.md`: number actions, reserve letters and `?` for helpers, and keep each approval local to its question. `bash tests/choice-shortcuts.sh` checks routing and prompt examples, not live interactions.
+
 - **Skill shape follows `sassy-skill`.** Every skill written, edited, restructured, or reviewed here goes through that skill's rules, not by eye: outcome paths that end differently get their own `references/<path>.md` with a body dispatch table naming exactly one per run, shared surfaces stay in the body, gate-only modes stay in the body too, and suite-wide facts stay in `sassy-setup`'s references. Run its self-check checklist before shipping; `sassy-skill mode:verify` is the gate for an existing skill.
 - **Lean first.** Skills are indexes and workflows, not documentation dumps. Move only conditionally read detail into `references/`.
 - **Model invocation.** No suite skill sets `disable-model-invocation`; the model may invoke any of them. Skills that write, commit, push, or open anything keep their own gates (e.g. `sassy-ship`'s `mode:manual`).

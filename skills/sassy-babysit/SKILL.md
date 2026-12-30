@@ -31,7 +31,7 @@ An explicit token always beats the config.
 
 **One PR per run.** This skill watches the PR resolved from the argument or the current branch. A workspace fan-out is N runs, one per PR, and `pr.merge` never merges a fan-out — that needs an explicit say-so per PR.
 
-**Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
+**Harness.** Asking for a decision, loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
 
 **Decision relay.** For a noninteractive delegated watch, follow the `sassy-ship` skill's **Parent decision relay** for conflicts and `needs-decision` expansions: return the precise question, PR/head context and completed results instead of asking or waiting in the worker. On an exact answer, re-snapshot and revalidate before acting; do not repeat completed pushes or hooks. If unanswered or declined, stop the gated correction safely; continue only independent safe watching or terminal hooks permitted below. Standalone interactive runs ask directly.
 

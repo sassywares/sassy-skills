@@ -17,7 +17,7 @@ argument-hint: "[mode:write|read] [goal for the next session | handoff file path
 
 **Outcome:** in `write`, a handoff file a fresh session can act on with no access to this one, plus the continuation instruction rendered for the reader. In `read`, a grounded summary of that file — what was done, why, and the current state — and the user's choice of what happens next. This skill never starts or replaces a session; the user does.
 
-**Harness.** Commands you hand the user, and the temp-file rules, follow the `sassy-setup` skill's `references/harness.md`.
+**Harness.** Before asking for a decision, handing the user a command or creating a temp file, read the `sassy-setup` skill's `references/harness.md`.
 
 ## Modes
 

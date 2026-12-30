@@ -20,7 +20,7 @@ argument-hint: "[brief] [mode:preview|keep|revise] [plan:<path>] [preview:<path>
 
 **Optional.** No plan, work, or build run has to use this skill. It never builds product UI or records approved requirements.
 
-**Harness.** Read the `sassy-setup` skill's `references/harness.md` once per run, before creating the temp file, opening it, or handing the user a command.
+**Harness.** Read the `sassy-setup` skill's `references/harness.md` once per run, before asking for a decision, creating the temp file, opening it, or handing the user a command.
 
 **Config.** Only standalone `mode:keep` reads the project destination: use `--context sketch` with the connected `--run-id` when supplied, per the `sassy-setup` skill’s `references/config.md` workflow contract, with the standalone destination `artifacts.sketches` (default `docs/sketches`). A plan-linked keep resolves the actual staged or landed plan read-only per the `sassy-setup` skill's `references/plan-resolution.md` and writes only under that plan's `sketches/`; `artifacts.sketches` does not apply. Preview and revise write no project files. A missing destination folder is not created until a board is actually kept.
 
