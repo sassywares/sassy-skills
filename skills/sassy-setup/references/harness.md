@@ -18,6 +18,14 @@ Read the file; do not rely on the harness's skill-invocation tool. Not every har
 
 A missing sibling means the suite is incomplete: stop and point at `sassy-setup`.
 
+## Permission review
+
+Use the running harness’s documented **direct human** selection UI if it can bind each response to the current prompt without passing through the model. The trusted host supplies `ask = hostReview(pick)` from `scripts/runtime/permission-ui.mjs`. For each synchronous `pick({title, lines, choices})`, show all text literally, including every numbered action and letter key, with no default. Return the exact chosen option object from that screen or nothing on cancellation. **D** shows details, **?** explains why, **B** goes back and **Q** cancels. Choices stay pending through the final confirmation. Never transcribe chat, generate an answer, replay a selection, or use a model-controlled terminal as the human UI.
+
+- **Setup:** offer `reviewTrust({start, scope}, ask)` from `scripts/runtime/trust.mjs`. It reviews standing permissions only. Check mode does not request grants.
+- **At use:** after separate workflow approval, carry out the exact operation for the person via `useAction` as in `config.md`, or the user CLI for lifecycle actions. Only the requested action can receive one-time permission. Never convert a denial into a different route.
+- **No trusted picker:** use `terminalReview` from `scripts/runtime/terminal-review.mjs` as `ask` only on a real terminal under the person’s control. Otherwise stop the affected operation and offer an interactive run. For standing permissions, offer the user installation’s `scripts/detect.sh --root DIR --scope project|workspace --trust-review` with their exact directory and scope. For once, the person must interact at the actual action. Re-check the selection and workflow gates before continuing; never assume an external review succeeded.
+
 ## Dispatching an agent
 
 The suite supplies the five canonical role instructions — `scout`, `worker`, `reviewer`, `simplifier`, `validator` — in `sassy-setup`'s `assets/roles/` with their upstream notice. They are harness-neutral assets delivered by the suite install, not native agent registrations, and they need no second download. The suite supplies the role instructions, the task brief, and the expected result; the running harness supplies its documented definition format, scopes, loading, dispatch mechanism, and any alternatives. There is no suite runner, fallback matrix, or per-harness definition template.

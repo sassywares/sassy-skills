@@ -174,10 +174,11 @@ or a substitute for `--check` against the actual tree. Setup and user tools requ
 
 **Configuration trust review.** With Node.js 18+, the detector’s
 `--root DIR --trust-review` (optional `--scope project|workspace`) shows
-consequential permissions, their sources and resolved executables. Only
-an explicit answer at an interactive terminal saves choices. Without one
-it returns a read-only JSON preview and exits 1 when a review is pending;
-blocked entries also return 1. No hooks or remote actions run. Choose
+each action, its project, declaring file and any executable. Choose a
+number and press Enter. **D** shows details, **?** explains why, **B**
+goes back and **Q** cancels. Nothing is saved until you confirm the
+review. Setup runs no actions. Piped input cannot approve; redirected
+stdout remains JSON. A pending or blocked review exits 1. Choose
 **project** for this project only or **inheritors** for this source and
 all present and future projects inheriting that same permission. Deny
 skips an entry; keep, change scope or revoke an existing grant at review.
@@ -187,7 +188,10 @@ The runtime checks automatic merge, branch deletion, direct push, pruning,
 hooks, lifecycle scripts and ticket adapters immediately before use. Its
 first-use review groups the project's permissions; later prompts concern
 only the missing permission. **Once** covers just the requested action,
-never another invocation. No prompt or approval means no unapproved action.
+never another invocation. In a harness with a trusted human picker the
+agent can present these same choices directly and carry out the approved
+operation for you. Otherwise use an interactive terminal; a chat reply
+cannot grant permission. No prompt or approval means no unapproved action.
 Ordinary preferences, unrelated edits and reductions need no new approval.
 A child declaration, an inheritance cutoff or a different executable cannot
 borrow an ancestor’s approval. Runtime trust never replaces workflow gates;

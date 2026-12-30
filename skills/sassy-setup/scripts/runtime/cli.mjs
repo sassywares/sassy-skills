@@ -1,5 +1,7 @@
 // No mode executes actions. Only trust-review can request human consent.
 import { reviewTrust } from './trust.mjs';
+import { isatty } from 'node:tty';
+import { blockedLines, literal, totals } from './permission-ui.mjs';
 import { terminalReview } from './terminal-review.mjs';
 import { parseConfig, readConfig } from './config.mjs';
 import { resolveConfig } from './resolve.mjs';
@@ -66,10 +68,23 @@ export function main([mode, file, key, ...extra]) {
     if (!file || !['project', 'workspace'].includes(key) || extra.length) return 2;
     try {
       const result = reviewTrust({ start: file, scope: key }, terminalReview);
-      console.log(JSON.stringify(result));
+      if (!isatty(1)) console.log(JSON.stringify(result));
+      else {
+        const interactive = isatty(0) && isatty(2);
+        let status;
+        if (result.reviewed) status = 'Review complete';
+        else if (result.rows.length && interactive) status = 'No review saved';
+        else if (result.rows.length) status = 'Not reviewed — use an interactive terminal to review permissions';
+        else if (result.blocked.length) status = 'Review blocked';
+        else status = 'No permissions requested';
+        console.log(`${status}. ${totals(result)}. Nothing ran.`);
+        if (!result.rows.length || !interactive) {
+          for (const line of blockedLines(result.blocked)) console.log(line);
+        }
+      }
       return result.blocked.length || (!result.reviewed && result.rows.length) ? 1 : 0;
     } catch (error) {
-      console.error(error.message);
+      console.error(isatty(2) ? 'Review failed: ' + literal(error.message) : error.message);
       return 1;
     }
   }

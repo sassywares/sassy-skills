@@ -54,14 +54,25 @@ export function selectActions(options, event) {
   });
 }
 
-export function useAction(options, selection, invoke, ask, payload) {
+export function useAction(options, selection, invoke, ask, request) {
   const { event, index, id, ...expected } = structuredClone(selection);
+  const payload = event.kind === 'ticket' ? structuredClone(request) : request;
+  function verify(row) {
+    if (!matches(route(options, event), expected) || row?.index !== index ||
+        !matches(row.permission.path, expected.path)) throw new Error('action changed; review again');
+    if (event.kind === 'ticket' && (payload?.operation !== event.point || payload.tracker !== expected.tracker ||
+        payload.project?.root !== expected.root || !matches(request, payload))) throw new Error('ticket request changed');
+  }
+  const review = typeof ask === 'function' ? prompt => {
+    const row = prompt.rows.find(item => item.id === id);
+    verify(row);
+    const reply = ask({ ...prompt, operation: { root: expected.root, tracker: expected.tracker, subject: event.subject } });
+    if (reply) verify(row);
+    return reply;
+  } : undefined;
   return withPermission(options, id, snapshot => {
-    if (!matches(route(options, event), expected) || snapshot.index !== index ||
-        !matches(snapshot.permission.path, expected.path)) throw new Error('action changed; review again');
+    verify(snapshot);
     if (event.kind === 'ticket') {
-      if (payload?.operation !== event.point || payload.tracker !== expected.tracker ||
-          payload.project?.root !== expected.root) throw new Error('ticket request changed');
       if (snapshot.permission.value.startsWith('script:')) {
         return execute(snapshot, ['--operation', event.point], expected.root, { SASSY_ROOT: expected.root },
           JSON.stringify(payload) + '\n');
@@ -75,5 +86,5 @@ export function useAction(options, selection, invoke, ask, payload) {
       return invoke({ bytes, files, args, payload });
     }
     return invoke({ root: expected.root, event });
-  }, ask);
+  }, review);
 }

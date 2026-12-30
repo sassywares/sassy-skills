@@ -142,6 +142,8 @@ Let people set personal defaults, share settings across a workspace and override
 
 **Done when:** Approved scope is enforced at use; no stale record or changed executable authorizes an action. Ordinary edits do not prompt and one-time grants cannot be replayed.
 
+**R02.1 — Phase 1 release requirement:** Guide permission requests in the agent with short labeled choices, the action and scope, optional explanations and agent-handled execution. Demonstrate a trusted human choice and refused, stale, cancelled and unavailable UI paths. Never simulate consent or collapse trust and workflow approvals. Provide a usable terminal alternative. Offer numbered actions; D details, ? why, B back, Q cancel as applicable.
+
 #### QA — P3 (Manual)
 
 | ID | Check | Mode | Status | Notes |
@@ -265,3 +267,4 @@ Let people set personal defaults, share settings across a workspace and override
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
 | R01 | 2026-12-30 | amend | P8 | Use Starcrew as the CLI name only | applied |
+| R02 | 2026-12-30 | amend | P3 | Agent-guided permission review | open |

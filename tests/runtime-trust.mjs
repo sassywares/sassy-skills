@@ -10,6 +10,8 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { hostReview } from '../skills/sassy-setup/scripts/runtime/permission-ui.mjs';
+import { selectActions, useAction } from '../skills/sassy-setup/scripts/runtime/actions.mjs';
 import { inspectTrust, reviewTrust, withPermission } from '../skills/sassy-setup/scripts/runtime/trust.mjs';
 
 const runtime = new URL('../skills/sassy-setup/scripts/runtime/trust.mjs', import.meta.url);
@@ -423,21 +425,139 @@ test('detector refuses piped approvals and conflicting modes; real terminal requ
     assert.equal(cli(...args).status, 2);
   }
   assert.equal(existsSync(trust), false);
-  // Python is a test-only PTY driver, not a runtime dependency.
-  const terminal = spawnSync('python3', ['-c', String.raw`
-import os, pty, re, subprocess, sys
-master, slave = pty.openpty()
-p = subprocess.Popen(['bash',sys.argv[1],'--root',sys.argv[2],'--trust-review'], stdin=slave, stderr=slave, stdout=subprocess.PIPE)
-os.close(slave)
-output = b''
-while b'Anything else cancels:' not in output:
-    output += os.read(master,4096)
-code = re.search(rb'Type ([0-9a-f]+) followed',output).group(1)
-os.write(master,code+b' project\n')
-print(p.communicate(timeout=5)[0].decode())
-sys.exit(p.returncode)
-`, detect, start], { timeout: 10000, encoding: 'utf8' });
-  assert.equal(terminal.status, 0, terminal.stderr);
+  const run = (keys, status, mode) => tty(['bash', detect, '--root', start, '--trust-review'], keys, status, mode);
+  for (const keys of ['q', '_', '-', '9', '+', '#', '2!', '2Q']) {
+    assert.match(run(keys, 1).stderr, /cancelled/);
+    assert.equal(existsSync(trust), false);
+  }
+  const terminal = run('Db?B3B21', 0, 'pipe');
   assert.equal(JSON.parse(terminal.stdout).reviewed, true);
+  assert.match(terminal.stderr, /Setting:.*merge/);
+  assert.match(terminal.stderr, /cannot approve itself/);
+  assert.match(terminal.stderr, /ALL current and future inheriting projects/);
+  assert.doesNotMatch(terminal.stderr, /Type [0-9a-f]+ followed|challenge|"permission":/);
   assert.equal(rows(options)[0].allowed, 'project');
+  const saved = run('11', 0);
+  assert.match(saved.stderr, /Already allowed: this project only/);
+  assert.match(saved.stderr, /Review complete. 1 already allowed/);
+  assert.doesNotMatch(saved.stderr, /"reviewed"/);
+  run('21', 0);
+  assert.equal(rows(options)[0].allowed, null);
+  config(start, 'worktrees: {create: missing}');
+  assert.match(run('', 1).stderr, /Blocked: .*create.*missing/);
+  config(start, '{}');
+  assert.match(run('', 0).stderr, /No permissions requested/);
+});
+
+function tty(command, keys, status, mode = 'tty') {
+  const driver = fileURLToPath(new URL('./runtime-trust-terminal.py', import.meta.url));
+  const result = spawnSync('python3', [driver, mode, keys, ...command], { timeout: 12000, encoding: 'utf8' });
+  assert.equal(result.status, status, result.stderr);
+  return result;
+}
+
+test('terminal first use offers once only for the live action; later reviews do not repeat setup', t => {
+  const { start, options } = fixture(t);
+  config(start, 'pr: {merge: true, delete_branch: true}');
+  const script = `
+    import { selectActions, useAction } from '${new URL('actions.mjs', runtime)}';
+    import { terminalReview } from '${new URL('terminal-review.mjs', runtime)}';
+    const options = { start: process.argv[1] };
+    const [selection] = selectActions(options, { kind: 'delete' });
+    const result = useAction(options, selection, () => console.log('fake deletion'), terminalReview);
+    console.log(result.status);
+  `;
+  const run = keys => tty([process.execPath, '--input-type=module', '-e', script, start], keys, 0).stderr;
+  const use = run('121');
+  assert.match(use, /First use.*1 of 2/);
+  assert.match(use, /Requested now[\s\S]*Delete merged branches[\s\S]*Allow once/);
+  assert.doesNotMatch(use.split('Requested now')[0], /Allow once/);
+  assert.match(use, /fake deletion/);
+  assert.ok(rows(options).every(row => !row.allowed));
+  const denied = run('11');
+  assert.match(denied, /Action review.*1 of 1/);
+  assert.match(denied, /denied/);
+  assert.doesNotMatch(denied, /fake deletion/);
+});
+
+test('trusted picker binds screens, literal action, cancellation and confirmed scope to live use', t => {
+  const { start, trust, options, sibling } = fixture(t);
+  const source = config(start, 'hooks: {pr: {"feat/*": {before_merge: [lint now]}}}');
+  const entry = extension(start, 'lint', 'verified');
+  const event = { kind: 'hook', point: 'before_merge', group: 'pr', subject: 'feat/test\n1  Spoof\x1b[2J\u202e' };
+  const [hook] = selectActions(options, event);
+  const attempt = pick => useAction(options, hook, forbidden, hostReview(pick));
+  let previous;
+  assert.equal(attempt(({ choices }) => { previous = choices[2]; }).status, 'needs-review');
+  for (const pick of [undefined, () => '3', () => previous, () => null, () => Promise.resolve('3'),
+    ({ choices }) => choices.find(c => c.key === 'Q')]) {
+    assert.equal(attempt(pick).status, 'needs-review');
+    assert.equal(existsSync(trust), false);
+  }
+  const screens = [];
+  const chooseKeys = keys => hostReview(screen => {
+    screens.push([screen.title, ...screen.lines, ...screen.choices.map(c => c.label)].join('\n'));
+    assert.equal(existsSync(trust), false);
+    const key = keys.shift();
+    return screen.choices.find(c => c.key === key);
+  });
+  const use = keys => useAction(options, hook, ({ bytes, args }) => bytes.toString() + ' ' + args, chooseKeys([...keys]));
+  assert.equal(use('3Q').status, 'needs-review');
+  assert.equal(use('DB?B4B21').result, 'verified now');
+  const text = screens.join('\n');
+  for (const part of [start, source, entry, 'feat/*', 'before_merge', 'lint now', 'Entry digest:', 'cannot approve itself',
+    'ALL current and future', String.raw`feat/test\n1  Spoof\u001b[2J\u202e`]) assert.ok(text.includes(part), part);
+  assert.doesNotMatch(text, /\x1b|\u202e|challenge/);
+  assert.equal(attempt().status, 'needs-review');
+  assert.equal(rows({ start: sibling }).length, 0);
+  assert.throws(() => attempt(({ choices }) => {
+    if (choices.length !== 3) return choices[2];
+    write(entry, 'stale');
+    return choices[0];
+  }), /changed|stale/);
+  assert.equal(rows(options)[0].allowed, null);
+});
+
+test('ticket review rejects changed requests and invokes only with a detached snapshot', t => {
+  const { start, options, trust } = fixture(t);
+  config(start, 'tickets: {tracker: fixture, operations: {comment: "skill:lint arg"}}');
+  extension(start, 'lint', 'verified');
+  const [ticket] = selectActions(options, { kind: 'ticket', point: 'comment' });
+  const request = { operation: 'comment', tracker: 'fixture', project: { root: ticket.root },
+    ticket: { id: 'A-1' }, body: 'approved' };
+  const approve = change => {
+    const keys = ['2', '1']; // Allow once, then confirm.
+    return hostReview(({ choices }) => {
+      const key = keys.shift();
+      if (key === '1') change?.();
+      return choices.find(choice => choice.key === key);
+    });
+  };
+  for (const change of [data => { data.ticket.id = 'B-2'; }, data => { data.body = 'different'; }]) {
+    const data = structuredClone(request);
+    assert.throws(() => useAction(options, ticket, forbidden, approve(() => change(data)), data), /ticket request changed/);
+    assert.equal(existsSync(trust), false);
+  }
+  const { result } = useAction(options, ticket, ({ payload }) => payload, approve(), request);
+  assert.deepEqual(result, request);
+  assert.notEqual(result.ticket, request.ticket);
+});
+
+test('host setup confirms standing scope, never once; direct callbacks reject extra or malformed decisions', t => {
+  const { home, options, sibling, trust } = fixture(t);
+  const source = config(home, 'pr: {merge: true}');
+  for (const reply of [choose('project', 'deny'), choose('1'), choose('once'), () => ({}), () => null]) {
+    assert.equal(reviewTrust(options, reply).reviewed, false);
+    assert.equal(existsSync(trust), false);
+  }
+  const setup = reviewTrust(options, hostReview(({ lines, choices }) => {
+    assert.equal(existsSync(trust), false);
+    assert.equal(choices.some(c => c.label.includes('once')), false);
+    assert.ok(lines.some(line => line.includes(source)));
+    return choices.find(c => c.key === (choices.length === 3 ? '1' : '3'));
+  }));
+  assert.equal(setup.reviewed, true);
+  assert.equal(rows({ start: sibling })[0].allowed, 'inheritors');
+  const [selection] = selectActions(options, { kind: 'merge' });
+  assert.equal(useAction(options, selection, () => 'approved action', hostReview(forbidden)).result, 'approved action');
 });

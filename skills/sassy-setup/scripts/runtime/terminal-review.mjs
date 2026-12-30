@@ -1,28 +1,51 @@
-import { readSync, writeSync } from 'node:fs';
+import { fstatSync, readSync, writeSync } from 'node:fs';
 import { isatty } from 'node:tty';
+import { hostReview } from './permission-ui.mjs';
 
-// Never consume piped answers, flags, or environment defaults. Escape even
-// bidi control characters from untrusted configuration and filenames.
-const display = value => JSON.stringify(value).replace(/[\u007f-\uffff]/g,
-  c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
-
-export function terminalReview({ mode, rows, selected, blocked, challenge }) {
-  if (!isatty(0) || !isatty(2)) return null;
-  const say = line => writeSync(2, line + '\n');
-  say(`Configuration trust (${mode}). Workflow approval is still required.`);
-  say('Always allow: project = this project only; inheritors = the declaring source and all present and future inheriting projects.');
-  say('Changing scope replaces the matching grant. Revoke removes it. Deny skips. Once is this operation only.');
-  say('Submitting saves reviewed project paths and only standing grants in ~/.sassywares/trust/.');
-  for (const item of blocked) say(`Blocked: ${display(item)}`);
-  for (const [i, row] of rows.entries()) {
-    const { id, choices, index, ...summary } = row;
-    say(`${i + 1}${id === selected ? ' (requested)' : ''}: ${display(summary)} [${choices.join('|')}]`);
-  }
-  const code = challenge.slice(0, 8);
-  say(`Type ${code} followed by one choice per row in order, separated by spaces. Anything else cancels:`);
+// Use the same terminal for input and display. Raw mode lets us reject
+// type-ahead, escapes, Ctrl-D and multiple lines instead of leaving a pasted
+// answer for the next prompt. No flags, environment defaults or stdin pipes.
+export function terminalReview(prompt) {
+  if (!isatty(0) || !isatty(2) || fstatSync(0).rdev !== fstatSync(2).rdev ||
+      process.stdin.isRaw || process.stdin.readableFlowing || process.stdin.readableLength) return null;
   const input = Buffer.alloc(4096);
-  const n = readSync(0, input, 0, input.length, null);
-  const line = input.toString('utf8', 0, n);
-  if (!line.endsWith('\n') || !line.startsWith(code + ' ')) return null;
-  return { challenge, choices: line.slice(code.length + 1, -1).split(' ') };
+  const wait = new Int32Array(new SharedArrayBuffer(4));
+  const read = () => {
+    try { return input.toString('latin1', 0, readSync(0, input, 0, input.length, null)); }
+    catch (error) { if (error.code === 'EAGAIN') return null; throw error; }
+  };
+  const say = line => writeSync(2, line + '\n');
+  function pick({ title, lines, choices }) {
+    if (read() !== null) return null;
+    say('');
+    say(title);
+    for (const line of lines) say(line);
+    for (const { key, label } of choices) say(`  ${key}  ${label}`);
+    say('Choose a key, then Enter:');
+    let answer = '';
+    for (;;) {
+      const part = read();
+      if (part === '') return null;
+      if (part !== null) {
+        answer += part;
+        if (!/^[1-9dDbBqQ?][\r\n]?$/.test(answer)) return null;
+        if (answer.length === 2) {
+          Atomics.wait(wait, 0, 0, 50);
+          if (read() !== null) return null;
+          return choices.find(choice => choice.key === answer[0].toUpperCase());
+        }
+      }
+      Atomics.wait(wait, 0, 0, 20);
+    }
+  }
+  try {
+    process.stdin.setRawMode(true);
+    writeSync(2, '\x1b[?2004h'); // bracketed paste starts with a rejected escape
+    const answer = hostReview(pick)(prompt);
+    if (!answer) say('Review cancelled. No choices saved.');
+    return answer;
+  } finally {
+    process.stdin.setRawMode(false);
+    writeSync(2, '\x1b[?2004l');
+  }
 }

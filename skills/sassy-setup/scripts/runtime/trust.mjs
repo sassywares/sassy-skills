@@ -181,9 +181,14 @@ function review(options, state, selected, ask) {
     challenge, mode: !use ? 'setup' : first ? 'first-use' : 'use', selected,
     rows: rows.map((row, i) => ({ ...row, choices: choices[i] })), blocked: state.blocked,
   }));
-  if (reply?.challenge !== challenge || !Array.isArray(reply.choices) || reply.choices.length !== rows.length ||
-      !choices.every((list, i) => list.includes(reply.choices[i]))) return null;
-  const decisions = new Map(rows.map((row, i) => [row.id, reply.choices[i]]));
+  const answers = reply?.choices;
+  if (reply?.challenge !== challenge || !Array.isArray(answers) || answers.length !== rows.length) return null;
+  const decisions = new Map();
+  for (const [i, row] of rows.entries()) {
+    const answer = answers[i];
+    if (!Object.hasOwn(answers, i) || !choices[i].includes(answer)) return null;
+    decisions.set(row.id, answer);
+  }
   const fresh = scan(options);
   if ((!use || first) && (fresh.rows.length !== rows.length || !isDeepStrictEqual(fresh.blocked, state.blocked))) {
     throw new Error('stale trust review; inspect again');
