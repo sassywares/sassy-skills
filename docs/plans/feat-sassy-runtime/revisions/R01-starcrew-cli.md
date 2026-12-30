@@ -3,12 +3,12 @@ artifact: revision
 r: 1
 date: 2026-12-30
 generated_by: sassy-plan@0.19.13
-status: open
+status: applied
 confirmed: true
 supersedes: []
 depends_on: []
 phases: [P8]
-commit: null
+commit: ccfa55fe45bf795e8184041f088d7e54cc081faf
 ---
 
 # R01 — Starcrew CLI
@@ -44,3 +44,7 @@ commit: null
   - Answer: “yes, plan a follow-up” — user confirmed Starcrew for the CLI only. No repeat of the previously approved manual QA requested; re-prove final naming separately.
 
 ## Recorded
+
+- R01.1 applied in `ccfa55fe45bf795e8184041f088d7e54cc081faf`: Starcrew (`starcrew`) is the approved CLI name, not a suite rename. Updated registration, examples and release evidence. Verified the two user installation forms, alternate names, collisions, uninstall and Pi rehearsal in isolated fixtures.
+- Superseded P8-Q2: User approved manual QA, 2026-12-30. F1 resolved by delegated choice: Pinklane (`pinklane`). Both install forms verified; see docs/runtime-release-proof.md.
+- Current P8-Q2: User approved manual QA, 2026-12-30. R01.1 corrects F1: the user confirmed Starcrew (`starcrew`) for the CLI only; see revision and release proof for verification.

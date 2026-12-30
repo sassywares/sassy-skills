@@ -264,4 +264,4 @@ Let people set personal defaults, share settings across a workspace and override
 
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
-| R01 | 2026-12-30 | amend | P8 | Use Starcrew as the CLI name only | open |
+| R01 | 2026-12-30 | amend | P8 | Use Starcrew as the CLI name only | applied |
