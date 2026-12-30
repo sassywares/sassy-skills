@@ -3,62 +3,96 @@
 export const literal = value => JSON.stringify(String(value)).replace(/[\u007f-\uffff]/g,
   c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
 
+const triggers = {
+  before_create: 'before opening a pull request', after_create: 'after opening a pull request',
+  before_merge: 'before merging a pull request', after_merge: 'after a pull request merges',
+  before_start: 'before work starts', after_push: 'after pushing changes',
+  before_slice: 'before starting part of a goal', after_close: 'after closing a goal',
+};
 const effects = {
-  merge: ['Merge pull requests', 'Merging changes the base branch.'],
-  'delete-branch': ['Delete merged branches', 'Deletion removes the remote branch.'],
-  'direct-push': ['Push the current branch', 'Publishes commits directly, without a pull request.'],
-  prune: ['Remove managed worktrees', 'Cleanup deletes the managed checkout after delivery.'],
-  lifecycle: ['Run a worktree script', 'Project code can change files during setup or teardown.'],
-  'ticket-adapter': ['Run a ticket adapter', 'Project code can read ticket data or change the tracker.'],
-  hook: ['Run a project hook', 'Project instructions and helpers can perform actions with your access.'],
+  merge: ['Merge pull requests', 'Add an approved pull request’s changes to the branch it targets.'],
+  'delete-branch': ['Delete merged branches', 'Remove the branch from the remote repository after a merge.'],
+  'direct-push': ['Push the current branch', 'Publish commits directly, without a pull request.'],
+  prune: ['Automatically remove a temporary work folder', 'Delete the temporary folder after a merge.'],
 };
-const scope = { project: 'this project only', inheritors: 'this source and ALL current and future inheriting projects' };
+function action({ effect, path }) {
+  const op = path.at(-1);
+  if (effect === 'hook') return [`Run a project task ${triggers[op]}`, 'Project tasks can run commands with your access.'];
+  if (effect === 'ticket-adapter') return [`Run a project task for tickets: ${literal(op)}`,
+    'The task can read ticket data or make changes with your access.'];
+  if (effect === 'lifecycle') return [`Run a script when ${op === 'create' ? 'creating' : 'removing'} a temporary work folder`,
+    'Project scripts can run commands and change files with your access.'];
+  return effects[effect];
+}
+
+const scope = { project: 'this project only', inheritors: 'all projects using these settings, now and in the future' };
 const labels = {
-  deny: 'Deny — skip this permission',
+  deny: 'Skip this permission',
   once: 'Allow once — only this action now',
-  project: `Always allow — ${scope.project}`,
-  inheritors: `Always allow — ${scope.inheritors}`,
+  project: `Always allow for ${scope.project}`,
+  inheritors: `Always allow for ${scope.inheritors}`,
   keep: 'Keep the existing permission',
-  revoke: 'Revoke the existing permission for its entire scope',
+  revoke: 'Revoke the permission everywhere it applies',
 };
-const modes = { setup: 'Setup review', 'first-use': 'First use', use: 'Action review' };
-const field = path => path.map(literal).join(' / ');
-
-export function totals({ rows, blocked }) {
+const unstyled = (_, text) => text;
+export function totals({ rows, blocked }, style = unstyled) {
   const allowed = rows.filter(row => row.allowed).length;
-  return `${allowed} already allowed · ${rows.length - allowed} not allowed · ${blocked.length} blocked`;
+  return [style('good', `${allowed} allowed`), `${rows.length - allowed} not allowed`,
+    style('warn', `${blocked.length} blocked`)].join(' · ');
 }
 
-export function blockedLines(blocked) {
-  return blocked.map(({ path, index, reason }) =>
-    `Blocked: ${field(path)}${index == null ? '' : ` step ${index + 1}`} — ${literal(reason)}`);
+function blockedName(path) {
+  const op = path.at(-1);
+  if (path[0] === 'worktrees') {
+    const member = path[1] === 'repos' ? ` for ${literal(path[2])}` : '';
+    if (op === 'prune') return effects.prune[0];
+    return `${op === 'create' ? 'Create' : 'Remove'} a temporary work folder${member}`;
+  }
+  if (path[0] === 'hooks') return `Run a project task ${triggers[op]} for ${literal(path[2])}`;
+  if (path[0] === 'tickets') return `Run a ticket task: ${literal(op)}`;
+  if (path[0] === 'commit') return effects['direct-push'][0];
+  if (path[0] === 'pr') return effects[op === 'merge' ? 'merge' : 'delete-branch'][0];
+  return literal(path.join('.'));
 }
 
-function describe(row, operation) {
+export function blockedLines(blocked, style = unstyled, rows = []) {
+  return blocked.flatMap(({ path, index, reason }) => {
+    const step = index == null ? '' : ` · step ${index + 1}`;
+    const heading = style('warn', 'Blocked') + ` · ${blockedName(path)}${step}`;
+    if (reason === 'inspect cleanup from the primary checkout') return [heading,
+      'Review removal from the original project folder, not this temporary copy.',
+      ...(rows.length ? ['You can still review other permissions here.'] : [])];
+    return [heading, `Could not verify this permission: ${literal(reason)}`];
+  });
+}
+
+function identity(row, operation) {
   const { effect, path, value, target } = row.permission;
-  const [name, why] = effects[effect];
-  const lines = [name + ' — ' + why, `Project: ${literal(row.project)}`, `Source: ${literal(row.source)}`];
+  const lines = [];
+  if (target) lines.push(`Task: ${literal(value)}`, `File: ${literal(target.path)}`);
   if (effect === 'hook') {
-    lines.push(`Hook: ${literal(path[1])} / ${literal(path[2])} / ${literal(path[3])} · step ${row.index + 1}`);
-  } else if (target) lines.push(`Operation: ${literal(path.at(-1))}`);
-  if (target) lines.push(`Runs: ${literal(value)}`, `Target: ${literal(target.path)}`);
+    const kind = path[1] === 'goal' ? 'Goal' : 'Branch';
+    lines.push(`${kind} pattern: ${literal(path[2])} · step ${row.index + 1}`);
+  }
+  if (effect === 'lifecycle' && path[1] === 'repos') lines.push(`Repository: ${literal(path[2])}`);
   if (operation?.subject) lines.push(`For: ${literal(operation.subject)}`);
   if (operation?.tracker) lines.push(`Tracker: ${literal(operation.tracker)}`);
-  if (operation?.root && operation.root !== row.project) lines.push(`Checkout: ${literal(operation.root)}`);
-  if (row.allowed) lines.push(`Already allowed: ${scope[row.allowed]}. Changing scope replaces this grant.`);
+  if (operation?.root && operation.root !== row.project) lines.push(`Working folder: ${literal(operation.root)}`);
+  lines.push(`Project: ${literal(row.project)}`, `Source: ${literal(row.source)}`);
+  if (row.allowed) lines.push(`Already allowed: ${scope[row.allowed]}. Changing this replaces the permission.`);
   return lines;
 }
 
 function details({ permission: { path, value, target, occurrence } }) {
-  return [`Setting: ${field(path)} = ${literal(value)}`, `Occurrence: ${occurrence}`,
-    ...(target ? [`Entry digest: ${literal(target.digest)}`, `Target identity: ${literal(target.identity)}`] : []),
-    'Standing permissions and review history are saved privately in ~/.sassywares/trust/.'];
+  return [`Setting: ${path.map(literal).join('.')} = ${literal(value)}`, `Occurrence: ${occurrence}`,
+    ...(target ? ['', `Entry digest: ${literal(target.digest)}`, `Target identity: ${literal(target.identity)}`] : []),
+    '', 'Saved permissions and review history are private to you in ~/.sassywares/trust/.'];
 }
 
 // Only a trusted synchronous human picker can implement pick. Return the exact
 // option object from this screen, not a key from chat or a previous prompt.
 // No default, implicit submission or exposure of the internal review nonce.
-export function hostReview(pick) {
+export function hostReview(pick, style = unstyled) {
   if (typeof pick !== 'function') return undefined;
   return prompt => {
     const { mode, rows, selected, blocked, operation } = prompt;
@@ -68,35 +102,36 @@ export function hostReview(pick) {
       const index = answers.length;
       const row = rows[index];
       const requested = row && row.id === selected;
-      const heading = `${modes[mode]} · ${row ? `${index + 1} of ${rows.length}` : 'Confirm choices'}`;
+      const heading = `Permissions · ${row ? `${index + 1} of ${rows.length}` : 'Confirm choices'}`;
       const lines = [];
       const choices = [];
       const add = (key, label) => choices.push(Object.freeze({ key, label }));
       if (view) {
+        lines.push(action(row.permission)[0], ...identity(row, requested && operation), '');
         if (view === 'D') lines.push(...details(row));
-        else lines.push(effects[row.permission.effect][1],
+        else lines.push(action(row.permission)[1],
           'Configuration requests this access; it cannot approve itself.',
-          'A standing permission covers matching uses from this source, not changed code.',
+          '', 'Saved permissions apply to matching requests from this source, not changed code.',
           'Workflow approval is separate. Cancel to leave the review unchanged.');
       } else if (row) {
-        if (!index) lines.push(totals(prompt), ...blockedLines(blocked),
-          mode === 'setup' ? 'Nothing runs during setup.' : 'Only the requested action can run now.');
+        if (!index) {
+          lines.push(totals(prompt, style), '');
+          if (blocked.length) lines.push(...blockedLines(blocked, style, rows), '');
+          lines.push(mode === 'setup' ? 'Choosing permissions here won’t run any actions.' :
+            `${mode === 'first-use' ? 'First use' : 'Action review'} · Only the requested action can run now.`, '');
+        }
         if (requested) lines.push('Requested now');
-        lines.push(...describe(row, requested && operation));
+        lines.push(...action(row.permission), '', ...identity(row, requested && operation));
         row.choices.forEach((choice, i) => add(String(i + 1), labels[choice]));
         add('D', 'Details');
-        add('?', 'Why is permission needed?');
+        add('?', 'Why is this needed?');
       } else {
         rows.forEach((item, i) => {
-          const { effect, value, path } = item.permission;
-          const name = item.permission.target ? `${field(path)} step ${item.index + 1}: ${literal(value)}` : effects[effect][0];
-          const choice = answers[i];
-          lines.push(`${i + 1}. ${name} — ${labels[choice]}`);
-          if (choice === 'project') lines.push(`   Project: ${literal(item.project)}`);
-          if (choice === 'inheritors') lines.push(`   Source: ${literal(item.source)}`);
+          lines.push(`${i + 1}. ${action(item.permission)[0]} — ${labels[answers[i]]}`,
+            ...identity(item, item.id === selected && operation), '');
         });
         const run = selected && answers[rows.findIndex(item => item.id === selected)] !== 'deny';
-        lines.push('Records this review and any standing permissions. Workflow approval is separate.');
+        lines.push('Save this review and any ongoing permissions. Workflow approval is separate.');
         add('1', run ? 'Confirm and continue with the requested action' : 'Confirm review — run nothing');
       }
       if (view || index) add('B', 'Back');

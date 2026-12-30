@@ -192,6 +192,8 @@ Let people set personal defaults, share settings across a workspace and override
 
 **R03.1 — Phase 1 release requirement:** Design the human experience first. Make every public CLI command useful to people, including help, results, empty states, errors and recovery. Offer short number or letter choices, including for direct trust review, without manual challenge strings or serialized records as the human interface. Verify readable terminal and accessible plain-text use while preserving machine contracts, noninteractive safety and both installation routes. Use numbers for actions and letters for navigation, including D details, ? why, B back and Q cancel where applicable.
 
+**R05.1 — Phase 1 release requirement:** Show a color-aware Starcrew permission heading and counts, then explain each blocked item inline in plain language. Separate the action and consequences, project and source, numbered decisions, and secondary keys with blank lines. Explain project tasks where relevant; no release-specific preamble, unexplained cleanup jargon or guessed behavior. Retain a readable plain version, exact scope and target, consent semantics and machine output.
+
 #### QA — P5 (Manual)
 
 | ID | Check | Mode | Status | Notes |
@@ -274,3 +276,4 @@ Let people set personal defaults, share settings across a workspace and override
 | R02 | 2026-12-30 | amend | P3 | Agent-guided permission review | applied |
 | R03 | 2026-12-30 | amend | P5 | Human-facing CLI output | applied |
 | R04 | 2026-12-30 | amend | P6 | Short choices across the suite | applied |
+| R05 | 2026-12-30 | amend | P3, P5 | Explain blocked items inline and group permission decisions | open |

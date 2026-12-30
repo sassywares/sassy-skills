@@ -1,6 +1,7 @@
 import { fstatSync, readSync, writeSync } from 'node:fs';
 import { isatty } from 'node:tty';
 import { hostReview } from './permission-ui.mjs';
+import { terminalPaint as paint } from './display.mjs';
 
 export function reviewDisplay() {
   return isatty(0) && isatty(2) && fstatSync(0).rdev === fstatSync(2).rdev ? 2 : null;
@@ -22,10 +23,17 @@ export function terminalReview(prompt) {
   function pick({ title, lines, choices }) {
     if (read() !== null) return null;
     say('');
-    say(title);
+    say(paint('title', '✦ STARCREW · ' + title));
     for (const line of lines) say(line);
-    for (const { key, label } of choices) say(`  ${key}  ${label}`);
-    say('Choose a key, then Enter:');
+    say('');
+    const decisions = choices.filter(({ key }) => /^[1-9]$/.test(key));
+    for (const { key, label } of decisions) say(`  ${paint('title', key)}  ${label}`);
+    if (decisions.length) say('');
+    for (const choice of choices) {
+      if (!decisions.includes(choice)) say(paint('muted', `  ${choice.key}  ${choice.label}`));
+    }
+    say('');
+    say(paint('muted', '› Choose a key, then Enter:'));
     let answer = '';
     for (;;) {
       const part = read();
@@ -45,7 +53,7 @@ export function terminalReview(prompt) {
   try {
     process.stdin.setRawMode(true);
     writeSync(fd, '\x1b[?2004h'); // bracketed paste starts with a rejected escape
-    const answer = hostReview(pick)(prompt);
+    const answer = hostReview(pick, paint)(prompt);
     if (!answer) say('Review cancelled. No choices saved.');
     return answer;
   } finally {

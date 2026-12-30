@@ -434,17 +434,18 @@ test('detector refuses piped approvals and conflicting modes; real terminal requ
   assert.equal(JSON.parse(terminal.stdout).reviewed, true);
   assert.match(terminal.stderr, /Setting:.*merge/);
   assert.match(terminal.stderr, /cannot approve itself/);
-  assert.match(terminal.stderr, /ALL current and future inheriting projects/);
+  assert.match(terminal.stderr, /all projects using these settings, now and in the future/);
+  assert.match(terminal.stderr, /Permissions · Confirm choices[\s\S]*Confirm review — run nothing/);
   assert.doesNotMatch(terminal.stderr, /Type [0-9a-f]+ followed|challenge|"permission":/);
   assert.equal(rows(options)[0].allowed, 'project');
   const saved = run('11', 0);
   assert.match(saved.stderr, /Already allowed: this project only/);
-  assert.match(saved.stderr, /Review complete. 1 already allowed/);
+  assert.match(saved.stderr, /Review complete\. Nothing ran\.[\s\S]*1 allowed/);
   assert.doesNotMatch(saved.stderr, /"reviewed"/);
   run('21', 0);
   assert.equal(rows(options)[0].allowed, null);
   config(start, 'worktrees: {create: missing}');
-  assert.match(run('', 1).stderr, /Blocked: .*create.*missing/);
+  assert.match(run('', 1).stderr, /Blocked.*Create a temporary work folder[\s\S]*missing/);
   config(start, '{}');
   assert.match(run('', 0).stderr, /No permissions requested/);
 });
@@ -469,15 +470,41 @@ test('terminal first use offers once only for the live action; later reviews do 
   `;
   const run = keys => tty([process.execPath, '--input-type=module', '-e', script, start], keys, 0).stderr;
   const use = run('121');
-  assert.match(use, /First use.*1 of 2/);
+  assert.match(use, /Permissions · 1 of 2[\s\S]*First use/);
   assert.match(use, /Requested now[\s\S]*Delete merged branches[\s\S]*Allow once/);
   assert.doesNotMatch(use.split('Requested now')[0], /Allow once/);
   assert.match(use, /fake deletion/);
   assert.ok(rows(options).every(row => !row.allowed));
   const denied = run('11');
-  assert.match(denied, /Action review.*1 of 1/);
+  assert.match(denied, /Permissions · 1 of 1[\s\S]*Action review/);
   assert.match(denied, /denied/);
   assert.doesNotMatch(denied, /fake deletion/);
+});
+
+test('hook review and confirmation both name when each task runs', t => {
+  const { start, options } = fixture(t);
+  extension(start, 'lint', 'verified');
+  for (const [group, trigger, when] of [
+    ['pr', 'before_create', 'before opening a pull request'],
+    ['pr', 'after_create', 'after opening a pull request'],
+    ['pr', 'before_merge', 'before merging a pull request'],
+    ['pr', 'after_merge', 'after a pull request merges'],
+    ['work', 'before_start', 'before work starts'],
+    ['goal', 'before_slice', 'before starting part of a goal'],
+    ['goal', 'after_close', 'after closing a goal'],
+    ['push', 'after_push', 'after pushing changes'],
+  ]) {
+    config(start, `hooks: {${group}: {"*": {${trigger}: [lint]}}}`);
+    const screens = [];
+    reviewTrust(options, hostReview(screen => {
+      screens.push(screen);
+      return screen.choices.find(c => c.key === (screens.length === 1 ? '1' : 'Q'));
+    }));
+    const task = `Run a project task ${when}`;
+    assert.deepEqual(screens.map(s => s.title), ['Permissions · 1 of 1', 'Permissions · Confirm choices'], trigger);
+    assert.ok(screens[0].lines.includes(task), trigger);
+    assert.equal(screens[1].lines[0], `1. ${task} — Skip this permission`, trigger);
+  }
 });
 
 test('trusted picker binds screens, literal action, cancellation and confirmed scope to live use', t => {
@@ -506,8 +533,11 @@ test('trusted picker binds screens, literal action, cancellation and confirmed s
   assert.equal(use('DB?B4B21').result, 'verified now');
   const text = screens.join('\n');
   for (const part of [start, source, entry, 'feat/*', 'before_merge', 'lint now', 'Entry digest:', 'cannot approve itself',
-    'ALL current and future', String.raw`feat/test\n1  Spoof\u001b[2J\u202e`]) assert.ok(text.includes(part), part);
-  assert.doesNotMatch(text, /\x1b|\u202e|challenge/);
+    'Run a project task before merging a pull request', 'all projects using these settings, now and in the future',
+    String.raw`feat/test\n1  Spoof\u001b[2J\u202e`]) assert.ok(text.includes(part), part);
+  assert.doesNotMatch(text, /\x1b|\u202e|challenge|STARCREW/);
+  assert.match(screens[0], /1 of 1\n0 allowed · 1 not allowed · 0 blocked\n\nFirst use/);
+  assert.match(screens.at(-1), /Confirm choices[\s\S]*Allow once[\s\S]*Task: "lint now"\nFile:/);
   assert.equal(attempt().status, 'needs-review');
   assert.equal(rows({ start: sibling }).length, 0);
   assert.throws(() => attempt(({ choices }) => {

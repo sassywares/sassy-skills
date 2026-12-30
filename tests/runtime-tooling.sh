@@ -135,6 +135,16 @@ linked="$HOME/.sassywares/checkouts/api/feat-topic"
 "$CLI" --root "$linked" worktree list --env feat/topic > "$TMP/from-linked"
 cmp "$TMP/identity" "$TMP/from-linked"
 python3 "$REPO/tests/runtime-cli.py" "$CLI" linked "$repo" "$TMP/identity"
+# A review from the linked copy must explain removal without offering it.
+mkdir -p "$linked/.sassywares" "$linked/.agents/skills/sample-task"
+printf 'fixture\n' > "$linked/.agents/skills/sample-task/SKILL.md"
+printf '#!/bin/sh\ntouch ran\n' > "$linked/prepare"
+chmod +x "$linked/prepare"
+printf '%s\n' 'pr: {merge: true}' 'hooks: {pr: {"*": {after_merge: [sample-task]}}}' \
+  'worktrees: {create: prepare, remove: prepare}' > "$linked/.sassywares/config.yaml"
+python3 "$REPO/tests/runtime-cli.py" "$CLI" review "$linked" "$repo"
+[[ ! -e "$linked/ran" ]]
+rm "$linked/.sassywares/config.yaml" "$linked/.agents/skills/sample-task/SKILL.md" "$linked/prepare"
 # A manually registered sibling (even with a matching slug) never inherits ownership.
 sibling="${linked%/*}/feat-outsider"
 git -C "$repo" worktree add -q --no-track -b feat/outsider "$sibling" origin/main

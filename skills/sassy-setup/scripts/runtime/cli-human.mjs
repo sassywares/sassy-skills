@@ -45,15 +45,15 @@ export async function present({ name, start, group, op, rest, file, argv, standa
   const structured = config && ['get', 'explain', 'context', 'complete-context'].includes(op);
   const preview = config && ['init', 'sync'].includes(op) && !rest.includes('--write');
   const title = preview ? `${op === 'init' ? 'Config' : 'Routing'} preview · no write` : `${group} ${op}`;
-  console.log(paint('title', title));
+  const setupReview = config && op === 'trust-review';
+  if (!setupReview) console.log(paint('title', title));
   const index = rest.indexOf('--scope');
   const scope = index >= 0 && rest[index + 1];
   if (op === 'init' && scope) {
     console.log(`File: ${plain(join(scope === 'global' ? homedir() : start, '.sassywares/config.yaml'))}`);
-  } else if (!structured && op !== 'check') console.log(`From: ${plain(start)}`);
+  } else if (!setupReview && !structured && op !== 'check') console.log(`From: ${plain(start)}`);
   // Consent requires the actual input and error terminal. Trust review also
   // owns its terminal summary; piping that stdout would request JSON.
-  const setupReview = config && op === 'trust-review';
   const review = setupReview || standalone || (group === 'workspace' && ['create', 'expand', 'remove'].includes(op));
   const args = standalone ? [join(scripts, 'command.mjs'), '--root', start, group, op, ...rest] : [file, ...argv];
   const child = spawn(standalone ? process.execPath : 'bash', args, {

@@ -3,6 +3,7 @@ import { reviewTrust } from './trust.mjs';
 import { isatty } from 'node:tty';
 import { blockedLines, literal, totals } from './permission-ui.mjs';
 import { reviewDisplay, terminalReview } from './terminal-review.mjs';
+import { paint } from './display.mjs';
 import { parseConfig, readConfig } from './config.mjs';
 import { resolveConfig } from './resolve.mjs';
 
@@ -77,9 +78,10 @@ export function main([mode, file, key, ...extra]) {
         else if (result.rows.length) status = 'Not reviewed — use an interactive terminal to review permissions';
         else if (result.blocked.length) status = 'Review blocked';
         else status = 'No permissions requested';
-        console.log(`${status}. ${totals(result)}. Nothing ran.`);
-        if (!result.rows.length || !interactive) {
-          for (const line of blockedLines(result.blocked)) console.log(line);
+        console.log(`\n${status}. Nothing ran.\n${totals(result, paint)}`);
+        if (result.blocked.length && (!result.rows.length || !interactive)) {
+          console.log('');
+          for (const line of blockedLines(result.blocked, paint)) console.log(line);
         }
       }
       return result.blocked.length || (!result.reviewed && result.rows.length) ? 1 : 0;

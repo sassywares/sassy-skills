@@ -11,9 +11,12 @@ export function prose(text) {
   });
 }
 
-const palette = { title: 198, good: 121, warn: 214, error: 203 };
-export const paint = (tone, label) => interactive && process.env.TERM !== 'dumb' && process.env.NO_COLOR === undefined
+const palette = { title: 198, good: 121, warn: 214, error: 203, muted: 245 };
+// Permission prompts verify their own input/display pair, even when the CLI
+// captures the action’s stdout. Never style the captured stream.
+export const terminalPaint = (tone, label) => process.env.TERM !== 'dumb' && process.env.NO_COLOR === undefined
   ? `\x1b[1;38;5;${palette[tone]}m${label}\x1b[0m` : label;
+export const paint = (tone, label) => interactive ? terminalPaint(tone, label) : label;
 
 // Escape controls (including C1, directional overrides and line separators)
 // before adding our own styling. Do not strip data that resembles ANSI.

@@ -1,6 +1,7 @@
 """Real PTYs and disposable installations supplied by runtime-{delivery,tooling}.sh."""
 import json
 import os
+import re
 from pathlib import Path
 import select
 import subprocess
@@ -91,7 +92,7 @@ elif case == 'renamed':
     contains(preview, 'Config preview', str(root / '.sassywares/config.yaml'), 'merge: true')
     assert not (root / '.sassywares').exists() and '{"merge"' not in preview
     contains(tty(*setup, '--write'), 'config check')
-    contains(tty('config', 'trust-review', keys='DB?BQ', status=1), 'Setup review', 'Setting:',
+    contains(tty('config', 'trust-review', keys='DB?BQ', status=1), '✦ STARCREW · Permissions · 1 of 1', 'Setting:',
              'Configuration requests this access', 'No review saved', 'Nothing ran.')
     detect = Path(cli).resolve().with_name('detect.sh')
     for cmd in ([cli, '--root', root, 'config', 'trust-review'], ['bash', detect, '--root', root, '--trust-review']):
@@ -129,6 +130,56 @@ printf 'response received\n' >&2
         store.write_bytes(original)
     (root / '.sassywares/config.yaml').write_text('pr: {merge: not-a-boolean}\n')
     contains(tty('config', 'check', status=1), 'expected boolean', name + ' help config check')
+elif case == 'review':
+    review = ('config', 'trust-review')
+    header = '✦ STARCREW · Permissions · '
+    keys = '21DB?B1Q'  # Return from details/help and cancel at confirmation.
+    plain = tty(*review, keys=keys, status=1)
+    assert tty(*review, keys=keys, status=1, dumb=True) == plain
+    color = tty(*review, keys=keys, status=1, color=True)
+    for output, style in ((plain, ''), (color, '\x1b[1;38;5;198m')):
+        assert output.replace('\x1b[?2004h', '').lstrip().startswith(style + header), output
+    contains(color, '\x1b[1;38;5;121m0 allowed',
+             '\x1b[1;38;5;214m1 blocked', '\x1b[1;38;5;198m2\x1b[0m  Always allow',
+             '\x1b[1;38;5;245m  D  Details')
+    assert re.sub(r'\x1b\[[0-9;]+m', '', color) == plain
+    first, task, create, details, _, why, _, confirm = plain.split(header)[1:]
+    source = root / '.sassywares/config.yaml'
+    contains(first, '1 of 3\n0 allowed · 3 not allowed · 1 blocked\n\n'
+             'Blocked · Remove a temporary work folder\n'
+             'Review removal from the original project folder, not this temporary copy.\n'
+             'You can still review other permissions here.\n\n'
+             'Choosing permissions here won’t run any actions.\n\n'
+             'Merge pull requests\nAdd an approved pull request’s changes to the branch it targets.\n\n'
+             f'Project: "{args[1]}"\nSource: "{source}"\n\n'
+             '  1  Skip this permission\n  2  Always allow for this project only\n'
+             '  3  Always allow for all projects using these settings, now and in the future\n\n'
+             '  D  Details\n  ?  Why is this needed?\n  Q  Cancel review\n\n› Choose a key')
+    assert 'sample-task' not in first and 'prepare' not in first and 'primary checkout' not in plain
+    entry = root / '.agents/skills/sample-task/SKILL.md'
+    contains(task, '2 of 3\nRun a project task after a pull request merges\n'
+             'Project tasks can run commands with your access.\n\n'
+             f'Task: "sample-task"\nFile: "{entry}"\nBranch pattern: "*" · step 1', 'B  Back')
+    contains(create, '3 of 3\nRun a script when creating a temporary work folder', f'File: "{root / "prepare"}"')
+    contains(details, 'Setting:', 'Entry digest:', '\n\n  B  Back\n  Q  Cancel review')
+    contains(why, 'cannot approve itself', '\n\n  B  Back')
+    contains(confirm, 'Confirm choices', str(entry), str(source), '1  Confirm review — run nothing\n\n  B  Back',
+             'Review cancelled. No choices saved.', 'No review saved. Nothing ran.')
+    # Redirected output is still the structured result with the original blocked reason.
+    result = redirected(cli, '--root', root, *review, status=1)
+    data = json.loads(result.stdout)
+    assert not result.stderr and not data['reviewed'] and all(row['allowed'] is None for row in data['rows'])
+    assert data['blocked'] == [{'path': ['worktrees', 'remove'], 'reason': 'inspect cleanup from the primary checkout'}]
+    # The same linked checkout with nothing reviewable must not offer another review here.
+    original = source.read_bytes()
+    try:
+        source.write_text('worktrees: {remove: prepare}\n')
+        blocked = tty(*review, status=1)
+        contains(blocked, 'Blocked · Remove a temporary work folder',
+                 'Review removal from the original project folder, not this temporary copy.')
+        assert 'You can still review other permissions here.' not in blocked, blocked
+    finally:
+        source.write_bytes(original)
 elif case == 'permission':
     action = ('worktree', 'create', 'feat/one')
     ran = root / 'ran'
