@@ -9,6 +9,9 @@ import time
 
 mode, keys, *cmd = sys.argv[1:]
 master, slave = pty.openpty()
+if mode == 'narrow':
+    import fcntl, struct, termios
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 24, 38, 0, 0))
 p = subprocess.Popen(cmd, stdin=slave, stderr=slave,
                      stdout=subprocess.PIPE if mode == 'pipe' else slave)
 os.close(slave)

@@ -2,7 +2,7 @@
 import { reviewTrust } from './trust.mjs';
 import { isatty } from 'node:tty';
 import { blockedLines, literal, totals } from './permission-ui.mjs';
-import { terminalReview } from './terminal-review.mjs';
+import { reviewDisplay, terminalReview } from './terminal-review.mjs';
 import { parseConfig, readConfig } from './config.mjs';
 import { resolveConfig } from './resolve.mjs';
 
@@ -70,7 +70,7 @@ export function main([mode, file, key, ...extra]) {
       const result = reviewTrust({ start: file, scope: key }, terminalReview);
       if (!isatty(1)) console.log(JSON.stringify(result));
       else {
-        const interactive = isatty(0) && isatty(2);
+        const interactive = !!reviewDisplay();
         let status;
         if (result.reviewed) status = 'Review complete';
         else if (result.rows.length && interactive) status = 'No review saved';

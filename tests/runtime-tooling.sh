@@ -112,10 +112,15 @@ reject "$CLI" --root "$TMP/unsafe" config init --scope project --write
 
 # A configured but unapproved executable is not a Git-only fallback.
 printf 'worktrees: {create: prep}\n' >> "$repo/.sassywares/config.yaml"
-printf '#!/bin/sh\necho approved > "$SASSY_ROOT/ran"\n' > "$repo/prep"
+printf '#!/bin/sh\necho approved >> "$SASSY_ROOT/ran"\n' > "$repo/prep"
 chmod +x "$repo/prep"
 reject "$CLI" --root "$repo" worktree create feat/one
 grep -q 'needs-review' "$TMP/err"; [[ ! -e "$repo/ran" ]]
+python3 "$REPO/tests/runtime-cli.py" "$CLI" permission "$repo"
+[[ $(<"$repo/ran") == approved ]]
+rm "$repo/ran"
+reject "$CLI" --root "$repo" worktree create feat/one
+[[ ! -e "$repo/ran" ]]
 fixture_review "$repo"
 "$CLI" --root "$repo" worktree create feat/one
 [[ $(<"$repo/ran") == approved ]]
@@ -129,6 +134,7 @@ linked="$HOME/.sassywares/checkouts/api/feat-topic"
 [[ -f "$linked/.git" && ! -e "$linked/.sassywares/config.yaml" ]]
 "$CLI" --root "$linked" worktree list --env feat/topic > "$TMP/from-linked"
 cmp "$TMP/identity" "$TMP/from-linked"
+python3 "$REPO/tests/runtime-cli.py" "$CLI" linked "$repo" "$TMP/identity"
 # A manually registered sibling (even with a matching slug) never inherits ownership.
 sibling="${linked%/*}/feat-outsider"
 git -C "$repo" worktree add -q --no-track -b feat/outsider "$sibling" origin/main
@@ -156,10 +162,12 @@ child="${linked%/*}/feat-child"
 "$CLI" --root "$linked" worktree remove feat/topic
 [[ ! -e "$linked" ]]
 "$CLI" --root "$repo" workspace branches | grep -q 'api.*main'
+python3 "$REPO/tests/runtime-cli.py" "$CLI" empty "$ws"
 "$CLI" --root "$ws" workspace create feat/group --working api > "$TMP/group"
 group="$HOME/.sassywares/checkouts/ws/feat-group"
 "$CLI" --root "$group/api" workspace resume feat/group > "$TMP/resume"
 cmp "$TMP/group" "$TMP/resume"
+python3 "$REPO/tests/runtime-cli.py" "$CLI" group "$ws" "$TMP/group"
 reject "$CLI" --root "$group" workspace snapshot
 [[ ! -e "$group/.sassywares/workspace/mirror" ]]
 printf 'glue\n' > "$ws/guide.md"

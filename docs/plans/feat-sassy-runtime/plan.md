@@ -190,6 +190,8 @@ Let people set personal defaults, share settings across a workspace and override
 
 **Done when:** A single user install serves repo, workspace and non-Git projects. Setup writes only approved project-specific material; inherited values are not frozen. Standalone fixture commands target the intended checkout.
 
+**R03.1 — Phase 1 release requirement:** Design the human experience first. Make every public CLI command useful to people, including help, results, empty states, errors and recovery. Offer short number or letter choices, including for direct trust review, without manual challenge strings or serialized records as the human interface. Verify readable terminal and accessible plain-text use while preserving machine contracts, noninteractive safety and both installation routes. Use numbers for actions and letters for navigation, including D details, ? why, B back and Q cancel where applicable.
+
 #### QA — P5 (Manual)
 
 | ID | Check | Mode | Status | Notes |
@@ -268,3 +270,4 @@ Let people set personal defaults, share settings across a workspace and override
 |---|------|-------|--------|---------|--------|
 | R01 | 2026-12-30 | amend | P8 | Use Starcrew as the CLI name only | applied |
 | R02 | 2026-12-30 | amend | P3 | Agent-guided permission review | applied |
+| R03 | 2026-12-30 | amend | P5 | Human-facing CLI output | open |

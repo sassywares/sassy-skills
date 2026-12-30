@@ -35,7 +35,7 @@ grep -Fq 'starcrew config explain worktrees.enabled' "$PACKAGE/README.md"
 grep -Fq 'starcrew --root /path/to/workspace workspace branches' "$PACKAGE/README.md"
 # Keep the selected Node and Git, but not a maintainer's CLI on PATH.
 mkdir -p "$TMP/bin"
-for tool in node git; do ln -s "$(command -v "$tool")" "$TMP/bin/$tool"; done
+for tool in node git python3; do ln -s "$(command -v "$tool")" "$TMP/bin/$tool"; done
 export PATH="$HOME/.local/bin:$TMP/bin:/usr/bin:/bin"
 cd "$PROJECT"
 git init -q --bare -b main "$TMP/origin.git"
@@ -121,6 +121,7 @@ for skill in "$COPY" "$PKG"; do
   cp AGENTS.md "$TMP/routing"
   "$cmd" config check >"$TMP/default-check"
   grep -Fq "user CLI: $cmd" "$TMP/default-check"
+  python3 "$ROOT/tests/runtime-cli.py" "$cmd" installed
   node "$bootstrap" remove
   [[ ! -e "$cmd" && ! -L "$cmd" ]] || fail 'default registration survived removal'
   cmd="$(node "$bootstrap" install fixture-alt)"
@@ -128,6 +129,7 @@ for skill in "$COPY" "$PKG"; do
   "$cmd" --help | grep -Fq 'Usage: fixture-alt '
   "$cmd" config check >"$TMP/alternate-check"
   grep -Fq "user CLI: $cmd" "$TMP/alternate-check"
+  python3 "$ROOT/tests/runtime-cli.py" "$cmd" renamed
   "$cmd" config sync --write >"$TMP/sync"
   cmp "$TMP/routing" AGENTS.md
   cmp "$TMP/preview" "$CONFIG"

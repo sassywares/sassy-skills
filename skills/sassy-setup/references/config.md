@@ -29,6 +29,8 @@ path containment on disk, or extension availability.
 
 ## Effective queries (read-only, Node.js 18+)
 
+The registered CLI presents results for people when all three standard streams share a terminal. Its interactive `help` browser is read-only; `--help` never waits. Use the detector below or capture CLI stdout for structured results. Do not parse the display, turn examples into approvals or ask the person to transcribe commands. For unattended calls keep stdin noninteractive; separate permission and workflow gates still apply.
+
 Use `scripts/detect.sh [--root DIR] [--scope project|workspace]` with
 `--get KEY[,KEY...]` or `--explain KEY`. Use them for specific fields not in an operation projection. They return JSON with `scope`, `root`,
 `projectRoot`, `workspaceRoot` and `member`, then `values` keyed by the

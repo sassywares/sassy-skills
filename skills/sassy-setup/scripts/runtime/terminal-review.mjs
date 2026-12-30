@@ -2,19 +2,23 @@ import { fstatSync, readSync, writeSync } from 'node:fs';
 import { isatty } from 'node:tty';
 import { hostReview } from './permission-ui.mjs';
 
+export function reviewDisplay() {
+  return isatty(0) && isatty(2) && fstatSync(0).rdev === fstatSync(2).rdev ? 2 : null;
+}
+
 // Use the same terminal for input and display. Raw mode lets us reject
 // type-ahead, escapes, Ctrl-D and multiple lines instead of leaving a pasted
 // answer for the next prompt. No flags, environment defaults or stdin pipes.
 export function terminalReview(prompt) {
-  if (!isatty(0) || !isatty(2) || fstatSync(0).rdev !== fstatSync(2).rdev ||
-      process.stdin.isRaw || process.stdin.readableFlowing || process.stdin.readableLength) return null;
+  const fd = reviewDisplay();
+  if (!fd || process.stdin.isRaw || process.stdin.readableFlowing || process.stdin.readableLength) return null;
   const input = Buffer.alloc(4096);
   const wait = new Int32Array(new SharedArrayBuffer(4));
   const read = () => {
     try { return input.toString('latin1', 0, readSync(0, input, 0, input.length, null)); }
     catch (error) { if (error.code === 'EAGAIN') return null; throw error; }
   };
-  const say = line => writeSync(2, line + '\n');
+  const say = line => writeSync(fd, line + '\n');
   function pick({ title, lines, choices }) {
     if (read() !== null) return null;
     say('');
@@ -40,12 +44,12 @@ export function terminalReview(prompt) {
   }
   try {
     process.stdin.setRawMode(true);
-    writeSync(2, '\x1b[?2004h'); // bracketed paste starts with a rejected escape
+    writeSync(fd, '\x1b[?2004h'); // bracketed paste starts with a rejected escape
     const answer = hostReview(pick)(prompt);
     if (!answer) say('Review cancelled. No choices saved.');
     return answer;
   } finally {
     process.stdin.setRawMode(false);
-    writeSync(2, '\x1b[?2004l');
+    writeSync(fd, '\x1b[?2004l');
   }
 }

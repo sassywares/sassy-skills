@@ -734,6 +734,12 @@ starcrew worktree list
 starcrew --root /path/to/workspace workspace branches
 ```
 
+**Terminal guide.** `starcrew --help` prints a quick reference and exits. `starcrew help` opens a read-only guide in a terminal: choose **1** config, **2** worktree or **3** workspace, then Enter. **D** shows examples, **?** explains, **B** goes back and **Q** closes it. Nothing in the guide runs a command. For one topic, try `starcrew help workspace reconcile`.
+
+With input, output and errors on the same terminal, commands show readable results. `config check` marks problems to **Fix** separately from **Optional** actions. `config explain KEY` shows the winning source and any overridden values. Use `NO_COLOR=1` for plain text; dumb terminals use it automatically. Permission review still needs a live terminal and an explicit decision and confirmation. Cancelling saves no choices.
+
+For automation, capture stdout rather than parsing the display. Piped or redirected commands retain their script formats (including JSON queries and checkout identity lines), as do list lookups with `--env` or `--path`, version queries and context `--stats`. Diagnostics stay on stderr. Redirecting stdout alone is not a way to answer or suppress a permission prompt: use nonterminal stdin for unattended runs.
+
 For fresh init, add `--settings '{"pr":{"babysit":false}}'` to both preview and approved write for a specific override. Setup rejects out-of-scope declarations before preview or creation. Workspace setup also needs confirmed `repos` and `git.remote`. `config sync` previews, `--write` applies routing and `--no-agents` excludes it. Direct commands are explicit requests: confirm targets, selection and any destructive options before invoking them. Never automate an affirmative answer to trust review. Workspace `pull`, `checkout-bases` and `snapshot` are standalone actions too. Snapshot syncs and pushes to the mirror unless given `--dry-run` or `--no-push`; only request `--create-remote` after approving creation of the named private GitHub repository.
 
 The five canonical roles and upstream NOTICE ship in `assets/roles/` but delivery does not register native agents. Setup inspects the running harness's documented scopes, previews genuinely missing roles and wires them only after approval. Existing, stale, conflicting, unavailable and newly wired roles are reported separately. Check never wires; the config check (`detect.sh --check`) does not inspect roles.
