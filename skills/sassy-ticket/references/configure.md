@@ -39,8 +39,7 @@ either.
 
 Look for evidence such as:
 
-- `.sassywares/config.yaml` — an existing `tickets.tracker` and any
-  `tickets.operations` entries;
+- the caller’s effective `tickets.tracker` and override names from `--get tickets` (never hand raw settings or credentials to the scout);
 - plans and goals — a `ticket_tracker` in plan frontmatter, ticket ids or URLs,
   and agreed scopes in landed plans under `artifacts.plans` or the current project's private store (see the `sassy-setup` skill's `references/plan-staging.md`);
 - project docs — `AGENTS.md`, `README.md`, `docs/`, contribution or process
@@ -243,10 +242,7 @@ config — and writes nothing:
 bash <sassy-ticket skill>/scripts/ticket-config --root <project context> --tracker <name>
 ```
 
-`--root` is the same project context `detect.sh` takes: config discovery walks
-up to the nearest `.sassywares/config.yaml`, project-skill resolution walks from
-that context up through that config root inclusive, and relative script paths
-stay rooted at the config root rather than the nested context.
+Use the same runtime start and scope (`--scope workspace` only for coordinated work). Preview and write only the existing active root’s declaration file. Never edit an inherited source or pass an inherited tracker as `--tracker` unless explicitly pinning it. With no local source, stop for scoped setup. Unsetting a local entry may expose an inherited one; explain that effect before approval.
 
 Add one `--op <operation>=<entry>` per override the project raised. To remove an
 override, use `--unset-op <operation>`; entries not named are preserved. An
@@ -310,4 +306,4 @@ entry, not by falling back to the connected tools.
 | No ticket work in this mode | Configuration changes pointers only. It does not read, search, create, comment on, or upload anything, and it does not engage ticket handling for the current run. |
 | Preserve the rest | Every key and comment outside the changed lines is untouched, and existing operations not named are kept. The script owns the merge; do not rewrite the file around it. |
 | Pointers, never secrets | A tracker label and an operation entry only. Never write a token, password, or key into the config or an observation, and never shell-evaluate an entry. |
-| Ticket-less work is unchanged | Leaving `tickets:` absent, or cancelling this mode, changes nothing: no tracker offer, no ticket handling, and no altered workflow (D2, D5, D34). |
+| Ticket-less work is unchanged | With no effective tracker, cancelling this mode or omitting `tickets:` leaves ticket-less work unchanged (D2, D5, D34). |

@@ -56,7 +56,7 @@ export function memberLayer(workspace, name, cache) {
 }
 
 export function discover({ start = process.cwd(), scope = 'project', home = homedir(), cleanup = false } = {}, cache, primaryPool) {
-  if (!['project', 'workspace'].includes(scope)) throw new Error('scope must be project or workspace');
+  if (!(cleanup && scope === 'auto') && !['project', 'workspace'].includes(scope)) throw new Error('scope must be project or workspace');
   if (!isAbsolute(home)) throw new Error('expected an absolute home directory');
   home = realpathSync(home);
   start = realpathSync(start);
@@ -66,6 +66,9 @@ export function discover({ start = process.cwd(), scope = 'project', home = home
     if (workspace?.kind === 'workspace' && primaryPool) workspace.pool = primaryPool(primary);
     return workspace;
   });
+  // Automatic cleanup can start inside either kind of linked checkout.
+  // Select only from verified Git/managed identity, never the editable copy.
+  if (cleanup && scope === 'auto') scope = move?.managed ? 'workspace' : 'project';
   if (cleanup && move) {
     if (move.nested) throw new Error('cannot target enclosing checkout for nested repository cleanup');
     if (move.managed && scope === 'project') {

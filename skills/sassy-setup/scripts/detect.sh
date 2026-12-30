@@ -31,7 +31,8 @@
 #                                    compare config and user tooling with the
 #                                    tree; --head and
 #                                    --goal scope the hook/base resolution
-#   detect.sh [--root DIR] --branch [--head BRANCH] [--policy P]
+#   detect.sh [--root DIR] --branch [--head BRANCH] [--policy P] [--name BRANCH]
+#   Branch, ticket, project-skill and worktree queries accept --scope project|workspace.
 #                                    resolve the branch decision for this run
 #   detect.sh [--root DIR] --worktree-script MODE
 #                                    print the absolute path of the create,
@@ -195,7 +196,7 @@ START="${ROOT_ARG:-$PWD}"
 # --project-skill is the same shape: one read-only path answer and return.
 [[ -z "$PROJECT_SKILL" ]] || { (( ! CHECK && ! BRANCH && ! SYNC )) && [[ -z "$WT_SCRIPT" && -z "$TICKET_OP" ]]; } \
   || { echo "--project-skill is a mode of its own; run it apart from --check, --branch, --sync, --worktree-script, and --ticket-op" >&2; exit 2; }
-# Absolute, or the walk-up loop below re-reads "." forever.
+# Runtime lookups use the physical start directory.
 START="$(cd "$START" && pwd -P)"
 
 SELF="${BASH_SOURCE[0]}"
@@ -250,8 +251,10 @@ if [[ -n "$QUERY$REQUEST$SESSION$RUN_ID$STATS" ]]; then
   mode_runtime "$QUERY" "$START" "$QUERY_KEY" "${SCOPE:-project}" "$REQUEST" "$SESSION"
   exit 0
 fi
-if [[ -n "$SCOPE" ]] && { (( BRANCH || VALIDATE )) || [[ -n "$PROJECT_SKILL$TICKET_OP$WT_SCRIPT" ]]; }; then
-  echo "invalid mode with --scope" >&2; exit 2
+if (( VALIDATE )) && [[ -n "$SCOPE" ]]; then echo "invalid mode with --scope" >&2; exit 2; fi
+if (( BRANCH )) || [[ -n "$PROJECT_SKILL$TICKET_OP$WT_SCRIPT" ]]; then
+  SCOPE="${SCOPE:-project}"
+  case "$SCOPE" in project|workspace) ;; *) echo "expected --scope project|workspace" >&2; exit 2 ;; esac
 fi
 # Single-file validation must not probe ancestors, Git or the legacy parser.
 if (( VALIDATE )); then
@@ -263,65 +266,15 @@ fi
 
 SKILL_DIR="$(cd "$SCRIPT_DIR/.." && pwd -P)"
 
-# The suite roster ships with sassy-setup (assets/roster, one skill name per
-# line). Only these names are "ours"; a project skill that merely starts with
-# `sassy-` is the project's. Never derived from sibling folders: in project scope
-# those are the project's own skills. Empty/missing falls back to the prefix.
-SUITE_ROSTER=""
-if [[ -s "$SKILL_DIR/assets/roster" ]]; then
-  while IFS= read -r _n || [[ -n "$_n" ]]; do
-    _n="${_n//[$'\r\t ']/}"
-    [[ -n "$_n" ]] && SUITE_ROSTER="${SUITE_ROSTER:+$SUITE_ROSTER,}$_n"
-  done < "$SKILL_DIR/assets/roster"
-fi
 ASSET_SNAPSHOT="$SKILL_DIR/assets/snapshot"
 ASSET_WORKSPACE="$SKILL_DIR/assets/workspace"
 ASSET_WORKTREE="$SKILL_DIR/assets/worktree"
 ASSET_WORKSPACE_WORKTREE="$SKILL_DIR/assets/workspace-worktree"
 
-# Only the remaining legacy ticket, extension and branch modes use this walk.
-if (( BRANCH )) || [[ -n "$PROJECT_SKILL$TICKET_OP" ]]; then
-CONFIG=""
-probe="$START"
-while :; do
-  if [[ -f "$probe/.sassywares/config.yaml" ]]; then CONFIG="$probe/.sassywares/config.yaml"; break; fi
-  [[ "$probe" == "/" ]] && break
-  probe="$(dirname "$probe")"
-done
-
-# A --check run validates the config against the tree the CONFIG describes, which
-# is not the git toplevel when you are standing inside one of its nested repos.
-if [[ -n "$CONFIG" ]]; then
-  ROOT="${CONFIG%/.sassywares/config.yaml}"
-  if git -C "$ROOT" rev-parse --show-toplevel >/dev/null 2>&1; then
-    TOPOLOGY="repo"
-  else
-    TOPOLOGY="workspace"
-    shopt -s nullglob
-    NESTED_FOUND=0
-    for child in "$ROOT"/*/; do
-      [[ -e "$child/.git" ]] && { NESTED_FOUND=1; break; }
-    done
-    shopt -u nullglob
-    [[ "$NESTED_FOUND" -eq 1 ]] || TOPOLOGY="none"
-  fi
-# Topology root: the git toplevel when inside a work tree, else the start dir.
-elif TOPLEVEL="$(git -C "$START" rev-parse --show-toplevel 2>/dev/null)"; then
-  ROOT="$TOPLEVEL"
-  TOPOLOGY="repo"
-else
-  ROOT="$(cd "$START" && pwd -P)"
-  TOPOLOGY="workspace"
-  # No nested repos below means there is nothing for a workspace to hold.
-  shopt -s nullglob
-  NESTED_FOUND=0
-  for child in "$ROOT"/*/; do
-    if [[ -e "$child/.git" ]]; then NESTED_FOUND=1; break; fi
-  done
-  shopt -u nullglob
-  [[ "$NESTED_FOUND" -eq 1 ]] || TOPOLOGY="none"
-fi
-fi
+# Legacy modes depend on the same runtime too; no hierarchy fallback.
+load runtime.sh mode_runtime
+CALLERS="$SCRIPT_DIR/runtime/callers.mjs"
+[[ -s "$CALLERS" ]] || { echo "missing runtime $CALLERS" >&2; exit 2; }
 
 # --- Modules ---------------------------------------------------------------
 # One file per mode, under lib/. detect.sh owns the shell options, the argument
@@ -329,7 +282,7 @@ fi
 # paths, never recomputes them, and never sets a shell option.
 
 
-load common.sh is_suite_skill
+load common.sh project_skill_resolve
 load yaml.sh yaml_flat
 load worktree.sh mode_worktree_script
 load ticket.sh mode_ticket_op
@@ -347,14 +300,9 @@ load sync.sh mode_sync
 if [[ -n "$PROJECT_SKILL" ]]; then mode_project_skill "$PROJECT_SKILL"; fi
 if [[ -n "$TICKET_OP" ]]; then mode_ticket_op "$TICKET_OP"; fi
 
-if (( ! BRANCH )); then
-  if [[ -n "$WT_SCRIPT" ]]; then mode_worktree_script; fi
-  if (( ! CHECK && ! SYNC )); then emit_proposal; exit 0; fi
-  setup_inputs
-fi
-resolve_artifacts
-resolve_git_defaults
-
-if (( CHECK )); then mode_check; fi
 if (( BRANCH )); then mode_branch; fi
+if [[ -n "$WT_SCRIPT" ]]; then mode_worktree_script; fi
+if (( ! CHECK && ! SYNC )); then emit_proposal; exit 0; fi
+setup_inputs
+if (( CHECK )); then mode_check; fi
 if (( SYNC )); then mode_sync; fi

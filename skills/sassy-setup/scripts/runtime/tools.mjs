@@ -5,7 +5,7 @@ import { dirname, join, relative } from 'node:path';
 import { git, isRepo, primaryOf } from './checkout.mjs';
 import { resolveConfig } from './resolve.mjs';
 import { workspaceHook, withPrune } from './lifecycle.mjs';
-import { scripts } from './install.mjs';
+import { registered, scripts } from './install.mjs';
 
 const field = value => {
   if (/[\x00-\x1f\x7f]/u.test(value)) throw new Error('unsafe control character in tool input');
@@ -87,6 +87,30 @@ function workspace(start, mode) {
 
 function main([mode, start, ...args]) {
   switch (mode) {
+    case 'cleanup': {
+      const config = resolveConfig({ start, cleanup: true, scope: 'auto' });
+      const { root, scope } = config.identity;
+      const values = config.get(['worktrees.enabled', 'worktrees.prune']);
+      row(scope, root, values['worktrees.enabled'] && values['worktrees.prune'], registered());
+      break;
+    }
+    case 'prune-repo': {
+      const [branch, slug, checkout] = args;
+      const cli = registered();
+      if (!slug || slug.startsWith('-') || !branch || !checkout) throw new Error('missing checkout identity');
+      return withPrune(start, 'project', root => {
+        if (root !== start || checkout === root || primaryOf(checkout) !== root ||
+            git(checkout, 'symbolic-ref', '-q', 'HEAD') !== 'refs/heads/' + branch) {
+          throw new Error('cleanup checkout identity changed');
+        }
+        const current = spawnSync(cli, ['worktree', 'list', '--env', branch], { cwd: root, encoding: 'utf8' });
+        if (current.status !== 0 || !current.stdout.includes('WT_PATH=' + checkout + '\n') ||
+            !current.stdout.includes('WT_SLUG=' + slug + '\n')) throw new Error('managed checkout changed');
+        const child = spawnSync(cli, ['worktree', 'remove', slug], { cwd: root, stdio: 'inherit' });
+        if (child.error) throw child.error;
+        return child.status ?? 1;
+      });
+    }
     case 'repo': repo(start, args[0] === 'remove'); break;
     case 'record':
       if (!ownedCheckout(start, args[0], true)) throw new Error(`cannot record worktree ownership: ${start}`);

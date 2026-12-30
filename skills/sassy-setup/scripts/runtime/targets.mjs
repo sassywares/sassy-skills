@@ -21,20 +21,27 @@ function candidate(root, path) {
     const info = stat(current);
     if (!info) return false;
     if (info.isSymbolicLink()) throw new Error(`linked extension path: ${current}`);
+    if (current !== path) {
+      if (!info.isDirectory()) throw new Error(`not a directory: ${current}`);
+      accessSync(current, constants.X_OK);
+    }
   }
   return true;
 }
 
 function skill(root, start, name) {
-  if (!/^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(name)) throw new Error('invalid project skill name');
-  const roster = readFileSync(new URL('../../assets/roster', import.meta.url), 'utf8').split(/\s+/);
-  if (!roster.includes('sassy-setup') || roster.includes(name)) throw new Error(`not a project skill: ${name}`);
+  if (!/^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(name)) throw new Error(`skill name '${name}' is not a safe single path component`);
+  const rosterFile = new URL('../../assets/roster', import.meta.url);
+  if (!stat(rosterFile)?.isFile()) throw new Error('missing suite roster');
+  const roster = readFileSync(rosterFile, 'utf8').split(/\s+/);
+  if (!roster.includes('sassy-setup')) throw new Error('incomplete suite roster');
+  if (roster.includes(name)) throw new Error(`'${name}' is one of our skills — not a project skill`);
   for (let dir = start; contained(root, dir); dir = dirname(dir)) {
     const path = join(dir, '.agents', 'skills', name, 'SKILL.md');
     if (candidate(root, path)) return path;
     if (dir === root) break;
   }
-  throw new Error(`missing project skill ${name} within ${root}`);
+  throw new Error(`'${name}' not found at .agents/skills/${name}/SKILL.md within project root ${root} (searched from ${start})`);
 }
 
 // Only retain the inspected tree for the selected skill. No path lookup
@@ -53,7 +60,10 @@ function snapshot(path, script, selected) {
       return;
     }
     if (!info?.isFile() || info.size > remaining) throw new Error(`unsafe or oversized extension: ${file}`);
-    if (script) accessSync(file, constants.X_OK);
+    if (script) {
+      try { accessSync(file, constants.X_OK); }
+      catch { throw new Error(`script '${file}' is not executable`); }
+    }
     const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     try {
       const opened = fstatSync(fd);
@@ -93,7 +103,7 @@ function snapshot(path, script, selected) {
 export function resolveTarget(effect, root, start, value, capture = false) {
   if (effect === 'lifecycle' || (effect === 'ticket-adapter' && value.startsWith('script:'))) {
     const path = join(root, effect === 'lifecycle' ? value : value.slice(7));
-    if (!candidate(root, path)) throw new Error(`missing executable: ${path}`);
+    if (!candidate(root, path)) throw new Error(`missing executable: '${path}' is missing`);
     return snapshot(path, true);
   }
   if (effect === 'hook' || effect === 'ticket-adapter') {

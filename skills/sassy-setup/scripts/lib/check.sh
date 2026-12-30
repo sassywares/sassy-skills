@@ -154,7 +154,7 @@ mode_check() {
   }
 
   note "root: ${ROOT}"
-  note "config: ${CONFIG:-none found (walking up from $START)}"
+  note "config: $CONFIG"
 
   check_with_node "$SCRIPT_DIR/runtime/setup.mjs" "Node required for user tooling" tools "$ROOT"
   if [[ "$SCOPE" == defaults || "$SCOPE" == global ]]; then
@@ -277,8 +277,8 @@ mode_check() {
       done < <(yaml_flat "$CONFIG" | awk -F'\t' -v us="$US" '{n=split($1,a,us); if (n==3 && a[1]=="git" && a[2]=="base_map") print a[3]}' | sort -u)
       head_ref="${HEAD_ARG:-$(git -C "$ROOT" branch --show-current 2>/dev/null || true)}"
       if [[ -n "$head_ref" ]]; then
-        # the --head readout below prints this line; avoid printing it twice
-        [[ -n "$HEAD_ARG" ]] || note "  base for '${head_ref}': $(base_for_head "$head_ref")"
+        base="$(node "$CALLERS" base "$START" "$SCOPE" "$head_ref")" || exit 1
+        note "  base for '${head_ref}': $base"
         cur="$head_ref"; hops=0
         while [[ -n "$cur" ]] && (( hops < 8 )); do
           next="$(yflat "git${US}base_map${US}${cur}")"
@@ -309,7 +309,8 @@ mode_check() {
 
     while IFS= read -r name; do
       [[ -n "$name" ]] || continue
-      base="$(detect_base "$ROOT/$name")"
+      base="$(git -C "$ROOT/$name" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || true)"
+      base="${base#origin/}"
       listed="$(block_value repos "$name" || true)"
       if [[ -z "$listed" ]]; then
         bad "repos has no entry for '$name' (remote default: ${base:-unknown})"
@@ -336,12 +337,8 @@ mode_check() {
         while IFS= read -r entry; do
           [[ -n "$entry" ]] || continue
           name="${entry%% *}"
-          if is_suite_skill "$name"; then
-            bad "hooks.$kind.$pat.$point: '$name' is one of our skills — hooks are project skills only"
-          else
-            project_skill_resolve "$name" \
-              || bad "hooks.$kind.$pat.$point: $PROJECT_SKILL_REASON"
-          fi
+          project_skill_resolve "$name" \
+            || bad "hooks.$kind.$pat.$point: $PROJECT_SKILL_REASON"
         done < <(list_items "$val")
       done
     done < <(hook_patterns "$kind")
@@ -371,25 +368,9 @@ mode_check() {
   done < <(yaml_flat "$CONFIG" \
              | awk -F'\t' -v us="$US" '{n=split($1,a,us); if (n>=2 && a[1]=="hooks") print n "\t" $1}')
 
-  # Resolve for one head, so nobody has to merge maps in their head.
-  if [[ -n "$HEAD_ARG" ]]; then
-    if [[ "$TOPOLOGY" == "repo" ]]; then
-      note "  base for '$HEAD_ARG': $(base_for_head "$HEAD_ARG")"
-    fi
-    for kind in pr push work; do
-      for point in $(hook_points "$kind"); do
-        resolved="$(hooks_for_head_point "$HEAD_ARG" "$point" "$kind")"
-        note "  head '$HEAD_ARG' → $point: $( [[ -n "$resolved" ]] && printf '%s' "$resolved" || printf 'none' )"
-      done
-    done
-  fi
-
-  # Goal hooks are keyed by the goal folder's full name, not a branch, so they resolve on their own.
-  if [[ -n "$GOAL_ARG" ]]; then
-    for point in $(hook_points goal); do
-      resolved="$(hooks_for_head_point "$GOAL_ARG" "$point" goal)"
-      note "  goal '$GOAL_ARG' → $point: $( [[ -n "$resolved" ]] && printf '%s' "$resolved" || printf 'none' )"
-    done
+  # Use the action selector's exact pattern and per-point inheritance rules.
+  if [[ -n "$HEAD_ARG$GOAL_ARG" ]]; then
+    node "$CALLERS" describe "$START" "$SCOPE" "$HEAD_ARG" "$GOAL_ARG" || exit 1
   fi
 
   # artifacts is the one block that fails closed everywhere it is read, so a

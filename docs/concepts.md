@@ -100,7 +100,7 @@ A gate is a deliberate stop or pass/fail condition.
 ## Worktree
 
 One checkout per branch, so two runs never share a working tree. `sassy-worktree`
-owns the workflow; the scripts in `.sassywares/worktree/` own the git.
+owns the workflow; the registered user CLI owns the Git mechanics.
 
 - **Worktree** — a second checkout of the same repository, at
   `~/.sassywares/worktrees/<repo>/<slug>`. It shares one object store and one
@@ -125,8 +125,7 @@ owns the workflow; the scripts in `.sassywares/worktree/` own the git.
 - **Project scripts** — the pair `<home>/worktrees/create` and
   `<home>/worktrees/remove`, named by `worktrees.create` and `worktrees.remove`.
   They are the lifecycle; the `sassy-setup` skill's `references/worktree.md` owns
-  their order, slots, and degrade rule, and `.sassywares/worktree/` ships only the
-  Git mechanics. A workspace instead uses one Git coordinator and optional
+  their order, slots, and refusal rules. The user CLI runs verified bytes only. A workspace instead uses one Git coordinator and optional
   root and repo-local create/remove hooks, paired per scope: both `create` and
   `remove` are declared or neither is, with an explicit no-op counterpart when
   one side has no work. Single-sided declarations are drift and refuse new
@@ -164,14 +163,11 @@ owns the workflow; the scripts in `.sassywares/worktree/` own the git.
   `# sassywares:scaffold v1 skill=<name> version=<version> date=<YYYY-MM-DD>`.
   The `sassy-setup` skill's `references/scaffold-header.md` owns its bytes and the
   offer-only upgrade rule.
-- **Toolbox** — the installed `.sassywares/worktree/` set of git-mechanics
-  scripts, versioned by an integer *contract* header that the project's own
-  wrappers are written against. That number is not the suite release a scaffold
-  header records, so the two are not comparable; a toolbox older than the shipped
-  one is drift, not an upgrade, because the wrappers call flags it never had.
-- **Managed checkout** — one under `worktrees.dir` that also carries
-  `.sassywares/config.yaml`. The tooling lists and removes only those; anything
-  else belongs to another tool or predates the wiring.
+- **Toolbox** — Git mechanics in the user installation. Legacy project copies
+  are diagnostic only and never executed or automatically removed.
+- **Managed checkout** — a verified checkout under the effective worktree pool
+  with matching Git registration and suite ownership evidence. A directory
+  name or a settings file alone is insufficient.
 - **State** — each managed checkout's `merged`, `gone`, or `unmerged`
   classification, from the branch's upstream. The `sassy-setup` skill's
   `references/worktree.md` owns the definitions; `list` is where it prints.

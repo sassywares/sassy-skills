@@ -99,7 +99,7 @@ function managed(root, selected, home, readPrimary) {
     members.add(repo);
   }
   if (!working || (selected && !members.has(selected))) fail();
-  return { active: root, primary, managed: true };
+  return { active: root, primary, managed: true, members: [...members] };
 }
 
 // A generic .workspace file is not a managed marker. Only the toolbox's

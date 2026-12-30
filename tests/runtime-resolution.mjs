@@ -333,6 +333,8 @@ test('guarded CLI: scope, query, provenance, session/request order, and mode sep
     ['--sync', '--write'], ['--scope', 'other'], ['--scope', 'project', '--scope', 'workspace']]) {
     run(root, 2, '--get', 'pr', ...extra);
   }
-  run(root, 2, '--scope', 'workspace');
+  // Setup accepts scope for a declaration preview; validation remains exact-file.
+  run(root, 2, '--scope', 'workspace', '--validate-config');
+  assert.equal(run(root, 0, '--scope', 'workspace', '--get', 'git.repo').output.root, root);
   run(root, 2, '--explain', 'pr,git');
 });

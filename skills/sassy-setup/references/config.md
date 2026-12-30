@@ -30,8 +30,7 @@ path containment on disk, or extension availability.
 ## Effective queries (read-only, Node.js 18+)
 
 Use `scripts/detect.sh [--root DIR] [--scope project|workspace]` with
-`--get KEY[,KEY...]` or `--explain KEY`. These are inspection modes, not
-inputs to existing workflows. They return JSON with `scope`, `root`,
+`--get KEY[,KEY...]` or `--explain KEY`. Use them for specific fields not in an operation projection. They return JSON with `scope`, `root`,
 `projectRoot`, `workspaceRoot` and `member`, then `values` keyed by the
 requested names or one `key`, `value`, source `layers` and per-leaf history.
 Use the containing map for literal keys with dots or commas. An absent
@@ -68,7 +67,7 @@ answer), 2 for usage or runtime prerequisites. Diagnostics go to stderr.
 
 ## Discovery
 
-Use the shared runtime for setup and the standalone CLI. Select a scope independently of the file supplying preferences. Only local declarations belong to an edit; an inherited source is never a fallback write target. The remaining legacy detector consumers are migrated separately.
+Use the shared runtime for setup and the standalone CLI. Select a scope independently of the file supplying preferences. Only local declarations belong to an edit; an inherited source is never a fallback write target. Legacy readouts use the same runtime. `<CLI>` denotes the registered user command, never a project path. For a missing user installation point at README Installation; never install tools during project setup.
 
 ## Precedence
 
@@ -92,9 +91,21 @@ silently outranks the project's config. A skill defers to config by **omitting**
 the token, never by passing a value it invented. That is how `commit.branch`
 became unreachable while every skill still read as if it explained the rule.
 
-Read it once per run. An orchestrator resolves every config-backed value and
-passes the resolved values into subagent briefs; subagents never re-read the
-file. A skill invoked directly resolves it itself.
+## Workflow contract
+
+At direct entry use this user skill’s `scripts/detect.sh --root DIR --scope project|workspace --context OP`. Use project for independent work. For coordination select workspace explicitly, check shared policy at the root and refresh each member from its own checkout with that scope before fan-out. A conflict or a blocked dependency stops its action. Never merge sources in a brief or infer the scope from where a preference came from.
+
+- Keep the returned `runId` across connected skill handoffs and pauses. Refresh at each handoff, on resume and after checkout moves: e.g. `--context work` → `--context ship --run-id <runId>` → `--context pr --run-id <runId>` → `--context babysit --run-id <runId>`. Pass the same start and scope options, updated for the active checkout. Recheck live Git, targets and user decisions before effects. A changed proposal returns to its gate.
+- Give leaf agents only the task’s resolved paths, decisions and explicit choices. Query extra fields only when needed (`--get knowledge.write`, `--get artifacts.plans`, `--get dogfood.enabled`, `--get tickets.tracker`). Preserve explicit request/session inputs on auxiliary queries. Request overrides last one query. Never forward a default as authorization. Ticket re-reads, approval, upload and dedupe checks are always live.
+- The outer caller finishes with `--complete-context <runId>` on completion, not while paused or between skills. Independent runs and distinct projects/scopes need new IDs. Never guess an ID or retry corrupt/busy state as fresh. After expiry resolve afresh and repeat gates.
+
+### Configured effects
+
+This applies equally to direct and delegated runs. A true setting requests an effect. Neither it, an inspection path, nor a selection ID is approval. Use the trusted host API in this user skill’s `scripts/runtime/actions.mjs`:
+
+1. Preview `selectActions({start, scope}, event)` for the **current** event, with any applicable session/request inputs. Use `{kind:'hook',group,point,subject}` (subject = actual head, or full goal folder for goal), `{kind:'ticket',point:operation}`, or `{kind:'push'|'merge'|'delete'}`. One selection per occurrence in declared order. An absent hook skips; never substitute for a configured but unavailable action. Keep merge and deletion separate; a fan-out, slice restriction, or user veto still wins. A live explicit user choice independent of settings retains its own gate, never manufactured from a default or used to bypass a denial.
+2. After separate workflow approval and fresh head, target and scope checks, call `useAction(options, selection, invoke, ask, payload)` once per selected action. It uses `withPermission` for fresh inspection and any required source review. Only a trusted synchronous human UI may supply `ask`; omit unattended. Withhold on denial, missing UI, change or any result other than `used`. Stop dependent steps; report unrelated work separately. Never retry an uncertain effect automatically.
+3. Perform the exact approved operation **inside** the callback. For skills, dispatch only the verified entry `bytes`, verbatim `args` and bounded brief; bind every reference, helper and other skill read to `files.paths` and `files.read(name)`. Never reopen the target, search by name or issue a path to a worker. For ticket scripts the runtime itself executes a private copy of the inspected bytes with the approved payload. If the host cannot bind reads or execute inline, stop as unavailable. Lifecycle and automatic cleanup use the registered CLI’s own runtime checks, not this host callback.
 
 ## Schema
 
@@ -227,10 +238,7 @@ through the same bounded resolver as hooks: from the run's project context up
 through the configured project or workspace root, inclusive, nearest
 `.agents/skills/<name>/SKILL.md` first; never search above that root or the
 harness's personal or native skill scopes. A missing, invalid, or escaping
-skill stops the operation and names the skill and boundary. To execute a
-resolved `skill:` entry, pass the same context to
-`detect.sh --root <project> --project-skill <name>` and load the path it prints,
-never a skill found by harness name search. To bring an out-of-bounds
+skill stops the operation and names the skill and boundary. Use the configured-effects contract above, never a path or harness name search. To bring an out-of-bounds
 extension inside the boundary, place it at `.agents/skills/<name>/SKILL.md` in
 the configured root or in a nested directory on the context path (see Hooks →
 Contract).
@@ -397,18 +405,7 @@ goal points the same way, under `--check`; it takes the goal folder's full name,
 `<type>-<slug>`, because that is the `hooks.goal` key — a bare slug does not match. Use them instead of merging maps by
 hand.
 
-In a `workspace`, `base_map` does not apply — there are no branches at the
-workspace level. A nested repo's base resolves in this order:
-
-1. that repo's own `.sassywares/config.yaml` → `base_map` — **authoritative**
-2. `repos[<dir>]` in the workspace config — the inventory, and the fallback for a
-   repo that carries no config
-3. stop and ask
-
-`repos` exists because a workspace can hold repos you do not own and cannot add a
-config to. When a repo has both, the nested config wins and `--check` reports
-the disagreement rather than picking silently. A nested config needs no ladder
-of its own unless its PRs target more than one branch.
+A workspace has no branch of its own. Use the selected member’s effective base map: the inventory supplies a wildcard before local overrides, not a substitute for the repository’s effective map. Confirm a probed remote default; stop on an unknown base.
 
 **Branch name**, one per run. Derived once from the plan slug or topic when the
 run starts, then used in every repo. The branch is cut at the start of the run,
@@ -495,18 +492,17 @@ An entry is `<skill>` or `<skill> <args…>`, split on the first whitespace. Arg
 are passed to the hook verbatim — they are that skill's vocabulary, not ours. A
 hook skill documents the args it accepts and must not silently ignore one.
 
-Args are how a project pre-authorizes a step: `tap2-version mode:auto` runs
-versioning without its approval prompt. Treat it like `pr.merge: true` — visible
-in review, and commented when it is deliberate.
+A hook may interpret `mode:auto` as skipping its own prompt. The entry and
+arguments still require runtime trust and the calling workflow’s gates.
 
 ### Contract
 
-Place a project extension inside the boundary at `.agents/skills/<name>/SKILL.md` in the configured project or workspace root, or in a nested directory on the run's project-context path (for a workspace repo `fe` invoked from `fe/`, `fe/.agents/skills/<name>/SKILL.md`). A skill in `~/.agents/skills`, a harness personal scope, or an ancestor above the configured root is out of bounds and never substitutes; move or place it inside the root or the applicable nested directory and keep the configured name. Commit it so every clone resolves it.
+Place a project extension inside the boundary at `.agents/skills/<name>/SKILL.md` in the configured project or workspace root, or in a nested directory on the run's project-context path (for a workspace repo `fe` invoked from `fe/`, `fe/.agents/skills/<name>/SKILL.md`). A skill in `~/.agents/skills`, a harness personal scope, or an ancestor above the configured root is out of bounds and never substitutes; move or place the out-of-bounds extension inside the root or the applicable nested directory and keep the configured name. Commit it so every clone resolves it.
 
 - **Resolution**: `.agents/skills/<name>/SKILL.md`, walked from the run's project context (`--root`, default cwd) up through the configured project or workspace root, inclusive, nearest first. Never search above that root or the harness's personal or native skill scopes. A present but malformed, unsearchable, looping, escaping, or invalid directory component or candidate stops the walk instead of falling through to an ancestor.
-- **One resolver**: `detect.sh --root <context> --project-skill <name>` prints the path a run loads, and `--check`, `--ticket-op`, and `ticket-config` validate through the same resolver with the same context and root. A missing or unsafe skill is reported by name and boundary and stops the run — no substitute, no fallback.
-- **Execution**: before loading a hook, resolve each name with `detect.sh --root <same project context> --project-skill <name>`, load exactly the path it prints, and pass the entry's args verbatim. A non-zero exit stops and reports the name and boundary; never load a same-named personal, native, or out-of-bound skill.
-- **Names**: one safe single path component — letters, numbers, dots, hyphens, and underscores, not `.` or `..`, with no slash. Safe non-roster names that start with `sassy-` (for example `sassy-project-tool`) and names such as `tap2_verify` are allowed. A name in the suite roster is never a hook; roster membership comes from `assets/roster`, falling back to the `sassy-*` prefix only when that roster is missing. Ticket overrides keep their narrower lowercase letters, numbers, and hyphens skill-name grammar.
+- **One resolver**: `detect.sh --root <context> --project-skill <name>` prints a diagnostic path, never an execution instruction, and `--check`, `--ticket-op`, and `ticket-config` validate through the same resolver with the same context and root. A missing or unsafe skill is reported by name and boundary and stops the run — no substitute, no fallback.
+- **Execution**: use the configured-effects contract above for every hook. Never load a same-named personal, native, or out-of-bound skill.
+- **Names**: one safe single path component — letters, numbers, dots, hyphens, and underscores, not `.` or `..`, with no slash. Safe non-roster names that start with `sassy-` (for example `sassy-project-tool`) and names such as `tap2_verify` are allowed. A name in the suite roster is never a hook; roster membership comes from `assets/roster`, and a missing roster stops resolution. Ticket overrides keep their narrower lowercase letters, numbers, and hyphens skill-name grammar.
 - **Order**: declared order, one worker each, sequential.
 - **Brief**: plan path, changed files, artifact paths, base, branch, commit hash,
   and the PR URL where one exists. `after_push` has no PR and also gets the

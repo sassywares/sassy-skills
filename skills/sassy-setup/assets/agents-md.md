@@ -17,8 +17,8 @@ config, so nothing in the block may hardcode a configured path.
 
 This project is wired for the Sassy Skills suite. Load a skill when a request
 matches its trigger below, using each skill's name and arguments the way your
-harness documents — no single spelling is assumed. The suite's settings live in
-`.sassywares/config.yaml` — every path named here is resolved from it.
+harness documents — no single spelling is assumed. Use the user runtime for effective settings and paths;
+`.sassywares/config.yaml` holds only local declarations.
 
 ## Anchors
 
@@ -72,8 +72,8 @@ build, not while writing the build:
   `worktrees.enabled` lets a run offer a checkout, never take one unasked.
 - When the suite reports drift or asks for a decision, show it and wait for your
   answer before continuing; never work around it silently.
-- `commit.branch`, `git.base_map`, and `hooks` in `.sassywares/config.yaml`
-  decide where work lands and what runs around it. Read them before branching.
+- Resolve `commit.branch`, `git.base_map`, and `hooks` through the runtime.
+  Workflow approval and fresh source trust are separate requirements.
 - This block is the only part of this file the suite maintains. Every other
   line is the project's and is never rewritten.
 <!-- /sassywares:skills v7 -->

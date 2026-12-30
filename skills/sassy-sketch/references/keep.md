@@ -16,12 +16,12 @@ Read this only for `mode:keep` (or a plain-language request to keep an identifie
 
 ## 2. Resolve and save safely
 
-Resolve the intended project from the working directory/session before writing, following `.sassywares/config.yaml` discovery (nearest config walking up; else the git toplevel). If the intended project is ambiguous, ask which project root instead of guessing. The standalone destination is `artifacts.sketches` from that config, default `docs/sketches`; setup, check, preview, and revise never create that folder — only this keep write may create it when missing.
+Resolve the intended project from the working directory/session before writing, using `--context sketch`; pass the same start and scope to `keep`. If the intended project is ambiguous, ask which project root instead of guessing. The standalone destination is `artifacts.sketches` from that config, default `docs/sketches`; setup, check, preview, and revise never create that folder — only this keep write may create it when missing.
 
 Run the skill's `scripts/keep` with the identified preview path and, when the user gave a `name:<file.html>` token, that name; pass `--root <project-root>` only when the resolved project root needs to be stated explicitly:
 
 ```bash
-bash <this-skill>/scripts/keep [--root <project-root>] [--name <file.html>] <preview.html>
+bash <this-skill>/scripts/keep [--root <project-root>] [--scope project|workspace] [--name <file.html>] <preview.html>
 ```
 
 The script enforces the write boundary: it resolves the project root and config, accepts only a relative in-project destination, rejects absolute, `~`, escaping, dot, symlinked, or non-directory destination paths and symlinked or unreadable previews, never overwrites an existing file, and prints the absolute saved path on success. Do not copy the board by hand or bypass the script.

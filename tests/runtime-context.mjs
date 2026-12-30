@@ -58,6 +58,7 @@ function fixture(t) {
     });
     assert.equal(status, code, JSON.stringify({ args, stdout, stderr }));
     if (code) { assert.equal(stdout, ''); return stderr; }
+    if (args.includes('--branch')) return stdout;
     return { ...JSON.parse(stdout), ...(args.includes('--stats') ? { stats: JSON.parse(stderr) } : {}) };
   }
   const query = (root, op, ...args) => run(root, 0, '--context', op, '--stats', ...args);
@@ -225,8 +226,9 @@ test('managed workspace: actual toolbox, relocated member, independent physical 
   const ws = mkdir(join(parent, 'workspace'));
   const pool = mkdir(join(tmp, 'pool'));
   const member = repo(join(ws, 'service'));
+  git(ws, 'clone', '-q', join(tmp, 'origin.git'), 'excluded');
   config(parent, 'scope: defaults\nartifacts: {plans: convention}');
-  const yaml = 'git:\n  repo: workspace\nrepos:\n  service: main\nworktrees:\n  enabled: true\n  dir: ' + pool + '\n  repos:\n    service: {}';
+  const yaml = 'git:\n  repo: workspace\nrepos:\n  service: main\n  excluded: main\nworktrees:\n  enabled: true\n  dir: ' + pool + '\n  repos:\n    service: {}';
   config(ws, yaml);
   const branch = 'feat/a++b';
   execFileSync('bash', [join(setup, 'assets/workspace-worktree/create'), branch, '--working', 'service'],
@@ -235,6 +237,15 @@ test('managed workspace: actual toolbox, relocated member, independent physical 
   const linked = join(active, 'service');
   config(pool, 'broken: [');
   const opts = ['--scope', 'workspace'];
+  assert.match(run(ws, 0, '--branch', ...opts), /repo excluded: head=main/);
+  for (const root of [active, linked]) {
+    const report = run(root, 0, '--branch', ...opts);
+    assert(report.includes('repo service: head=' + branch));
+    assert.doesNotMatch(report, /repo excluded:/);
+  }
+  renameSync(linked, linked + '-missing');
+  assert.match(run(active, 1, '--branch', ...opts), /service/);
+  renameSync(linked + '-missing', linked);
   const { runId } = query(ws, 'work', ...opts);
   opts.push('--run-id', runId);
   const moved = query(active, 'work', ...opts);

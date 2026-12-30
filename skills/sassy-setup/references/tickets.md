@@ -32,10 +32,10 @@ tickets:
 | `tickets.tracker` | absent | Names the project's tracker. A run treats its presence as "this project has a tracker" and may offer the existing/create/skip choice when no ticket was supplied. Without it, only a user-supplied ticket starts ticket work |
 | `tickets.operations.<op>` | absent | One override for one operation. Without it, that operation uses the harness's connected tracker tools |
 
-`tracker` is required when any operation is declared: an override without a
+An effective `tracker` is required when any operation is declared: an override without a
 tracker would never be offered. A tracker with no operations is valid and means
 "configured, use the connected tools". An existing config with no `tickets:`
-block is complete and unchanged.
+block inherits applicable settings and stays unchanged. Local edits do not copy an inherited tracker.
 
 The five operations are the whole contract, and a run asks for exactly one at a
 time:
@@ -62,14 +62,14 @@ It prints exactly one line and writes nothing:
 |--------|---------|
 | `none` | no `tickets.tracker`; do not offer tracker work |
 | `generic<TAB><tracker>` | configured tracker, no override for this operation — use the harness's connected tools |
-| `skill<TAB><tracker><TAB><name><TAB><args…>` | resolve the project skill `<name>` with the same context and load its path (below), passing those args |
-| `script<TAB><tracker><TAB><absolute path>` | execute that file directly |
+| `skill<TAB><tracker><TAB><name><TAB><args…>` | inspect the selection; use only its verified snapshot and args |
+| `script<TAB><tracker><TAB><absolute path>` | diagnostic path only; run only verified bytes |
 
 The `--root` argument is the project context (default cwd); config discovery and the project-skill boundary both start there. A `skill:` entry must resolve through the shared project resolver: nearest `.agents/skills/<name>/SKILL.md` walking from that context up through the configured project or workspace root, inclusive, and never above it or into the harness's personal or native skill scopes. A missing, invalid, escaping, unreadable, looping, or malformed directory component or candidate stops the operation and names the skill and boundary.
 
 Exit `2` is an unknown operation. Exit `3` is a configured override that cannot be used, and stderr names the key (or, for an out-of-bound skill, the failing name and boundary). A run that gets `3` stops that operation and reports it. It never retries through the generic path: the project said this operation belongs to its own code (D18).
 
-When the output names a `skill`, load exactly the path printed by:
+For either override, use `selectActions` and `useAction` in the `config.md` configured-effects contract after the operation's own approval. Pass the current request as payload and require a fresh result for every read. A script must be executable with a shebang; a skill must support snapshot-only reads. With no safe host bridge, stop. Use the same scope throughout, including `--scope workspace` for coordinated work. A skill path may be inspected with:
 
 ```bash
 bash <sassy-setup skill>/scripts/detect.sh --root <same project context> --project-skill <name>
@@ -89,7 +89,7 @@ An entry is one of two forms. The prefix is part of the syntax, not a hint:
   at `.agents/skills/<name>/SKILL.md` inside the configured root or applicable
   nested context, keep the configured name, and commit it.
 - `script:<relative-path>` — one executable file inside the project, no
-  argument text in the config. A run executes it by path with the payload below;
+  argument text in the config. The runtime runs a private copy with the payload below;
   nothing is parsed by a shell.
 
 A relative script that walks out of the project, resolves outside it through a
@@ -167,7 +167,7 @@ Both override kinds receive the same request and return the same result. A
 script gets it as argv plus stdin:
 
 ```bash
-<script> --operation read
+<verified-private-copy> --operation read
 ```
 
 ```json

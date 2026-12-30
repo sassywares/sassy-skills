@@ -5,9 +5,7 @@
 #   keep [--root DIR] [--name FILE.html] <preview.html>
 #   keep --plan <plan-path> [--name FILE.html] <preview.html>
 #
-# Standalone: resolves the project root the way the config is discovered:
-# nearest `.sassywares/config.yaml` walking up from DIR (or the cwd), else the
-# git toplevel, else DIR/cwd. Reads `artifacts.sketches` from that config
+# Standalone: shared runtime root and effective artifacts.sketches
 # (default `docs/sketches`). Plan-linked: accepts only an already-resolved v2
 # `<plan-dir>/plan.md` path (the caller resolves directory, file, or bare
 # names per plan-resolution.md) and saves only under that plan's own
@@ -25,6 +23,7 @@ usage() {
 usage: keep [--root DIR] [--name FILE.html] <preview.html>
        keep --plan <plan-path> [--name FILE.html] <preview.html>
 
+  --scope SCOPE     standalone project (default) or workspace scope
   --root DIR        start standalone config discovery here (default: cwd)
   --plan PLAN       save beside this already-resolved v2 plan.md under its sketches/
   --name FILE.html  destination file name inside the sketches folder
@@ -37,12 +36,14 @@ die_usage() { printf 'keep: %s\n' "$*" >&2; exit 2; }
 die_value() { printf 'keep: %s\n' "$*" >&2; exit 3; }
 
 ROOT_ARG=""
+SCOPE=project
 PLAN_ARG=""
 NAME=""
 SRC=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
+    --scope) [ $# -ge 2 ] || die_usage "--scope requires project or workspace"; SCOPE="$2"; shift 2 ;;
     --root)   [ $# -ge 2 ] || die_usage "--root needs a value"; ROOT_ARG="$2"; shift 2 ;;
     --root=*) ROOT_ARG="${1#*=}"; shift ;;
     --plan)   [ $# -ge 2 ] || die_usage "--plan needs a value"; PLAN_ARG="$2"; shift 2 ;;
@@ -106,50 +107,11 @@ if [ -n "$PLAN_ARG" ]; then
   fi
 fi
 
-# Standalone mode discovers the project root: nearest config walking up, else
-# the git toplevel, else the start directory. Mirrors sassy-setup resolution.
-ROOT=""
-CONFIG=""
-DEST="docs/sketches"
 if [ "$PLAN_MODE" -eq 0 ]; then
-  probe="$START"
-  while :; do
-    if [ -f "$probe/.sassywares/config.yaml" ]; then
-      ROOT="$probe"
-      CONFIG="$probe/.sassywares/config.yaml"
-      break
-    fi
-    [ "$probe" = "/" ] && break
-    probe="$(dirname "$probe")"
-  done
-  if [ -z "$ROOT" ]; then
-    TOP="$(git -C "$START" rev-parse --show-toplevel 2>/dev/null || true)"
-    if [ -n "$TOP" ]; then ROOT="$(cd "$TOP" && pwd -P)"; else ROOT="$START"; fi
-  fi
-
-  if [ -n "$CONFIG" ]; then
-    cfg_line="$(awk '
-      function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
-      /^artifacts:[[:space:]]*(#.*)?$/ { ina = 1; next }
-      ina {
-        if ($0 ~ /^[^[:space:]]/) ina = 0
-        line = $0
-        sub(/[[:space:]]+#.*$/, "", line)
-        line = trim(line)
-        if (line ~ /^sketches:/) {
-          v = line
-          sub(/^sketches:[[:space:]]*/, "", v)
-          v = trim(v)
-          if (v ~ /^\047.*\047$/ || v ~ /^".*"$/) v = substr(v, 2, length(v) - 2)
-          printf "SASSY_CONFIG_SKETCHES=%s\n", v
-          exit
-        }
-      }' "$CONFIG")"
-    case "$cfg_line" in
-      SASSY_CONFIG_SKETCHES=*) DEST="${cfg_line#SASSY_CONFIG_SKETCHES=}" ;;
-    esac
-  fi
-
+  runtime="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/../../sassy-setup/scripts/runtime"
+  location="$(node "$runtime/callers.mjs" sketch "$START" "$SCOPE")" || die_value "cannot resolve artifacts.sketches"
+  IFS=$'\t' read -r ROOT DEST <<< "$location"
+  [ -n "$ROOT" ] || die_value "missing runtime project root"
   [ -n "$DEST" ] || die_value "artifacts.sketches is empty — refused"
   case "$DEST" in
     /*|~*) die_value "artifacts.sketches '$DEST' is not relative to the project — refused" ;;

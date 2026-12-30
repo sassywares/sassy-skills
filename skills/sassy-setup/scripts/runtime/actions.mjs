@@ -1,0 +1,79 @@
+// Host API, not a command that turns flags, JSON or a run ID into approval.
+// Only call useAction after the owning workflow approves this exact operation.
+import { isDeepStrictEqual as matches } from 'node:util';
+import { patternFor } from './branch.mjs';
+import { resolveConfig } from './resolve.mjs';
+import { inspectTrust, withPermission } from './trust.mjs';
+import { execute } from './lifecycle.mjs';
+
+// Use declared points only. An omitted point inherits a less-specific
+// pattern; an explicitly empty list suppresses it.
+export function hookPath(config, kind, point, subject) {
+  const candidates = config.declaredPaths(['hooks', kind]).filter(path => path[3] === point);
+  const pattern = patternFor(candidates.map(path => path[2]), subject);
+  return candidates.find(path => path[2] === pattern);
+}
+
+function route(options, event) {
+  const config = resolveConfig(options);
+  const { kind, point, subject } = event;
+  if (kind === 'hook') {
+    if (!subject) throw new Error('missing hook subject');
+    const path = hookPath(config, event.group, point, subject);
+    return { path, root: config.identity.root, values: path ? config.explain(path).value : [] };
+  }
+  if (kind === 'ticket') {
+    const path = ['tickets', 'operations', point];
+    const entry = config.explain(path).leaves[0].source.value;
+    return { path, root: config.identity.root, tracker: config.get(['tickets.tracker'])['tickets.tracker'],
+      values: entry ? [entry] : [] };
+  }
+  const path = { merge: ['pr', 'merge'], delete: ['pr', 'delete_branch'], push: ['commit', 'branch'] }[kind];
+  if (!Array.isArray(path)) throw new Error('unknown action');
+  const { identity } = config;
+  const topology = config.get(['git.repo'])['git.repo'];
+  if (topology === 'none' || (topology === 'workspace' && !identity.member)) throw new Error('select a repository first');
+  const value = config.explain(path).value;
+  return { path, root: identity.projectRoot, values: value === (kind === 'push' ? 'current' : true) ? [value] : [] };
+}
+
+export function selectActions(options, event) {
+  const selection = route(options, event);
+  if (!selection.values.length) return [];
+  const { rows, blocked } = inspectTrust(options);
+  const issue = blocked.find(row => matches(row.path, selection.path));
+  if (issue) throw new Error(issue.reason);
+  const byIndex = new Map();
+  for (const row of rows) {
+    if (!byIndex.has(row.index) && matches(row.permission.path, selection.path)) byIndex.set(row.index, row);
+  }
+  return selection.values.map((value, index) => {
+    const row = byIndex.get(index);
+    if (!row || row.permission.value !== value) throw new Error('selection changed');
+    return { ...selection, event, index, id: row.id };
+  });
+}
+
+export function useAction(options, selection, invoke, ask, payload) {
+  const { event, index, id, ...expected } = structuredClone(selection);
+  return withPermission(options, id, snapshot => {
+    if (!matches(route(options, event), expected) || snapshot.index !== index ||
+        !matches(snapshot.permission.path, expected.path)) throw new Error('action changed; review again');
+    if (event.kind === 'ticket') {
+      if (payload?.operation !== event.point || payload.tracker !== expected.tracker ||
+          payload.project?.root !== expected.root) throw new Error('ticket request changed');
+      if (snapshot.permission.value.startsWith('script:')) {
+        return execute(snapshot, ['--operation', event.point], expected.root, { SASSY_ROOT: expected.root },
+          JSON.stringify(payload) + '\n');
+      }
+    }
+    if (snapshot.files) {
+      const { bytes, files, permission } = snapshot;
+      const entry = permission.value;
+      const args = entry.includes(' ') ? entry.slice(entry.indexOf(' ') + 1) : '';
+      // No filesystem location or name-based lookup is needed by the host.
+      return invoke({ bytes, files, args, payload });
+    }
+    return invoke({ root: expected.root, event });
+  }, ask);
+}

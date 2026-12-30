@@ -16,7 +16,7 @@ argument-hint: "[slug] [mode:list|create|resume|remove|expand|reconcile|start|st
 
 **Outcome:** a checkout per branch that a run or a human can use without touching the main one — created and removed without losing work — or a table saying what exists and what is safe to delete.
 
-**Config.** Resolve `.sassywares/config.yaml` (nearest, walking up) per the `sassy-setup` skill's `references/config.md`. `worktrees.enabled` decides whether a checkout is available at all — permission, never an instruction to take one; `worktrees.dir` is read by the scripts, not by you; `worktrees.create` and `worktrees.remove` name the project's own prepare and teardown scripts; in a workspace `worktrees.repos` opts each member into checkouts and may name its repo-local hooks, which are paired `create`/`remove` declarations at root and member scope (both or neither; an explicit no-op is the counterpart); `worktrees.prune` is not this skill's — `sassy-babysit` reads it to remove the run's own checkout after a merged PR and its `after_merge` hooks. Precedence: explicit token > session instruction > config > skill default. Read the `sassy-setup` skill's `references/worktree.md` before the first mode: it owns the directory, the streams, the refusal, and the script-order rules the scripts implement, and its `references/config.md` Lifecycle owns the two keys' shape and degrade.
+**Config.** Use `--context worktree` with the connected `--run-id` when supplied, per the `sassy-setup` skill’s `references/config.md` workflow contract. `worktrees.enabled` decides whether a checkout is available at all — permission, never an instruction to take one; `worktrees.dir` is read by the scripts, not by you; `worktrees.create` and `worktrees.remove` name the project's own prepare and teardown scripts; in a workspace `worktrees.repos` opts each member into checkouts and may name its repo-local hooks, which are paired `create`/`remove` declarations at root and member scope (both or neither; an explicit no-op is the counterpart); `worktrees.prune` is not this skill's — `sassy-babysit` reads it to remove the run's own checkout after a merged PR and its `after_merge` hooks. Precedence: explicit token > session instruction > config > skill default. Read the `sassy-setup` skill's `references/worktree.md` before the first mode: it owns the directory, the streams, the refusal, and the script-order rules the scripts implement, and its `references/config.md` Lifecycle owns the two keys' shape and refusal.
 
 **Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
 
@@ -38,16 +38,16 @@ Resolve topology first: `git.repo: workspace` uses the workspace paths (`referen
 
 | Rule | Requirement |
 |------|-------------|
-| Use the topology's entry point | Standalone repo create/remove uses the project's wrapper resolved by `detect.sh --worktree-script`. In a workspace that resolver returns the guarded toolbox, which calls configured root/member hooks itself. |
-| The scripts do the git | Never run `git worktree`, never delete a checkout or workspace by hand. `.sassywares/worktree/*` in a repo or `.sassywares/workspace/worktree/*` in a workspace owns all of it, including `expand`'s preview and confirmed in-place promotion. |
+| Use the topology's entry point | Use the registered user CLI, written `<CLI>` below. Its `worktree` and `workspace` groups guard configured lifecycle actions; a broken or denied declaration stops, never falls back. |
+| The scripts do the git | Never run `git worktree`, never delete a checkout or workspace by hand. The user CLI owns all of it, including `expand`'s preview and confirmed in-place promotion. |
 | Topology is explicit | In `workspace` topology, list/create/resume use the selective workspace toolbox; `none` has no worktrees at all — say so in one line and stop. Never create a checkout inside a nested repo to work around it. |
 | Enabled is permission | `worktrees.enabled: true` lets a run *offer* a checkout. `create` runs on the user's yes, or on a human asking outright — never because the config allowed it. |
-| Ours only | A checkout is managed when it sits under `worktrees.dir` **and** carries `.sassywares/config.yaml`. Never list or remove one that is not — another tool made it, or it was cut before the wiring. `create` says so when that happens. |
+| Ours only | Require the user CLI’s verified managed identity; neither a folder name nor a config file proves ownership. |
 | Names come from the script | `WT_NAMESPACE` is derived once. Never build a database name, a compose project, or a device name by hand. |
 | The identity is the contract | A repo create must exit `0` **and** print the four `WT_*` lines. A workspace create/resume must exit `0` **and** print the `WT_*` plus `WW_*` lines. Anything else is reported as "checkout is real but unprepared", never filled in from a guess. |
 | Never force on your behalf | `--force` skips the dirty and unpushed checks. Only the user's explicit instruction passes it. |
 | No judgement | This skill says what exists and what is safe to delete. Whether the work is correct is a different question, and not one it answers. |
-| The main checkout is read-only here | Read config from it, list from it, never work in it on a run's behalf. |
+| The main checkout is read-only here | Use primary authority for teardown, list through the CLI, never work in it on a run's behalf. |
 
 ## What worktree is not
 

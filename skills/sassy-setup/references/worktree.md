@@ -236,9 +236,9 @@ the identity and refusal boundary:
 
 | Rule | What it does |
 |---|---|
-| The key is permission | Off or absent removes nothing. An invalid value leaves the checkout and reports, never guesses |
+| Permission and trust | Off, absent or unapproved removes nothing. An invalid value leaves the checkout and reports, never guesses |
 | One branch, one checkout | `list --env <head>` names the managed checkout; its `3` is the no-match no-op, while an ambiguous or broken lookup fails with its diagnostic |
-| One config source | The opt-in and `worktrees.remove` are read from the main checkout's `.sassywares/config.yaml`, the same copy `list` reads. A run checkout's own copy is never used, so a stale branch cannot enable, disable, or redirect the removal |
+| One config source | The opt-in and `worktrees.remove` use the primary’s effective settings without request/session overrides. A run checkout's own copy is never used, so a stale branch cannot enable, disable, or redirect the removal |
 | The run must be standing in it | The checkout's physical path must equal the checkout the run is in. A checkout the run did not take — even one holding the same repo — is left in place |
 | The guarded entry removes it | Check prune permission on the primary and run the user CLI's remove route from there. Any project teardown needs its own authorization. |
 | Never force | The slug is passed with no `--force`. A dirty tree, unpushed commits, or a failed project step leaves the checkout; the branch survives either way |

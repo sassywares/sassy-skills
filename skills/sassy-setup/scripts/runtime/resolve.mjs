@@ -248,25 +248,37 @@ export function resolveConfig(options = {}, cache, verifyingPrimary = false) {
       problem(path, 'tickets.tracker is required', leaves.find(l => prefix(path, l.path)).source);
     }
   }
-  function query(key, explain) {
+  function query(key, mode) {
     const path = Array.isArray(key) ? key : key.split('.');
-    const hit = blocked.find(issue => prefix(issue.path, path) || prefix(path, issue.path));
+    const hit = blocked.find(issue => prefix(issue.path, path) || (mode !== 'paths' && prefix(path, issue.path)));
     if (hit) throw new Error(`${hit.source.file ?? hit.source.kind}: ${hit.path.join('.')}: ${hit.reason}`);
     const value = at(values, path);
     const matches = l => prefix(path, l.path);
     if (!path.length || (value === undefined && !leaves.some(matches))) throw new Error(`${key}: unknown or absent key`);
-    return explain ? { key, value: value ?? null, leaves: leaves.filter(matches) } : value ?? null;
+    // Enumerate declarations, including invalid winners, without reading
+    // sibling values. An omitted point is not an explicit empty list.
+    if (mode === 'paths') return leaves.filter(l => matches(l) &&
+      (l.source.kind !== 'suite' || blocked.some(issue => prefix(issue.path, l.path)))).map(l => l.path.slice());
+    return mode === 'explain' ? { key, value: value ?? null, leaves: leaves.filter(matches) } : value ?? null;
   }
   const describe = l => ({ ...source(l), cutoff: l.cutoff });
   return {
     identity, issues, move: context.move, logical: context.logical, layers: { active: active.map(describe), project: project.map(describe) },
+    // Retargeting PRs must not make a shared or remote base look like a
+    // reusable feature branch. Respect cutoffs when protecting a member base.
+    isBase(branch) {
+      return !!branch && (Object.values(query('git.base_map')).includes(branch) ||
+        (member && project.includes(workspace) && workspace.declarations.repos[member] === branch) ||
+        remoteHead === ref + branch);
+    },
     // Keep segment boundaries (including dots in hook patterns). Consumers
     // must still query the leaf: invalid dependencies may block its use.
     permissionPaths() {
       return leaves.filter(l => !['identity', 'retired', 'preference'].includes(l.trust))
         .map(l => l.path.slice());
     },
-    get(keys) { return Object.fromEntries(keys.map(key => [key, query(key, false)])); },
-    explain(key) { return query(key, true); },
+    declaredPaths(key) { return query(key, 'paths'); },
+    get(keys) { return Object.fromEntries(keys.map(key => [key, query(key)])); },
+    explain(key) { return query(key, 'explain'); },
   };
 }

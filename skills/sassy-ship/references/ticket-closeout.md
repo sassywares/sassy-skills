@@ -91,7 +91,7 @@ or the sorted `<repo>@<commit>` list joined by `+` for a workspace.
 
 Then post it with the `comment` operation:
 
-- resolve the operation once, per `tickets.md`:
+- refresh `--context ticket` with the connected run ID; inspect the operation once per `tickets.md`, adding `--scope workspace` for coordination. Use `useAction` for any override, not the inspection path:
   `bash <sassy-setup skill>/scripts/detect.sh --root <project> --ticket-op comment`;
 - `skill` or `script` — use that override exactly as `tickets.md` says, with the
   prepared body in `context` and `dedupe` from the script's `dedupe_key` and

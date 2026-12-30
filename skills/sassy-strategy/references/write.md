@@ -25,7 +25,7 @@ nothing this quarter?"**
 
 Read before asking anything, bounded to the smallest set that answers the
 questions: `README.md`, the package manifest, the top-level tree, the configured
-`artifacts.plans` and `artifacts.solutions` folders, `.sassywares/config.yaml`,
+`artifacts.plans` and `artifacts.solutions` folders (resolve with `--get artifacts.plans,artifacts.solutions` in the run’s scope),
 and the last thirty commits' subjects. On a large repo, load `sassy-scout` for
 this instead of reading wide.
 

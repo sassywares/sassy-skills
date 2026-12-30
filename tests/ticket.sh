@@ -178,26 +178,26 @@ P="$TMP/opswithout"; mkproj "$P" "$(basecfg 'tickets:
     read: script:scripts/tickets')"
 mkexec "$P/scripts/tickets"
 op "$P" read
-expect "(j) operations without a tracker resolve to none" "none" "$OUT"
+expect_rc "(j) operations without a tracker block the dependent read" 3 "$RC"
 check "$P"
-expect_contains "(j) --check names the missing tracker" "tickets.operations is configured but tickets.tracker is missing" "$COUT"
+expect_contains "(j) --check names the missing tracker" "tickets.tracker is required" "$COUT"
 
 # (k) shape errors: a scalar block, an unknown key, an unknown operation.
 P="$TMP/scalar"; mkproj "$P" "$(basecfg 'tickets: linear')"
 check "$P"
-expect_contains "(k) a scalar tickets block is drift" "tickets must be a block with tracker:" "$COUT"
+expect_contains "(k) a scalar tickets block is drift" "tickets: expected a mapping" "$COUT"
 P="$TMP/unknown"; mkproj "$P" "$(basecfg 'tickets:
   tracker: linear
   board: 12')"
 check "$P"
-expect_contains "(k) an unknown tickets key is drift" "unknown key 'tickets.board'" "$COUT"
+expect_contains "(k) an unknown tickets key is drift" "tickets.board: unknown configuration key" "$COUT"
 P="$TMP/opname"; mkproj "$P" "$(basecfg 'tickets:
   tracker: linear
   operations:
     transition: skill:proj-ticket go')"
 mkskill "$P" proj-ticket
 check "$P"
-expect_contains "(k) an unknown operation name is drift" "tickets.operations.transition is not one of:" "$COUT"
+expect_contains "(k) an unknown operation name is drift" "tickets.operations.transition: unknown configuration key" "$COUT"
 
 # (k2) malformed operations shapes stop the resolver and are drift: a scalar
 # cannot answer any operation, and a nested override must not be read as absent.
@@ -207,17 +207,17 @@ P="$TMP/opsscalar"; mkproj "$P" "$(basecfg 'tickets:
 mkskill "$P" proj-ticket
 op "$P" read
 expect_rc "(k2) scalar operations exits 3" 3 "$RC"
-expect_contains "(k2) scalar stop names the key" "tickets.operations must be a map" "$ERR"
+expect_contains "(k2) scalar stop names the key" "tickets.operations: expected a mapping" "$ERR"
 expect_contains "(k2) scalar stop explains the no-fallback rule" "never falls back to generic tools" "$ERR"
 expect "(k2) scalar stop prints no result line" "" "$OUT"
 check "$P"
-expect_contains "(k2) scalar operations is drift" "drift: tickets.operations must be a map" "$COUT"
+expect_contains "(k2) scalar operations is drift" "drift: tickets.operations: expected a mapping" "$COUT"
 bash "$DETECT" --root "$P" --sync --write --no-agents >/dev/null 2>&1
 SYNCED="$(cat "$P/.sassywares/config.yaml")"
 expect_contains "(k2) sync keeps the configured tracker" "  tracker: linear" "$SYNCED"
 expect_contains "(k2) sync preserves the unresolved scalar operations value" "  operations: skill:proj-ticket read" "$SYNCED"
 check "$P"
-expect_contains "(k2) the scalar config still reports drift after sync" "drift: tickets.operations must be a map" "$COUT"
+expect_contains "(k2) the scalar config still reports drift after sync" "drift: tickets.operations: expected a mapping" "$COUT"
 op "$P" read
 expect_rc "(k2) scalar operations still exits 3 after sync" 3 "$RC"
 expect_contains "(k2) scalar stop still explains the no-fallback rule" "never falls back to generic tools" "$ERR"
@@ -229,7 +229,7 @@ P="$TMP/opsscalarnotracker"; mkproj "$P" "$(basecfg 'tickets:
 mkskill "$P" proj-ticket
 op "$P" read
 expect_rc "(k2) scalar operations without a tracker still exits 3" 3 "$RC"
-expect_contains "(k2) the no-tracker scalar stop names the shape" "tickets.operations must be a map" "$ERR"
+expect_contains "(k2) the no-tracker scalar stop names the shape" "tickets.operations: expected a mapping" "$ERR"
 expect_contains "(k2) the no-tracker scalar stop explains the no-fallback rule" "never falls back to generic tools" "$ERR"
 expect "(k2) the no-tracker scalar stop prints no result line" "" "$OUT"
 
@@ -245,24 +245,23 @@ expect_contains "(k2) nested stop names the operation" "tickets.operations.read"
 expect_contains "(k2) nested stop explains the no-fallback rule" "never falls back to generic tools" "$ERR"
 expect "(k2) nested stop prints no result line" "" "$OUT"
 check "$P"
-expect_contains "(k2) nested operations is drift" "not a nested block" "$COUT"
+expect_contains "(k2) nested operations is drift" "tickets.operations.read: expected adapter" "$COUT"
 bash "$DETECT" --root "$P" --sync --write --no-agents >/dev/null 2>&1
 SYNCED="$(cat "$P/.sassywares/config.yaml")"
 expect_contains "(k2) sync keeps the configured tracker" "  tracker: linear" "$SYNCED"
 expect_contains "(k2) sync preserves the nested override" "      skill: proj-ticket read" "$SYNCED"
 expect_contains "(k2) sync preserves the operations key" "  operations:" "$SYNCED"
 check "$P"
-expect_contains "(k2) the nested config still reports drift after sync" "not a nested block" "$COUT"
+expect_contains "(k2) the nested config still reports drift after sync" "tickets.operations.read: expected adapter" "$COUT"
 op "$P" read
 expect_rc "(k2) nested operations still exits 3 after sync" 3 "$RC"
 expect_contains "(k2) nested stop still explains no fallback" "never falls back to generic tools" "$ERR"
 
-# (o) existing configs: a missing Tickets block is a template action, never
-# drift, and a configured tracker that the sync has written is clean.
+# (o) Missing tickets inherit. A configured tracker stays clean after sync.
 P="$TMP/existing"; mkproj "$P" "$(basecfg '')"
 check "$P"
 expect_rc "(o) an existing config without tickets exits 0" 0 "$CRC"
-expect_contains "(o) the missing Tickets block is a template action" "action: template" "$COUT"
+expect_not_contains "(o) omissions inherit with no template action" "action: template" "$COUT"
 expect_not_contains "(o) the missing Tickets block is not drift" "drift:" "$COUT"
 
 P="$TMP/configured"; mkproj "$P" "$(basecfg 'tickets:
@@ -277,14 +276,12 @@ expect_contains "(o) a configured tracker is clean" "verdict: clean — config m
 expect_contains "(o) the check reads the configured tracker" "tickets.tracker: linear" "$COUT"
 expect_not_contains "(o) a configured tracker raises no drift" "drift:" "$COUT"
 
-# (l) the proposal offers the block, commented, and a valid block survives sync.
+# (l) The minimal proposal carries neither a tracker nor adapters.
 P="$TMP/proposal"; mkproj "$P"
 PROP="$(bash "$DETECT" --root "$P")"
-expect_contains "(l) the proposal offers a commented Tickets block" "# tickets:" "$PROP"
-expect_contains "(l) it names the tracker key" "#   tracker: <the tracker this project uses>" "$PROP"
-expect_contains "(l) it names both override forms as first-class" "An operation override is one of two first-class forms" "$PROP"
-expect_contains "(l) it shows the skill override form" "read: skill:<project-ticket-skill> read" "$PROP"
-expect_contains "(l) it shows the script override form" "script:<path/to/tickets> search" "$PROP"
+expect_contains "(l) proposal declares its scope" "scope: project" "$PROP"
+expect_not_contains "(l) no tracker is pinned by setup" "tracker:" "$PROP"
+expect_not_contains "(l) no adapter placeholder is proposed" "operations:" "$PROP"
 
 P="$TMP/sync"; mkproj "$P" "$(basecfg 'tickets:
   tracker: linear

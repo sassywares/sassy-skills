@@ -51,7 +51,7 @@ skills own the branch, the PR, and the closeout.
 contract, and the approval and failure rules. This skill decides which path the
 run takes; that reference decides how an operation is performed.
 
-**Config and harness.** Resolve `.sassywares/config.yaml` per the `sassy-setup`
+**Config and harness.** Use `--context ticket` with the connected `--run-id` when supplied per the `sassy-setup`
 skill's `references/config.md`. Loading another skill and any command you hand
 the user follow its `references/harness.md`. Read both once, with
 `references/tickets.md`, before the first operation.

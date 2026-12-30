@@ -29,7 +29,7 @@ argument-hint: "[the area or question to ground]"
 ## Workflow
 
 1. **Scope.** Reduce the request to the question the brief will answer, in one line — naming every area downstream needs, since there is only one brief.
-2. **Dispatch `scout`** with that scope, what the caller intends to do with it, and the paths or areas you already suspect. The brief also carries matching docs from the project's knowledge paths (`knowledge.read` in `.sassywares/config.yaml`, nearest walking up) — pass that section on to the caller rather than dropping it.
+2. **Dispatch `scout`** with that scope, what the caller intends to do with it, and the paths or areas you already suspect. The brief also carries matching docs from the project's knowledge paths (pass only `knowledge.read` from `--context scout` with the connected `--run-id` when supplied per the `sassy-setup` skill’s `references/config.md`) — pass that section on to the caller rather than dropping it.
 3. **Keep the gist.** Read the returned gist; do not pull the brief's bulk into this context.
 4. **Report the brief path** to the caller, so downstream agents read it instead of scouting again.
 

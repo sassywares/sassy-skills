@@ -72,7 +72,7 @@ for skill in "$COPY" "$PKG"; do
     [[ ! -L "$HOME/.local/bin/competing" ]] || fail 'competing command left behind'
   fi
   for file in vendor/LICENSE vendor/yaml.mjs cli.mjs schema.mjs config.mjs discovery.mjs resolve.mjs \
-      checkout.mjs context.mjs run-store.mjs trust.mjs; do
+      checkout.mjs context.mjs run-store.mjs trust.mjs actions.mjs callers.mjs branch.mjs; do
     cmp "$ROOT/skills/sassy-setup/scripts/runtime/$file" "$skill/scripts/runtime/$file"
   done
   run >"$TMP/proposal"
@@ -80,7 +80,7 @@ for skill in "$COPY" "$PKG"; do
   run --check --head topic --goal feat-runtime >"$TMP/check"
   grep -q '^verdict:' "$TMP/check"
   [[ $(run --validate-config) == '{"valid":true}' ]]
-  # The legacy branch reader is migrated separately; supply its explicit local rung.
+  # Compatibility readouts use the same effective settings.
   printf 'git:\n  repo: origin\n  base_map:\n    "*": main\n' >> "$CONFIG"
   run --branch --head main --policy infer --name topic >"$TMP/branch"
   grep -qx 'pr-base: main' "$TMP/branch"
@@ -145,8 +145,8 @@ for skill in "$COPY" "$PKG"; do
   reject 2 'missing runtime' --validate-config
   rm "$skill/scripts/lib/runtime.sh"
   reject 2 'runtime.sh' --validate-config
-  # P1 must not force legacy modes to use the new runtime.
-  [[ $(run --ticket-op read) == none ]]
+  # Compatibility modes also fail closed on a missing bridge.
+  reject 2 'runtime.sh' --ticket-op read
   rm "$CONFIG"
 done
 [[ -z $(git status --porcelain) ]] || fail 'unexpected project changes'

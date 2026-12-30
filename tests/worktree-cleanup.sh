@@ -10,10 +10,11 @@
 set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-ASSETS="$REPO/skills/sassy-setup/assets/worktree"
-CLEANUP="$REPO/skills/sassy-babysit/scripts/cleanup-worktree"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-worktree-cleanup.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
+. "$REPO/tests/runtime-user-fixture.sh"
+cp -R "$REPO/skills/sassy-babysit" "$HOME/.agents/skills/"
+CLEANUP="$HOME/.agents/skills/sassy-babysit/scripts/cleanup-worktree"
 fails=0
 pass() { printf 'ok   %s\n' "$1"; }
 fail() { printf 'FAIL %s\n' "$1"; [[ -n "${2:-}" ]] && printf '%s\n' "$2" | sed 's/^/     /'; fails=$((fails + 1)); }
@@ -55,8 +56,7 @@ mkfixture() {
   printf 'readme\n' > "$F_MAIN/README.md"
 
   mkdir -p "$F_MAIN/.sassywares/worktree"
-  cp "$ASSETS"/* "$F_MAIN/.sassywares/worktree/"
-  chmod +x "$F_MAIN"/.sassywares/worktree/*
+  printf 'exit 92\n' >"$F_MAIN/.sassywares/worktree/_lib.sh"  # never sourced
 
   mkdir -p "$F_MAIN/scripts/worktrees"
   script="$F_MAIN/scripts/worktrees/remove"
@@ -70,7 +70,7 @@ EOF
     cat > "$script" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" > "$(git rev-parse --path-format=absolute --git-common-dir)/../removed-args"
-exec "$(git rev-parse --path-format=absolute --git-common-dir)/../.sassywares/worktree/remove" "$@"
+exec "$SASSY_WORKTREE_GIT" "$@"
 EOF
   fi
   chmod +x "$script"
@@ -87,8 +87,8 @@ EOF
   git_q -C "$F_MAIN" branch -M main
   git_q -C "$F_MAIN" push -q -u origin main
 
-  ( cd "$F_MAIN" && "./.sassywares/worktree/create" "feat/$name" --from origin/main >/dev/null 2>&1 )
-  eval "$( cd "$F_MAIN" && "./.sassywares/worktree/list" --env "feat/$name" 2>/dev/null )"
+  if [ "$key" != maybe ] && [ "$name" != untrusted ]; then fixture_review "$F_MAIN"; fi
+  eval "$( "$CLI" --root "$F_MAIN" worktree create "feat/$name" --from origin/main 2>/dev/null )"
   F_BRANCH="$WT_BRANCH"
   F_WT="$WT_PATH"
   F_SLUG="$WT_SLUG"
@@ -105,6 +105,11 @@ removed_args() { cat "$F_MAIN/removed-args" 2>/dev/null || true; }
 
 # 1. The opt-in path removes the checkout the run is standing in, through the
 #    project's configured script, with the slug and no --force. The branch stays.
+mkfixture untrusted true declared
+run_cleanup "$F_WT" "$F_BRANCH" </dev/null
+expect_rc "unapproved prune is withheld" 1 "$RC"
+[ -d "$F_WT" ] && [ ! -f "$F_MAIN/removed-args" ] || fail "unapproved removal ran"
+
 mkfixture clean true declared
 run_cleanup "$F_WT" "$F_BRANCH"
 expect_rc "cleanup removes a merged run's checkout" 0 "$RC"
@@ -166,7 +171,7 @@ mkfixture invalid maybe declared
 run_cleanup "$F_WT" "$F_BRANCH"
 expect_rc "an invalid value is reported" 1 "$RC"
 [ -d "$F_WT" ] && pass "an invalid value leaves the checkout" || fail "an invalid value leaves the checkout"
-expect_contains "an invalid value is named" "not true|false" "$OUT"
+expect_contains "an invalid value is named" "expected boolean" "$OUT$ERR"
 
 # 8. No managed checkout for the head is a no-op, never a guess at another one.
 mkfixture nomatch true declared
@@ -177,8 +182,7 @@ expect_contains "the no-match result names the branch" "no managed checkout" "$O
 
 # 9. Asking for branch A from branch B's checkout must not remove either one.
 mkfixture unrelated true declared
-( cd "$F_MAIN" && "./.sassywares/worktree/create" feat/other --from origin/main >/dev/null 2>&1 )
-eval "$( cd "$F_MAIN" && "./.sassywares/worktree/list" --env feat/other 2>/dev/null )"
+eval "$( "$CLI" --root "$F_MAIN" worktree create feat/other --from origin/main 2>/dev/null )"
 F_OTHER="$WT_PATH"
 unset WT_PATH WT_BRANCH WT_SLUG WT_NAMESPACE
 run_cleanup "$F_OTHER" "$F_BRANCH"

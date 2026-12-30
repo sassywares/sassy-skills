@@ -11,11 +11,8 @@
 #                 [--op <operation>=<entry>]... [--unset-op <operation>]...
 #                 [--write]
 #
-# --root is the project context, exactly like detect.sh: config discovery walks
-# upward from it to the nearest .sassywares/config.yaml, and project-skill
-# resolution walks from that context up through that config root inclusive.
-# The config written and relative script paths are rooted at the config root,
-# never re-rooted to a nested context. Without --write it prints the proposed
+# --root is the runtime context. Only the active root's declared source
+# may be edited. Preview shows the proposed
 # config addition or change on stdout and writes nothing; the rest of the file
 # is never shown. With --write it writes the merged config and prints one
 # summary line. Exit 2 is a usage error; exit 3 is a value or an existing config
@@ -29,8 +26,8 @@ usage: ticket-config --root <project> [--tracker <name>]
                      [--op <operation>=<entry>]... [--unset-op <operation>]...
                      [--write]
 
-  --root <project>      the project context; the nearest .sassywares/config.yaml
-                        at or above it is read and written
+  --root <project>      the context; edits only the active root's existing file
+  --scope <scope>       project (default) or workspace
   --tracker <name>      the tracker the user has already chosen (a label)
   --op <op>=<entry>     set one operation: skill:<project-skill> [args…]
                         or script:<relative-path>
@@ -44,6 +41,7 @@ die_usage() { printf 'ticket-config: %s\n' "$*" >&2; exit 2; }
 die_value() { printf 'ticket-config: %s\n' "$*" >&2; exit 3; }
 
 ROOT=""
+SCOPE=project
 TRACKER=""
 TRACKER_SET=0
 WRITE=0
@@ -52,6 +50,7 @@ UNSET_DEFS=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
+    --scope) [ $# -ge 2 ] || die_usage "--scope needs a value"; SCOPE="$2"; shift 2 ;;
     --root)      [ $# -ge 2 ] || die_usage "--root needs a value"; ROOT="$2"; shift 2 ;;
     --tracker)   [ $# -ge 2 ] || die_usage "--tracker needs a value"; TRACKER="$2"; TRACKER_SET=1; shift 2 ;;
     --op)
@@ -71,33 +70,12 @@ done
 [ -n "$ROOT" ] || die_usage "--root is required"
 [ -d "$ROOT" ] || die_value "'$ROOT' is not a directory"
 START="$(cd "$ROOT" && pwd -P)" || die_value "'$ROOT' cannot be resolved"
-# Config discovery is the same nearest-config walk detect.sh does. --root is
-# the context, not necessarily the config root.
-probe="$START"
-CONFIG=""
-while :; do
-  if [ -f "$probe/.sassywares/config.yaml" ]; then CONFIG="$probe/.sassywares/config.yaml"; break; fi
-  [ "$probe" = "/" ] && break
-  probe="$(dirname "$probe")"
-done
-[ -n "$CONFIG" ] || die_value "no .sassywares/config.yaml at or above $START — run sassy-setup first"
-ROOT="${CONFIG%/.sassywares/config.yaml}"
-
-# Configuration validation resolves project skills through the same bounded
-# resolver --check and --ticket-op use, with START as context and the nearest
-# config root as its boundary.
-TICKET_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" \
-  || die_value "cannot locate the shared project resolver"
-SETUP_COMMON="$TICKET_SCRIPT_DIR/../../sassy-setup/scripts/lib/common.sh"
-[ -r "$SETUP_COMMON" ] \
-  || die_value "missing shared project resolver at $SETUP_COMMON — the sassy-skills suite is incomplete; reinstall it"
-# shellcheck source=../../sassy-setup/scripts/lib/common.sh
-. "$SETUP_COMMON"
-# The writer judges suite membership with the same roster-aware predicate as
-# --check and --ticket-op. A missing roster falls back to the sassy-* prefix.
-if ! load_suite_roster "$TICKET_SCRIPT_DIR/../../sassy-setup/assets/roster"; then
-  printf 'ticket-config: suite roster not found — falling back to the sassy-* name prefix\n' >&2
-fi
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" || die_value "cannot locate runtime"
+CALLERS="$HERE/../../sassy-setup/scripts/runtime/callers.mjs"
+target="$(node "$CALLERS" writer "$START" "$SCOPE")" || die_value "cannot select ticket source"
+IFS=$'\t' read -r ROOT EFFECTIVE_TRACKER <<< "$target"
+[ -n "$ROOT" ] || die_value "missing runtime project root"
+CONFIG="$ROOT/.sassywares/config.yaml"
 
 OPERATIONS="read search create comment upload"
 
@@ -129,64 +107,14 @@ valid_tracker() { # <name>
 # project (.agents/skills/<name>/SKILL.md) or one executable file inside the
 # project. A suite skill is never an override — the project owns its policy.
 entry_reason() { # <entry>
-  local entry="$1" rest name path target link real_dir
-  # The entry is written verbatim into one line of YAML, so anything that would
-  # start a comment, break the line, or split the value is refused before the
-  # parse — the same rule setup's check and the resolver apply.
-  case "$entry" in
+  local reason
+  case "$1" in
     *'#'*) printf 'entry cannot contain a comment marker (#)'; return 0 ;;
     *$'\t'*) printf 'entry cannot contain a tab'; return 0 ;;
-    *$'\n'*|*$'\r'*) printf 'entry cannot contain a line break'; return 0 ;;
   esac
-  case "$entry" in
-    skill:*)
-      rest="${entry#skill:}"
-      name="${rest%% *}"
-      [ -n "$name" ] || { printf 'names no skill after skill:'; return 0; }
-      printf '%s\n' "$name" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$' \
-        || { printf "skill name '%s' is not lowercase letters, numbers, and hyphens" "$name"; return 0; }
-      if is_suite_skill "$name"; then
-        ticket_suite_skill_reason "$name"
-        return 0
-      fi
-      if ! project_skill_resolve "$name"; then
-        ticket_project_skill_reason
-        return 0
-      fi
-      return 0 ;;
-    script:*)
-      path="${entry#script:}"
-      [ -n "$path" ] || { printf 'names no path after script:'; return 0; }
-      case "$path" in
-        *' '*) printf 'script entry is one path with no arguments'; return 0 ;;
-        /*|~*|.|./) printf "script path '%s' must be relative to the project" "$path"; return 0 ;;
-      esac
-      case "/$path/" in
-        */../*) printf "script path '%s' walks outside the project" "$path"; return 0 ;;
-      esac
-      [ -f "$ROOT/${path#./}" ] \
-        || { printf "script '%s' is missing" "${path#./}"; return 0; }
-      [ -x "$ROOT/${path#./}" ] \
-        || { printf "script '%s' is not executable" "${path#./}"; return 0; }
-      # A symlink inside the project can still point outside it. Resolve both
-      # sides, as the setup check and the resolver do.
-      target="$ROOT/${path#./}"
-      while [ -L "$target" ]; do
-        link="$(readlink "$target")"
-        case "$link" in
-          /*) target="$link" ;;
-          *) target="$(dirname "$target")/$link" ;;
-        esac
-      done
-      real_dir="$(cd "$(dirname "$target")" 2>/dev/null && pwd -P)" \
-        || { printf "script '%s' has no readable parent folder" "${path#./}"; return 0; }
-      case "$real_dir/" in
-        "$ROOT"/*) ;;
-        *) printf "script '%s' resolves outside the project" "${path#./}"; return 0 ;;
-      esac
-      return 0 ;;
-    *) printf "entry '%s' must start with skill: or script:" "$entry"; return 0 ;;
-  esac
+  if ! reason="$(node "$CALLERS" adapter "$START" "$SCOPE" "$1" 2>&1)"; then
+    printf '%s' "${reason:-adapter unavailable}"
+  fi
 }
 
 NEW_KEYS=()
@@ -346,7 +274,7 @@ if [ $TRACKER_SET -eq 1 ]; then
 elif [ $has_tracker -eq 1 ]; then
   FINAL_TRACKER="$tracker_val"
 else
-  FINAL_TRACKER=""
+  FINAL_TRACKER="$EFFECTIVE_TRACKER"
 fi
 
 # Count the operation map after the change, so operations without a tracker are
@@ -396,7 +324,7 @@ done
 if [ -z "$FINAL_TRACKER" ] && [ $final_ops -gt 0 ]; then
   die_value "tickets.operations needs tickets.tracker — name the tracker this project already uses with --tracker"
 fi
-if [ $block_start -lt 0 ] && [ -z "$FINAL_TRACKER" ]; then
+if [ $block_start -lt 0 ] && [ $TRACKER_SET -eq 0 ] && [ $final_ops -eq 0 ]; then
   die_usage "nothing to configure — name the tracker this project already uses with --tracker"
 fi
 if [ $block_start -ge 0 ] && [ -z "$FINAL_TRACKER" ] && [ "${#NEW_KEYS[@]}" -eq 0 ] && [ "${#UNSET_KEYS[@]}" -eq 0 ]; then
@@ -466,6 +394,12 @@ ops_header_dropped() { # the change removes the last operation, so the map goes
   [ $has_ops -eq 1 ] && [ $final_ops -eq 0 ] && [ "${#UNSET_KEYS[@]}" -gt 0 ]
 }
 
+tickets_header_dropped() {
+  # The effective tracker may belong solely to a parent. Never create a null
+  # tickets block, or pin the inherited value, when removing the last override.
+  [ $has_tracker -eq 0 ] && [ $TRACKER_SET -eq 0 ] && ops_header_dropped
+}
+
 is_unset() { # <operation>
   local key="$1" i=0
   while [ $i -lt "${#UNSET_KEYS[@]}" ]; do
@@ -520,7 +454,7 @@ if [ $block_start -lt 0 ]; then
     printf '\n' >> "$TMPOUT"
   fi
   printf 'tickets:\n' >> "$TMPOUT"
-  printf '  tracker: %s\n' "$FINAL_TRACKER" >> "$TMPOUT"
+  if [ $TRACKER_SET -eq 1 ]; then printf '  tracker: %s\n' "$FINAL_TRACKER" >> "$TMPOUT"; fi
   if [ $final_ops -gt 0 ]; then
     printf '  operations:\n' >> "$TMPOUT"
     i=0
@@ -545,9 +479,14 @@ else
   while [ $j -lt $block_end ]; do
     line="${LINES[$j]}"
     if [ $j -eq $block_start ]; then
-      printf '%s\n' "$line" >> "$TMPOUT"
+      if tickets_header_dropped; then
+        suffix="$(line_comment "$line")"
+        [ -z "$suffix" ] || printf '%s\n' "$suffix" >> "$TMPOUT"
+      else
+        printf '%s\n' "$line" >> "$TMPOUT"
+      fi
       if [ $has_tracker -eq 0 ] && [ -n "$FINAL_TRACKER" ]; then
-        printf '%*s%s: %s\n' "$child_indent" "" "tracker" "$FINAL_TRACKER" >> "$TMPOUT"
+        [ $TRACKER_SET -eq 0 ] || printf '%*s%s: %s\n' "$child_indent" "" "tracker" "$FINAL_TRACKER" >> "$TMPOUT"
         if [ $has_ops -eq 0 ] && [ $final_ops -gt 0 ]; then
           emit_ops_header_and_added "$(printf '%*s' "$child_indent" '')" "$(printf '%*s' "$new_op_indent" '')" >> "$TMPOUT"
           inserted_ops=1
@@ -625,18 +564,13 @@ else
   done
 fi
 
+node "$CALLERS" preview "$START" "$SCOPE" "$TMPOUT" "$ROOT" || die_value "invalid ticket proposal"
 if [ $WRITE -eq 1 ]; then
   # Write beside the real config and rename over it: one atomic replace, no
   # half-written file, and no cross-filesystem copy from $TMPDIR. The new file
   # starts as a -p copy of the old one, so its mode and flags survive.
   TARGET="$CONFIG"
-  while [ -L "$TARGET" ]; do
-    link="$(readlink "$TARGET")" || die_value "cannot resolve the config symlink"
-    case "$link" in
-      /*) TARGET="$link" ;;
-      *) TARGET="$(dirname "$TARGET")/$link" ;;
-    esac
-  done
+  [ ! -L "$TARGET" ] || die_value "refusing linked config"
   TMPCFG="$(mktemp "$(dirname "$TARGET")/.ticket-config.XXXXXX")" \
     || die_value "cannot create a temporary file beside $TARGET"
   cp -p "$TARGET" "$TMPCFG" || die_value "cannot copy $TARGET"
@@ -669,7 +603,11 @@ else
     printf '# no change — the tickets block already matches; nothing will be written\n'
   else
     printf '# proposed change — .sassywares/config.yaml (nothing written)\n'
-    printf 'tickets:\n'
+    if tickets_header_dropped; then
+      printf '# remove: tickets (no local declarations left)\n'
+    else
+      printf 'tickets:\n'
+    fi
     if [ $tracker_changed -eq 1 ]; then
       if [ $has_tracker -eq 1 ]; then
         suffix="$(line_comment "${LINES[$tracker_idx]}")"

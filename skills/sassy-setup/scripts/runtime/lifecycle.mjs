@@ -23,17 +23,20 @@ function use(options, path, expected, action) {
   return result.result;
 }
 
-function execute({ bytes, permission }, args, cwd, extra) {
-  if (!bytes?.length || bytes.subarray(0, 2).toString() !== '#!') throw new Error('expected a lifecycle script with a shebang');
+export function execute({ bytes, permission }, args, cwd, extra, input) {
+  if (!bytes?.length || bytes.subarray(0, 2).toString() !== '#!') throw new Error('expected a script with a shebang');
   const temp = mkdtempSync(join(tmpdir(), 'suite-lifecycle-'));
   try {
     const file = join(temp, basename(permission.target.path));
     writeFileSync(file, bytes, { flag: 'wx', mode: 0o600 });
     chmodSync(file, 0o700);
-    const result = spawnSync(file, args, { cwd, stdio: ['ignore', 'inherit', 'inherit'],
+    const result = spawnSync(file, args, { cwd, input, encoding: 'utf8',
+      stdio: input === undefined ? ['ignore', 'inherit', 'inherit'] : ['pipe', 'pipe', 'inherit'],
       env: { ...process.env, ...extra, SASSY_CLI: registered(), SASSY_SCRIPT: permission.target.path } });
     if (result.error) throw result.error;
-    return result.status ?? 1;
+    if (input === undefined) return result.status ?? 1;
+    if (result.status !== 0) throw new Error(`ticket adapter failed (${result.status ?? result.signal}); verify outcome before retry`);
+    return JSON.parse(result.stdout);
   } finally { rmSync(temp, { recursive: true, force: true }); }
 }
 

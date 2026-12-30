@@ -10,9 +10,9 @@ Read the shared sections in `SKILL.md` first (the recipe artifact, config, no-to
 
 ## 1. Resolve the target
 
-Read the `dogfood:` block. If `enabled` is not `true`, stop with one line: reporting is not enabled, and enabling it is `sassy-setup mode:init`.
+Use the fresh `--context dogfood` decisions. If `enabled` is not `true`, stop with one line: reporting is not enabled, and enabling it is `sassy-setup mode:init`.
 
-**Resolve the repos before anything runs.** The config is the root's, so the topology is the root's: in a `workspace`, the same command means the same thing from the workspace root and from inside a repo, and no repo's coverage depends on which directory the shell happens to be standing in — **as long as the config that resolves is the root's**. A nested repo carrying its own `.sassywares/config.yaml` makes that repo's config authoritative (nearest wins), so the topology resolves to `repo` and every other mapped repo disappears; that is a stop before any run, naming the nested file and the rule it breaks: a workspace member carries no config of its own — remove it, or run that repo's dogfooding as its own project. The default covers **every repo whose `dogfood.recipes` entry is a path**; a repo declared `false`, or absent from the map, is not run and is not a failure, and it is not a rollup line. `repo:<name>` narrows the invocation to exactly that repo.
+**Resolve the repos before anything runs.** For a coordinated `workspace` run, pass `--scope workspace` from either the root or a selected member. A member may have its own independent project settings. Never use its standalone recipe in place of the workspace map. The default covers **every repo whose `dogfood.recipes` entry is a path**; a repo declared `false`, or absent from the map, is not run and is not a failure, and it is not a rollup line. `repo:<name>` narrows the invocation to exactly that repo.
 
 A name that is not a key in the map stops **before any run starts**, in one line naming the repos that have a recipe — never a guess and never a fallback to all. A name that is in `repos:` but declared `false` stops the same way, stating the decision instead of reporting the repo as missing. When no repo has a recipe at all, the same refusal states the empty set. Never invent wording for any of the three:
 

@@ -7,6 +7,8 @@ import { git, isRepo } from './checkout.mjs';
 import { resolveConfig } from './resolve.mjs';
 import { withRun } from './run-store.mjs';
 import { digest } from './trust-store.mjs';
+import { patternFor } from './branch.mjs';
+import { hookPath } from './actions.mjs';
 import { permissionHints } from './trust.mjs';
 
 const plans = ['artifacts.plans'];
@@ -48,9 +50,8 @@ function head(config) {
   const sha = git(root, 'rev-parse', '--verify', '--quiet', 'HEAD');
   if (!branch && !sha) throw new Error('unverifiable Git HEAD');
   const map = config.get(['git.base_map'])['git.base_map'];
-  const key = Object.keys(map).filter(pattern => matches(pattern, branch)).sort((a, b) =>
-    Number(a.endsWith('*')) - Number(b.endsWith('*')) || b.length - a.length)[0];
-  const position = !branch ? 'detached' : Object.values(map).includes(branch) ? 'base'
+  const key = patternFor(Object.keys(map), branch);
+  const position = !branch ? 'detached' : config.isBase(branch) ? 'base'
     : key === undefined ? 'unknown' : 'topic';
   return { branch, sha, position, base: key === undefined ? null : map[key] };
 }
@@ -79,7 +80,9 @@ function relevant(operation, gitState, path, route) {
 }
 
 function decisions(config, operation, start) {
-  const values = config.get(operations[operation]);
+  const keys = operations[operation];
+  const values = config.get(operation === 'dogfood' && config.identity.root === config.identity.workspaceRoot
+    ? [...keys.filter(key => key !== 'dogfood.recipe'), 'dogfood.recipes', 'repos'] : keys);
   const checkout = ['plan', 'goal', 'work', 'debug', 'branch', 'commit', 'ship', 'pr', 'babysit',
     'worktree', 'cleanup'].includes(operation) ? head(config) : undefined;
   let route;
@@ -92,8 +95,11 @@ function decisions(config, operation, start) {
       Object.assign(values, config.get(pr));
     }
   }
-  const { rows, blocked } = permissionHints(config, start, operation === 'cleanup',
-    path => relevant(operation, checkout, path, route));
+  const { rows, blocked } = permissionHints(config, start, operation === 'cleanup', path => {
+    if (!relevant(operation, checkout, path, route)) return false;
+    if (path[0] !== 'hooks' || path[1] === 'goal') return true;
+    return hookPath(config, path[1], path[3], checkout?.branch)?.[2] === path[2];
+  });
   const permissions = rows.map(({ id, permission, allowed }) => ({
     path: permission.path, id, check: allowed ? 'revalidate' : 'review',
   }));
@@ -104,7 +110,7 @@ function decisions(config, operation, start) {
   } else if (operation === 'ticket') {
     route = !values['tickets.tracker'] ? 'none' : permissions.length ? 'check-adapters' : 'generic';
   }
-  return { operation, root: config.identity.root, logicalRoot: config.logical, values, checkout, route,
+  return { operation, ...config.identity, logicalRoot: config.logical, values, checkout, route,
     ...(permissions.length ? { permissions } : {}) };
 }
 

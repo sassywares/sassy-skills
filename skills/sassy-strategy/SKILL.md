@@ -23,7 +23,7 @@ argument-hint: "[mode:write|check] [doc path] [section]"
 
 **Direction only.** No roadmap, no dates, no feature list, no backlog, no status. A strategy that lists what is next has stopped being a strategy and become a plan that nothing owns.
 
-**Config.** Resolve `.sassywares/config.yaml` (nearest, walking up) per the `sassy-setup` skill's `references/config.md`. The file's path is `artifacts.strategy` — never assume `docs/strategy.md`, and never hardcode a path. The shared anchor rules — what counts as a conflict, the three outs, the override record, and the `draft` rule — live in the `sassy-setup` skill's `references/anchors.md`; read it before offering an out.
+**Config.** Use `--context strategy` with the connected `--run-id` when supplied, per the `sassy-setup` skill’s `references/config.md` workflow contract. The file's path is `artifacts.strategy` — never assume `docs/strategy.md`, and never hardcode a path. The shared anchor rules — what counts as a conflict, the three outs, the override record, and the `draft` rule — live in the `sassy-setup` skill's `references/anchors.md`; read it before offering an out.
 
 **Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
 
