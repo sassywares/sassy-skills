@@ -11,11 +11,11 @@ export function prose(text) {
   });
 }
 
-const palette = { title: 198, good: 121, warn: 214, error: 203, muted: 245 };
+const palette = { title: '1;35', good: '1;32', warn: '1;33', error: '1;31', muted: '2' };
 // Permission prompts verify their own input/display pair, even when the CLI
 // captures the action’s stdout. Never style the captured stream.
 export const terminalPaint = (tone, label) => process.env.TERM !== 'dumb' && process.env.NO_COLOR === undefined
-  ? `\x1b[1;38;5;${palette[tone]}m${label}\x1b[0m` : label;
+  ? `\x1b[${palette[tone]}m${label}\x1b[0m` : label;
 export const paint = (tone, label) => interactive ? terminalPaint(tone, label) : label;
 
 // Escape controls (including C1, directional overrides and line separators)

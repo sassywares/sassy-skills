@@ -194,6 +194,8 @@ Let people set personal defaults, share settings across a workspace and override
 
 **R05.1 — Phase 1 release requirement:** Show a color-aware Starcrew permission heading and counts, then explain each blocked item inline in plain language. Separate the action and consequences, project and source, numbered decisions, and secondary keys with blank lines. Explain project tasks where relevant; no release-specific preamble, unexplained cleanup jargon or guessed behavior. Retain a readable plain version, exact scope and target, consent semantics and machine output.
 
+**R06.1 — Phase 1 release requirement:** Use the terminal’s standard magenta, green, yellow and red for branding, success, warnings and errors. Dim secondary text using the default foreground. Do not select fixed shades or override the background. Preserve plain and machine output, including `NO_COLOR` and dumb terminals.
+
 #### QA — P5 (Manual)
 
 | ID | Check | Mode | Status | Notes |
@@ -277,3 +279,4 @@ Let people set personal defaults, share settings across a workspace and override
 | R03 | 2026-12-30 | amend | P5 | Human-facing CLI output | applied |
 | R04 | 2026-12-30 | amend | P6 | Short choices across the suite | applied |
 | R05 | 2026-12-30 | amend | P3, P5 | Explain blocked items inline and group permission decisions | applied |
+| R06 | 2026-12-31 | amend | P5 | Use the terminal theme for CLI colors | open |

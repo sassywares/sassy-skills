@@ -15,7 +15,7 @@ root = Path(args[0]) if args else Path.cwd()
 
 
 def tty(*command, keys='', status=0, color=False, dumb=False, path=None):
-    env = dict(os.environ, TERM='dumb' if dumb else 'xterm-256color', NO_COLOR='1')
+    env = dict(os.environ, TERM='dumb' if dumb else 'xterm', NO_COLOR='1')
     if path:
         env['PATH'] = path + os.pathsep + env['PATH']
     if color or dumb:
@@ -24,9 +24,12 @@ def tty(*command, keys='', status=0, color=False, dumb=False, path=None):
                        env=env, capture_output=True, timeout=12, text=True)
     out = p.stderr
     assert p.returncode == status and not p.stdout, (command, p.returncode, out)
-    if not color:
-        # The permission gate enables bracketed-paste rejection even in plain mode.
-        assert '\x1b' not in out.replace('\x1b[?2004h', '').replace('\x1b[?2004l', ''), out
+    # The permission gate enables bracketed-paste rejection even in plain mode.
+    display = out.replace('\x1b[?2004h', '').replace('\x1b[?2004l', '')
+    if color:
+        # Only standard foreground roles or dim, each with its own reset.
+        display = re.sub(r'\x1b\[(?:1;3[1235]|2)m[^\x1b]*\x1b\[0m', '', display)
+    assert '\x1b' not in display, out
     assert 'challenge' not in out, out
     return out
 
@@ -50,6 +53,7 @@ def redirected(*cmd, status, mismatch=False):
                                 stdout=subprocess.PIPE, stderr=display if mismatch else subprocess.PIPE,
                                 timeout=6, text=True)
         assert result.returncode == status, result
+        assert '\x1b' not in result.stdout and '\x1b' not in (result.stderr or ''), result
         assert not select.select([master], [], [], 0)[0], 'review used inherited fd 3'
         if mismatch:
             assert select.select([other], [], [], 1)[0]
@@ -67,16 +71,17 @@ if case == 'installed':
     contains(tty('help', keys='1?DB3BQ'), '1  Config', 'D  Details', '?  Why', 'B  Back', 'Q  Cancel',
              'Example: ' + name + ' config get', name + ' workspace snapshot')
     contains(tty('config', 'get', 'git.repo,worktrees.enabled', dumb=True), 'git.repo: origin', 'worktrees.enabled: false')
-    contains(tty('config', 'explain', 'git.repo', color=True), '\x1b[1;38;5;198m', '\x1b[1;38;5;121mSource')
+    contains(tty('config', 'explain', 'git.repo', color=True), '\x1b[1;35m', '\x1b[1;32mSource\x1b[0m')
     contains(tty('config', 'check'), 'Check · clean', 'user CLI: ' + cli)
     contains(tty('config', 'sync'), 'Routing preview', 'explicit settings preserved')
     contains(tty('worktree', 'list'), 'main checkout', 'No managed worktrees listed')
     contains(tty('workspace', 'branches', status=1, color=True), 'no applicable workspace',
-             '\x1b[1;38;5;214m', '\x1b[1;38;5;203m', name + ' help workspace branches')
+             '\x1b[1;33m', '\x1b[1;31m', name + ' help workspace branches')
     assert (root / '.sassywares/config.yaml').read_bytes() == original
     # A plain pipe is still a protocol, not another human display.
     result = subprocess.run([cli, 'config', 'get', 'git.repo'], input='', capture_output=True, text=True, timeout=6, check=True)
-    assert json.loads(result.stdout)['values'] == {'git.repo': 'origin'} and not result.stderr
+    assert '\x1b' not in result.stdout and not result.stderr
+    assert json.loads(result.stdout)['values'] == {'git.repo': 'origin'}
 elif case == 'renamed':
     contains(tty('worktree', 'create', '--help'), name + ' worktree create feat/search')
     contains(tty('config', 'get', 'absent', status=1), 'unknown or absent key', name + ' help config get')
@@ -137,11 +142,10 @@ elif case == 'review':
     plain = tty(*review, keys=keys, status=1)
     assert tty(*review, keys=keys, status=1, dumb=True) == plain
     color = tty(*review, keys=keys, status=1, color=True)
-    for output, style in ((plain, ''), (color, '\x1b[1;38;5;198m')):
+    for output, style in ((plain, ''), (color, '\x1b[1;35m')):
         assert output.replace('\x1b[?2004h', '').lstrip().startswith(style + header), output
-    contains(color, '\x1b[1;38;5;121m0 allowed',
-             '\x1b[1;38;5;214m1 blocked', '\x1b[1;38;5;198m2\x1b[0m  Always allow',
-             '\x1b[1;38;5;245m  D  Details')
+    contains(color, '\x1b[1;32m0 allowed', '\x1b[1;33m1 blocked',
+             '\x1b[1;35m2\x1b[0m  Always allow', '\x1b[2m  D  Details')
     assert re.sub(r'\x1b\[[0-9;]+m', '', color) == plain
     first, task, create, details, _, why, _, confirm = plain.split(header)[1:]
     source = root / '.sassywares/config.yaml'
