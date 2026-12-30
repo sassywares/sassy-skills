@@ -270,4 +270,4 @@ Let people set personal defaults, share settings across a workspace and override
 |---|------|-------|--------|---------|--------|
 | R01 | 2026-12-30 | amend | P8 | Use Starcrew as the CLI name only | applied |
 | R02 | 2026-12-30 | amend | P3 | Agent-guided permission review | applied |
-| R03 | 2026-12-30 | amend | P5 | Human-facing CLI output | open |
+| R03 | 2026-12-30 | amend | P5 | Human-facing CLI output | applied |
