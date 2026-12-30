@@ -55,7 +55,7 @@ LC="$REPO/skills/sassy-setup/scripts/lockcheck.mjs"
 printf '{"version":2,"skills":{"other":{"source":"example","computedHash":"abc"}}}\n' > "$L/project/skills-lock.json"
 lockcheck() { HOME="$L/home" node "$LC" --root "$L/project" --roster sassy-setup,sassy-commit; }
 out="$(lockcheck)"
-if [[ "$out" == *'suite not found in the project or user scope'* && "$out" != *'drift'* && "$out" != *'suite installed in user scope'* ]]; then
+if [[ "$out" == *'no suite files in user skill directories'* && "$out" != *'drift'* && "$out" != *'mode:init installs'* ]]; then
   pass "unrelated lock without suite reports absence, not drift"
 else fail "unrelated lock without suite reports absence, not drift" "$out"; fi
 mv "$L/project/skills-lock.json" "$L/lock.json"
@@ -65,11 +65,11 @@ mv "$L/lock.json" "$L/project/skills-lock.json"
 mkdir -p "$L/home/.agents/skills/sassy-setup"
 touch "$L/home/.agents/skills/sassy-setup/SKILL.md"
 out="$(lockcheck)"
-if [[ "$out" == *'suite installed in user scope'* && "$out" != *'drift'* ]]; then pass "unrelated lock reports observed user scope"; else fail "unrelated lock reports observed user scope" "$out"; fi
+if [[ "$out" == *'suite files found in user skill directories'* && "$out" != *'drift'* ]]; then pass "unrelated lock reports observed user scope"; else fail "unrelated lock reports observed user scope" "$out"; fi
 mkdir -p "$L/project/.agents/skills/sassy-commit"
 touch "$L/project/.agents/skills/sassy-commit/SKILL.md"
 out="$(lockcheck)"
-if [[ "$out" == *'drift'*'pins no suite skill'* && "$out" == *' -p'* ]]; then pass "unrelated lock with vendored suite is drift"; else fail "unrelated lock with vendored suite is drift" "$out"; fi
+if [[ "$out" == *'drift'*'pins no suite skill'*'unsupported'* && "$out" != *'npx skills'* ]]; then pass "legacy copy with unrelated lock is drift without repin advice"; else fail "legacy copy diagnostics" "$out"; fi
 printf '{broken\n' > "$L/project/skills-lock.json"
 rm -rf "$L/project/.agents/skills/sassy-commit"
 out="$(lockcheck)"
@@ -90,7 +90,7 @@ for fixture in \
   printf '%s\n' "$fixture" > "$L/project/skills-lock.json"
   out="$(lockcheck)"
   HOME="$L/home" node "$LC" --root "$L/project" --roster sassy-setup,sassy-commit --has-suite-pins >/dev/null; rc=$?
-  if [[ "$out" == *'suite installed in user scope'* && "$rc" == 1 ]]; then pass "foreign lock shape and ownership"; else fail "foreign lock shape and ownership" "$out rc=$rc"; fi
+  if [[ "$out" == *'suite files found in user skill directories'* && "$rc" == 1 ]]; then pass "foreign lock shape and ownership"; else fail "foreign lock shape and ownership" "$out rc=$rc"; fi
   mkdir -p "$L/project/.agents/skills/sassy-commit"
   out="$(lockcheck)"
   if [[ "$out" == *'drift'*'pins no suite skill'* ]]; then pass "partial project entry is drift"; else fail "partial project entry is drift" "$out"; fi

@@ -1,4 +1,4 @@
-# Sourced by the two offline Git toolbox fixtures after allocating TMP.
+# Sourced by offline fixtures after allocating TMP.
 TMP="$(cd "$TMP" && pwd -P)" || exit 1
 export HOME="$TMP/home" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$TMP/home/.gitconfig" GIT_ALLOW_PROTOCOL=file
 export GIT_AUTHOR_NAME=Test GIT_COMMITTER_NAME=Test GIT_AUTHOR_EMAIL=test@example.invalid GIT_COMMITTER_EMAIL=test@example.invalid

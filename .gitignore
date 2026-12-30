@@ -4,4 +4,5 @@ __pycache__/
 *.pyc
 *.tgz
 node_modules/
-.sassywares/last-synced-head
+# Inert compatibility: a previous release may have left this in a base checkout.
+/.sassywares/last-synced-head

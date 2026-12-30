@@ -67,7 +67,7 @@ hooks:
       before_create: []       # after the commit, before the PR opens
       after_create: []        # the PR was just created
       before_merge: []        # this run is about to merge
-      after_merge: [sassy-skills-closeout]   # the merge landed on main: find a checkout of the base, release, sync this repo's config, refresh the vendored consumers — all there, never in the run's checkout
+      after_merge: [sassy-skills-closeout]   # the merge landed on main: find a checkout of the base, release, check this repo's config — all there, never in the run's checkout
     # staging:            # per-point override for one head branch
     #   before_create: []
     # release/*:          # a family of heads
@@ -89,9 +89,8 @@ hooks:
 # Parallel or multi-repo work without switching the primary checkouts.
 # enabled: true lets a run offer a checkout instead of working here — it asks,
 # and stays here unless the answer is yes. It needs commit.branch: new, because
-# `current` never cuts a branch. In a repo the built-in scripts in
-# .sassywares/worktree/ own one checkout per branch. In a workspace the built-in
-# scripts in .sassywares/workspace/worktree/ create one selective workspace for
+# `current` never cuts a branch. The user CLI manages one checkout per
+# branch in a repo. In a workspace it creates one selective workspace for
 # a shared feature branch: working repos branch from each repo's resolved base,
 # supporting repos are detached at theirs, and unrelated repos are omitted.
 # create: and remove: name this project's own lifecycle scripts.

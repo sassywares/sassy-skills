@@ -654,6 +654,15 @@ mode_check() {
         case "$wpath" in
           "$root_real"/*) bad "worktree '$wpath' is inside the working tree — move worktrees.dir outside it" ;;
         esac
+        # Only the maintenance caller's exact active holder at its verified
+        # remote tip is exempt. Regular checks still flag their own base.
+        if [[ "$wpath" == "$root_real" && -n "${SASSY_MAINTENANCE_CHECK:-}" ]]; then
+          if wt_tip="$(git -C "$ROOT" rev-parse --verify HEAD)" &&
+             [[ "$SASSY_MAINTENANCE_CHECK" == "$wpath:$wbranch:$wt_tip" ]] &&
+             [[ "$wt_tip" == "$(git -C "$ROOT" rev-parse --verify "refs/remotes/origin/$wbranch" 2>/dev/null)" ]]; then
+            continue
+          fi
+        fi
         case " $BASE_VALUES " in
           *" $wbranch "*) bad "a worktree holds '$wbranch', which base_map names as a base" ;;
         esac

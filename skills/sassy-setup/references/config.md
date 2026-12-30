@@ -514,7 +514,7 @@ Place a project extension inside the boundary at `.agents/skills/<name>/SKILL.md
   pipeline's commit. `after_push` may commit and push the checked-out head and
   push tags, never forcing, opening or merging a PR, or touching another branch.
   `after_merge` may act **in a checkout of the base** — fast-forward it to
-  `<remote>/<base>` and run steps there — because a release or a consumer sync
+  `<remote>/<base>` and run steps there — because a release
   belongs on the base and cannot be done from the run's checkout, which is on the
   PR head (a linked worktree, under `worktrees.enabled`). The run's own checkout
   is never switched, moved, or dirtied. Every other point leaves the tree clean.

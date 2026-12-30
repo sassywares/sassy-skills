@@ -14,8 +14,7 @@ release by hand.
 - Nothing to do when no consumer-facing file changed since that tag.
 - Provenance: it stamps `generated_by: <skill>@<version>` into the files it
   ships — YAML frontmatter in Markdown, a `#`/`//` comment elsewhere — in its own
-  commit, before the tag. `skills/<skill>/assets/` is never stamped: those are
-  rendered into a consumer's project.
+  commit, before the tag. Assets and third-party `vendor/` trees are never stamped.
 - Only `skills/`, `README.md`, `LICENSE`, and `package.json` count as
   consumer-facing. `bin/release-ignore` lists everything else: root-anchored
   path prefixes and bash globs (`*` may cross `/`), `#` comments; `!` and `**`
@@ -28,6 +27,7 @@ release by hand.
 | How it stops | Why | What to do |
 |---|---|---|
 | `working tree is dirty` | something was left uncommitted in the base checkout | report the paths; commit or stash them in that checkout, then re-run the close-out. Never `git checkout -- .` on the user's work |
+| base lookup failed, or checkout diverged or is ahead | the reviewed remote tip could not be established safely | report the diagnostic and stop; resolve the mapping or reconcile local work separately |
 | `detached HEAD` | the base checkout is not on a branch | the close-out guarantees a branch; if you see this, run it again rather than working around it |
 | version is below the highest tag | `package.json` was set lower than a tag on origin | report both versions; hand-setting the version is the user's call, then re-run |
 | prerelease already tagged and consumer files changed | a prerelease is never auto-bumped | report it; the next version is hand-set in `package.json` |
@@ -42,7 +42,7 @@ takes tag state from origin, so a stale local tag never counts.
 The first lines of `bin/release` read `# sassy-release vN`. Compare that N with
 the latest tag (or `main`) of https://github.com/sassywares/sassy-release. If it
 is higher, tell the user and — only when asked — replace `bin/release` with the
-source's `release.sh` (keep it executable), keeping this project's name. Never
+source's `release.sh` (keep it executable), preserving this project’s `vendor/` stamping exclusion. Prove it with `tests/closeout.sh`. Never
 refresh during a close-out: it is a network action and a review, not a hook step.
 
 ## Applies to

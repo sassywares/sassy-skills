@@ -16,9 +16,7 @@
 #
 # Every fixture is a throwaway repo with a real `git init --bare` origin, and the
 # suite under test is a copy of this working tree, so the run exercises the skill
-# as it stands and not the last release. The consumer registry is emptied before
-# the fixture's first commit: a fixture must never be able to push to a real
-# consumer listed by this repo.
+# as it stands and not the last release. Only the fixture origin is configured.
 #
 # Self-contained, offline, bash 3.2.
 set -u
@@ -27,6 +25,10 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-closeout.XXXXXX")"
 TMP="$(cd "$TMP" && pwd -P)"   # macOS: /var -> /private/var, so paths compare
 trap 'rm -rf "$TMP"' EXIT
+export HOME="$TMP/home" TMPDIR="$TMP" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+export GIT_ALLOW_PROTOCOL=file GIT_AUTHOR_NAME=Test GIT_COMMITTER_NAME=Test
+export GIT_AUTHOR_EMAIL=test@example.invalid GIT_COMMITTER_EMAIL=test@example.invalid
+mkdir -p "$HOME" || exit 1
 fails=0
 pass() { printf 'ok   %s\n' "$1"; }
 fail() { printf 'FAIL %s\n' "$1"; [ -n "${2:-}" ] && printf '%s\n' "$2" | sed 's/^/     /'; fails=$((fails + 1)); }
@@ -50,9 +52,10 @@ git_q() { git "$@" >/dev/null 2>&1; }
 # still on the head.
 W="$TMP/work"
 ORIGIN="$TMP/origin.git"
-rsync -a --exclude '.git' --exclude 'node_modules' --exclude 'last-synced-head' \
-  "$REPO/" "$W/"
-: > "$W/.sassywares/consumers"
+mkdir -p "$W/.sassywares" "$W/.agents/skills" || exit 1
+cp "$REPO/.sassywares/config.yaml" "$W/.sassywares/" || exit 1
+cp -R "$REPO/.agents/skills/sassy-skills-closeout" "$W/.agents/skills/" || exit 1
+cp -R "$REPO"/{skills,bin,scripts,docs,AGENTS.md,README.md,LICENSE,package.json,.gitignore} "$W/" || exit 1
 # A known version, so these assertions never track this repo's. The fixture has no
 # tags, so the first release is tagged as it stands and a consumer-facing change
 # after it bumps the patch — whatever `package.json` says today.
@@ -64,7 +67,7 @@ out = re.sub(r'("version"[ \t]*:[ \t]*")[^"]*(")', r'\g<1>9.9.2\g<2>', s, count=
 assert out != s, "no version field in package.json"
 open(p, "w").write(out)
 PYV
-git_q init -q --bare "$ORIGIN"
+git_q init -q --bare -b main "$ORIGIN"
 git_q init -q -b main "$W"
 git_q -C "$W" config user.email test@example.invalid
 git_q -C "$W" config user.name test
@@ -96,7 +99,7 @@ merge_on_remote() {
   git_q -C "$M" push -q origin main
 }
 closeout() { # closeout [args...] — run from the fixture's checkout; sets rc, out
-  out="$( cd "$W" && ./.agents/skills/sassy-skills-closeout/scripts/closeout "$@" 2>&1 )"; rc=$?
+  out="$( cd "$W" && GIT_TRACE2_EVENT="$TMP/transport.jsonl" ./.agents/skills/sassy-skills-closeout/scripts/closeout "$@" 2>&1 )"; rc=$?
 }
 
 git_q -C "$W" checkout -q -b feat/one
@@ -107,10 +110,26 @@ ONE_HEAD="$(git -C "$W" rev-parse HEAD)"
 merge_on_remote feat/one
 MERGE="$(git -C "$M" rev-parse HEAD)"
 
+# Set a different remote default locally: the configured mapping must win.
+git_q -C "$W" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/feat/one
+closeout --head feat/one --dry-run
+expect_rc "dry run resolves a mapped base" 0 "$rc"
+expect_contains "base_map wins over origin/HEAD" "would be created for 'main'" "$out"
+expect "dry run creates no checkout" 1 "$(git -C "$W" worktree list --porcelain | grep -c '^worktree ')"
+closeout --base alternate --dry-run
+expect_contains "explicit base wins over the mapping" "would be created for 'alternate'" "$out"
+git_q -C "$W" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+
 # --- the base checked out nowhere: it is created, used, and disposed --------
 out=""; rc=0
 closeout --head feat/one
 expect_rc "a base checked out nowhere is not a failure" 0 "$rc"
+expect "the only steps run on the base, in order" $'== base main\n== release\n== selfcheck\n== done' \
+  "$(printf '%s\n' "$out" | grep '^== ')"
+expect_contains "the real detector returned a verdict" "config    verdict:" "$out"
+VENDOR=skills/sassy-setup/scripts/runtime/vendor
+expect "the first release preserves parser and license" "$(git -C "$W" rev-parse "HEAD:$VENDOR")" \
+  "$(git -C "$ORIGIN" rev-parse "v9.9.2:$VENDOR")"
 expect_contains "the run says it created a checkout" "(created)" "$out"
 expect "origin/main carries the merge" "yes" \
   "$(git -C "$ORIGIN" merge-base --is-ancestor "$MERGE" main && echo yes || echo no)"
@@ -130,9 +149,22 @@ expect "no checkout is left registered" "1" "$(git -C "$W" worktree list --porce
 # --- the base held by a linked worktree: reused, never moved by the run -----
 MAIN_WT="$TMP/main-wt"
 git_q -C "$W" worktree add -q "$MAIN_WT" main
+# A previously used base can still contain the old, untracked marker.
+legacy="$MAIN_WT/.sassywares/last-synced-head"
+printf '%s\n' "$ONE_HEAD" > "$legacy"
+expect "legacy state is inert in an existing holder" "" "$(git -C "$MAIN_WT" status --porcelain)"
+check="$(bash "$W/skills/sassy-setup/scripts/detect.sh" --root "$W" --check 2>&1)"
+expect_contains "a base parked in another checkout is still reported" "a worktree holds 'main'" "$check"
+check="$(cd "$MAIN_WT" && bash skills/sassy-setup/scripts/detect.sh --root . --check 2>&1)"
+expect_rc "an ordinary check from the linked base still fails" 1 "$?"
+expect_contains "the active linked base is still a finding" "a worktree holds 'main'" "$check"
+check="$(cd "$MAIN_WT" && SASSY_MAINTENANCE_CHECK="$MAIN_WT:main:$ONE_HEAD" \
+  bash skills/sassy-setup/scripts/detect.sh --root . --check 2>&1)"
+expect_contains "stale maintenance evidence does not exempt the holder" "a worktree holds 'main'" "$check"
 out=""; rc=0
 closeout --head feat/one
 expect_rc "a held base is reused" 0 "$rc"
+expect_contains "verified maintenance tolerates the intentional routing action" "agents-md" "$out"
 expect_contains "the run names the checkout it used" "checkout  $MAIN_WT" "$out"
 expect "the reused checkout is level with origin/main" "$(git -C "$W" rev-parse origin/main)" \
   "$(git -C "$MAIN_WT" rev-parse HEAD)"
@@ -169,31 +201,12 @@ closeout
 expect_rc "the base resolves without an argument" 0 "$rc"
 expect_contains "the resolved base is named" "== base main" "$out"
 
-# --- a skills/ change and a consumer: the whole chain in one run -----------
-C="$TMP/consumer"
-CBARE="$TMP/consumer-origin.git"
-git_q init -q --bare "$CBARE"
-git_q init -q -b main "$C"
-git_q -C "$C" config user.email test@example.invalid
-git_q -C "$C" config user.name test
-git_q -C "$C" config commit.gpgsign false
-git_q -C "$C" remote add origin "$CBARE"
-mkdir -p "$C/.sassywares"
-{
-  printf 'git:\n  repo: origin\n  base_map:\n    "*": main\n'
-  printf 'worktrees:\n  enabled: true\n  dir: %s/wt\n' "$TMP"
-} > "$C/.sassywares/config.yaml"
-printf 'consumer\n' > "$C/README.md"
-git_q -C "$C" add -A
-git_q -C "$C" commit -qm "vendor the suite"
-git_q -C "$C" push -q -u origin main
-
+# --- a second PR changes a skill; dry run first ----------------------------
 git_q -C "$W" fetch -q origin
 git_q -C "$W" checkout -q -B feat/two origin/main
 printf '\n<!-- probe -->\n' >> "$W/skills/sassy-setup/references/config.md"
-printf '%s main\n' "$C" >> "$W/.sassywares/consumers"
 git_q -C "$W" add -A
-git_q -C "$W" commit -qm "docs: probe a skill change and a consumer"
+git_q -C "$W" commit -qm "docs: probe a skill change"
 git_q -C "$W" push -q -u origin feat/two
 merge_on_remote feat/two
 
@@ -204,69 +217,117 @@ DRY_TAGS="$(git -C "$ORIGIN" tag -l | wc -l | tr -d ' ')"
 out=""; rc=0
 closeout --head feat/two --dry-run
 expect_rc "a dry run succeeds without running a step" 0 "$rc"
-expect_contains "the dry run names the checkout and the order" "release → selfcheck → sync" "$out"
+expect "the dry run schedules only release and self-check" \
+  "$(printf 'closeout: dry run — nothing written\n  base      main\n  checkout  %s (existing)\n  steps     release → selfcheck' "$MAIN_WT")" "$out"
 expect "the dry run moves no branch" "$DRY_MAIN" "$(git -C "$ORIGIN" rev-parse main)"
 expect "the dry run makes no tag" "$DRY_TAGS" "$(git -C "$ORIGIN" tag -l | wc -l | tr -d ' ')"
 
 out=""; rc=0
 closeout --head feat/two
-expect_rc "release, selfcheck, and sync run in one pass" 0 "$rc"
+expect_rc "release and selfcheck run in one pass" 0 "$rc"
 expect_contains "the release bumps the patch version" "released v9.9.3" "$out"
+expect "release leaves the legacy marker intact" "$ONE_HEAD" "$(cat "$legacy")"
 expect "the bump is committed to the base" "yes" \
   "$(git -C "$ORIGIN" log --format=%s main | grep -q '^chore: release v9.9.3' && echo yes || echo no)"
 expect "the tag follows the bump" "yes" \
   "$(git -C "$ORIGIN" tag -l | grep -qx v9.9.3 && echo yes || echo no)"
-expect "the consumer's origin gets the sync commit" "yes" \
-  "$(git -C "$CBARE" log --format=%s main | grep -q '^chore: sync sassy skills to v9.9.3' && echo yes || echo no)"
-expect "the consumer's origin gets the mirrored skill" "yes" \
-  "$(git -C "$CBARE" cat-file -e main:.agents/skills/sassy-setup/SKILL.md && echo yes || echo no)"
-expect "the consumer's own checkout is never touched" "no" \
-  "$(test -e "$C/.agents/skills" && echo yes || echo no)"
-expect "the sync disposes its own checkout" "1" \
-  "$(git -C "$C" worktree list --porcelain | grep -c '^worktree ')"
-expect "the consumer's setup is reported, not rewritten" "" "$(git -C "$C" status --porcelain)"
+expect "patch stamping preserves upstream bytes" "$(git -C "$W" rev-parse "HEAD:$VENDOR")" \
+  "$(git -C "$ORIGIN" rev-parse "v9.9.3:$VENDOR")"
 
-# --- the config step: drift stops it, a template gap merges and pushes -----
-# Drift is a failure: a merge that rewrites a value the check rejects would hide
-# the problem behind the sync. Proven on the layer the check actually guards —
-# `worktrees.enabled` with the toolbox gone.
+# --- selfcheck is read-only; omission inherits, real drift stops -----------
 level
-git_q -C "$M" rm -q .sassywares/worktree/_lib.sh
-git_q -C "$M" commit -qm "break the worktree toolbox"
+python3 - "$M/.sassywares/config.yaml" <<'PY'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+s = p.read_text()
+assert 'dogfood:\n' in s
+p.write_text(s.split('dogfood:\n', 1)[0])
+PY
+git_q -C "$M" commit -qam "leave dogfood settings inherited"
 git_q -C "$M" push -q origin main
-out=""; rc=0
+closeout --head feat/two
+expect_rc "omitting optional settings is valid" 0 "$rc"
+expect "selfcheck made no commit" "$(git -C "$M" rev-parse HEAD)" "$(git -C "$ORIGIN" rev-parse main)"
+expect "selfcheck did not expand omitted settings or write routing" "" "$(git -C "$MAIN_WT" status --porcelain)"
+
+level
+git_q -C "$M" rm -q scripts/worktrees/create
+git_q -C "$M" commit -qm "remove a configured lifecycle script"
+git_q -C "$M" push -q origin main
 closeout --head feat/two
 expect_rc "config drift stops the close-out" 1 "$rc"
-expect_contains "the drift is named, not merged over" "config drift" "$out"
-expect "the drift is not papered over by a merge" "" "$(git -C "$MAIN_WT" status --porcelain)"
-level
-git_q -C "$M" checkout -q HEAD~1 -- .sassywares/worktree
-git_q -C "$M" commit -qm "restore the worktree toolbox"
-git_q -C "$M" push -q origin main
+expect_contains "the drift is named" "worktrees.create" "$out"
+expect "drift leaves base unchanged" "" "$(git -C "$MAIN_WT" status --porcelain)"
 
-# A template gap is not drift: the keys the template has and the file lacks are
-# added, committed, and pushed to the base.
-level
-python3 - "$M/.sassywares/config.yaml" <<'PY2'
-import re, sys
-p = sys.argv[1]
-s = open(p).read()
-s = re.sub(r"(?ms)^dogfood:\n(?:[ \t].*\n|\s*\n)*?(?=^[a-z#]|\Z)", "", s)
-open(p, "w").write(s)
-PY2
-git_q -C "$M" commit -qam "drop the dogfood block"
-git_q -C "$M" push -q origin main
-out=""; rc=0
+# merge --ff-only alone accepts an already-ahead holder. Never release its
+# unpublished content, move its branch or remove the user's checkout.
+printf '\nunreviewed change\n' >> "$MAIN_WT/README.md"
+git_q -C "$MAIN_WT" commit -qam "unpublished base change"
+local_tip="$(git -C "$MAIN_WT" rev-parse HEAD)"
+check="$(cd "$MAIN_WT" && SASSY_MAINTENANCE_CHECK="$MAIN_WT:main:$local_tip" \
+  bash skills/sassy-setup/scripts/detect.sh --root . --check 2>&1)"
+expect_contains "unpublished local evidence cannot exempt a base" "a worktree holds 'main'" "$check"
+refs="$(git -C "$ORIGIN" show-ref)"
 closeout --head feat/two
-expect_rc "a template gap is closed out" 0 "$rc"
-expect_contains "the config step commits and pushes" "config    committed and pushed (.sassywares/config.yaml)" "$out"
-expect "the merged config is on the base" "yes" \
-  "$(git -C "$ORIGIN" log --format=%s main | grep -q '^chore: sync config template' && echo yes || echo no)"
-expect "the missing key comes back" "yes" \
-  "$(git -C "$ORIGIN" show main:.sassywares/config.yaml | grep -q '^dogfood:' && echo yes || echo no)"
+expect_rc "a clean local base ahead of origin stops the run" 1 "$rc"
+expect_contains "the refusal distinguishes an ahead base" "ahead of origin/main" "$out"
+expect "release was never started" "0" "$(printf '%s\n' "$out" | grep -c '^== release')"
+expect "the ahead holder and local commit are preserved" "$local_tip" "$(git -C "$MAIN_WT" rev-parse HEAD)"
+expect "the ahead base publishes neither commits nor tags" "$refs" "$(git -C "$ORIGIN" show-ref)"
+git_q -C "$W" worktree remove "$MAIN_WT"
+git_q -C "$W" branch -f main origin/main
+
+# A failing checker need not print a drift line. Use the actual release with
+# a damaged checker in the disposable base only.
+level
+git_q -C "$M" checkout -q HEAD~1 -- scripts/worktrees/create
+cat > "$M/skills/sassy-setup/scripts/detect.sh" <<'CHECK'
+#!/bin/bash
+case " $* " in *" --sync "*) touch "$HOME/unexpected-sync"; exit 1 ;; esac
+if [ -f "$HOME/check-output" ]; then
+  cat "$HOME/check-output"
+  exit 0
+fi
+echo incomplete >&2
+exit 2
+CHECK
+git_q -C "$M" commit -qam "simulate an incomplete detector"
+git_q -C "$M" push -q origin main
+closeout --head feat/two
+expect_rc "detector failure is fatal" 1 "$rc"
+expect_contains "detector status is reported" "incomplete check (exit 2)" "$out"
+expect "failed selfcheck leaves no checkout" "1" "$(git -C "$W" worktree list --porcelain | grep -c '^worktree ')"
+
+# Reuse the already released checker so even the release step should
+# publish nothing while the checker simulates different legacy results.
+refs="$(git -C "$ORIGIN" show-ref)"
+printf '  config looks good\n' > "$HOME/check-output"
+closeout --head feat/two
+expect_rc "success without a verdict is fatal" 1 "$rc"
+expect_contains "the missing verdict is reported" "incomplete check (exit 0)" "$out"
+expect "no verdict leaves no temporary checkout" 1 "$(git -C "$W" worktree list --porcelain | grep -c '^worktree ')"
+expect "no verdict publishes nothing new" "$refs" "$(git -C "$ORIGIN" show-ref)"
+
+printf '  action: template — old defaults missing\nverdict: 1 action, not drift — config matches the tree: template\n' > "$HOME/check-output"
+closeout --head feat/two
+expect_rc "an outstanding legacy template action stops close-out" 1 "$rc"
+expect_contains "the stop identifies the required maintenance" "template repair required" "$out"
+expect_contains "the stop names the approval route" "separate approved PR" "$out"
+expect "no legacy sync was attempted" "no" "$([ -e "$HOME/unexpected-sync" ] && echo yes || echo no)"
+expect "the template failure leaves no checkout" 1 "$(git -C "$W" worktree list --porcelain | grep -c '^worktree ')"
+expect "the template failure publishes no repair" "$refs" "$(git -C "$ORIGIN" show-ref)"
+
+level
+printf '#!/bin/bash\nexit 1\n' > "$M/bin/release"
+git_q -C "$M" commit -qam "simulate release failure"
+git_q -C "$M" push -q origin main
+closeout --head feat/two
+expect_rc "release failure is fatal" 1 "$rc"
+expect_contains "release failure is reported" "release failed" "$out"
+expect "selfcheck did not run after failed release" "0" "$(printf '%s\n' "$out" | grep -c '^== selfcheck')"
+expect "failed release leaves no checkout" "1" "$(git -C "$W" worktree list --porcelain | grep -c '^worktree ')"
 
 # --- a diverged base is a stop, and the created checkout still goes away ---
-git_q -C "$W" worktree remove --force "$MAIN_WT"
 git_q -C "$M" reset -q --hard HEAD~1
 git_q -C "$M" commit -q --allow-empty -m "rewritten history"
 git_q -C "$M" push -q --force origin main
@@ -276,6 +337,20 @@ expect_rc "a diverged base stops the run" 1 "$rc"
 expect_contains "the stop says the base diverged" "the base diverged" "$out"
 expect "a failed run disposes the checkout it created" "gone" \
   "$([ -e "$(printf '%s' "$out" | sed -n 's/^  ok      checkout  \(.*\) (created)$/\1/p')" ] && echo kept || echo gone)"
+
+expect "no successful or failed close-out leaves a temporary pool" "" \
+  "$(find "$TMP" -mindepth 1 -maxdepth 1 -name 'sassy-closeout.*' -print)"
+expect "only the fixture origin was fetched or pushed" "$ORIGIN" "$(python3 - "$TMP/transport.jsonl" <<'PY'
+import json, shlex, sys
+paths = set()
+with open(sys.argv[1]) as log:
+    for line in log:
+        row = json.loads(line)
+        if row['event'] == 'child_start' and row.get('child_class') == 'transport/file':
+            paths.add(shlex.split(row['argv'][-1])[-1])
+print('\n'.join(sorted(paths)))
+PY
+)"
 
 printf '\n%s\n' "fails: $fails"
 [ "$fails" -eq 0 ]

@@ -695,7 +695,7 @@ check_needles "(o) sketch guidance maps samples by review use case and treats 2â
 
 # (p) P3 fixtures: staged plan landing, later goal slice, active first
 # attachment, revised board, and refusals. Every fixture is inside TMP with a
-# disposable local bare origin and no real consumers.
+# disposable local bare origin.
 P3SRC="$TMP/preview/p3-auth-flow.html"
 cp "$SKILL/assets/sample-auth-flow.html" "$P3SRC"
 P3COMP="$TMP/preview/p3-profile-flow-v2.html"

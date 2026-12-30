@@ -21,7 +21,7 @@
 #     approval, a declined and an approved follow-up, an unreadable ticket,
 #     direct push, a workspace's single update, and a ticket-less run.
 #
-# Nothing here reaches a real tracker, a real consumer, or the network: the
+# Nothing here reaches a real tracker or the network: the
 # fixture's origin is its own bare repo.
 set -u
 
@@ -196,7 +196,6 @@ scaffold() { # scaffold <dir> [branch-mode]
   local dir="$1" branch_mode="${2:-new}" origin
   origin="${dir%/}-origin.git"
   mkdir -p "$dir/.sassywares"
-  : > "$dir/.sassywares/consumers"
   git init -q "$dir"
   git -C "$dir" config user.email fixture@example.invalid
   git -C "$dir" config user.name Fixture

@@ -25,6 +25,7 @@ It covers the whole path from a rough idea to a shipped PR, and from a bug repor
 - [Branching](#branching)
 - [Installation](#installation)
   - [User installation](#user-installation)
+  - [Update or remove](#update-or-remove)
   - [Existing projects](#existing-projects)
 - [Repository maintenance](#repository-maintenance)
 
@@ -702,7 +703,7 @@ The three skills take `branch:infer|current|new` to override the config's branch
 
 Install the suite **once per user**, not per project. Node.js 18+, Bash and Git are required for the tools; snapshot also uses rsync. Choose **one** delivery route:
 
-- Skills CLI: `npx skills add sassywares/sassy-skills -g`, selecting the suite. Set `SETUP="$HOME/.agents/skills/sassy-setup"`.
+- Skills CLI: `npx skills add sassywares/sassy-skills -g`. Select the full suite in user scope. Set `SETUP="$HOME/.agents/skills/sassy-setup"` (or `SETUP="$HOME/.claude/skills/sassy-setup"` for a physical user copy there). Confirm the files are present; a link back to a development checkout is not a user installation.
 - For a package-aware harness, install the package in the supported user prefix with `npm install --global --prefix "$HOME/.local" @sassywares/skills`. Set `SETUP="$HOME/.local/lib/node_modules/@sassywares/skills/skills/sassy-setup"` and select that package in your harness's user scope. Bootstrap checks the physical package location and manifest; a project dependency under your home directory does not qualify.
 
 Neither a directory copy nor the package manifest registers an executable. Finish **either** route with the included bootstrap, not a second package or per-project setup:
@@ -712,7 +713,9 @@ SASSY_CLI="$(node "$SETUP/scripts/bootstrap.mjs" install)"
 "$SASSY_CLI" --help
 ```
 
-It creates one exclusive link in `~/.local/bin` and prints its absolute path. Use that path, or the printed basename if this directory is already on PATH. It refuses occupied names and competing PATH commands and never edits shell startup files. The public name is pending; keep it out of project files. To test another name pass it after `install` and use that same name with `remove`. Remove the old registration before renaming or moving installations.
+The bootstrap creates one exclusive link in `~/.local/bin` and prints its absolute path. Use that path or, if this directory is on PATH, the printed basename. It refuses occupied names and competing PATH commands and never edits shell startup files. The public name is pending: use the returned `SASSY_CLI`, not a provisional name in project files. To test another name, pass it after `install` and use that same name with `remove`. Remove the old registration before renaming or moving installations.
+
+Refresh your harness as its documentation describes. Confirm it resolves the whole suite from that one installation, with no competing project copy. Stop on ambiguity. Native agents and project-owned extensions are separate.
 
 From outside a harness, use the current directory or put `--root DIR` before the command group. Examples:
 
@@ -727,13 +730,23 @@ From outside a harness, use the current directory or put `--root DIR` before the
 
 For fresh init, add `--settings '{"pr":{"babysit":false}}'` to both preview and approved write for a specific override. Setup rejects out-of-scope declarations before preview or creation. Workspace setup also needs confirmed `repos` and `git.remote`. `config sync` previews, `--write` applies routing and `--no-agents` excludes it. Direct commands are explicit requests: confirm targets, selection and any destructive options before invoking them. Never automate an affirmative answer to trust review. Workspace `pull`, `checkout-bases` and `snapshot` are standalone actions too. Snapshot syncs and pushes to the mirror unless given `--dry-run` or `--no-push`; only request `--create-remote` after approving creation of the named private GitHub repository.
 
-For an update, preserve local changes and use `npx skills check -g --source sassywares/sassy-skills` and `npx skills update -g --source sassywares/sassy-skills -y`, or update the package under the same user prefix. Re-run the bootstrap and help check. For removal, run `node "$SETUP/scripts/bootstrap.mjs" remove` **before** removing the user suite with `npx skills remove -g sassywares/sassy-skills` or `npm uninstall --global --prefix "$HOME/.local" @sassywares/skills`. The bootstrap removes only its own link. Keep project files, personal config, trust and worktrees intact. Refresh your harness as its documentation describes.
-
 The five canonical roles and upstream NOTICE ship in `assets/roles/` but delivery does not register native agents. Setup inspects the running harness's documented scopes, previews genuinely missing roles and wires them only after approval. Existing, stale, conflicting, unavailable and newly wired roles are reported separately. Check never wires; the config check (`detect.sh --check`) does not inspect roles.
+
+### Update or remove
+
+**Update deliberately.** Preserve local changes first. For the Skills CLI, inspect `npx skills check -g --source sassywares/sassy-skills` and, if approved, run `npx skills update -g --source sassywares/sassy-skills -y`. For the package, use `npm install --global --prefix "$HOME/.local" @sassywares/skills@latest`. Re-run the bootstrap and help check, refresh the harness and verify resolution. If the update fails, stop; restore the previous known-good user installation and verify it before resuming. Setup and releases never update your installation.
+
+**Remove in reverse order.** Confirm the installation and command you own. Run `node "$SETUP/scripts/bootstrap.mjs" remove` **before** removing the user suite. It removes only its own link; stop on a mismatch. Use `npx skills remove -g sassywares/sassy-skills` or `npm uninstall --global --prefix "$HOME/.local" @sassywares/skills` for the route you chose. Verify the proposed selection excludes unrelated skills. Refresh the harness and confirm the old command and suite are no longer selected. Keep project files, personal config, trust, roles, plans and worktrees intact.
 
 ### Existing projects
 
-Before switching, inventory project suite copies, lock entries, helper directories, custom wrappers and pinned groups. Preserve changes and unrelated project skills. Verify the user install and obtain explicit approval for each transition outside setup. Adapt project-owned wrappers to the supplied Git operation and CLI, not installation paths; review trust again. Keep retained groups' approved paths in place until safely retired. Confirm harness resolution is user-only and retire obsolete copies and suite-only lock entries manually after approval. Never run a vendored suite as a fallback. Existing YAML needs no migration.
+This is a manual **installation** transition. Never run a vendored suite as a fallback. Setup reports legacy files but does not remove, replace or repin them.
+
+1. Inventory old suite directories, harness links, shared tools, project scripts and active worktrees. Compare the installed roster with the suite source and inspect ownership and local changes, including mixed `skills-lock.json` entries. A name alone is not proof. Back up affected files and link targets privately outside discovery. Preserve custom code and unrelated project skills.
+2. Verify the user installation outside the project. Obtain explicit approval for the exact project changes. If an old copy shadows the user suite, set aside only the identified copy and links after approval. Keep project-owned hooks and ticket adapters. For custom standalone wrappers, delegate Git to `"$SASSY_WORKTREE_GIT" "$@"`; use the supplied `SASSY_ROOT` and `SASSY_CLI`, not paths inside an installation. Preserve retained groups’ approved lifecycle paths until safely retired.
+3. Refresh the harness, verify user-only resolution inside the project and check the configuration. Review trust separately before consequential operations. If verification fails, stop; restore only approved backups to vacant destinations without overwriting newer work. Do not resume with a project suite. Retire obsolete copies and suite-only lock entries manually after approval; leave unrelated entries and project artifacts intact.
+
+**Existing YAML needs no migration.** All explicit values stay pinned, even if they equal an inherited value. Remove an override yourself only when you want to inherit it. Use `config explain KEY` to inspect the result.
 
 ### One-time upgrade from legacy agents
 
@@ -749,14 +762,16 @@ After the approved backup, run `sassy-setup mode:init` in the intended context f
 
 ### While editing the suite
 
-`.pi/settings.json` in this repo declares `./skills`, so pi loads your working copy directly. Consumers see a change once it is pushed to `main` and they update the suite in the intended scope using the source-filtered command above — no release step in between.
+`.pi/settings.json` here loads `./skills` for source development only. It does not register a user command. Prove delivery in an isolated user home. The Skills CLI reads the source on `main`; the npm route follows tagged releases.
 
 
 ## Repository maintenance
 
-Work here lands on `main` through a branch and a PR: `sassy-ship` (`commit.branch: new`, `pr.merge: true`) cuts a branch, pushes it, opens the PR, and merges it once the checks are green. The merge — not a push — is what runs this repo's close-out, because a run observes its merge from the PR head and never from `main`: one `hooks.pr` `after_merge` entry, the `sassy-skills-closeout` skill, finds or makes a checkout of `main` under `$TMPDIR`, fast-forwards it, and runs three steps there in order. The release, which on `main`, when files consumers receive changed, bumps the patch version and tags it — the tag publishes `@sassywares/skills` to npm — and stamps every skill file it ships with `generated_by: <skill>@<version>`, so an installed copy names the release it came from. A self-check that syncs this repo's own config template. And a consumer sync that reads [`.sassywares/consumers`](.sassywares/consumers). A checkout the close-out created is removed; one it found is left where it was.
+Changes land on `main` by reviewed PR. The approved `sassy-skills-closeout` after-merge hook leaves the PR checkout alone, finds a clean checkout of the base or creates a temporary one, and fast-forwards it to the remote tip. It runs exactly two steps:
 
-- `<path> <branch>` refreshes vendored skills when the suite's skills change: it mirrors and repins the roster, then commits and pushes to the recorded branch.
-- `<path> --check` checks setup after every merge, even when no skills changed. It works for workspaces like Knit without a root Git repository or a vendored copy of the suite. It never installs skills or pushes anything.
+1. **Release.** On `main`, `bin/release` bumps the patch when shipped files changed, stamps first-party skill provenance and tags the release. Assets and vendored dependencies stay byte-identical. The tag triggers npm publication.
+2. **Self-check.** Validate this repository’s configuration against the released tree without changing it. Missing overrides remain omitted. Drift, an incomplete check or an outstanding `template` action stops close-out; the release is not rolled back. Other actions, such as the absent routing block here, are nonblocking.
 
-Both kinds of entries report out-of-date setups without rewriting them or blocking the close-out on those findings. [`AGENTS.md`](AGENTS.md) is the full guide: layout, adding a skill, testing, and releasing.
+The former template auto-fill is retired: `--sync` preserves existing YAML. If even a legacy detector requests template repair, review the detector and any required local declarations in a separate approved PR, then retry. Never copy inherited defaults into the file. Only the maintenance check of the active linked base at the published tip exempts that holder; an ordinary check still reports it.
+
+The hook removes only a checkout it created, including on failure. It never checks or updates other projects. See [AGENTS.md](AGENTS.md) for the maintainer guide.

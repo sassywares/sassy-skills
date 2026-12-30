@@ -18,6 +18,16 @@ cp -R "$ROOT/skills/sassy-setup" "$COPY"
 (cd "$ROOT" && npm pack --silent --offline --ignore-scripts --pack-destination "$TMP" >"$TMP/archive-name")
 mkdir -p "$PACKAGE"
 tar -xzf "$TMP/$(<"$TMP/archive-name")" --strip-components=1 -C "$PACKAGE"
+# The user archive is the complete suite and its manifest, not repo tooling.
+for entry in "$PACKAGE"/* "$PACKAGE"/.[!.]*; do
+  [[ -e "$entry" || -L "$entry" ]] || continue
+  case "${entry##*/}" in
+    skills|package.json|LICENSE|README.md) ;;
+    *) echo "unexpected archive entry: $entry" >&2; exit 1 ;;
+  esac
+done
+diff -r "$ROOT/skills" "$PACKAGE/skills"
+cmp "$ROOT/README.md" "$PACKAGE/README.md"
 cd "$PROJECT"
 git init -q --bare -b main "$TMP/origin.git"
 git init -q -b main

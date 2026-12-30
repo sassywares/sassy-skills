@@ -15,6 +15,9 @@ files = {
     'template': root / 'skills/sassy-setup/assets/sassywares-readme.md',
     'local guide': root / '.sassywares/README.md',
     'setup': root / 'skills/sassy-setup/SKILL.md',
+    'maintainer guide': root / 'AGENTS.md',
+    'glossary': root / 'docs/concepts.md',
+    'legacy diagnostic': root / 'skills/sassy-setup/scripts/lockcheck.mjs',
 }
 
 def fail(message):
@@ -31,51 +34,49 @@ def normalize(argv):
         argv = [argv[0]] + argv[2:]
     return argv[2:]
 
+contents = {name: path.read_text() for name, path in files.items()}
 found = {}
-for name, path in files.items():
-    found[name] = [normalize(a) for a in commands(path.read_text())]
+for name, text in contents.items():
+    found[name] = [normalize(a) for a in commands(text)]
     for args in found[name]:
         if '--all' in args:
             fail(f'{name}: broad --all command: {args!r}')
-        if args[0] == 'add' and source in args:
-            if ('-p' in args) == ('-g' in args):
-                fail(f'{name}: suite add must select exactly one scope: {args!r}')
-        if args == ['check']:  # Prose names the command, not an invocation to copy.
-            continue
+        if '-g' not in args or '-p' in args or '--project' in args:
+            fail(f'{name}: only user-level delivery is supported: {args!r}')
         if args[0] in ('update', 'check'):
-            if ('-p' in args) == ('-g' in args) or args.count('--source') != 1 or args[args.index('--source') + 1:args.index('--source') + 2] != [source]:
-                fail(f'{name}: {args[0]} must select one scope and suite source: {args!r}')
-        if args[0] == 'remove' and (source not in args or (('-p' in args) == ('-g' in args))):
-            fail(f'{name}: remove must select suite source and exactly one scope: {args!r}')
+            if args.count('--source') != 1 or args[args.index('--source') + 1:args.index('--source') + 2] != [source]:
+                fail(f'{name}: {args[0]} must select the suite source: {args!r}')
+        elif source not in args:
+            fail(f'{name}: command must select the suite: {args!r}')
 
 def require(name, op, scope, extra=()):
     matches = [a for a in found[name] if a[0] == op and set(a[1:]) == set(extra) | ({scope} if scope else set())]
     if not matches:
-        fail(f'{name}: missing {op} {scope or "project default"} {extra!r}')
+        fail(f'{name}: missing {op} {scope} {extra!r}')
 
-# Setup (including its project README template) is not a delivery mechanism.
-# The maintainer's historical project guide is retired separately with release automation.
-for name in ('init', 'setup', 'template'):
-    if found[name]:
-        fail(f'{name}: setup must not install, update or pin the suite')
-for args in found['README']:
-    if '-p' in args or '-g' not in args:
-        fail(f'README: only user-level delivery is supported: {args!r}')
 require('README', 'add', '-g', (source,))
 require('README', 'update', '-g', ('--source', source, '-y'))
 require('README', 'check', '-g', ('--source', source))
 require('README', 'remove', '-g', (source,))
-setup = files['setup'].read_text()
+setup = contents['setup']
 check = (root / 'skills/sassy-setup/references/check.md').read_text()
-readme = files['README'].read_text()
+readme = contents['README']
 section = readme.split('## Installation', 1)[1].split('\n## ', 1)[0]
-for term in ('bootstrap.mjs" install', 'bootstrap.mjs" remove', 'pi install npm:@sassywares/skills',
+for term in ('bootstrap.mjs" install', 'bootstrap.mjs" remove', 'npm install --global --prefix "$HOME/.local" @sassywares/skills',
+             'npm uninstall --global --prefix "$HOME/.local" @sassywares/skills', 'All explicit values stay pinned',
              'never edits shell startup files', 'competing PATH commands', 'explicit approval',
              'unrelated project skills', 'retained groups', 'Never run a vendored suite'):
     if term not in section:
         fail(f'README: missing delivery safeguard: {term}')
-if 'frozen-lockfile' in section:
-    fail('README: unsupported restore of project suite')
+if 'frozen-lockfile' in section or 'pi install npm:@sassywares/skills' in section:
+    fail('README: unsupported restore or package location')
+for name, outside in contents.items():
+    outside_commands = found[name]
+    if name == 'README':
+        outside = outside.replace(section, '', 1)
+        outside_commands = list(commands(outside))
+    if outside_commands or re.search(r'bootstrap\.mjs["\x27]? (install|remove)|npm (un)?install .*@sassywares/skills', outside):
+        fail(f'{name}: delivery steps belong only in README Installation')
 for label, text, terms in (
     ('setup', setup, ('Exclude every lock and suite file', 'complete working-tree diff', 'untracked contents', 'index', 'mixed tracked or untracked file', 'preserve unrelated', 'Never rely on partial staging', 'rewrite history')),
     ('check', check, ('Never stage skills, locks or shared tooling', 'complete diff', 'untracked contents and index', 'Block mixed or uncertain files', 'revalidate immediately before delegation')),

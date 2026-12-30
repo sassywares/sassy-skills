@@ -1,12 +1,8 @@
 #!/usr/bin/env node
 // generated_by: sassy-setup@0.19.14
-// Verify the vendored suite skill folders against skills-lock.json.
-//
-// The suite installs in one of two scopes, like the agents: the project
-// (vendored into .agents/skills and pinned in skills-lock.json) or the user
-// (~/.agents/skills, plus ~/.claude/skills for Claude Code). Only a project
-// install has a pin to verify; a user install is reported, and a missing suite
-// is reported without counting as drift.
+// Inspect legacy project folders against skills-lock.json for local edits.
+// A match is not permission to run a project copy. For the supported user
+// installation and manual transition see README Installation.
 //
 // Read-only, offline. The folder hash is the `skills` CLI's own definition
 // (./hash-skill.mjs), so "identical to the pin" is a fact this script asserts,
@@ -68,9 +64,9 @@ function reportUserScope() {
       .filter(([, count]) => count > 0);
     if (userScope.length > 0) {
       const where = userScope.map(([dir, count]) => `${dir} (${count})`).join(", ");
-      note(`suite installed in user scope: ${where} — this project does not pin it`);
+      note(`suite files found in user skill directories: ${where}`);
     } else {
-      note(`suite not found in the project or user scope — sassy-setup mode:init installs it`);
+      note(`no suite files in user skill directories; for user packages see README Installation`);
     }
 }
 
@@ -84,7 +80,7 @@ async function main() {
     return;
   }
   if (!existsSync(lockPath)) {
-    drift(`suite skill folders in .agents/skills but no skills-lock.json — re-pin with npx skills add ${SUITE} -p`);
+    drift(`suite skill folders in .agents/skills but no skills-lock.json — legacy project copies are unsupported`);
     return;
   }
 
@@ -114,12 +110,12 @@ async function main() {
   }
   if (pinned.length === 0) {
     if (vendored.length === 0) reportUserScope();
-    else drift(`skills-lock.json pins no suite skill — install with npx skills add ${SUITE} -p`);
+    else drift(`skills-lock.json pins no suite skill — legacy project copies are unsupported`);
     return;
   }
 
   if (!existsSync(suite)) {
-    drift(`no .agents/skills — the vendored copies are missing; install with npx skills add ${SUITE} -p`);
+    drift(`no .agents/skills — the legacy copies are missing`);
     return;
   }
 
@@ -135,7 +131,7 @@ async function main() {
 
   for (const [name, entry] of pinned) {
     if (!installedNames.has(name)) {
-      drift(`vendored ${name} is missing from .agents/skills — re-install with npx skills add ${SUITE} -p`);
+      drift(`legacy ${name} is missing from .agents/skills`);
       continue;
     }
     const dir = join(suite, name);
@@ -148,12 +144,12 @@ async function main() {
       otherEra += 1;
       continue;
     }
-    drift(`${name} does not match the pin — edited locally or half-installed; re-install, or re-pin with npx skills add ${SUITE} -p`);
+    drift(`${name} does not match the pin — preserve local edits before any transition`);
   }
 
   for (const name of installed) {
     if (!pinnedNames.has(name)) {
-      drift(`${name} is installed but not pinned in skills-lock.json — npx skills add ${SUITE} -p pins it`);
+      drift(`${name} is installed but not pinned in skills-lock.json — verify ownership before any transition`);
     }
   }
 
@@ -161,7 +157,7 @@ async function main() {
     note(`${matched}/${pinned.length} suite skill folders match skills-lock.json byte for byte`);
   }
   if (otherEra > 0) {
-    note(`${otherEra} of them matched the other skills-lock hash era — the next npx skills add ${SUITE} -p migrates the lock`);
+    note(`${otherEra} of them matched the other skills-lock hash era`);
   }
 
   const sources = [...new Set(pinned.map(([, entry]) => String(entry.source ?? "unknown")))];
