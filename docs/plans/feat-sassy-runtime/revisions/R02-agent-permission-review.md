@@ -3,12 +3,12 @@ artifact: revision
 r: 2
 date: 2026-12-30
 generated_by: sassy-plan@0.19.13
-status: open
+status: applied
 confirmed: true
 supersedes: []
 depends_on: []
 phases: [P3]
-commit: null
+commit: d36a49f7dd6dd3aeda1ff547ace55fae1ac490a5
 ---
 
 # R02 — Agent-guided permission review
@@ -36,3 +36,6 @@ commit: null
 - Interaction design (shared with R04): “1” — user chose numbers for actions, letters for navigation. D details, ? explanation, B back, Q cancel where available. No default consent. Natural-language answers remain valid in conversation.
 
 ## Recorded
+
+- R02.1 applied in `d36a49f7dd6dd3aeda1ff547ace55fae1ac490a5`. Host and terminal reviews use numbered choices with explanations, confirmation and cancellation. Bound ticket arguments to the reviewed request. Offline PTY and host-adapter tests passed; a live native picker was not exercised.
+- Added acceptance requirement (no existing requirement superseded): **R02.1 — Phase 1 release requirement:** Guide permission requests in the agent with short labeled choices, the action and scope, optional explanations and agent-handled execution. Demonstrate a trusted human choice and refused, stale, cancelled and unavailable UI paths. Never simulate consent or collapse trust and workflow approvals. Provide a usable terminal alternative. Offer numbered actions; D details, ? why, B back, Q cancel as applicable.
