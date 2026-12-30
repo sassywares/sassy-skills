@@ -3,12 +3,12 @@ artifact: revision
 r: 4
 date: 2026-12-30
 generated_by: sassy-plan@0.19.13
-status: open
+status: applied
 confirmed: true
 supersedes: []
 depends_on: []
 phases: [P6]
-commit: null
+commit: 76fa689785062f15ee55c583f145251558a20d63
 ---
 
 # R04 — Short choices across the suite
@@ -33,3 +33,6 @@ commit: null
 - Answer to R04-Q1: “1” — user chose numbers for actions, letters for navigation. D details, ? explanation, B back, Q cancel where available. No default consent. Natural-language answers remain valid in conversation.
 
 ## Recorded
+
+- R04.1 applied in `76fa689785062f15ee55c583f145251558a20d63`. Ten offline scripts passed, including the choice checks. This was structural coverage, not a live harness run.
+- Added acceptance requirement (no existing requirement superseded): **R04.1 — Phase 1 release requirement:** Across all agent-facing workflows, present human choices with short numbered actions, letters for navigation (D details, ? why, B back, Q cancel when applicable), accept the displayed key or an unambiguous natural-language answer, and act on the chosen option without making users retype commands. Preserve genuine free input, separate gates, action binding, cancellation and explicit human consent.
