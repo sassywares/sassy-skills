@@ -3,12 +3,12 @@ artifact: revision
 r: 6
 date: 2026-12-31
 generated_by: sassy-plan@0.19.13
-status: open
+status: applied
 confirmed: true
 supersedes: []
 depends_on: []
 phases: [P5]
-commit: null
+commit: ec46ae2702be44376d9e8954a986c2398f33f85c
 ---
 
 # R06 — Let the terminal theme choose the shades
@@ -30,3 +30,6 @@ commit: null
   - Answer: “yes” — user accepted the proposed theme-native mapping, without changing any terminal settings.
 
 ## Recorded
+
+- R06.1 applied in `ec46ae2702be44376d9e8954a986c2398f33f85c`. ANSI, `NO_COLOR`, dumb-terminal and redirected-output checks passed, as did delivery and tooling checks.
+- Added acceptance requirement (no existing requirement superseded): **R06.1 — Phase 1 release requirement:** Use the terminal’s standard magenta, green, yellow and red for branding, success, warnings and errors. Dim secondary text using the default foreground. Do not select fixed shades or override the background. Preserve plain and machine output, including `NO_COLOR` and dumb terminals.
