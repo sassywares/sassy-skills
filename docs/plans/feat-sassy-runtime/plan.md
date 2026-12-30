@@ -75,14 +75,14 @@ Let people set personal defaults, share settings across a workspace and override
 
 | Phase | Goal | Status |
 |-------|------|--------|
-| P1 | Runtime and schema | In progress |
-| P2 | Discovery and inheritance | In progress |
-| P3 | Trust and approvals | In progress |
-| P4 | Workflow contexts and checkout continuity | In progress |
-| P5 | Global tooling and scoped setup | In progress |
-| P6 | Migrate all configuration callers | In progress |
-| P7 | Release workflow and installation guidance | In progress |
-| P8 | Integrated release proof | In progress |
+| P1 | Runtime and schema | Done |
+| P2 | Discovery and inheritance | Done |
+| P3 | Trust and approvals | Done |
+| P4 | Workflow contexts and checkout continuity | Done |
+| P5 | Global tooling and scoped setup | Done |
+| P6 | Migrate all configuration callers | Done |
+| P7 | Release workflow and installation guidance | Done |
+| P8 | Integrated release proof | Done |
 
 ## Phases
 
@@ -104,8 +104,8 @@ Let people set personal defaults, share settings across a workspace and override
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P1-Q1 | Using a disposable user installation offline, query a known value in a valid project. It matches the file with no project dependency install. | Manual | Pending | |
-| P1-Q2 | Repeat with a duplicate key and then without Node. Each failure identifies the problem and leaves the project unchanged. | Manual | Pending | |
+| P1-Q1 | Using a disposable user installation offline, query a known value in a valid project. It matches the file with no project dependency install. | Manual | Done | User approved manual QA, 2026-12-30. |
+| P1-Q2 | Repeat with a duplicate key and then without Node. Each failure identifies the problem and leaves the project unchanged. | Manual | Done | User approved manual QA, 2026-12-30. |
 
 ### P2 — Discovery and inheritance
 
@@ -125,8 +125,8 @@ Let people set personal defaults, share settings across a workspace and override
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P2-Q1 | From a nested repo directory, inspect a parent map with one child override and an empty list. Verify sibling values survive, the list clears and relative paths use the repo. | Manual | Pending | |
-| P2-Q2 | Set `inherit: false` in an intermediate layer. Verify higher settings disappear, descendants still inherit that layer, and a workspace operation identifies the workspace. | Manual | Pending | |
+| P2-Q1 | From a nested repo directory, inspect a parent map with one child override and an empty list. Verify sibling values survive, the list clears and relative paths use the repo. | Manual | Done | User approved manual QA, 2026-12-30. |
+| P2-Q2 | Set `inherit: false` in an intermediate layer. Verify higher settings disappear, descendants still inherit that layer, and a workspace operation identifies the workspace. | Manual | Done | User approved manual QA, 2026-12-30. |
 
 ### P3 — Trust and approvals
 
@@ -146,8 +146,8 @@ Let people set personal defaults, share settings across a workspace and override
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P3-Q1 | Allow a harmless fixture hook once, then request it again. It needs approval again; denying leaves its log unchanged. | Manual | Pending | |
-| P3-Q2 | Persist a project-only grant and try a sibling. Verify it is not covered. Approve descendants, change the target content and confirm the changed hook cannot run unattended. | Manual | Pending | |
+| P3-Q1 | Allow a harmless fixture hook once, then request it again. It needs approval again; denying leaves its log unchanged. | Manual | Done | User approved manual QA, 2026-12-30. |
+| P3-Q2 | Persist a project-only grant and try a sibling. Verify it is not covered. Approve descendants, change the target content and confirm the changed hook cannot run unattended. | Manual | Done | User approved manual QA, 2026-12-30. |
 
 ### P4 — Workflow contexts and checkout continuity
 
@@ -168,9 +168,9 @@ Let people set personal defaults, share settings across a workspace and override
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P4-Q1 | Pause and resume a fixture workflow. Confirm the context continues, a separate workflow gets a different ID, and an edited parent changes the next applicable decision. | Manual | Pending | |
-| P4-Q2 | Move to a linked checkout outside the workspace. Confirm inherited conventions survive, paths and branch refresh, and unrelated physical parents are ignored. | Manual | Pending | |
-| P4-Q3 | In an isolated fixture, complete one workflow, keep another active and age an abandoned one past 24 hours. Trigger normal runtime use. Only the active context survives; resuming the expired run resolves afresh and trust and plans are unchanged. | Manual | Pending | |
+| P4-Q1 | Pause and resume a fixture workflow. Confirm the context continues, a separate workflow gets a different ID, and an edited parent changes the next applicable decision. | Manual | Done | User approved manual QA, 2026-12-30. |
+| P4-Q2 | Move to a linked checkout outside the workspace. Confirm inherited conventions survive, paths and branch refresh, and unrelated physical parents are ignored. | Manual | Done | User approved manual QA, 2026-12-30. |
+| P4-Q3 | In an isolated fixture, complete one workflow, keep another active and age an abandoned one past 24 hours. Trigger normal runtime use. Only the active context survives; resuming the expired run resolves afresh and trust and plans are unchanged. | Manual | Done | User approved manual QA, 2026-12-30. |
 
 ### P5 — Global tooling and scoped setup
 
@@ -192,9 +192,9 @@ Let people set personal defaults, share settings across a workspace and override
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P5-Q1 | Configure a fresh repo and workspace from one disposable user installation. Inspect the results: no vendored suite or generic toolbox; local overrides remain minimal. | Manual | Pending | |
-| P5-Q2 | Repeat with an existing project hook, explicit config and unrelated lock. Decline changes and confirm all three are preserved. | Manual | Pending | |
-| P5-Q3 | In an isolated home, follow the global installation instructions, then run CLI help from outside a project. Check that no separate package or project setup was needed, the CLI resolves once and shell startup files are unchanged. | Manual | Pending | |
+| P5-Q1 | Configure a fresh repo and workspace from one disposable user installation. Inspect the results: no vendored suite or generic toolbox; local overrides remain minimal. | Manual | Done | User approved manual QA, 2026-12-30. |
+| P5-Q2 | Repeat with an existing project hook, explicit config and unrelated lock. Decline changes and confirm all three are preserved. | Manual | Done | User approved manual QA, 2026-12-30. |
+| P5-Q3 | In an isolated home, follow the global installation instructions, then run CLI help from outside a project. Check that no separate package or project setup was needed, the CLI resolves once and shell startup files are unchanged. | Manual | Done | User approved manual QA, 2026-12-30. |
 
 ### P6 — Migrate all configuration callers
 
@@ -214,8 +214,8 @@ Let people set personal defaults, share settings across a workspace and override
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P6-Q1 | In a disposable workspace compare branch decisions, ticket routing and artifact destinations from direct and coordinated operations. Confirm differences match their declared scope. | Manual | Pending | |
-| P6-Q2 | Change an inherited setting between handoffs. Verify the next affected skill honors it without asking the agent to merge configs or bypassing approval. | Manual | Pending | |
+| P6-Q1 | In a disposable workspace compare branch decisions, ticket routing and artifact destinations from direct and coordinated operations. Confirm differences match their declared scope. | Manual | Done | User approved manual QA, 2026-12-30. |
+| P6-Q2 | Change an inherited setting between handoffs. Verify the next affected skill honors it without asking the agent to merge configs or bypassing approval. | Manual | Done | User approved manual QA, 2026-12-30. |
 
 ### P7 — Release workflow and installation guidance
 
@@ -235,8 +235,8 @@ Let people set personal defaults, share settings across a workspace and override
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P7-Q1 | Review a dry run against a disposable bare origin. Only release and self-check are scheduled; no consumer lookup, checkout or push occurs. | Manual | Pending | |
-| P7-Q2 | Follow the transition guide in a disposable legacy project. Verify custom scripts, unrelated skills and pinned local values remain under user control. | Manual | Pending | |
+| P7-Q1 | Review a dry run against a disposable bare origin. Only release and self-check are scheduled; no consumer lookup, checkout or push occurs. | Manual | Done | User approved manual QA, 2026-12-30. |
+| P7-Q2 | Follow the transition guide in a disposable legacy project. Verify custom scripts, unrelated skills and pinned local values remain under user control. | Manual | Done | User approved manual QA, 2026-12-30. |
 
 ### P8 — Integrated release proof
 
@@ -257,8 +257,8 @@ Let people set personal defaults, share settings across a workspace and override
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P8-Q1 | Run a representative plan-to-work-to-ship rehearsal with fake integrations and a pause. Verify compact handoffs, fresh approval checks and no live effects. | Manual | Pending | |
-| P8-Q2 | Review the fixture report for both user-install delivery forms, repo, workspace, non-Git, linked worktree and failure cases. Verify temporary checkouts and test state were removed. | Manual | Pending | |
+| P8-Q1 | Run a representative plan-to-work-to-ship rehearsal with fake integrations and a pause. Verify compact handoffs, fresh approval checks and no live effects. | Manual | Done | User approved manual QA, 2026-12-30. |
+| P8-Q2 | Review the fixture report for both user-install delivery forms, repo, workspace, non-Git, linked worktree and failure cases. Verify temporary checkouts and test state were removed. | Manual | Done | User approved manual QA, 2026-12-30. F1 resolved by delegated choice: Pinklane (`pinklane`). Both install forms verified; see docs/runtime-release-proof.md. |
 
 ## Revisions
 

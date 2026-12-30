@@ -3,8 +3,8 @@ import { homedir } from 'node:os';
 import { delimiter, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Working name, not a public interface. Project integrations use SASSY_CLI.
-export const commandName = 'sassy-runtime-dev';
+// Default registration only. Project integrations use the resolved SASSY_CLI.
+export const commandName = 'pinklane';
 export const scripts = fileURLToPath(new URL('../', import.meta.url));
 export const assets = join(scripts, '../assets');
 const paths = (folder, ...names) => Object.fromEntries(names.map(name => [name, join(assets, folder, name)]));

@@ -1,8 +1,17 @@
 # Runtime release rehearsal — P8
 
-**Hold the coordinated release.** Candidate `5d66965` on `feat/sassy-runtime`, 2026-12-30. F1 is still the user's decision. Both initial test failures passed targeted reruns after test-only corrections. The 18 Manual checks below are **not signed off**. No independent phase release, real merge, publish, consumer action or personal installation was attempted.
+The user delegated F1 naming and separately approved all 18 Manual QA rows. The final command is **Pinklane** (`pinklane`). The automated checks below do not stand in for those approvals. No release, merge, publish, consumer action or personal installation was attempted.
 
-## What ran
+## F1 — final-name verification
+
+Targeted reruns on the working tree based on `42d4b73`, not a repeat of the full historical suite:
+
+- `tests/runtime-delivery.sh` passed for a physical skill copy and the offline npm archive. Default registration refused an occupied file and a competing PATH executable, survived an in-place update, printed `Usage: pinklane` and unregistered cleanly. Project init, check and sync used the registered path. Switching to `fixture-alt` left generated routing and YAML byte-identical. The archive contained no provisional command.
+- `tests/runtime-pi-rehearsal.sh` passed with Pi 1.12.0 for a physical suite copy and a local npm install. Each resolved exactly one `pinklane`, ran help, config explanation and worktree listing, recovered from a damaged entry, exercised the paused plan → work → ship flow, then verified alternative registration and removal. The executable name occurred in shipped skills only in `runtime/install.mjs`, not in routing or lifecycle templates. No model, live approval or remote service was used.
+- A separate disposable workspace returned `api main` for the README workspace example. Detector proposal matched project preview, check found the fixture CLI and reported only missing routing, and all four lifecycle templates passed Bash syntax checks. `tests/installation-scope.sh` initially flagged changed collision wording; restoring “competing PATH commands” passed the rerun.
+- Runs used isolated homes, file-only Git and network denial. Fixture roots were removed; worktree inventories were unchanged. This verifies the candidate, not hosted installation or an upgrade from a previous release.
+
+## Historical rehearsal — `5d66965` on `feat/sassy-runtime`, 2026-12-30
 
 macOS arm64, Bash 3.2, Git 2.45.2, Node 24.22.1, npm 12.0.2. Initial suite: **36 of 38 entry points passed**, including all 52 Node subtests. With the two corrected reruns, all 38 have passing evidence across runs, not a second full-suite pass. The separate Pi rehearsal passed in both delivery forms before and after strengthening its checks. All 24 skill frontmatters had names and descriptions.
 
@@ -55,11 +64,11 @@ Measured `--stats` on stderr; bytes are UTF-8 `JSON.stringify` of the decision o
 
 Only `runId` was forwarded on the same project/scope, not cached decisions or approvals. Equal cold and warm results aside from ID; reuse avoided parsing, **not** payload bytes. Plan returned one setting, work four, ship two then three. Normal output excluded the unrelated tracker, config source history, trust records, session state, diagnostics and instruction text. Permission IDs are hints; hosts select again and call `useAction` only after workflow gates. No token, cost or latency inference.
 
-**F1 / rollback.** The observed temporary default was `sassy-runtime-dev`, defined only in `skills/sassy-setup/scripts/runtime/install.mjs` across shipped skills and README. Both installations resolved once outside a project, ran help and project examples, recovered from a deliberately damaged entry (exit 42) by restoring the saved working file, and removed and re-registered as `fixture-alt` without touching project config or `.zshrc`. This is not a previous-version migration. Before delivery obtain the user's name; check collisions, both registrations, help, generated routing and lifecycle scripts, README examples and removal again with that actual name. Ensure no provisional literal remains in shipped output and no project rewrite is required.
+**Historical rollback check.** This run used the temporary default, not Pinklane. Both installations recovered from an entry damaged to return exit 42 by restoring the saved working file. They then removed the registration and re-registered as `fixture-alt` without touching project config or `.zshrc`. This is not a previous-version migration.
 
 **Cleanup.** Both host runs completed their contexts, asserted empty stores, removed registrations and suites, then deleted the fixture root. Verified the private suite/scratch tree and host root absent, including isolated npm caches, bare repos, checkouts and fake state. For the fix pass, also confirmed the failed and successful Pi fixture roots and the separate test scratch root were absent. Real `git worktree list` and the user worktree pool listing matched the pre-run inventory. The existing in-progress plan edit was left untouched.
 
-## Manual QA card — human confirmation still required
+## Manual QA card — approved separately by the user
 
 Use only a disposable offline home and workspace, file-only Git, a local bare origin and fake actions. Follow [README Installation](../README.md#installation) for the user flow; use the local candidate, never fetch updates. Use `D` for the delivered setup detector and `CLI` for the returned executable. Keep run IDs and approval prompts inside the fixture. For context/expiry checks use the redirected store and controlled clock from `runtime-context.mjs`, **never age real state**. Record each actual result or blocker separately; clean up even on failure.
 

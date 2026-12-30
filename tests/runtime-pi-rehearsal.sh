@@ -33,10 +33,13 @@ for mode in copy package; do
   fi
   export SCRIPTS="$suite/sassy-setup/scripts"
   cli=$(node "$SCRIPTS/bootstrap.mjs" install)
+  test "$cli" = "$HOME/.local/bin/pinklane"
   name=$(basename "$cli")
   test "$(type -ap "$name")" = "$cli"
   "$name" --help | grep -F "Usage: $name "
-  test "$(grep -rlF "$name" "$suite" "$ROOT/README.md")" = "$SCRIPTS/runtime/install.mjs"
+  # Keep the public spelling out of callers, routing blocks and lifecycle templates.
+  matches=$(grep -rilF "$name" "$suite")
+  test "$matches" = "$SCRIPTS/runtime/install.mjs"
   # Simulate a damaged update and restore the saved working entry, not an actual previous release.
   cp "$SCRIPTS/command.mjs" previous
   printf '#!/bin/sh\nexit 42\n' > "$SCRIPTS/command.mjs"
@@ -52,8 +55,8 @@ for mode in copy package; do
   git remote add origin "$HOME/bare.git"
   printf 'worktrees: {enabled: false}\n' > .sassywares/config.yaml
   git -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -qm fixture
-  "$cli" config explain worktrees.enabled
-  "$cli" worktree list
+  "$name" config explain worktrees.enabled
+  "$name" worktree list
   # Redirect only the run store before context calls. Never sweep the real shared runtime.
   node --input-type=module -e 'import fs from "node:fs";
     const file = process.env.SCRIPTS + "/runtime/run-store.mjs";

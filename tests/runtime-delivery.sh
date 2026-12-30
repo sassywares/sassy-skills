@@ -28,6 +28,15 @@ for entry in "$PACKAGE"/* "$PACKAGE"/.[!.]*; do
 done
 diff -r "$ROOT/skills" "$PACKAGE/skills"
 cmp "$ROOT/README.md" "$PACKAGE/README.md"
+status=0
+grep -riF 'sassy-runtime-dev' "$PACKAGE" || status=$?
+[[ $status == 1 ]] || { echo 'provisional name in archive or scan failed' >&2; exit 1; }
+grep -Fq 'pinklane config explain worktrees.enabled' "$PACKAGE/README.md"
+grep -Fq 'pinklane --root /path/to/workspace workspace branches' "$PACKAGE/README.md"
+# Keep the selected Node and Git, but not a maintainer's CLI on PATH.
+mkdir -p "$TMP/bin"
+for tool in node git; do ln -s "$(command -v "$tool")" "$TMP/bin/$tool"; done
+export PATH="$HOME/.local/bin:$TMP/bin:/usr/bin:/bin"
 cd "$PROJECT"
 git init -q --bare -b main "$TMP/origin.git"
 git init -q -b main
@@ -65,16 +74,29 @@ chmod +x "$TMP/old/node"
 for skill in "$COPY" "$PKG"; do
   DETECT="$skill/scripts/detect.sh"
   [[ ! -e "$HOME/.local/bin" || -z "$(ls -A "$HOME/.local/bin")" ]] || fail 'unexpected automatic registration'
-  name=fixture-dir
-  [[ "$skill" == "$COPY" ]] || name=fixture-pkg
-  cmd="$(node "$skill/scripts/bootstrap.mjs" install "$name")"
-  [[ "$cmd" == "$HOME/.local/bin/$name" && -x "$cmd" ]] || fail 'bootstrap did not create the user command'
-  (cd "$TMP" && "$cmd" --help) | grep -Fq "$name"
+  # Exercise both collision guards without invoking a command found on PATH.
+  bootstrap="$skill/scripts/bootstrap.mjs"
+  mkdir -p "$HOME/.local/bin"
+  target="$HOME/.local/bin/pinklane"
+  printf 'occupied\n' > "$target"
+  if node "$bootstrap" install >"$TMP/out" 2>"$TMP/err"; then fail 'overwrote occupied name'; fi
+  grep -Fq "command collision: $target" "$TMP/err"
+  [[ $(<"$target") == occupied && ! -L "$target" ]] || fail 'changed occupied name'
+  collision="$TMP/tools/${target##*/}"
+  mv "$target" "$collision"
+  chmod +x "$collision"
+  if PATH="$TMP/tools:$PATH" node "$bootstrap" install >"$TMP/out" 2>"$TMP/err"; then fail 'shadowed PATH command'; fi
+  grep -Fq "command collision on PATH: $collision" "$TMP/err"
+  [[ ! -e "$target" && ! -L "$target" ]] || fail 'collision left a registration'
+  rm "$collision"
+  cmd="$(node "$bootstrap" install)"
+  [[ "$cmd" == "$target" && -x "$cmd" ]] || fail 'bootstrap did not create the user command'
+  (cd "$TMP" && "$cmd" --help) | grep -Fq 'Usage: pinklane '
   # Update the user installation in place. The link must pick up the new bytes.
   cp "$skill/scripts/command.mjs" "$TMP/updated"
   printf '\nconsole.log("fixture update");\n' >> "$TMP/updated"
   mv "$TMP/updated" "$skill/scripts/command.mjs"
-  [[ "$(node "$skill/scripts/bootstrap.mjs" install "$name")" == "$cmd" ]] || fail 'non-idempotent update'
+  [[ "$(node "$bootstrap" install)" == "$cmd" ]] || fail 'non-idempotent update'
   (cd "$TMP" && "$cmd" --help) | grep -Fq 'fixture update'
   cp "$ROOT/skills/sassy-setup/scripts/command.mjs" "$skill/scripts/command.mjs"
   if [[ "$skill" == "$COPY" ]]; then
@@ -86,6 +108,28 @@ for skill in "$COPY" "$PKG"; do
     cmp "$ROOT/skills/sassy-setup/scripts/runtime/$file" "$skill/scripts/runtime/$file"
   done
   run >"$TMP/proposal"
+  "$cmd" config init --scope project >"$TMP/preview"
+  [[ ! -e "$CONFIG" ]] || fail 'preview wrote project config'
+  "$cmd" config init --scope project --write >"$TMP/write"
+  cmp "$TMP/preview" "$CONFIG"
+  "$cmd" config sync --write >"$TMP/sync"
+  grep -Fq 'sassy-setup' AGENTS.md
+  status=0
+  grep -Fi "${cmd##*/}" AGENTS.md || status=$?
+  [[ $status == 1 ]] || fail 'routing embeds the registration or scan failed'
+  cp AGENTS.md "$TMP/routing"
+  "$cmd" config check >"$TMP/default-check"
+  grep -Fq "user CLI: $cmd" "$TMP/default-check"
+  node "$bootstrap" remove
+  [[ ! -e "$cmd" && ! -L "$cmd" ]] || fail 'default registration survived removal'
+  cmd="$(node "$bootstrap" install fixture-alt)"
+  [[ "$cmd" == "$HOME/.local/bin/fixture-alt" ]] || fail 'alternate name was ignored'
+  "$cmd" config check >"$TMP/alternate-check"
+  grep -Fq "user CLI: $cmd" "$TMP/alternate-check"
+  "$cmd" config sync --write >"$TMP/sync"
+  cmp "$TMP/routing" AGENTS.md
+  cmp "$TMP/preview" "$CONFIG"
+  rm AGENTS.md
   cp "$TMP/proposal" "$CONFIG"
   run --check --head topic --goal feat-runtime >"$TMP/check"
   grep -q '^verdict:' "$TMP/check"
@@ -147,7 +191,7 @@ for skill in "$COPY" "$PKG"; do
     reject 2 'reinstall sassy-setup' --explain pr.merge
     mv "$TMP/original" "$file"
   done
-  node "$skill/scripts/bootstrap.mjs" remove "$name"
+  node "$bootstrap" remove fixture-alt
   [[ ! -L "$cmd" && ! -e "$cmd" ]] || fail 'bootstrap removal left a command'
   rm "$skill/scripts/runtime/vendor/yaml.mjs"
   reject 2 'reinstall sassy-setup' --validate-config

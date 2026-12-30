@@ -706,26 +706,28 @@ Install the suite **once per user**, not per project. Node.js 18+, Bash and Git 
 - Skills CLI: `npx skills add sassywares/sassy-skills -g`. Select the full suite in user scope. Set `SETUP="$HOME/.agents/skills/sassy-setup"` (or `SETUP="$HOME/.claude/skills/sassy-setup"` for a physical user copy there). Confirm the files are present; a link back to a development checkout is not a user installation.
 - For a package-aware harness, install the package in the supported user prefix with `npm install --global --prefix "$HOME/.local" @sassywares/skills`. Set `SETUP="$HOME/.local/lib/node_modules/@sassywares/skills/skills/sassy-setup"` and select that package in your harness's user scope. Bootstrap checks the physical package location and manifest; a project dependency under your home directory does not qualify.
 
-Neither a directory copy nor the package manifest registers an executable. Finish **either** route with the included bootstrap, not a second package or per-project setup:
+**Pinklane** is the project and workspace CLI for Sassy Skills. Finish **either** route with the included bootstrap. No second package or per-project installation is needed.
 
 ```bash
 SASSY_CLI="$(node "$SETUP/scripts/bootstrap.mjs" install)"
 "$SASSY_CLI" --help
 ```
 
-The bootstrap creates one exclusive link in `~/.local/bin` and prints its absolute path. Use that path or, if this directory is on PATH, the printed basename. It refuses occupied names and competing PATH commands and never edits shell startup files. The public name is pending: use the returned `SASSY_CLI`, not a provisional name in project files. To test another name, pass it after `install` and use that same name with `remove`. Remove the old registration before renaming or moving installations.
+The bootstrap creates `~/.local/bin/pinklane` and prints its absolute path. It refuses occupied names and competing PATH commands and never edits shell startup files. If `~/.local/bin` isn’t on `PATH`, use `"$SASSY_CLI"` instead of `pinklane` below.
+
+To use another name, pass it after `install` and use the same name with `remove`. Remove the old registration before renaming or moving installations. Project scripts should use the supplied `SASSY_CLI`, not a hardcoded name or installation path.
 
 Refresh your harness as its documentation describes. Confirm it resolves the whole suite from that one installation, with no competing project copy. Stop on ambiguity. Native agents and project-owned extensions are separate.
 
 From outside a harness, use the current directory or put `--root DIR` before the command group. Examples:
 
 ```bash
-"$SASSY_CLI" config init --scope project                # preview only
-"$SASSY_CLI" config init --scope project --write        # after approval, missing file only
-"$SASSY_CLI" config check
-"$SASSY_CLI" config explain worktrees.enabled
-"$SASSY_CLI" worktree list
-"$SASSY_CLI" --root /path/to/workspace workspace branches
+pinklane config init --scope project           # preview only
+pinklane config init --scope project --write   # after approval, missing file only
+pinklane config check
+pinklane config explain worktrees.enabled
+pinklane worktree list
+pinklane --root /path/to/workspace workspace branches
 ```
 
 For fresh init, add `--settings '{"pr":{"babysit":false}}'` to both preview and approved write for a specific override. Setup rejects out-of-scope declarations before preview or creation. Workspace setup also needs confirmed `repos` and `git.remote`. `config sync` previews, `--write` applies routing and `--no-agents` excludes it. Direct commands are explicit requests: confirm targets, selection and any destructive options before invoking them. Never automate an affirmative answer to trust review. Workspace `pull`, `checkout-bases` and `snapshot` are standalone actions too. Snapshot syncs and pushes to the mirror unless given `--dry-run` or `--no-push`; only request `--create-remote` after approving creation of the named private GitHub repository.
