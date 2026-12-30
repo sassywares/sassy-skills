@@ -4,7 +4,7 @@ import { delimiter, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Default registration only. Project integrations use the resolved SASSY_CLI.
-export const commandName = 'pinklane';
+export const commandName = 'starcrew';
 export const scripts = fileURLToPath(new URL('../', import.meta.url));
 export const assets = join(scripts, '../assets');
 const paths = (folder, ...names) => Object.fromEntries(names.map(name => [name, join(assets, folder, name)]));

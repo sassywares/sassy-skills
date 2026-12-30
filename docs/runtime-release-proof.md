@@ -1,15 +1,14 @@
 # Runtime release rehearsal — P8
 
-The user delegated F1 naming and separately approved all 18 Manual QA rows. The final command is **Pinklane** (`pinklane`). The automated checks below do not stand in for those approvals. No release, merge, publish, consumer action or personal installation was attempted.
+The user chose **Starcrew** (`starcrew`) for the CLI only in R01.1. The previous name was not approved. Approval of the 18 Manual QA rows was separate; those rows were not repeated for this correction. No release, merge, publication, consumer action or personal installation was attempted.
 
 ## F1 — final-name verification
 
-Targeted reruns on the working tree based on `42d4b73`, not a repeat of the full historical suite:
+Targeted R01.1 checks on the working tree based on `126f750`, not a repeat of the historical suite:
 
-- `tests/runtime-delivery.sh` passed for a physical skill copy and the offline npm archive. Default registration refused an occupied file and a competing PATH executable, survived an in-place update, printed `Usage: pinklane` and unregistered cleanly. Project init, check and sync used the registered path. Switching to `fixture-alt` left generated routing and YAML byte-identical. The archive contained no provisional command.
-- `tests/runtime-pi-rehearsal.sh` passed with Pi 1.12.0 for a physical suite copy and a local npm install. Each resolved exactly one `pinklane`, ran help, config explanation and worktree listing, recovered from a damaged entry, exercised the paused plan → work → ship flow, then verified alternative registration and removal. The executable name occurred in shipped skills only in `runtime/install.mjs`, not in routing or lifecycle templates. No model, live approval or remote service was used.
-- A separate disposable workspace returned `api main` for the README workspace example. Detector proposal matched project preview, check found the fixture CLI and reported only missing routing, and all four lifecycle templates passed Bash syntax checks. `tests/installation-scope.sh` initially flagged changed collision wording; restoring “competing PATH commands” passed the rerun.
-- Runs used isolated homes, file-only Git and network denial. Fixture roots were removed; worktree inventories were unchanged. This verifies the candidate, not hosted installation or an upgrade from a previous release.
+- `tests/runtime-delivery.sh` passed for a physical skill copy and the offline npm archive. Default registration refused an occupied file and a competing PATH executable without changing either. It survived an in-place update, printed `Usage: starcrew` and unregistered cleanly. Project init, check and sync used the registered path. Switching to `fixture-alt` changed help and the reported CLI path but left generated routing and YAML byte-identical.
+- `tests/runtime-pi-rehearsal.sh` passed with Pi 1.12.0 for a physical suite copy and a local npm install. Each resolved exactly one `starcrew`, ran help, config explanation and worktree listing, recovered from a damaged entry, exercised the paused plan → work → ship flow, then verified alternate registration and removal. Only `runtime/install.mjs` named the executable in shipped skills, not routing or lifecycle templates. No model, live approval or remote service was used.
+- `tests/installation-scope.sh` passed its structural checks. Both delivery and Pi runs isolated their PATH from a simulated host `starcrew` beside Node and timeout; the host stub remained byte-identical. Runs used disposable homes, file-only Git and network denial. Fixture roots were removed and worktree inventories were unchanged. This verifies the candidate, not a hosted installation or a previous-release upgrade.
 
 ## Historical rehearsal — `5d66965` on `feat/sassy-runtime`, 2026-12-30
 
@@ -64,7 +63,7 @@ Measured `--stats` on stderr; bytes are UTF-8 `JSON.stringify` of the decision o
 
 Only `runId` was forwarded on the same project/scope, not cached decisions or approvals. Equal cold and warm results aside from ID; reuse avoided parsing, **not** payload bytes. Plan returned one setting, work four, ship two then three. Normal output excluded the unrelated tracker, config source history, trust records, session state, diagnostics and instruction text. Permission IDs are hints; hosts select again and call `useAction` only after workflow gates. No token, cost or latency inference.
 
-**Historical rollback check.** This run used the temporary default, not Pinklane. Both installations recovered from an entry damaged to return exit 42 by restoring the saved working file. They then removed the registration and re-registered as `fixture-alt` without touching project config or `.zshrc`. This is not a previous-version migration.
+**Historical rollback check.** This run used the temporary default, not Starcrew. Both installations recovered from an entry damaged to return exit 42 by restoring the saved working file. They then removed the registration and re-registered as `fixture-alt` without touching project config or `.zshrc`. This is not a previous-version migration.
 
 **Cleanup.** Both host runs completed their contexts, asserted empty stores, removed registrations and suites, then deleted the fixture root. Verified the private suite/scratch tree and host root absent, including isolated npm caches, bare repos, checkouts and fake state. For the fix pass, also confirmed the failed and successful Pi fixture roots and the separate test scratch root were absent. Real `git worktree list` and the user worktree pool listing matched the pre-run inventory. The existing in-progress plan edit was left untouched.
 

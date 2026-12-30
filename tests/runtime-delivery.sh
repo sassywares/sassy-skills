@@ -31,8 +31,8 @@ cmp "$ROOT/README.md" "$PACKAGE/README.md"
 status=0
 grep -riF 'sassy-runtime-dev' "$PACKAGE" || status=$?
 [[ $status == 1 ]] || { echo 'provisional name in archive or scan failed' >&2; exit 1; }
-grep -Fq 'pinklane config explain worktrees.enabled' "$PACKAGE/README.md"
-grep -Fq 'pinklane --root /path/to/workspace workspace branches' "$PACKAGE/README.md"
+grep -Fq 'starcrew config explain worktrees.enabled' "$PACKAGE/README.md"
+grep -Fq 'starcrew --root /path/to/workspace workspace branches' "$PACKAGE/README.md"
 # Keep the selected Node and Git, but not a maintainer's CLI on PATH.
 mkdir -p "$TMP/bin"
 for tool in node git; do ln -s "$(command -v "$tool")" "$TMP/bin/$tool"; done
@@ -77,7 +77,7 @@ for skill in "$COPY" "$PKG"; do
   # Exercise both collision guards without invoking a command found on PATH.
   bootstrap="$skill/scripts/bootstrap.mjs"
   mkdir -p "$HOME/.local/bin"
-  target="$HOME/.local/bin/pinklane"
+  target="$HOME/.local/bin/starcrew"
   printf 'occupied\n' > "$target"
   if node "$bootstrap" install >"$TMP/out" 2>"$TMP/err"; then fail 'overwrote occupied name'; fi
   grep -Fq "command collision: $target" "$TMP/err"
@@ -88,10 +88,11 @@ for skill in "$COPY" "$PKG"; do
   if PATH="$TMP/tools:$PATH" node "$bootstrap" install >"$TMP/out" 2>"$TMP/err"; then fail 'shadowed PATH command'; fi
   grep -Fq "command collision on PATH: $collision" "$TMP/err"
   [[ ! -e "$target" && ! -L "$target" ]] || fail 'collision left a registration'
+  [[ $(<"$collision") == occupied && ! -L "$collision" ]] || fail 'changed competing PATH command'
   rm "$collision"
   cmd="$(node "$bootstrap" install)"
   [[ "$cmd" == "$target" && -x "$cmd" ]] || fail 'bootstrap did not create the user command'
-  (cd "$TMP" && "$cmd" --help) | grep -Fq 'Usage: pinklane '
+  (cd "$TMP" && "$cmd" --help) | grep -Fq 'Usage: starcrew '
   # Update the user installation in place. The link must pick up the new bytes.
   cp "$skill/scripts/command.mjs" "$TMP/updated"
   printf '\nconsole.log("fixture update");\n' >> "$TMP/updated"
@@ -124,6 +125,7 @@ for skill in "$COPY" "$PKG"; do
   [[ ! -e "$cmd" && ! -L "$cmd" ]] || fail 'default registration survived removal'
   cmd="$(node "$bootstrap" install fixture-alt)"
   [[ "$cmd" == "$HOME/.local/bin/fixture-alt" ]] || fail 'alternate name was ignored'
+  "$cmd" --help | grep -Fq 'Usage: fixture-alt '
   "$cmd" config check >"$TMP/alternate-check"
   grep -Fq "user CLI: $cmd" "$TMP/alternate-check"
   "$cmd" config sync --write >"$TMP/sync"

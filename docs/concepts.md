@@ -6,7 +6,7 @@ This repo's `skills/` directory is the source of truth for the suite. The packag
 
 ## User installation
 
-One set of skills, the bundled runtime, reusable Git tools and **Pinklane** (`pinklane`), the project and workspace CLI, serve all projects. The installation is a user skill directory or a user package, never a project dependency. Project-owned extensions, scripts, configuration and artifacts stay local. Native role scope is a separate choice. A legacy installation needs a deliberate, approved transition; existing configuration values stay pinned without migration.
+One set of skills, the bundled runtime, reusable Git tools and **Starcrew** (`starcrew`), the project and workspace CLI, serve all projects. The installation is a user skill directory or a user package, never a project dependency. Project-owned extensions, scripts, configuration and artifacts stay local. Native role scope is a separate choice. A legacy installation needs a deliberate, approved transition; existing configuration values stay pinned without migration.
 
 ## Skill
 

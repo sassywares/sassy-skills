@@ -11,7 +11,10 @@ trap 'rm -rf "$base"' EXIT
 for d in /private/tmp /private /; do
   [[ ! -e $d/.sassywares/config.yaml && ! -L $d/.sassywares/config.yaml ]] || exit 2
 done
-path="$(dirname "$(command -v node)"):$(dirname "$(command -v timeout)"):/usr/bin:/bin"
+# Keep a host registration beside Node or timeout off the fixture PATH.
+mkdir "$base/bin"
+for tool in node npm timeout; do ln -s "$(command -v "$tool")" "$base/bin/$tool"; done
+path="$base/bin:/usr/bin:/bin"
 policy='(version 1) (allow default) (deny network*) (deny file-write* (subpath "/Users") (subpath "/private/tmp/sassywares"))'
 timeout -k 5 115 /usr/bin/sandbox-exec -p "$policy" env -i HOME="$base" TMPDIR="$base" PATH="$path" \
   GIT_ALLOW_PROTOCOL=file GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 npm_config_offline=true \
@@ -33,7 +36,7 @@ for mode in copy package; do
   fi
   export SCRIPTS="$suite/sassy-setup/scripts"
   cli=$(node "$SCRIPTS/bootstrap.mjs" install)
-  test "$cli" = "$HOME/.local/bin/pinklane"
+  test "$cli" = "$HOME/.local/bin/starcrew"
   name=$(basename "$cli")
   test "$(type -ap "$name")" = "$cli"
   "$name" --help | grep -F "Usage: $name "

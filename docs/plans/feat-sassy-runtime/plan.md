@@ -258,9 +258,10 @@ Let people set personal defaults, share settings across a workspace and override
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
 | P8-Q1 | Run a representative plan-to-work-to-ship rehearsal with fake integrations and a pause. Verify compact handoffs, fresh approval checks and no live effects. | Manual | Done | User approved manual QA, 2026-12-30. |
-| P8-Q2 | Review the fixture report for both user-install delivery forms, repo, workspace, non-Git, linked worktree and failure cases. Verify temporary checkouts and test state were removed. | Manual | Done | User approved manual QA, 2026-12-30. F1 resolved by delegated choice: Pinklane (`pinklane`). Both install forms verified; see docs/runtime-release-proof.md. |
+| P8-Q2 | Review the fixture report for both user-install delivery forms, repo, workspace, non-Git, linked worktree and failure cases. Verify temporary checkouts and test state were removed. | Manual | Done | User approved manual QA, 2026-12-30. R01.1 corrects F1: the user confirmed Starcrew (`starcrew`) for the CLI only; see revision and release proof for verification. |
 
 ## Revisions
 
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
+| R01 | 2026-12-30 | amend | P8 | Use Starcrew as the CLI name only | open |
