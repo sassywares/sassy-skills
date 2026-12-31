@@ -2,6 +2,7 @@ import { fstatSync, readSync, writeSync } from 'node:fs';
 import { isatty } from 'node:tty';
 import { hostReview } from './permission-ui.mjs';
 import { terminalPaint as paint } from './display.mjs';
+import { commandName } from './install.mjs';
 
 export function reviewDisplay() {
   return isatty(0) && isatty(2) && fstatSync(0).rdev === fstatSync(2).rdev ? 2 : null;
@@ -37,7 +38,7 @@ export function terminalReview(prompt) {
   function pick({ title, lines, choices }) {
     if (read() !== null) return null;
     say('');
-    say(paint('title', '✦ STARCREW · ' + title));
+    say(paint('title', `✦ ${commandName.toUpperCase()} · ${title}`));
     for (const line of lines) say(line);
     say('');
     const decisions = choices.filter(({ key }) => /^[1-9]$/.test(key));

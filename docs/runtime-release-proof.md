@@ -2,6 +2,14 @@
 
 The user chose **Starcrew** (`starcrew`) for the CLI only in R01.1. The previous name was not approved. Approval of the 18 Manual QA rows was separate; those rows were not repeated for this correction. No release, merge, publication, consumer action or personal installation was attempted.
 
+## Final candidate — permission review
+
+- **`eef57fd`:** Archive trust and caller tests passed 27/27, including pseudo-terminal (PTY) cases. Delivery, tooling and choice-shortcut checks passed. Reviews read grants back before reporting them in a human-readable receipt. Blocking `reviewAction` returns a hint to recheck the request, not approval, execution or a guarantee of return from a detached window.
+- **Terminal input:** Single-key choices tolerate line endings. An invalid key retries without losing pending choices; saving still requires an explicit final **1**. Bracketed paste stops review, but a delayed, unmarked byte is indistinguishable from a keypress.
+- **Final heading fix:** The offline Pi rehearsal caught a second `STARCREW` literal. The heading now uses the canonical `commandName` in uppercase, retaining the same title under alternate registrations. Pi 1.12.0 passed with both the isolated skill copy and local npm install. Delivery, tooling and all 27 trust/caller tests passed again. Twelve targeted PTY comparisons using the shipped driver matched, including **Q**. That driver did not reproduce two earlier timeouts in a separate cancellation probe.
+
+The original missing review remains unexplained. This was not a live single-key or GUI test, a native model run or a publication check.
+
 ## Targeted verification after the CLI naming decision
 
 - **R02–R03 (`49fbe63`):** Both CLI registrations from the archive were installed and checked in turn. The default and alternate names passed, as did the tooling checks and offline Pi 1.12.0 rehearsal.
