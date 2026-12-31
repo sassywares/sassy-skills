@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-goal@0.19.13
+generated_by: sassy-goal@0.19.16
 ---
 
 # Mode: next — plan the next slice

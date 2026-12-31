@@ -1,3 +1,4 @@
+// generated_by: sassy-setup@0.19.16
 import { spawnSync } from 'node:child_process';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';

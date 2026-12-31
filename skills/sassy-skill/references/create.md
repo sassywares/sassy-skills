@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-skill@0.19.4
+generated_by: sassy-skill@0.19.16
 ---
 
 # Mode: create — write a new skill

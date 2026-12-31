@@ -1,3 +1,4 @@
+// generated_by: sassy-setup@0.19.16
 // Narrow, read-only adapters for the shell entry points. No output is authority.
 import { join } from 'node:path';
 import { resolveConfig } from './resolve.mjs';

@@ -1,3 +1,4 @@
+// generated_by: sassy-setup@0.19.16
 // Narrow data projections for the Git mechanics. Nothing here emits shell code.
 import { spawnSync } from 'node:child_process';
 import { lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';

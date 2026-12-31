@@ -1,3 +1,4 @@
+// generated_by: sassy-setup@0.19.16
 import { accessSync, constants } from 'node:fs';
 import { join } from 'node:path';
 import { resolveConfig } from './resolve.mjs';

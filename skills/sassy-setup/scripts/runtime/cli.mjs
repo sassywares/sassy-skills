@@ -1,3 +1,4 @@
+// generated_by: sassy-setup@0.19.16
 // No mode executes actions. Only trust-review can request human consent.
 import { primaryCleanupReason, reviewTrust } from './trust.mjs';
 import { writeSync } from 'node:fs';

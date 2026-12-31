@@ -1,3 +1,4 @@
+// generated_by: sassy-setup@0.19.16
 import { fstatSync, readSync, writeSync } from 'node:fs';
 import { isatty } from 'node:tty';
 import { hostReview } from './permission-ui.mjs';

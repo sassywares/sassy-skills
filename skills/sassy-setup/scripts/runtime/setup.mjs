@@ -1,3 +1,4 @@
+// generated_by: sassy-setup@0.19.16
 // Setup owns one declaration file, not an effective configuration snapshot.
 import { accessSync, constants, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';

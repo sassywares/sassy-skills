@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-ticket@0.19.4
+generated_by: sassy-ticket@0.19.16
 ---
 
 # Supplied ticket

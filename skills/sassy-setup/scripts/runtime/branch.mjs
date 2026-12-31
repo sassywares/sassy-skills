@@ -1,3 +1,4 @@
+// generated_by: sassy-setup@0.19.16
 // Compatibility readout. All policy and base-map data comes from resolveConfig;
 // --policy is a workflow choice only, never a direct-delivery setting.
 import { join } from 'node:path';

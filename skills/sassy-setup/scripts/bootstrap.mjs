@@ -1,3 +1,4 @@
+// generated_by: sassy-setup@0.19.16
 import { bootstrap } from './runtime/install.mjs';
 try {
   const [action, name, ...extra] = process.argv.slice(2);

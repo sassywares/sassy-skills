@@ -1,3 +1,4 @@
+// generated_by: sassy-setup@0.19.16
 // A projection, not a workflow engine. The host owns approval, execution,
 // downstream inputs and completion. No action accepts this output as a grant.
 import { lstatSync, realpathSync } from 'node:fs';

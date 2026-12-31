@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.19.14
+# generated_by: sassy-setup@0.19.16
 # Local declarations only. Never merge a rendered template into user YAML.
 emit_proposal() {
   node "$SCRIPT_DIR/runtime/setup.mjs" init "$START" "$SCOPE" "$SINGLE" "$SETTINGS"

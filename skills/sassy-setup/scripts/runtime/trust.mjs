@@ -1,3 +1,4 @@
+// generated_by: sassy-setup@0.19.16
 // The host owns workflow approval and the action. Never accept a grant,
 // resolved layer, identity, target, home or review decision from options.
 import { randomUUID } from 'node:crypto';

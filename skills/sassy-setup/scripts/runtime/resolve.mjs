@@ -1,3 +1,4 @@
+// generated_by: sassy-setup@0.19.16
 import { isDeepStrictEqual } from 'node:util';
 import { lstatSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';

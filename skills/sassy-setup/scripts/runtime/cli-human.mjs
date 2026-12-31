@@ -1,3 +1,4 @@
+// generated_by: sassy-setup@0.19.16
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';

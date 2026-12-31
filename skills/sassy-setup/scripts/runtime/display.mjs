@@ -1,3 +1,4 @@
+// generated_by: sassy-setup@0.19.16
 import { isatty } from 'node:tty';
 import { fstatSync } from 'node:fs';
 

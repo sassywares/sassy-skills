@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-setup@0.19.14
+generated_by: sassy-setup@0.19.16
 name: sassy-setup
 description: >-
   Configure personal defaults, inheritance-only folders, workspaces or projects:

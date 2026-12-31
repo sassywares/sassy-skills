@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// generated_by: sassy-setup@0.19.14
+// generated_by: sassy-setup@0.19.16
 // Inspect legacy project folders against skills-lock.json for local edits.
 // A match is not permission to run a project copy. For the supported user
 // installation and manual transition see README Installation.

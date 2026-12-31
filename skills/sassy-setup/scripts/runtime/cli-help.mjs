@@ -1,3 +1,4 @@
+// generated_by: sassy-setup@0.19.16
 import { createInterface } from 'node:readline';
 import { paint, prose } from './display.mjs';
 
