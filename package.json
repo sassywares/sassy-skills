@@ -1,17 +1,17 @@
 {
-  "name": "@sassywares/skills",
+  "name": "@sassywares/starcrew",
   "version": "0.19.16",
   "description": "Lean, explicit-invocation Agent Skills for shipping fast: plan, work, review, validate, ship.",
   "type": "module",
   "license": "MIT",
   "author": "Sassywares",
-  "homepage": "https://github.com/sassywares/sassy-skills#readme",
+  "homepage": "https://github.com/sassywares/starcrew#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sassywares/sassy-skills.git"
+    "url": "git+https://github.com/sassywares/starcrew.git"
   },
   "bugs": {
-    "url": "https://github.com/sassywares/sassy-skills/issues"
+    "url": "https://github.com/sassywares/starcrew/issues"
   },
   "keywords": [
     "pi-package",

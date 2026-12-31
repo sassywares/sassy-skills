@@ -7,7 +7,7 @@ set -uo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 command -v git >/dev/null 2>&1 || { echo "FAIL: git is required" >&2; exit 2; }
 command -v node >/dev/null 2>&1 || { echo "FAIL: node is required" >&2; exit 2; }
-[ -d "$REPO/skills/sassy-setup" ] || { echo "FAIL: repo path unresolved: $REPO" >&2; exit 2; }
+[ -d "$REPO/skills/starcrew-setup" ] || { echo "FAIL: repo path unresolved: $REPO" >&2; exit 2; }
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-guided.XXXXXX")" || { echo "FAIL: mktemp failed" >&2; exit 2; }
 [ -n "$TMP" ] && [ -d "$TMP" ] || { echo "FAIL: temp directory not created" >&2; exit 2; }
 trap 'rm -rf "$TMP"' EXIT
@@ -18,12 +18,12 @@ fails=0
 pass() { echo "ok $((++pass)) - $1"; }
 fail() { echo "FAIL $((++fails)) - $1${2:+: $2}"; }
 
-SETUP="$REPO/skills/sassy-setup/SKILL.md"
-HARNESS="$REPO/skills/sassy-setup/references/harness.md"
-INIT="$REPO/skills/sassy-setup/references/init.md"
-CHECK="$REPO/skills/sassy-setup/references/check.md"
-MODELS="$REPO/skills/sassy-setup/references/role-models.md"
-WRITE="$REPO/skills/sassy-setup/references/apply-role-models.md"
+SETUP="$REPO/skills/starcrew-setup/SKILL.md"
+HARNESS="$REPO/skills/starcrew-setup/references/harness.md"
+INIT="$REPO/skills/starcrew-setup/references/init.md"
+CHECK="$REPO/skills/starcrew-setup/references/check.md"
+MODELS="$REPO/skills/starcrew-setup/references/role-models.md"
+WRITE="$REPO/skills/starcrew-setup/references/apply-role-models.md"
 README="$REPO/README.md"
 CONCEPTS="$REPO/docs/concepts.md"
 INVITE="Your agents are ready. Would you like to customize their models?"
@@ -123,7 +123,7 @@ has "edits preserve unrelated content" "$WRITE" 'preserving unrelated fields, pr
 has "unsafe preservation stops" "$WRITE" 'If the mechanism cannot safely preserve unrelated content, leave it untouched and explain.'
 has "edits verify effective results" "$WRITE" 'verify each requested change and effective result using documented capabilities'
 has "edits report partial results" "$WRITE" 'Report successful, blocked, failed and unverifiable changes separately'
-has "edits never invent a store" "$WRITE" 'create a Sassy model store, override dispatch, or enforce choices later'
+has "edits never invent a store" "$WRITE" 'create a Starcrew model store, override dispatch, or enforce choices later'
 
 # These exercise only the shipped config check and detection proposal surfaces.
 # They prove fresh-init detection and clean check/repeat leave every project

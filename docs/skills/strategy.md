@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Strategy** (`sassy-strategy`) to agree on who the product serves, what makes it different, what it refuses and how you'll know it's working. Use it to check a proposal against those decisions, too. For sequencing features and agreeing on acceptance checks, [write a plan](../workflows/plan-and-deliver.md) instead.
+Use **Strategy** (`starcrew-strategy`) to agree on who the product serves, what makes it different, what it refuses and how you'll know it's working. Use it to check a proposal against those decisions, too. For sequencing features and agreeing on acceptance checks, [write a plan](../workflows/plan-and-deliver.md) instead.
 
 ## What you get
 
@@ -10,9 +10,9 @@ A short strategy document covering purpose, positioning, users, boundaries, metr
 
 ## Try it
 
-> Use sassy-strategy to help us agree who our team-account product is for and which requests we would turn down. Use the repo as evidence and label your guesses.
+> Use starcrew-strategy to help us agree who our team-account product is for and which requests we would turn down. Use the repo as evidence and label your guesses.
 
-For a read-only check: “Use sassy-strategy to check whether this proposal fits our current strategy. Don't edit either document.”
+For a read-only check: “Use starcrew-strategy to check whether this proposal fits our current strategy. Don't edit either document.”
 
 ## What happens
 

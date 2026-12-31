@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Ticket probe observations: one local, gitignored, append-only line.
 #
-# RUN — `sassy-ticket`'s bundled `ticket-observe` on a disposable git fixture:
+# RUN — `starcrew-ticket`'s bundled `ticket-observe` on a disposable git fixture:
 # an observation is refused before a write when the session path is not
 # gitignored, when the root is not a checkout (a workspace or other non-repo
 # root, or a nested directory), or when a value is not a plain scoped label or
@@ -25,10 +25,10 @@
 set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-TOOL="$REPO/skills/sassy-ticket/scripts/ticket-observe"
-DETECT="$REPO/skills/sassy-setup/scripts/detect.sh"
-CONFIGURE="$(cat "$REPO/skills/sassy-ticket/references/configure.md")"
-TICKETS_REF="$(cat "$REPO/skills/sassy-setup/references/tickets.md")"
+TOOL="$REPO/skills/starcrew-ticket/scripts/ticket-observe"
+DETECT="$REPO/skills/starcrew-setup/scripts/detect.sh"
+CONFIGURE="$(cat "$REPO/skills/starcrew-ticket/references/configure.md")"
+TICKETS_REF="$(cat "$REPO/skills/starcrew-setup/references/tickets.md")"
 GUIDE="$(cat "$REPO/docs/configuration.md")"
 AGENTS="$(cat "$REPO/AGENTS.md")"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-ticket-observe.XXXXXX")"

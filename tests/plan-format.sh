@@ -6,13 +6,9 @@
 # being checked fails the test instead of passing quietly.
 set -uo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+ROOT="$(cd "$(dirname "$0")/.." && pwd -P)" || exit 1
+. "$ROOT/tests/runtime-user-fixture.sh" --fixture-only sassy-plan-format || exit 1
 FAILS=0
-# All Git commands in this checker target disposable fixtures.
-export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
 
 expect() { # description, expected, actual
   if [[ "$2" == "$3" ]]; then printf 'ok   %s\n' "$1"
@@ -309,18 +305,18 @@ expect_contains "(i) a withdrawal with no revision is caught" "Withdrawn names R
 
 # Workflow instructions are text, not a harness run. Hold each caller to the
 # plan format rule so one gate cannot strand a phase that another gate withdrew.
-withdrawal_contract="$ROOT/skills/sassy-plan/references/plan-format.md"
+withdrawal_contract="$ROOT/skills/starcrew-plan/references/plan-format.md"
 expect_contains "withdrawal requires a sealed exact-phase change" 'a `scope` item targeting that exact phase records its withdrawal' "$(<"$withdrawal_contract")"
 expect_contains "withdrawal requires applying history" 'is verifiable as the change that withdrew that phase' "$(<"$withdrawal_contract")"
 expect_contains "no vacuous done with every phase withdrawn" 'at least one in-scope phase is `Done` and every in-scope phase is `Done`' "$(<"$withdrawal_contract")"
-for caller in sassy-work/SKILL.md sassy-work/references/revision-outcomes.md sassy-ship/SKILL.md sassy-goal/references/check.md sassy-validate/SKILL.md; do
-  expect_contains "$caller delegates phase scope to plan format" 'the `sassy-plan` skill'"'s "'`references/plan-format.md`' "$(grep -E 'withdrawal rule|phase completion rule' "$ROOT/skills/$caller")"
+for caller in starcrew-work/SKILL.md starcrew-work/references/revision-outcomes.md starcrew-ship/SKILL.md starcrew-goal/references/check.md starcrew-validate/SKILL.md; do
+  expect_contains "$caller delegates phase scope to plan format" 'the `starcrew-plan` skill'"'s "'`references/plan-format.md`' "$(grep -E 'withdrawal rule|phase completion rule' "$ROOT/skills/$caller")"
 done
-expect_contains "ship still gates all unproven in-scope Auto rows" 'any in-scope `Auto` row is not `Done` from a passing' "$(<"$ROOT/skills/sassy-ship/SKILL.md")"
-expect_contains "an incomplete slice cannot acquire Shipped" 'do not set either `done` or `Shipped`' "$(<"$ROOT/skills/sassy-ship/references/slice.md")"
-expect_contains "explicit withdrawn selection stops before branch" 'explicitly names one, report the withdrawal and stop before branch or work' "$(<"$ROOT/skills/sassy-work/SKILL.md")"
-check="$ROOT/skills/sassy-goal/references/check.md"
-expect_contains "already-merged check keeps the work and ship gates" 'finish the real work/QA and run `sassy-ship` on the recovery branch first' "$(<"$check")"
+expect_contains "ship still gates all unproven in-scope Auto rows" 'any in-scope `Auto` row is not `Done` from a passing' "$(<"$ROOT/skills/starcrew-ship/SKILL.md")"
+expect_contains "an incomplete slice cannot acquire Shipped" 'do not set either `done` or `Shipped`' "$(<"$ROOT/skills/starcrew-ship/references/slice.md")"
+expect_contains "explicit withdrawn selection stops before branch" 'explicitly names one, report the withdrawal and stop before branch or work' "$(<"$ROOT/skills/starcrew-work/SKILL.md")"
+check="$ROOT/skills/starcrew-goal/references/check.md"
+expect_contains "already-merged check keeps the work and ship gates" 'finish the real work/QA and run `starcrew-ship` on the recovery branch first' "$(<"$check")"
 expect_contains "already-merged check passes the original range to the validator" 'or the verified original delivery range for already-merged recovery' "$(<"$check")"
 expect_contains "already-merged check requires original delivery evidence" 'an evidence-only recovery diff is not evidence that the feature shipped' "$(<"$check")"
 expect_contains "recovery checks the published head" 'its published head commit must match the recovery checkout' "$(<"$check")"
@@ -328,8 +324,8 @@ expect_contains "original delivery must be in the remote base and the recovery h
 expect_contains "already-merged check keeps both PR links and the delivery range" 'Keep both PR links and the original delivery range in Carry-forward' "$(<"$check")"
 expect_contains "next slice waits for recovery merge" 'do not start the next slice until that PR merges' "$(<"$check")"
 # Delivery and hook instructions are structural assertions, not a live harness run.
-close="$ROOT/skills/sassy-goal/references/close.md"
-config="$ROOT/skills/sassy-setup/references/config.md"
+close="$ROOT/skills/starcrew-goal/references/close.md"
+config="$ROOT/skills/starcrew-setup/references/config.md"
 expect_contains "check watches only an actual open updated PR" 'only for an actual open PR updated by persistence' "$(<"$check")"
 expect_contains "check never invents a PR link" 'Never invent a link for PR-less delivery' "$(<"$check")"
 expect_contains "close reports actual persistence" 'the actual persistence and delivery' "$(<"$close")"

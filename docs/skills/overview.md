@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Overview** (`sassy-overview`) before trying a command in an unfamiliar checkout. It tells you what the project's files support, not whether the app actually starts. If a known command fails, [investigate the failure](../workflows/investigate-a-bug.md) instead.
+Use **Overview** (`starcrew-overview`) before trying a command in an unfamiliar checkout. It tells you what the project's files support, not whether the app actually starts. If a known command fails, [investigate the failure](../workflows/investigate-a-bug.md) instead.
 
 ## What you get
 
@@ -14,7 +14,7 @@ Open the project in your coding agent and send:
 
 > Explain how this project runs and show me where you found each command.
 
-For one question, narrow the request: “Use sassy-overview to find just the test command and its source.”
+For one question, narrow the request: “Use starcrew-overview to find just the test command and its source.”
 
 ## What happens
 

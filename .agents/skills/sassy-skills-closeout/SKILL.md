@@ -1,6 +1,6 @@
 ---
 name: sassy-skills-closeout
-description: After a merged PR in this repository, run release and config self-check on the base branch. Use as the sassy-skills after_merge hook.
+description: After a merged PR in this repository, run release and config self-check on the base branch. Use as the starcrew after_merge hook.
 metadata:
   internal: true
 ---

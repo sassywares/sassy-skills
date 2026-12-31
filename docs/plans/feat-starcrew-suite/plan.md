@@ -94,7 +94,7 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 | P1 | First-run experience | In progress |
 | P2 | Guides by task | In progress |
 | P3 | One guide per public skill | In progress |
-| P4 | Rename the public suite safely | Pending |
+| P4 | Rename the public suite safely | In progress |
 | P5 | Documentation maintenance and release checks | Pending |
 
 ## Phases
@@ -167,6 +167,8 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 | P3-Q1 | Pick one read-only, one writing and one coordinating skill. Use only their pages to predict inputs, outputs and approvals; compare with actual disposable runs. | Manual | Pending | |
 
 ### P4 — Rename the public suite safely
+
+**Execution recovery:** The routing-block safety correction passed 239 disposable checks after independent review and one fix pass; no real project block was changed. A separate file-scoped checkpoint could not be isolated from the incomplete P4 rename. The user explicitly chose to include the fix in the eventual P4 checkpoint and review it with the full migration at the final gate; an isolated baseline patch also passed 239 checks but was not applied. Fresh Starcrew trust passed isolated regressions; the broader P4 safeguards still require completion and full review. No release has occurred.
 
 **Goal:** Move repository, package and skill names without breaking discoverability or losing user work.
 

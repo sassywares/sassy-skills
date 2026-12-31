@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Validate** (`sassy-validate`) to see whether an implementation meets an accepted plan or explicit intent. For bugs or code quality outside that question, [review the diff](../workflows/review-changes.md). For behavior-preserving cleanup, use [Simplify](simplify.md).
+Use **Validate** (`starcrew-validate`) to see whether an implementation meets an accepted plan or explicit intent. For bugs or code quality outside that question, [review the diff](../workflows/review-changes.md). For behavior-preserving cleanup, use [Simplify](simplify.md).
 
 ## What you get
 
@@ -10,7 +10,7 @@ A grade such as **Conforms**, **Partial** or **Diverges**, with evidence and spe
 
 ## Try it
 
-> Use sassy-validate to check whether the invite flow creates just one membership when acceptance is retried. Report the evidence and any gaps without making changes (mode:return).
+> Use starcrew-validate to check whether the invite flow creates just one membership when acceptance is retried. Report the evidence and any gaps without making changes (mode:return).
 
 ## What happens
 

@@ -1,6 +1,6 @@
 # Configuration self-check
 
-The released checkout's `skills/sassy-setup/scripts/detect.sh --root . --check`
+The released checkout's `skills/starcrew-setup/scripts/detect.sh --root . --check`
 must finish successfully with a verdict. This checks the source tree we just
 released, not another installation.
 

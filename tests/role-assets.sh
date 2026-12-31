@@ -6,8 +6,8 @@
 set -uo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-ROLES_DIR="$REPO/skills/sassy-setup/assets/roles"
-ROSTER="$REPO/skills/sassy-setup/assets/roster"
+ROLES_DIR="$REPO/skills/starcrew-setup/assets/roles"
+ROSTER="$REPO/skills/starcrew-setup/assets/roster"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-role-assets.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -137,17 +137,17 @@ else
 fi
 
 # The shared grounding contract, including the non-Git written rule, is identical
-# in every role and the harness reference; sassy-scout points to it instead of
+# in every role and the harness reference; starcrew-scout points to it instead of
 # duplicating the guards, format, and freshness prose.
 contract='Outside Git, `head` and `dirty` are `none`, and `written` is recorded metadata that does not prove freshness: a non-Git brief cannot be verified as fresh and is treated as stale.'
 contract_ok=1
-for f in "$ROLES_DIR"/*.md "$REPO/skills/sassy-setup/references/harness.md"; do
+for f in "$ROLES_DIR"/*.md "$REPO/skills/starcrew-setup/references/harness.md"; do
   grep -Fq "$contract" "$f" || { fail "$(basename "$f") states the shared non-Git written freshness rule"; contract_ok=0; }
 done
 if [ "$contract_ok" -eq 1 ]; then
   pass "all roles and the harness reference agree on the shared non-Git written freshness rule"
 fi
-scout_skill="$REPO/skills/sassy-scout/SKILL.md"
+scout_skill="$REPO/skills/starcrew-scout/SKILL.md"
 if grep -Fq '/tmp/sassywares/grounding/' "$scout_skill" \
    && grep -Fq 'references/harness.md' "$scout_skill" \
    && grep -Fq 'canonical `scout` role asset' "$scout_skill" \
@@ -155,9 +155,9 @@ if grep -Fq '/tmp/sassywares/grounding/' "$scout_skill" \
    && grep -Fq 'missing, unsafe, or stale' "$scout_skill" \
    && ! grep -Fq 'SW=/tmp/sassywares' "$scout_skill" \
    && ! grep -Fq 'freshness rests on' "$scout_skill"; then
-  pass "sassy-scout points to the shared grounding contract without duplicating the guards"
+  pass "starcrew-scout points to the shared grounding contract without duplicating the guards"
 else
-  fail "sassy-scout points to the shared grounding contract without duplicating the guards"
+  fail "starcrew-scout points to the shared grounding contract without duplicating the guards"
 fi
 
 # Run the shipped scout grounding snippet (with only its /tmp/sassywares prefix
@@ -321,7 +321,7 @@ if command -v npm >/dev/null 2>&1 && command -v tar >/dev/null 2>&1; then
     tar -tzf "$TMP/$tarball" > "$TMP/tar.list"
     pack_ok=1
     for file in "${EXPECTED_FILES[@]}"; do
-      grep -Fqx "package/skills/sassy-setup/assets/roles/$file" "$TMP/tar.list" \
+      grep -Fqx "package/skills/starcrew-setup/assets/roles/$file" "$TMP/tar.list" \
         || { fail "npm archive includes roles/$file"; pack_ok=0; }
     done
     if grep -Eq '^package/skills/(scout|worker|reviewer|simplifier|validator)(/|$)' "$TMP/tar.list"; then
@@ -329,8 +329,8 @@ if command -v npm >/dev/null 2>&1 && command -v tar >/dev/null 2>&1; then
       pack_ok=0
     fi
     mkdir -p "$TMP/pack"
-    tar -xzf "$TMP/$tarball" -C "$TMP/pack" package/skills/sassy-setup/assets/roles
-    if diff -r "$ROLES_DIR" "$TMP/pack/package/skills/sassy-setup/assets/roles" >/dev/null 2>&1; then
+    tar -xzf "$TMP/$tarball" -C "$TMP/pack" package/skills/starcrew-setup/assets/roles
+    if diff -r "$ROLES_DIR" "$TMP/pack/package/skills/starcrew-setup/assets/roles" >/dev/null 2>&1; then
       pass "npm archive carries byte-identical role assets and NOTICE"
     else
       fail "npm archive carries byte-identical role assets and NOTICE"
@@ -388,9 +388,9 @@ if [ -n "$cli" ] && command -v node >/dev/null 2>&1; then
   mkdir -p "$home" "$project"
   if (cd "$project" && run_limited 90 env -u PI_CODING_AGENT -u CLAUDECODE -u SASSY_HARNESS \
        HOME="$home" CI=1 NO_COLOR=1 DISABLE_TELEMETRY=1 \
-       node "$cli" add "$REPO" --skill sassy-setup -a claude-code -g -y --copy \
+       node "$cli" add "$REPO" --skill starcrew-setup -a claude-code -g -y --copy \
        >"$TMP/cli.out" 2>"$TMP/cli.err"); then
-    if diff -r "$ROLES_DIR" "$home/.claude/skills/sassy-setup/assets/roles" >/dev/null; then
+    if diff -r "$ROLES_DIR" "$home/.claude/skills/starcrew-setup/assets/roles" >/dev/null; then
       pass "Skills CLI user install delivers byte-identical role assets and NOTICE"
     else
       fail "Skills CLI user install changed or omitted role assets"

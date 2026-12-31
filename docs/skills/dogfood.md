@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Dogfood** (`sassy-dogfood`) to exercise a real user flow on a local or staging system. For a subjective decision, like whether a screen is easy to understand, keep a human check. A passing build alone doesn't prove the flow works.
+Use **Dogfood** (`starcrew-dogfood`) to exercise a real user flow on a local or staging system. For a subjective decision, like whether a screen is easy to understand, keep a human check. A passing build alone doesn't prove the flow works.
 
 ## What you get
 
@@ -10,7 +10,7 @@ A run returns a verdict for each section of the project's test procedure (the **
 
 ## Try it
 
-> Use sassy-dogfood mode:check to inspect the recipe and show me the last result without running the product.
+> Use starcrew-dogfood mode:check to inspect the recipe and show me the last result without running the product.
 
 Once you've checked the target environment and setup steps:
 

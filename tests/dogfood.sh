@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Dogfood behaviour shared by `sassy-dogfood mode:run` and
-# `sassy-setup detect.sh --check`: a workspace's default target set, the
+# Dogfood behaviour shared by `starcrew-dogfood mode:run` and
+# `starcrew-setup detect.sh --check`: a workspace's default target set, the
 # `repo:` refusals, retention counted per bucket, the workspace `recipes:` map,
 # and the report path a run files under. Self-contained, offline, bash 3.2.
 #
 # The run path is prose, not an executable, so a run-prescribed rule is held as
-# the exact line in `sassy-dogfood/references/run.md`; everything the checker
+# the exact line in `starcrew-dogfood/references/run.md`; everything the checker
 # can execute is proven on a throwaway fixture with real directories. The split:
 # this file owns the workspace fixtures — the target set, the three `repo:`
 # refusals, per-bucket retention (including the legacy flat bucket), the
@@ -24,7 +24,7 @@ pass() { printf 'ok   %s\n' "$1"; }
 fail() { printf 'FAIL %s\n' "$1"; [[ -n "${2:-}" ]] && printf '%s\n' "$2" | sed 's/^/     /'; fails=$((fails + 1)); }
 
 . "$REPO/tests/runtime-user-fixture.sh"
-RUN_MD="$REPO/skills/sassy-dogfood/references/run.md"
+RUN_MD="$REPO/skills/starcrew-dogfood/references/run.md"
 DOGFOOD_STEPS='## catalog — a search returns products
 
 1. **Do** `true`

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The third finding class and the verdict line in sassy-setup's
+# The third finding class and the verdict line in starcrew-setup's
 # `detect.sh --check`, and the removed `check.accept` key in a project's config.
 #
 # A config from an older setup may still carry `check.accept`. It is compatible,
@@ -10,7 +10,7 @@
 set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-DETECT="$REPO/skills/sassy-setup/scripts/detect.sh"
+DETECT="$REPO/skills/starcrew-setup/scripts/detect.sh"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-check-findings.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 fails=0
@@ -372,7 +372,7 @@ expect_contains "(j) the glossary action carries the move" "mv CONCEPTS.md docs/
 expect_contains "(j) the glossary action carries the artifacts line" "artifacts.concepts: docs/concepts.md" "$out"
 expect_contains "(j) the glossary action carries the knowledge.read entry" "knowledge.read entry that names CONCEPTS.md" "$out"
 expect_contains "(j) the glossary action says why both lines are needed" "moving the glossary alone leaves knowledge.read pointing at a file that no longer exists" "$out"
-expect_contains "(j) the draft strategy is one action" "action: strategy — the strategy at 'docs/strategy.md' is a draft — sassy-strategy closes it" "$out"
+expect_contains "(j) the draft strategy is one action" "action: strategy — the strategy at 'docs/strategy.md' is a draft — starcrew-strategy closes it" "$out"
 expect_contains "(j) the missing routing block is one action" "action: agents-md — AGENTS.md is missing" "$out"
 expect_contains "(j) the routing block names --sync --write" "--sync --write" "$out"
 expect_line "(j) the verdict names all three labels in order" \
@@ -453,7 +453,7 @@ printf -- '---\ntitle: Direction\n---\n\n# Direction\n' > "$L/docs/strategy.md"
 out="$(bash "$DETECT" --root "$L" --check 2>&1)"; rc=$?
 expect_rc "(l) a status-less strategy exits 0" 0 "$rc"
 expect_contains "(l) a status-less strategy is an action" \
-  "action: strategy — the strategy at 'docs/strategy.md' has no status — sassy-strategy closes it" "$out"
+  "action: strategy — the strategy at 'docs/strategy.md' has no status — starcrew-strategy closes it" "$out"
 expect_line "(l) the status-less strategy reaches the verdict" \
   "verdict: 1 action, not drift — config matches the tree: strategy" "$out"
 
@@ -643,7 +643,7 @@ expect_line "(t) the root strategy leaves the run clean" "verdict: clean — con
 WT="$TMP/worktree-fallback"; mkready "$WT" "$CFG_OK
 worktrees:
   enabled: true"
-mkdir -p "$WT/.sassywares"; cp -R "$REPO/skills/sassy-setup/assets/worktree" "$WT/.sassywares/worktree"
+mkdir -p "$WT/.sassywares"; cp -R "$REPO/skills/starcrew-setup/assets/worktree" "$WT/.sassywares/worktree"
 out="$(bash "$DETECT" --root "$WT" --check 2>&1)"; rc=$?
 expect_rc "(u) an enabled worktree switch exits 0" 0 "$rc"
 expect_contains "(u) the built-in scripts are named as the fallback" \
@@ -656,7 +656,7 @@ expect_line "(u) the fallback leaves the run clean" "verdict: clean — config m
 S="$TMP/notes"; mkready "$S" "$CFG_OK
 knowledge:
   read: [docs/solutions, docs/missing.md]"
-mkdir -p "$S/.claude/skills/sassy-setup"
+mkdir -p "$S/.claude/skills/starcrew-setup"
 for n in $(seq 1 11); do
   mkdir -p "$S/.sassywares/dogfood/reports/20260101-$(printf '%06d' "$n")"
 done

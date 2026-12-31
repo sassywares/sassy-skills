@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Skill** (`sassy-skill`) to make a repeatable task discoverable by your coding agent, fix a named problem with an existing skill, or check one without editing it. It does not build extensions, packages or prompt templates. For a one-off task, ask the agent directly instead.
+Use **Skill** (`starcrew-skill`) to make a repeatable task discoverable by your coding agent, fix a named problem with an existing skill, or check one without editing it. It does not build extensions, packages or prompt templates. For a one-off task, ask the agent directly instead.
 
 ## What you get
 
@@ -10,7 +10,7 @@ A new `SKILL.md` and any references its different outcomes need, the smallest ed
 
 ## Try it
 
-> Use sassy-skill to create a project skill that summarizes release-note candidates from selected commits. It should trigger when teammates ask for release-note candidates. It should report in chat without editing files or publishing anything.
+> Use starcrew-skill to create a project skill that summarizes release-note candidates from selected commits. It should trigger when teammates ask for release-note candidates. It should report in chat without editing files or publishing anything.
 
 ## What happens
 

@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Commit, Push, PR** (`sassy-commit-push-pr`) to open or update a GitHub pull request for one repository, or just to draft its description. Use Commit for a local save or Babysit to follow an existing PR without starting another publishing run.
+Use **Commit, Push, PR** (`starcrew-commit-push-pr`) to open or update a GitHub pull request for one repository, or just to draft its description. Use Commit for a local save or Babysit to follow an existing PR without starting another publishing run.
 
 ## What you get
 
@@ -10,7 +10,7 @@ A PR URL and, by default, the outcome of the watch. A description-only request r
 
 ## Try it
 
-> Use sassy-commit-push-pr to publish this feature branch and open or update its PR. Use babysit:off so I can take it from there.
+> Use starcrew-commit-push-pr to publish this feature branch and open or update its PR. Use babysit:off so I can take it from there.
 
 For text only:
 

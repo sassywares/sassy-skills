@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Compound** (`sassy-compound`) after you've verified a solution and the final code doesn't explain why an obvious alternative failed. Use Docs to update instructions or teach the team how a feature works.
+Use **Compound** (`starcrew-compound`) after you've verified a solution and the final code doesn't explain why an obvious alternative failed. Use Docs to update instructions or teach the team how a feature works.
 
 ## What you get
 
@@ -10,7 +10,7 @@ One reusable note per run, or an explanation of why nothing warranted a note. Th
 
 ## Try it
 
-> Use sassy-compound to record why replaying the webhook twice caused duplicate orders, what we verified about retries and how to avoid repeating the mistake.
+> Use starcrew-compound to record why replaying the webhook twice caused duplicate orders, what we verified about retries and how to avoid repeating the mistake.
 
 ## What happens
 

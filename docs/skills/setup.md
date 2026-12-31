@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Setup** (`sassy-setup`) to inspect or configure how the suite works in your coding agent. Use [Overview](overview.md) for the project's own start and test commands. If the suite itself is missing, see [installation](../../README.md#installation); Setup doesn't install it.
+Use **Setup** (`starcrew-setup`) to inspect or configure how the suite works in your coding agent. Use [Overview](overview.md) for the project's own start and test commands. If the suite itself is missing, see [installation](../../README.md#installation); Setup doesn't install it.
 
 ## What you get
 
@@ -10,7 +10,7 @@ A report for one exact scope: personal defaults, a defaults-only folder, a works
 
 ## Try it
 
-> Use sassy-setup to check this repository at project scope. Show the exact target, configuration findings, and role inventory. Don't change or commit anything.
+> Use starcrew-setup to check this repository at project scope. Show the exact target, configuration findings, and role inventory. Don't change or commit anything.
 
 To configure or repair it, request initialization for the intended scope and review its previews.
 

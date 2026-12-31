@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Build test locks with sassy-setup's own hash definitions, so the tests never
+// Build test locks with starcrew-setup's own hash definitions, so the tests never
 // reimplement the hash the `skills` CLI owns (a private copy is how the roster
 // check drifted from the CLI in the first place).
 //
@@ -11,7 +11,7 @@
 import { join } from "node:path";
 
 const { hashSkillFolder } = await import(
-  new URL("../skills/sassy-setup/scripts/hash-skill.mjs", import.meta.url).href
+  new URL("../skills/starcrew-setup/scripts/hash-skill.mjs", import.meta.url).href
 );
 
 const argv = process.argv.slice(2);

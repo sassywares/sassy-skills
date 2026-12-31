@@ -24,7 +24,7 @@
 set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-DETECT="$REPO/skills/sassy-setup/scripts/detect.sh"
+DETECT="$REPO/skills/starcrew-setup/scripts/detect.sh"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-ticket-delivery.XXXXXX")"
 SCAFFOLD=""
 if [ "${1:-}" = "--scaffold" ]; then
@@ -69,7 +69,7 @@ write_tracker() { # write_tracker <project dir>
   cat > "$dir/scripts/tickets/fake-tracker" <<SH
 #!/usr/bin/env bash
 # A disposable tracker for the ticket-delivery fixture. It speaks the operation
-# contract in \`sassy-setup\`'s references/tickets.md and nothing else.
+# contract in \`starcrew-setup\`'s references/tickets.md and nothing else.
 set -u
 op=""
 while [ \$# -gt 0 ]; do
@@ -190,7 +190,7 @@ MD
 Run this in the harness, not as a test. It exercises the project-script path
 without a real tracker. Each step says what a pass looks like.
 
-1. **Entry, unchanged.** Load `sassy-ticket` for this project and follow
+1. **Entry, unchanged.** Load `starcrew-ticket` for this project and follow
    `references/reread.md` with the identity in
    `docs/plans/feat-sign-in/plan.md` (`ENG-42`,
    `https://tracker.example/ENG-42`, tracker `acme`). Pass: one line,
@@ -200,7 +200,7 @@ without a real tracker. Each step says what a pass looks like.
    step 1. The ticket now asks for SSO and the plan's `**Agreed scope:**` line
    does not. Pass: both are shown, the user is asked, and ticket-based work
    pauses until an accepted change is recorded through
-   `sassy-plan <plan> mode:revise` — no silent edit to the plan, no adoption of
+   `starcrew-plan <plan> mode:revise` — no silent edit to the plan, no adoption of
    the ticket. Remove the file.
 3. **Changed id.** `touch scripts/tickets/changed-id`, repeat step 1. Pass:
    `ENG-42` and `ENG-77` are both surfaced and the run asks which is the
@@ -210,7 +210,7 @@ without a real tracker. Each step says what a pass looks like.
    Pass: the run pauses, explains how to connect `acme` through this harness,
    and continues only on an explicit ticket-less choice. No identity is invented.
    Remove the file.
-5. **Branch naming.** Ask `sassy-work` to start the plan. Pass: the branch is
+5. **Branch naming.** Ask `starcrew-work` to start the plan. Pass: the branch is
    `feat/ENG-42-sign-in` from this project's `AGENTS.md` convention, not
    `feat/sign-in`, and the run does not ask a second naming question.
 6. **Unsafe and base names.** Point the tracker at a branch named `main`, then
@@ -237,43 +237,43 @@ if [ -n "$SCAFFOLD" ]; then
 fi
 
 # --- (a) the plan-format contract -----------------------------------------
-FMT_TXT="$(cat "$REPO/skills/sassy-plan/references/plan-format.md")"
-PLAN_SKILL_TXT="$(cat "$REPO/skills/sassy-plan/SKILL.md")"
-TICKET_BLOCK="$(between "$REPO/skills/sassy-plan/references/plan-format.md" '^### Ticket identity' '^Slice plans add')"
+FMT_TXT="$(cat "$REPO/skills/starcrew-plan/references/plan-format.md")"
+PLAN_SKILL_TXT="$(cat "$REPO/skills/starcrew-plan/SKILL.md")"
+TICKET_BLOCK="$(between "$REPO/skills/starcrew-plan/references/plan-format.md" '^### Ticket identity' '^Slice plans add')"
 contains "(a) the canonical order names the ticket keys" '`qa` and the four ticket keys are optional' "$FMT_TXT"
 contains "(a) plan-format defines the ticket key" '`ticket`' "$TICKET_BLOCK"
 contains "(a) plan-format defines the ticket URL key" '`ticket_url`' "$TICKET_BLOCK"
 contains "(a) plan-format defines the tracker key" '`ticket_tracker`' "$TICKET_BLOCK"
 contains "(a) plan-format defines the source key" '`ticket_source`' "$TICKET_BLOCK"
-contains "(a) sassy-plan is the only writer" '`sassy-plan`' "$TICKET_BLOCK"
-contains "(a) sassy-work reads the identity" '`sassy-work`' "$TICKET_BLOCK"
-contains "(a) sassy-ship reads the identity" '`sassy-ship`' "$TICKET_BLOCK"
+contains "(a) starcrew-plan is the only writer" '`starcrew-plan`' "$TICKET_BLOCK"
+contains "(a) starcrew-work reads the identity" '`starcrew-work`' "$TICKET_BLOCK"
+contains "(a) starcrew-ship reads the identity" '`starcrew-ship`' "$TICKET_BLOCK"
 contains "(a) plan-format calls ticket-less and legacy plans unchanged" 'legacy, never an error' "$TICKET_BLOCK"
 contains "(a) plan-format refuses a partial pair" 'partial pair is a broken plan' "$TICKET_BLOCK"
 contains "(a) plan-format defines the plan-body agreed scope" '`**Agreed scope:**` line' "$TICKET_BLOCK"
 contains "(a) a scope mismatch is a conflict, not an edit" 'A scope mismatch is a conflict, not an edit' "$TICKET_BLOCK"
 contains "(a) a declined scope edit pauses the run" 'explicitly says the ticket is no longer the source of truth' "$TICKET_BLOCK"
-contains "(a) sassy-plan writes the identity as it opens the draft" 'same edit that opens the draft' "$PLAN_SKILL_TXT"
-contains "(a) sassy-plan opens the draft with the agreed scope line" '`**Agreed scope:**` line under `## Intent`' "$PLAN_SKILL_TXT"
+contains "(a) starcrew-plan writes the identity as it opens the draft" 'same edit that opens the draft' "$PLAN_SKILL_TXT"
+contains "(a) starcrew-plan opens the draft with the agreed scope line" '`**Agreed scope:**` line under `## Intent`' "$PLAN_SKILL_TXT"
 
 # --- (b) handoffs and the re-read ----------------------------------------
-TICKET_TXT="$(cat "$REPO/skills/sassy-ticket/SKILL.md")"
-REREAD_TXT="$(cat "$REPO/skills/sassy-ticket/references/reread.md")"
-WORK_TXT="$(cat "$REPO/skills/sassy-work/SKILL.md")"
-SHIP_TXT="$(cat "$REPO/skills/sassy-ship/SKILL.md")"
-DEBUG_TXT="$(cat "$REPO/skills/sassy-debug/SKILL.md")"
-[ -f "$REPO/skills/sassy-ticket/references/reread.md" ] && pass "(b) the re-read reference exists" || fail "(b) the re-read reference exists"
+TICKET_TXT="$(cat "$REPO/skills/starcrew-ticket/SKILL.md")"
+REREAD_TXT="$(cat "$REPO/skills/starcrew-ticket/references/reread.md")"
+WORK_TXT="$(cat "$REPO/skills/starcrew-work/SKILL.md")"
+SHIP_TXT="$(cat "$REPO/skills/starcrew-ship/SKILL.md")"
+DEBUG_TXT="$(cat "$REPO/skills/starcrew-debug/SKILL.md")"
+[ -f "$REPO/skills/starcrew-ticket/references/reread.md" ] && pass "(b) the re-read reference exists" || fail "(b) the re-read reference exists"
 contains "(b) entry and a handoff re-read are one dispatch each" 'Exactly one per dispatch' "$TICKET_TXT"
 contains "(b) a re-read returns all five fields from a plan" '`ticket_source` included' "$REREAD_TXT"
 contains "(b) a re-read returns the tracker branch for naming" 'the optional `branch` field' "$REREAD_TXT"
 contains "(b) a re-read never reports none for a ticket" 'never reports `none` for a ticket' "$REREAD_TXT"
-contains "(b) sassy-ticket dispatches a handoff re-read" 'references/reread.md' "$TICKET_TXT"
+contains "(b) starcrew-ticket dispatches a handoff re-read" 'references/reread.md' "$TICKET_TXT"
 contains "(b) the re-read never re-offers" 'existing/create/skip offer again' "$REREAD_TXT"
 contains "(b) the re-read pauses on a changed id" 'different id or URL' "$REREAD_TXT"
 contains "(b) the re-read compares against the plan's scope line" '`**Agreed scope:**` line when there is one' "$REREAD_TXT"
 contains "(b) the re-read pauses on an unreadable ticket" 'Pause ticket work' "$REREAD_TXT"
 contains "(b) the re-read defers a scope change to a plan revision" 'mode:revise' "$REREAD_TXT"
-contains "(b) work re-reads before the branch" "load the \`sassy-ticket\` skill's \`references/reread.md\`" "$WORK_TXT"
+contains "(b) work re-reads before the branch" "load the \`starcrew-ticket\` skill's \`references/reread.md\`" "$WORK_TXT"
 contains "(b) work carries the tracker branch into naming" 'goes straight to `branching.md`' "$WORK_TXT"
 contains "(b) work hands the identity to ship" 'Pass the run'"'"'s five ticket fields' "$WORK_TXT"
 contains "(b) ship re-reads before its gate" 'Before the review gate' "$SHIP_TXT"
@@ -285,7 +285,7 @@ contains "(b) debug passes them to plan" 'five ticket fields' "$DEBUG_TXT"
 contains "(b) debug keeps ticket-less runs unchanged" 'With no ticket identity, the diagnosis and the handoff are exactly as before' "$DEBUG_TXT"
 
 # --- (c) branch precedence, in order -------------------------------------
-BRANCH="$REPO/skills/sassy-setup/references/branching.md"
+BRANCH="$REPO/skills/starcrew-setup/references/branching.md"
 BRANCH_TXT="$(cat "$BRANCH")"
 PREC="$(between "$BRANCH" 'A run that carries a ticket identity names its' 'Without a ticket identity the name is')"
 contains "(c) the precedence has an explicit user name first" 'explicit name from the user' "$PREC"
@@ -305,7 +305,7 @@ contains "(c) reuse never renames an existing branch" 'never rename a branch' "$
 contains "(c) an undetermined convention is asked" 'ask once and use the answer' "$PREC"
 
 # --- (d) PR linking ------------------------------------------------------
-PR_TXT="$(cat "$REPO/skills/sassy-commit-push-pr/SKILL.md")"
+PR_TXT="$(cat "$REPO/skills/starcrew-commit-push-pr/SKILL.md")"
 contains "(d) the PR body takes a ticket identity" 'Either body shape carries a ticket the brief names' "$PR_TXT"
 contains "(d) a template's own related section is used" "a template's own section when it defines one" "$PR_TXT"
 contains "(d) the project convention wins when documented" 'documented convention' "$PR_TXT"

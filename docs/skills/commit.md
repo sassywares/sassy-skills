@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Commit** (`sassy-commit`) when your edits are ready for local history. Choose Commit, Push, PR instead if you want to publish them for review.
+Use **Commit** (`starcrew-commit`) when your edits are ready for local history. Choose Commit, Push, PR instead if you want to publish them for review.
 
 ## What you get
 
@@ -12,7 +12,7 @@ The commit hashes and subjects, with a final status check. Distinct changes in s
 
 On the feature branch where the changes belong, ask your coding agent:
 
-> Use sassy-commit to commit the sign-in fix and its regression test on this branch. Leave the unrelated README edits out.
+> Use starcrew-commit to commit the sign-in fix and its regression test on this branch. Leave the unrelated README edits out.
 
 ## What happens
 

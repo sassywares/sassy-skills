@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Worktree** (`sassy-worktree`) to isolate a second line of work, or to see which managed checkouts already exist. Use [Work](work.md) to implement an agreed change; a checkout alone doesn't run an agent, test the app or ship anything.
+Use **Worktree** (`starcrew-worktree`) to isolate a second line of work, or to see which managed checkouts already exist. Use [Work](work.md) to implement an agreed change; a checkout alone doesn't run an agent, test the app or ship anything.
 
 ## What you get
 
@@ -10,9 +10,9 @@ A read-only list of managed checkouts, or a verified path, branch and resource n
 
 ## Try it
 
-> Use sassy-worktree to list managed checkouts for this project. Show their state. Don't create or remove anything.
+> Use starcrew-worktree to list managed checkouts for this project. Show their state. Don't create or remove anything.
 
-To create one, name the branch: “Use sassy-worktree to create a separate checkout for feat/invite-copy.”
+To create one, name the branch: “Use starcrew-worktree to create a separate checkout for feat/invite-copy.”
 
 ## What happens
 

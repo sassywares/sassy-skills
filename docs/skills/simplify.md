@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Simplify** (`sassy-simplify`) when recent code works but repeats itself, keeps unnecessary state, or does more work than it needs to. For bugs or regressions, [review the changes](../workflows/review-changes.md). To check that the implementation meets agreed requirements, use [Validate](validate.md).
+Use **Simplify** (`starcrew-simplify`) when recent code works but repeats itself, keeps unnecessary state, or does more work than it needs to. For bugs or regressions, [review the changes](../workflows/review-changes.md). To check that the implementation meets agreed requirements, use [Validate](validate.md).
 
 ## What you get
 
@@ -10,7 +10,7 @@ Findings grouped by reuse, clarity and efficiency, followed by a report of any f
 
 ## Try it
 
-> Use sassy-simplify on my current diff. Look for repeated logic in the invite flow and ask me before applying anything.
+> Use starcrew-simplify on my current diff. Look for repeated logic in the invite flow and ask me before applying anything.
 
 ## What happens
 

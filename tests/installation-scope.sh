@@ -3,12 +3,12 @@
 # Optional argument supplies an alternate init.md (e.g. a snapshot from HEAD).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-INIT=${1:-"$ROOT/skills/sassy-setup/references/init.md"}
+INIT=${1:-"$ROOT/skills/starcrew-setup/references/init.md"}
 python3 - "$ROOT" "$INIT" <<'PY'
 import pathlib, re, shlex, sys
 
 root, init = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-source = 'sassywares/sassy-skills'
+source = 'sassywares/starcrew'
 files = {
     'init': init,
     'README': root / 'README.md',
@@ -19,12 +19,12 @@ files = {
         'workflows/investigate-a-bug', 'workflows/review-changes', 'workflows/resume-work',
     )},
     **{path.relative_to(root).as_posix(): path for path in (root / 'docs/skills').glob('*.md')},
-    'template': root / 'skills/sassy-setup/assets/sassywares-readme.md',
+    'template': root / 'skills/starcrew-setup/assets/sassywares-readme.md',
     'local guide': root / '.sassywares/README.md',
-    'setup': root / 'skills/sassy-setup/SKILL.md',
+    'setup': root / 'skills/starcrew-setup/SKILL.md',
     'maintainer guide': root / 'AGENTS.md',
     'glossary': root / 'docs/concepts.md',
-    'legacy diagnostic': root / 'skills/sassy-setup/scripts/lockcheck.mjs',
+    'legacy diagnostic': root / 'skills/starcrew-setup/scripts/lockcheck.mjs',
 }
 
 def fail(message):
@@ -66,7 +66,7 @@ require('README', 'update', '-g', ('--source', source, '-y'))
 require('README', 'check', '-g', ('--source', source))
 require('README', 'remove', '-g', (source,))
 setup = contents['setup']
-check = (root / 'skills/sassy-setup/references/check.md').read_text()
+check = (root / 'skills/starcrew-setup/references/check.md').read_text()
 readme = contents['README']
 section = readme.split('## Installation', 1)[1].split('\n## ', 1)[0]
 # Check each route in isolation. A shared bootstrap or a location in the
@@ -74,35 +74,35 @@ section = readme.split('## Installation', 1)[1].split('\n## ', 1)[0]
 skills, package = section.split('### npm ', 1)
 package, after = package.split('### After either route', 1)
 for route, installer, prefixes in (
-    (skills, 'npx skills add sassywares/sassy-skills -g', ('.agents', '.claude')),
-    (package, 'npm install --global --prefix "$HOME/.local" @sassywares/skills',
-     ('.local/lib/node_modules/@sassywares/skills',)),
+    (skills, 'npx skills add sassywares/starcrew -g', ('.agents', '.claude')),
+    (package, 'npm install --global --prefix "$HOME/.local" @sassywares/starcrew',
+     ('.local/lib/node_modules/@sassywares/starcrew',)),
 ):
     blocks = re.findall(r'```bash\n(.*?)\n```', route, re.S)
     if not blocks or blocks[0] != installer:
         fail(f'README: expected installer first: {installer}')
     for prefix in prefixes:
-        location = f'SETUP="$HOME/{prefix}/skills/sassy-setup"'
+        location = f'SETUP="$HOME/{prefix}/skills/starcrew-setup"'
         if not any(block.startswith(location) and 'bootstrap.mjs" install)' in block
                    and '"$SASSY_CLI" --help' in block for block in blocks[1:]):
             fail(f'README: missing standalone bootstrap and help check for {prefix}')
 request = 'Explain how this project runs and show me where you found each command.'
 if 'Reload or restart' not in after.partition(request)[0] or request not in after:
     fail('README: reload guidance must precede the Overview request')
-for term in ('bootstrap.mjs" install', 'bootstrap.mjs" remove', 'npm install --global --prefix "$HOME/.local" @sassywares/skills',
-             'npm uninstall --global --prefix "$HOME/.local" @sassywares/skills', 'All explicit values stay pinned',
+for term in ('bootstrap.mjs" install', 'bootstrap.mjs" remove', 'npm install --global --prefix "$HOME/.local" @sassywares/starcrew',
+             'npm uninstall --global --prefix "$HOME/.local" @sassywares/starcrew', 'All explicit values stay pinned',
              'never edits shell startup files', 'competing PATH commands', 'explicit approval',
              'unrelated project skills', 'retained groups', 'Never run a vendored suite'):
     if term not in section:
         fail(f'README: missing delivery safeguard: {term}')
-if 'frozen-lockfile' in section or 'pi install npm:@sassywares/skills' in section:
+if 'frozen-lockfile' in section or 'pi install npm:@sassywares/starcrew' in section:
     fail('README: unsupported restore or package location')
 for name, outside in contents.items():
     outside_commands = found[name]
     if name == 'README':
         outside = outside.replace(section, '', 1)
         outside_commands = list(commands(outside))
-    if outside_commands or re.search(r'bootstrap\.mjs["\x27]? (install|remove)|npm (un)?install .*@sassywares/skills', outside):
+    if outside_commands or re.search(r'bootstrap\.mjs["\x27]? (install|remove)|npm (un)?install .*@sassywares/starcrew', outside):
         fail(f'{name}: delivery steps belong only in README Installation')
 for label, text, terms in (
     ('setup', setup, ('Exclude every lock and suite file', 'complete working-tree diff', 'untracked contents', 'index', 'mixed tracked or untracked file', 'preserve unrelated', 'Never rely on partial staging', 'rewrite history')),
@@ -118,9 +118,9 @@ if not all(term in paragraphs[0] for term in ('**Hermes exception:**', 'Preserve
     fail('legacy: Hermes exception must precede the migration instructions')
 if 'apply only to Pi and Claude Code' not in paragraphs[1] or 'For each harness' in legacy or 'including Hermes' in legacy:
     fail('legacy: migration and recovery must be scoped to Pi and Claude Code')
-if 'sassy-setup mode:check' not in paragraphs[1] or 'sassy-setup mode:init' in paragraphs[1]:
+if 'starcrew-setup mode:check' not in paragraphs[1] or 'starcrew-setup mode:init' in paragraphs[1]:
     fail('legacy: check must precede preservation and backup without premature init')
-if 'backup' not in paragraphs[2] or 'sassy-setup mode:init' not in paragraphs[3] or 'approved missing-role wiring' not in paragraphs[3]:
+if 'backup' not in paragraphs[2] or 'starcrew-setup mode:init' not in paragraphs[3] or 'approved missing-role wiring' not in paragraphs[3]:
     fail('legacy: post-backup wiring instruction must explicitly invoke approved init')
 rule = next((line for line in setup.splitlines() if line.startswith('| Commit only what setup owns |')), '')
 step8 = setup.split('8. **Commit what setup owns.**', 1)[1].split('\n9. **Report.**', 1)[0]
@@ -132,7 +132,7 @@ for term in ('step 8', 'named-file', 'ownership', 'user consent', 'no blanket ve
         fail(f'setup commit hard rule: missing {term}')
 if 'pre-existing' not in rule or 'eligibility' not in rule:
     fail('setup commit hard rule: pre-existing eligibility must be routed to step 8')
-if re.search(r'sole exception|never stage (?:any )?(?:other )?untouched pre-existing file|sassy-\*', rule, re.I):
+if re.search(r'sole exception|never stage (?:any )?(?:other )?untouched pre-existing file|(?:sassy|starcrew)-\*', rule, re.I):
     fail('setup commit hard rule: conflicting pre-existing eligibility restriction')
 print('PASS: legacy post-backup init and setup commit hard rule')
 print('PASS: setup excludes suite copies and all locks')

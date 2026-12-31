@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Sketch** (`sassy-sketch`) when a component, page or flow is easier to judge visually. For agreed requirements or a delivery plan, [plan the feature](../workflows/plan-and-deliver.md). The board is neither a working prototype nor a record of approval.
+Use **Sketch** (`starcrew-sketch`) when a component, page or flow is easier to judge visually. For agreed requirements or a delivery plan, [plan the feature](../workflows/plan-and-deliver.md). The board is neither a working prototype nor a record of approval.
 
 ## What you get
 
@@ -10,7 +10,7 @@ One self-contained HTML board with a review question, named screens or alternati
 
 ## Try it
 
-> Use sassy-sketch to compare two empty states for the invites page. Show the proposed copy, the loading state and a load error. Make a temporary preview only.
+> Use starcrew-sketch to compare two empty states for the invites page. Show the proposed copy, the loading state and a load error. Make a temporary preview only.
 
 ## What happens
 
@@ -20,7 +20,7 @@ The agent creates a temporary board and opens it locally if it can; otherwise it
 
 Preview and revise write temporary HTML only, not project files. The board is offline: no remote assets, working forms or product code. To save a board, explicitly choose one reviewed preview. It becomes a new file in the project's sketches folder (normally `docs/sketches`), or in `sketches/` beside the associated plan. It never replaces a saved board.
 
-A plan-linked save passes the relative link to `sassy-plan`, which alone can record it. Replacing an existing plan link or changing agreed requirements follows the plan's revision process. Saving the HTML does not by itself approve the link or the requirements. Sketch does not run QA, commit or push.
+A plan-linked save passes the relative link to `starcrew-plan`, which alone can record it. Replacing an existing plan link or changing agreed requirements follows the plan's revision process. Saving the HTML does not by itself approve the link or the requirements. Sketch does not run QA, commit or push.
 
 ## If it goes wrong
 

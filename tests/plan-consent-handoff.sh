@@ -2,8 +2,8 @@
 # Offline structural regression checks; no harness execution.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
-PLAN="$ROOT/skills/sassy-plan/SKILL.md"
-HANDOFF="$ROOT/skills/sassy-handoff/references/write.md"
+PLAN="$ROOT/skills/starcrew-plan/SKILL.md"
+HANDOFF="$ROOT/skills/starcrew-handoff/references/write.md"
 require() { grep -Fq -- "$2" "$1" || { printf 'missing in %s: %s\n' "$1" "$2" >&2; exit 1; }; }
 reject() { if grep -Fq -- "$2" "$1"; then printf 'unexpected in %s: %s\n' "$1" "$2" >&2; exit 1; fi; }
 require "$PLAN" 'If there is no explicit pick, including unattended execution'
@@ -21,17 +21,17 @@ text = Path(sys.argv[1]).read_text()
 
 def valid(text):
     bullets = re.findall(r'^\s*- .*$', text, re.M)
-    continuations = [b for b in bullets if 'sassy-work' in b and 'phase:<n>' in b]
+    continuations = [b for b in bullets if 'starcrew-work' in b and 'phase:<n>' in b]
     if len(continuations) != 1:
         return False
     line = continuations[0]
-    if not re.search(r'sassy-work\s+<plan>\s+mode:phase\s+phase:<n>', line):
+    if not re.search(r'starcrew-work\s+<plan>\s+mode:phase\s+phase:<n>', line):
         return False
     if not re.search(r'Preserve an explicitly requested ship\s*\(`mode:ship`\)', line):
         return False
-    # Every inline sassy-work invocation with a phase selector must specify
+    # Every inline starcrew-work invocation with a phase selector must specify
     # the stopping mode, regardless of the prose introducing it.
-    for command in re.findall(r'`([^`]*sassy-work\b[^`]*)`', text):
+    for command in re.findall(r'`([^`]*starcrew-work\b[^`]*)`', text):
         if re.search(r'\bphase:<n>', command) and not re.search(r'\bmode:phase\b', command):
             return False
     return True
@@ -41,7 +41,7 @@ if not valid(text):
 mutations = {
     'missing ship mode': text.replace('`mode:ship`', '`ship`'),
     'selector-only continuation': text.replace('mode:phase phase:<n>', 'phase:<n>'),
-    'differently worded selector-only instruction': text + '\nUse `sassy-work <plan> phase:<n>` to continue.\n',
+    'differently worded selector-only instruction': text + '\nUse `starcrew-work <plan> phase:<n>` to continue.\n',
 }
 for name, mutated in mutations.items():
     if mutated == text or valid(mutated):

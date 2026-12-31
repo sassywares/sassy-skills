@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Goal** (`sassy-goal`) when a migration or feature needs several separately deliverable changes. If all the phases belong in one delivery, use [Plan](plan.md) instead.
+Use **Goal** (`starcrew-goal`) when a migration or feature needs several separately deliverable changes. If all the phases belong in one delivery, use [Plan](plan.md) instead.
 
 ## What you get
 
@@ -10,7 +10,7 @@ A `goal.md` with the outcome, shared decisions, and what each slice ships and de
 
 ## Try it
 
-> Use sassy-goal to plan team accounts across several deliveries. Could we ship invite-and-join for teams with spare seats first? Help me settle what each slice delivers and depends on. Stop after writing the goal.
+> Use starcrew-goal to plan team accounts across several deliveries. Could we ship invite-and-join for teams with spare seats first? Help me settle what each slice delivers and depends on. Stop after writing the goal.
 
 ## What happens
 

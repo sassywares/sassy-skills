@@ -76,10 +76,10 @@ def anchors(path):
     return generated | set(re.findall(r'''<(?:a|[^\s<>]+)\s+[^>]*?\b(?:name|id)=["']([^"']+)["']''', text))
 
 
-roster = (ROOT / 'skills/sassy-setup/assets/roster').read_text().splitlines()
+roster = (ROOT / 'skills/starcrew-setup/assets/roster').read_text().splitlines()
 require(Counter(roster) == Counter(p.parent.name for p in (ROOT / 'skills').glob('*/SKILL.md')),
         'roster must match the public skills with no duplicates')
-expected = {GUIDES / f'{name.removeprefix("sassy-")}.md': name for name in roster}
+expected = {GUIDES / f'{name.removeprefix("starcrew-")}.md': name for name in roster}
 actual = set(GUIDES.glob('*.md')) - {INDEX}
 require(set(expected) == actual,
         f'guide files differ from roster: missing {sorted(p.name for p in expected.keys() - actual)}; '
@@ -90,7 +90,7 @@ sections = ['When to use it', 'What you get', 'What happens', 'What changes and 
 for page, skill in sorted(expected.items()):
     parts = re.split(r'^## (.+)\n', prose(page), flags=re.M)
     wanted = sections.copy()
-    if skill not in {'sassy-cycle', 'sassy-scout'}:
+    if skill not in {'starcrew-cycle', 'starcrew-scout'}:
         wanted.insert(2, 'Try it')
     require(parts[1::2] == wanted and all(body.strip() for body in parts[2::2]),
             f'{page.name}: expected nonempty guide sections {wanted}')

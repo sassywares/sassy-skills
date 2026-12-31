@@ -2,7 +2,7 @@
 
 ## When to use it
 
-**Scout** (`sassy-scout`) is an orchestration step inside workflows such as planning, fixes, and reviews. A caller uses it when more than one agent needs the same evidence about a specific part of the project. If you just want to know how to start or test a checkout, use [Overview](overview.md).
+**Scout** (`starcrew-scout`) is an orchestration step inside workflows such as planning, fixes, and reviews. A caller uses it when more than one agent needs the same evidence about a specific part of the project. If you just want to know how to start or test a checkout, use [Overview](overview.md).
 
 ## What you get
 

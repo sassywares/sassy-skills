@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Work** (`sassy-work`) to implement an active plan or one settled brief. If requirements or trade-offs are still open, [plan the feature](../workflows/plan-and-deliver.md) first. For changes already made that only need a second look, [review the diff](../workflows/review-changes.md).
+Use **Work** (`starcrew-work`) to implement an active plan or one settled brief. If requirements or trade-offs are still open, [plan the feature](../workflows/plan-and-deliver.md) first. For changes already made that only need a second look, [review the diff](../workflows/review-changes.md).
 
 ## What you get
 
@@ -10,7 +10,7 @@ Implementation and review delegated to the quality workflow, local checkpoints a
 
 ## Try it
 
-> Use sassy-work on docs/plans/feat-team-invites/plan.md in mode:phase. Run only the next unfinished phase, then stop; don't push or open a PR.
+> Use starcrew-work on docs/plans/feat-team-invites/plan.md in mode:phase. Run only the next unfinished phase, then stop; don't push or open a PR.
 
 ## What happens
 

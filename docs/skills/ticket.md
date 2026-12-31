@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Ticket** (`sassy-ticket`) directly to configure a tracker the project already uses. For ticket-backed work, give the ticket reference to the planning, debugging or work request. Those workflows call Ticket for you. If you give no ticket and the project has no tracker configured, ordinary work continues without a tracker prompt.
+Use **Ticket** (`starcrew-ticket`) directly to configure a tracker the project already uses. For ticket-backed work, give the ticket reference to the planning, debugging or work request. Those workflows call Ticket for you. If you give no ticket and the project has no tracker configured, ordinary work continues without a tracker prompt.
 
 ## What you get
 
@@ -10,7 +10,7 @@ In a workflow, you get one primary ticket and a short agreed scope that travels 
 
 ## Try it
 
-> Use sassy-ticket to configure ticket tracking for this project. Confirm the tracker we already use, show me the supported connection, and preview the config change before writing it.
+> Use starcrew-ticket to configure ticket tracking for this project. Confirm the tracker we already use, show me the supported connection, and preview the config change before writing it.
 
 ## What happens
 

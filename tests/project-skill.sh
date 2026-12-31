@@ -21,8 +21,8 @@
 set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-DETECT="$REPO/skills/sassy-setup/scripts/detect.sh"
-TICKET_CONFIG="$REPO/skills/sassy-ticket/scripts/ticket-config"
+DETECT="$REPO/skills/starcrew-setup/scripts/detect.sh"
+TICKET_CONFIG="$REPO/skills/starcrew-ticket/scripts/ticket-config"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-project-skill.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 fails=0
@@ -395,8 +395,17 @@ ticketop "$RS" read
 expect "(r) non-roster sassy- ticket override resolves" "skill	linear	sassy-project-tool	read --fast" "$TOUT"
 bash "$TICKET_CONFIG" --root "$RS" --op 'read=skill:sassy-project-tool read --fast --write' >"$TMP/rs.out" 2>"$TMP/rs.err"; rc=$?
 expect_rc "(r) ticket-config accepts a non-roster sassy- project skill" 0 "$rc"
-# A roster member is excluded even when a project owns a same-named skill.
+# The previous roster remains reserved without treating either prefix as ownership.
 mkskill "$RS" sassy-ship vendored
+lookup "$RS" sassy-ship
+expect_rc "(r) a historical suite name is not an executable project alias" 3 "$LRC"
+expect_contains "(r) refusal names the historical suite member" "'sassy-ship' is one of our skills" "$LERR"
+mkskill "$RS" starcrew-project-tool project
+lookup "$RS" starcrew-project-tool
+expect_rc "(r) a non-roster starcrew- project skill resolves" 0 "$LRC"
+expect "(r) custom project skill retains its own identity" "$REAL_RS/.agents/skills/starcrew-project-tool/SKILL.md" "$LOUT"
+# A roster member is excluded even when a project owns a same-named skill.
+mkskill "$RS" starcrew-ship vendored
 cat > "$RS/.sassywares/config.yaml" <<'Y'
 git:
   repo: origin
@@ -407,31 +416,31 @@ commit:
 hooks:
   work:
     "*":
-      before_start: [sassy-ship]
+      before_start: [starcrew-ship]
 tickets:
   tracker: linear
   operations:
-    read: skill:sassy-ship read
+    read: skill:starcrew-ship read
 Y
 checkdir "$RS"
-expect_contains "(r) roster hook is drift with shared reason" "hooks.work.*.before_start: 'sassy-ship' is one of our skills" "$COUT"
-expect_contains "(r) roster ticket is drift with shared reason" "tickets.operations.read: 'sassy-ship' is one of our skills" "$COUT"
-lookup "$RS" sassy-ship
+expect_contains "(r) roster hook is drift with shared reason" "hooks.work.*.before_start: 'starcrew-ship' is one of our skills" "$COUT"
+expect_contains "(r) roster ticket is drift with shared reason" "tickets.operations.read: 'starcrew-ship' is one of our skills" "$COUT"
+lookup "$RS" starcrew-ship
 expect_rc "(r) --project-skill excludes a roster member" 3 "$LRC"
-expect_contains "(r) --project-skill roster refusal names suite membership" "'sassy-ship' is one of our skills" "$LERR"
+expect_contains "(r) --project-skill roster refusal names suite membership" "'starcrew-ship' is one of our skills" "$LERR"
 ticketop "$RS" read
 expect_rc "(r) --ticket-op excludes a roster member" 3 "$TRC"
-expect_contains "(r) --ticket-op roster refusal names suite membership" "'sassy-ship' is one of our skills" "$TERR"
+expect_contains "(r) --ticket-op roster refusal names suite membership" "'starcrew-ship' is one of our skills" "$TERR"
 BEFORE="$(shasum "$RS/.sassywares/config.yaml")"
-bash "$TICKET_CONFIG" --root "$RS" --op 'read=skill:sassy-ship read' >"$TMP/rs2.out" 2>"$TMP/rs2.err"; rc=$?
+bash "$TICKET_CONFIG" --root "$RS" --op 'read=skill:starcrew-ship read' >"$TMP/rs2.out" 2>"$TMP/rs2.err"; rc=$?
 expect_rc "(r) ticket-config excludes a roster member" 3 "$rc"
-expect_contains "(r) ticket-config roster refusal uses shared reason" "'sassy-ship' is one of our skills" "$(cat "$TMP/rs2.err")"
+expect_contains "(r) ticket-config roster refusal uses shared reason" "'starcrew-ship' is one of our skills" "$(cat "$TMP/rs2.err")"
 expect "(r) roster refusal writes nothing" "$BEFORE" "$(shasum "$RS/.sassywares/config.yaml")"
 # Missing roster: no extension may be used.
 FB="$TMP/fallback-suite"; mkdir -p "$FB/skills"
-cp -R "$REPO/skills/sassy-setup" "$FB/skills/sassy-setup"
-cp -R "$REPO/skills/sassy-ticket" "$FB/skills/sassy-ticket"
-rm -f "$FB/skills/sassy-setup/assets/roster"
+cp -R "$REPO/skills/starcrew-setup" "$FB/skills/starcrew-setup"
+cp -R "$REPO/skills/starcrew-ticket" "$FB/skills/starcrew-ticket"
+rm -f "$FB/skills/starcrew-setup/assets/roster"
 FB_ROOT="$TMP/fallback-root"; mkroot "$FB_ROOT"
 mkskill "$FB_ROOT" sassy-project-tool project
 cat > "$FB_ROOT/.sassywares/config.yaml" <<'Y'
@@ -446,10 +455,10 @@ tickets:
   operations:
     read: skill:sassy-project-tool read
 Y
-bash "$FB/skills/sassy-setup/scripts/detect.sh" --root "$FB_ROOT" --ticket-op read >"$TMP/fb1.out" 2>"$TMP/fb1.err"; rc=$?
+bash "$FB/skills/starcrew-setup/scripts/detect.sh" --root "$FB_ROOT" --ticket-op read >"$TMP/fb1.out" 2>"$TMP/fb1.err"; rc=$?
 expect_rc "(r) missing roster blocks --ticket-op" 3 "$rc"
 expect_contains "(r) missing roster reason names roster" "missing suite roster" "$(cat "$TMP/fb1.err")"
-bash "$FB/skills/sassy-ticket/scripts/ticket-config" --root "$FB_ROOT" --op 'read=skill:sassy-project-tool read' >"$TMP/fb2.out" 2>"$TMP/fb2.err"; rc=$?
+bash "$FB/skills/starcrew-ticket/scripts/ticket-config" --root "$FB_ROOT" --op 'read=skill:sassy-project-tool read' >"$TMP/fb2.out" 2>"$TMP/fb2.err"; rc=$?
 expect_rc "(r) missing roster blocks ticket-config" 3 "$rc"
 expect_contains "(r) missing roster writer refuses the extension" "missing suite roster" "$(cat "$TMP/fb2.err")"
 
@@ -552,8 +561,8 @@ checkdir "$P2"
 expect_not_contains "(c) a script override is not judged by the skill resolver" "drift: tickets.operations.read" "$COUT"
 
 # --- docs contract -----------------------------------------------------------
-CFG_TXT="$(cat "$REPO/skills/sassy-setup/references/config.md")"
-TICKETS_TXT="$(cat "$REPO/skills/sassy-setup/references/tickets.md")"
+CFG_TXT="$(cat "$REPO/skills/starcrew-setup/references/config.md")"
+TICKETS_TXT="$(cat "$REPO/skills/starcrew-setup/references/tickets.md")"
 GUIDE_TXT="$(cat "$REPO/docs/configuration.md")"
 expect_contains "(d) config reference names the bounded walk" "walked from the run's project context" "$CFG_TXT"
 expect_contains "(d) config reference includes the root boundary" "through the configured project or workspace root, inclusive" "$CFG_TXT"
@@ -564,12 +573,12 @@ expect_contains "(d) tickets reference names the execution lookup" "--root <same
 expect_contains "(d) configuration guide names the bounded project resolver" "bounded project resolver" "$GUIDE_TXT"
 expect_contains "(d) configuration guide explains placing an out-of-bound extension" "previously out-of-bounds extension" "$GUIDE_TXT"
 for f in \
-  skills/sassy-commit-push-pr/SKILL.md \
-  skills/sassy-ship/SKILL.md \
-  skills/sassy-work/SKILL.md \
-  skills/sassy-babysit/SKILL.md \
-  skills/sassy-goal/references/next.md \
-  skills/sassy-goal/references/close.md; do
+  skills/starcrew-commit-push-pr/SKILL.md \
+  skills/starcrew-ship/SKILL.md \
+  skills/starcrew-work/SKILL.md \
+  skills/starcrew-babysit/SKILL.md \
+  skills/starcrew-goal/references/next.md \
+  skills/starcrew-goal/references/close.md; do
   expect_contains "(d) $f uses the shared execution guard" "useAction" "$(cat "$REPO/$f")"
 done
 

@@ -13,7 +13,7 @@ export default function rehearsal(pi) {
         process.cwd() !== join(HOME, 'group/repo') || !SCRIPTS?.startsWith(`${HOME}/`)) return;
     try {
       const skills = pi.getCommands().filter(c => c.source === 'skill').map(c => c.name);
-      for (const name of ['plan', 'work', 'ship', 'setup']) assert(skills.includes(`skill:sassy-${name}`));
+      for (const name of ['plan', 'work', 'ship', 'setup']) assert(skills.includes(`skill:starcrew-${name}`));
       const start = process.cwd();
       const call = (root, ...args) => spawnSync('bash', [join(SCRIPTS, 'detect.sh'), '--root', root, ...args],
         { encoding: 'utf8', timeout: 8000 });

@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Debug** (`sassy-debug`) for a reproducible bug, unexpected output or failing test. If you're looking for proof that a known fix works in the running product, use Dogfood instead.
+Use **Debug** (`starcrew-debug`) for a reproducible bug, unexpected output or failing test. If you're looking for proof that a known fix works in the running product, use Dogfood instead.
 
 ## What you get
 
@@ -10,7 +10,7 @@ A diagnosis connecting the trigger to the symptom, file and line evidence, confi
 
 ## Try it
 
-> Use sassy-debug to investigate why a second click on Pay creates a second order in our local test checkout. I expected one order. Show me the cause before changing anything.
+> Use starcrew-debug to investigate why a second click on Pay creates a second order in our local test checkout. I expected one order. Show me the cause before changing anything.
 
 ## What happens
 

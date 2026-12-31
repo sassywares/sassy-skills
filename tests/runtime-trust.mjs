@@ -10,11 +10,11 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
-import { hostReview } from '../skills/sassy-setup/scripts/runtime/permission-ui.mjs';
-import { reviewAction, selectActions, useAction } from '../skills/sassy-setup/scripts/runtime/actions.mjs';
-import { inspectTrust, reviewTrust, withPermission } from '../skills/sassy-setup/scripts/runtime/trust.mjs';
+import { hostReview } from '../skills/starcrew-setup/scripts/runtime/permission-ui.mjs';
+import { reviewAction, selectActions, useAction } from '../skills/starcrew-setup/scripts/runtime/actions.mjs';
+import { inspectTrust, reviewTrust, withPermission } from '../skills/starcrew-setup/scripts/runtime/trust.mjs';
 
-const runtime = new URL('../skills/sassy-setup/scripts/runtime/trust.mjs', import.meta.url);
+const runtime = new URL('../skills/starcrew-setup/scripts/runtime/trust.mjs', import.meta.url);
 const detect = fileURLToPath(new URL('../detect.sh', runtime));
 const hash = text => createHash('sha256').update(text).digest('hex');
 const write = (path, text, mode = 0o600) => {
@@ -55,13 +55,13 @@ function fixture(t) {
     git('-C', repo, 'remote', 'add', 'origin', remote);
   }
   const trust = join(home, '.sassywares/trust');
-  const record = source => join(trust, hash(source) + '.json');
+  const record = source => join(trust, `v2-${hash(source)}.json`);
   return { root, start, sibling, home, trust, record, options: { start }, remote, git };
 }
 
 
 function install(home) {
-  const setup = join(home, '.agents/skills/sassy-setup');
+  const setup = join(home, '.agents/skills/starcrew-setup');
   cpSync(dirname(dirname(detect)), setup, { recursive: true });
   const scripts = join(setup, 'scripts');
   const cli = execFileSync(process.execPath, [join(scripts, 'bootstrap.mjs'), 'install', 'fixture-tool'],
@@ -289,7 +289,8 @@ test('project versus inheritors, replacement source, isolation, ordinary edits, 
   assert.equal(mode(trust), 0o700);
   assert.equal(mode(record(source)), 0o600);
   const approved = JSON.parse(readFileSync(record(source)));
-  assert.equal(approved.version, 1);
+  assert.equal(approved.version, 2);
+  assert.equal(approved.domain, 'starcrew');
   assert.equal(approved.source, source);
   assert.equal(approved.grants[0].project, start);
   assert.ok(Date.parse(approved.grants[0].approvedAt));
@@ -548,7 +549,7 @@ test('unsafe, displaced, corrupt, locked or missing records do not authorize or 
   renameSync(trust, trust + '.moved');
   symlinkSync(trust + '.moved', trust);
   unsafe();
-  assert.deepEqual(readdirSync(trust + '.moved'), [hash(source) + '.json.moved']);
+  assert.deepEqual(readdirSync(trust + '.moved'), [`v2-${hash(source)}.json.moved`]);
 });
 
 test('re-resolve after a pause: source override, changed hook, competing review and checkout identity', t => {

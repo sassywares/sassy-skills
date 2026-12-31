@@ -4,7 +4,7 @@
 set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-WATCH="$REPO/skills/sassy-babysit/scripts/watch-pr"
+WATCH="$REPO/skills/starcrew-babysit/scripts/watch-pr"
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/babysit-watch.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT
 mkdir "$TMP/bin"
@@ -87,9 +87,9 @@ rc=0
 "$WATCH" --help --wait > "$TMP/out" 2> "$TMP/err" || rc=$?
 [[ "$rc" == 2 && ! -s "$TRACE" ]]
 
-SHIP="$REPO/skills/sassy-ship/SKILL.md"
-CPP="$REPO/skills/sassy-commit-push-pr/SKILL.md"
-BABY="$REPO/skills/sassy-babysit/SKILL.md"
+SHIP="$REPO/skills/starcrew-ship/SKILL.md"
+CPP="$REPO/skills/starcrew-commit-push-pr/SKILL.md"
+BABY="$REPO/skills/starcrew-babysit/SKILL.md"
 assert_contains() { grep -Fq -- "$2" "$1" || { printf 'missing in %s: %s\n' "$1" "$2" >&2; exit 1; }; }
 assert_contains "$SHIP" 'keep watching the PR in the foreground until it reaches a stop condition'
 assert_contains "$SHIP" 'Do not inject `checkpoint`'

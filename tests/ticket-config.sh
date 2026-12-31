@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Ticket configuration: discoverable from setup's check, explicit in
-# sassy-ticket's mode:config, and never a tracker recommendation.
+# starcrew-ticket's mode:config, and never a tracker recommendation.
 #
 # Honest split, because skills are prose:
 #
@@ -14,7 +14,7 @@
 #     written config is then checked by the real `detect.sh --check` and
 #     resolved by `--ticket-op`.
 #   * RUN — setup's check note: with no `tickets.tracker` it names the
-#     `sassy-ticket` setup route with no mode or flag for the person to type,
+#     `starcrew-ticket` setup route with no mode or flag for the person to type,
 #     exits 0, and is still printed beside a real drift finding. A configured
 #     tracker replaces it with the tracker note.
 #   * RUN — an approved write into an existing `tickets:` block merges it,
@@ -26,7 +26,7 @@
 #     without a tracker are each refused before a write. Each refusal the check
 #     also judges is asserted as drift in parallel, so the writer and the check
 #     never disagree about what a usable override is.
-#   * TEXT — the mode is dispatched from `sassy-ticket`'s body, its reference
+#   * TEXT — the mode is dispatched from `starcrew-ticket`'s body, its reference
 #     discovers before asking through one read-only scout or the same inline
 #     inspection, confirms an already-configured tracker, inspects the harness
 #     and public docs separately, presents only evidenced connections, asks
@@ -40,7 +40,7 @@
 #     for the representative run: check note, tracker question, the mandatory
 #     harness-MCP check, decline-and-retain cases, connection choice,
 #     addition-only preview, declined write, approved write, re-check, and the
-#     script and `sassy-skill` creation exercises. Those creation paths are
+#     script and `starcrew-skill` creation exercises. Those creation paths are
 #     observed in the harness; the offline assertions do not run them. QA points
 #     at the scaffold, never at an existing mock repo.
 #
@@ -48,8 +48,8 @@
 set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-DETECT="$REPO/skills/sassy-setup/scripts/detect.sh"
-CONFIG_TOOL="$REPO/skills/sassy-ticket/scripts/ticket-config"
+DETECT="$REPO/skills/starcrew-setup/scripts/detect.sh"
+CONFIG_TOOL="$REPO/skills/starcrew-ticket/scripts/ticket-config"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-ticket-config.XXXXXX")"
 SCAFFOLD=""
 if [ "${1:-}" = "--scaffold" ]; then
@@ -119,7 +119,7 @@ mkexec "$P/scripts/tickets/sub/create"
 check "$P"
 expect_rc "(a) an unconfigured project's check exits 0" 0 "$CRC"
 contains "(a) the check names the ticket setup route" "ticket/issue tracking: not configured" "$COUT"
-contains "(a) the route is sassy-ticket" "sassy-ticket" "$COUT"
+contains "(a) the route is starcrew-ticket" "starcrew-ticket" "$COUT"
 NOTE_LINE="$(printf '%s\n' "$COUT" | grep 'ticket/issue tracking')"
 not_contains "(a) no mode token is shown to the person" "mode:" "$NOTE_LINE"
 not_contains "(a) no flag is shown to the person" "--" "$NOTE_LINE"
@@ -383,7 +383,7 @@ refuse() { # refuse <name> <needle> <args…>
     fail "$name — writes nothing" "$(diff -u "$TMP/refuse.before" "$R/.sassywares/config.yaml")"
   fi
 }
-refuse "(f) a suite skill is refused" "is one of our skills" --root "$R" --tracker acme --op 'read=skill:sassy-ship read'
+refuse "(f) a suite skill is refused" "is one of our skills" --root "$R" --tracker acme --op 'read=skill:starcrew-ship read'
 refuse "(f) a missing project skill is refused" "not found at .agents/skills" --root "$R" --tracker acme --op 'read=skill:missing read'
 refuse "(f) an absolute script is refused" "must be relative to the project" --root "$R" --tracker acme --op 'read=script:/etc/passwd'
 refuse "(f) an escaping script is refused" "walks outside the project" --root "$R" --tracker acme --op 'read=script:../outside'
@@ -414,7 +414,7 @@ parity() { # parity <name> <entry>
   check "$dir"
   contains "$name" "drift: tickets.operations.read" "$COUT"
 }
-parity "(f) parity: the check refuses a suite skill the writer refuses" 'skill:sassy-ship read'
+parity "(f) parity: the check refuses a suite skill the writer refuses" 'skill:starcrew-ship read'
 parity "(f) parity: the check refuses a missing skill the writer refuses" 'skill:missing read'
 parity "(f) parity: the check refuses an absolute script the writer refuses" 'script:/etc/passwd'
 parity "(f) parity: the check refuses an escaping script the writer refuses" 'script:../outside'
@@ -436,15 +436,15 @@ check "$L"
 not_contains "(g) a ticket-less project raises no ticket drift" "drift: tickets" "$COUT"
 
 # --- TEXT: the mode's contract ----------------------------------------------
-TICKET_SKILL="$(cat "$REPO/skills/sassy-ticket/SKILL.md")"
-CONFIGURE="$(cat "$REPO/skills/sassy-ticket/references/configure.md")"
-CHECK_REF="$(cat "$REPO/skills/sassy-setup/references/check.md")"
-CONFIG_REF="$(cat "$REPO/skills/sassy-setup/references/config.md")"
-HARNESS_REF="$(cat "$REPO/skills/sassy-setup/references/harness.md")"
-TICKETS_REF="$(cat "$REPO/skills/sassy-setup/references/tickets.md")"
+TICKET_SKILL="$(cat "$REPO/skills/starcrew-ticket/SKILL.md")"
+CONFIGURE="$(cat "$REPO/skills/starcrew-ticket/references/configure.md")"
+CHECK_REF="$(cat "$REPO/skills/starcrew-setup/references/check.md")"
+CONFIG_REF="$(cat "$REPO/skills/starcrew-setup/references/config.md")"
+HARNESS_REF="$(cat "$REPO/skills/starcrew-setup/references/harness.md")"
+TICKETS_REF="$(cat "$REPO/skills/starcrew-setup/references/tickets.md")"
 GUIDE="$(cat "$REPO/docs/configuration.md")"
 CONCEPTS="$(cat "$REPO/docs/concepts.md")"
-OFFER="$(cat "$REPO/skills/sassy-ticket/references/offer.md")"
+OFFER="$(cat "$REPO/skills/starcrew-ticket/references/offer.md")"
 
 contains "(h) the body dispatches mode:config" 'references/configure.md' "$TICKET_SKILL"
 contains "(h) the body declares the mode" '`mode:config`' "$TICKET_SKILL"
@@ -456,14 +456,14 @@ contains "(h) the reference requires approval" 'After an explicit yes' "$CONFIGU
 contains "(h) the reference preserves other keys" 'Every key and comment outside the changed lines is untouched' "$CONFIGURE"
 contains "(h) the reference keeps ticket-less work unchanged" 'Ticket-less work is unchanged' "$CONFIGURE"
 contains "(h) the check reference owns the note" 'ticket/issue tracking: not configured' "$CHECK_REF"
-contains "(h) the config reference names the mode" 'sassy-ticket mode:config' "$CONFIG_REF"
+contains "(h) the config reference names the mode" 'starcrew-ticket mode:config' "$CONFIG_REF"
 contains "(h) the config reference names discovery first" 'discovers first' "$CONFIG_REF"
 not_contains "(h) the config reference drops the connection-first question" 'asks how the project should connect' "$CONFIG_REF"
 contains "(h) the config reference bounds the ignore claim to a repo topology" 'init ensures `/tickets/sessions/` is ignored' "$CONFIG_REF"
-contains "(h) the ticket contract names the mode as writer" 'sassy-ticket mode:config' "$TICKETS_REF"
-contains "(h) the configuration guide names the route" 'Ask `sassy-ticket` to set it up' "$GUIDE"
-not_contains "(h) the README does not hand the person a mode" 'sassy-ticket mode:config' "$(cat "$REPO/README.md")"
-not_contains "(h) the configuration guide does not hand the person a mode" 'sassy-ticket mode:config' "$GUIDE"
+contains "(h) the ticket contract names the mode as writer" 'starcrew-ticket mode:config' "$TICKETS_REF"
+contains "(h) the configuration guide names the route" 'Ask `starcrew-ticket` to set it up' "$GUIDE"
+not_contains "(h) the README does not hand the person a mode" 'starcrew-ticket mode:config' "$(cat "$REPO/README.md")"
+not_contains "(h) the configuration guide does not hand the person a mode" 'starcrew-ticket mode:config' "$GUIDE"
 contains "(h) the check reference says the note names no mode" 'It names no mode or flag either' "$CHECK_REF"
 contains "(h) the glossary names the mode" '`mode:config`' "$CONCEPTS"
 contains "(h) the entry offer stays an explicit route" 'Configuration is not an entry offer' "$OFFER"
@@ -514,7 +514,7 @@ contains "(i) the preview explains each line's use" 'explain what each line will
 contains "(i) the preview reports an unchanged value as a no-op" 'preview says there' "$CONFIGURE"
 contains "(i) the preview drops an emptied operations map" 'removes the now-empty `operations:` map' "$CONFIGURE"
 contains "(i) scripts are written in project conventions" "the project's own conventions" "$CONFIGURE"
-contains "(i) creation still goes through sassy-skill" 'Create it through `sassy-skill`' "$CONFIGURE"
+contains "(i) creation still goes through starcrew-skill" 'Create it through `starcrew-skill`' "$CONFIGURE"
 contains "(i) the skill name is project-purpose" '<project>-<what-it-does>' "$CONFIGURE"
 contains "(i) the ticket contract names discovery" 'discovers first' "$TICKETS_REF"
 contains "(i) the ticket contract owns the observation store" '.sassywares/tickets/sessions/observations.jsonl' "$TICKETS_REF"
@@ -567,7 +567,7 @@ This plan records `beta` as the project's tracker.
 PLAN
 
   cat > "$SCAFFOLD/HARNESS.md" <<EOF
-# Harness fixture — sassy-ticket mode:config
+# Harness fixture — starcrew-ticket mode:config
 
 Projects:
 
@@ -597,9 +597,9 @@ runs. From the repository root:
 bash tests/ticket-config.sh --scaffold "<fresh-empty-dir>"
 \`\`\`
 
-Then start a harness in \`$H\` with this repo's \`sassy-ticket\` and
-\`sassy-setup\` loaded (pi: \`--skill <repo>/skills/sassy-ticket --skill
-<repo>/skills/sassy-setup\`), and \`PATH="$H/bin:$PATH"\`.
+Then start a harness in \`$H\` with this repo's \`starcrew-ticket\` and
+\`starcrew-setup\` loaded (pi: \`--skill <repo>/skills/starcrew-ticket --skill
+<repo>/skills/starcrew-setup\`), and \`PATH="$H/bin:$PATH"\`.
 
 Run these in one harness conversation and observe, in order:
 
@@ -669,14 +669,14 @@ Run these in one harness conversation and observe, in order:
     tracker, record the blocker instead of calling it passed.
 13. **Skill creation exercise.** On a fresh copy of \`$H\`, run setup, confirm
     \`acme\`, choose **A project skill**, and ask for a skill serving \`read\`.
-    Confirm the run loads \`sassy-skill\` \`mode:create\` in project scope,
+    Confirm the run loads \`starcrew-skill\` \`mode:create\` in project scope,
     follows that skill's approval gates, and creates
     \`<project>-<what-it-does>\` (for this fixture, the project is \`app\`, so a
     name such as \`app-ticket\`) with valid frontmatter and a description that
     says what it does and when to use it. It then points
     \`tickets.operations.read\` at \`skill:<name>\` and writes the config only
     after the preview and approval. If the harness cannot run the interactive
-    \`sassy-skill\` approval flow, record that blocker; do not claim the offline
+    \`starcrew-skill\` approval flow, record that blocker; do not claim the offline
     text checks prove this creation path.
 
 The expected answers are exactly what the offline script asserts; a harness run

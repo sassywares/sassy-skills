@@ -14,7 +14,7 @@ set -uo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 command -v git >/dev/null 2>&1 || { echo "FAIL: git is required" >&2; exit 2; }
-[ -d "$REPO/skills/sassy-setup" ] || { echo "FAIL: repo path unresolved: $REPO" >&2; exit 2; }
+[ -d "$REPO/skills/starcrew-setup" ] || { echo "FAIL: repo path unresolved: $REPO" >&2; exit 2; }
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-agent-wiring.XXXXXX")" || { echo "FAIL: mktemp failed" >&2; exit 2; }
 [ -n "$TMP" ] && [ -d "$TMP" ] || { echo "FAIL: temp directory not created" >&2; exit 2; }
 trap 'rm -rf "$TMP"' EXIT
@@ -25,13 +25,13 @@ fails=0
 pass() { echo "ok $((++pass)) - $1"; }
 fail() { echo "FAIL $((++fails)) - $1${2:+: $2}"; }
 
-HARNESS="$REPO/skills/sassy-setup/references/harness.md"
-INIT="$REPO/skills/sassy-setup/references/init.md"
-CHECK="$REPO/skills/sassy-setup/references/check.md"
-SETUP="$REPO/skills/sassy-setup/SKILL.md"
-CYCLE="$REPO/skills/sassy-cycle/SKILL.md"
-TICKET="$REPO/skills/sassy-ticket/references/configure.md"
-ASSET_README="$REPO/skills/sassy-setup/assets/sassywares-readme.md"
+HARNESS="$REPO/skills/starcrew-setup/references/harness.md"
+INIT="$REPO/skills/starcrew-setup/references/init.md"
+CHECK="$REPO/skills/starcrew-setup/references/check.md"
+SETUP="$REPO/skills/starcrew-setup/SKILL.md"
+CYCLE="$REPO/skills/starcrew-cycle/SKILL.md"
+TICKET="$REPO/skills/starcrew-ticket/references/configure.md"
+ASSET_README="$REPO/skills/starcrew-setup/assets/sassywares-readme.md"
 
 literal() { # literal <file> <literal>
   grep -Fq -- "$2" "$1"
@@ -75,7 +75,7 @@ init_repo() { # init_repo <dir> <bare-origin>
 # limit. A line is exempt only when that same line carries both an explicit
 # example marker and a documentation attribution; an adjacent unlabelled
 # instruction never inherits the exemption.
-FIXED_CMD='(^|[[:space:]`(])/(sassy-[a-z0-9-]+|agents|reload|plugins?|skills|commands|mcp)\b|\bclaude[[:space:]]+(-[^[:space:]`]+[[:space:]]+)*(mcp|agents|plugin|plugins|--resume|-r|--continue|-c)\b|\bpi[[:space:]]+(-[^[:space:]`]+[[:space:]]+)*(agents|install|mcp|--resume|-r|--continue|-c|--session(-id)?)\b|\bcodex[[:space:]]+(-[^[:space:]`]+[[:space:]]+)*((exec[[:space:]]+)?resume|--resume)\b'
+FIXED_CMD='(^|[[:space:]`(])/((sassy|starcrew)-[a-z0-9-]+|agents|reload|plugins?|skills|commands|mcp)\b|\bclaude[[:space:]]+(-[^[:space:]`]+[[:space:]]+)*(mcp|agents|plugin|plugins|--resume|-r|--continue|-c)\b|\bpi[[:space:]]+(-[^[:space:]`]+[[:space:]]+)*(agents|install|mcp|--resume|-r|--continue|-c|--session(-id)?)\b|\bcodex[[:space:]]+(-[^[:space:]`]+[[:space:]]+)*((exec[[:space:]]+)?resume|--resume)\b'
 NATIVE_TOOL='\b(Read|Write|Edit|MultiEdit|Grep|Glob|Bash|Task|Agent|Skill|WebFetch|WebSearch|NotebookEdit|TodoWrite|AskUserQuestion|ExitPlanMode)[[:space:]]+tool\b|`(Read|Write|Edit|MultiEdit|Grep|Glob|Bash|Task|Agent|Skill|WebFetch|WebSearch|NotebookEdit|TodoWrite|AskUserQuestion|ExitPlanMode)`|\b(TodoWrite|NotebookEdit|WebFetch|WebSearch|MultiEdit|AskUserQuestion|ExitPlanMode)\b|\bmcp__[A-Za-z0-9_]+|\bfunctions\.[A-Za-z_][A-Za-z0-9_]*|\b(Use|Call|Invoke|Requires?|Must use|Must call)[[:space:]]+(the[[:space:]]+)?(Read|Write|Edit|MultiEdit|Grep|Glob|Bash|Task|Agent|Skill|WebFetch|WebSearch|NotebookEdit|TodoWrite|AskUserQuestion)\b'
 OLD_INSTALL='install\.sh\b|~/\.hermes\b|HERMES_[A-Za-z_]+|\bcurl\b[^|]*\|[[:space:]]*(sh|bash)\b|\bwget\b[^|]*\|[[:space:]]*(sh|bash)\b|\bgit[[:space:]]+clone\b[^[:space:]]*[[:space:]]+[^[:space:]]*sassy-agents\b|\b(install|setup|clone|add|download)[^[:space:]]*[[:space:]]+[^[:space:]]*sassy-agents\b|\bsassy-agents\b[^[:space:]]*[[:space:]]+(install|setup)\b'
 EXAMPLE_MARKER='(^|[^[:alnum:]])(for example|example|e\.g\.)([^[:alnum:]]|$)'
@@ -116,7 +116,7 @@ write_new_skill() { # write_new_skill <file> <line-8> [line-10]
   {
     printf '%s\n' \
       '---' \
-      'name: sassy-new' \
+      'name: starcrew-new' \
       'description: Fixture skill for portability regression checks.' \
       '---' \
       '' \
@@ -124,7 +124,7 @@ write_new_skill() { # write_new_skill <file> <line-8> [line-10]
       '' \
       "$2"
     if [ -n "${3:-}" ]; then printf '\n%s\n' "$3"; fi
-    printf '\n%s\n' 'Follow the sassy-setup harness reference before dispatch.'
+    printf '\n%s\n' 'Follow the starcrew-setup harness reference before dispatch.'
   } > "$1"
 }
 scan_fixture_case() { # scan_fixture_case <name> <fixture-root> <file:line> <category>
@@ -233,7 +233,7 @@ has "init separates routing from approved role creation" "$INIT" \
 has "dispatch resolves current canonical role before invocation" "$HARNESS" \
   "Before dispatch, establish that the effective role is the current canonical definition"
 has "non-canonical effective role stops and points at setup" "$HARNESS" \
-  "stop and point at \`sassy-setup\`; never silently use another definition for the name and never substitute a generic agent"
+  "stop and point at \`starcrew-setup\`; never silently use another definition for the name and never substitute a generic agent"
 has "effective role is checked every run, not only after setup" "$HARNESS" \
   "Check this again on each run, not only when setup wrote the file."
 has "role loads once via documented direct load" "$HARNESS" \
@@ -265,7 +265,7 @@ has "required enforced read-only stops when unavailable" "$HARNESS" \
 has "never widens permissions or trust for dispatch" "$HARNESS" \
   "Never widen existing permissions or trust to make a dispatch run."
 has "uninstalled agent stops and points at setup" "$HARNESS" \
-  "**Agent not installed** — stop and point at \`sassy-setup\`"
+  "**Agent not installed** — stop and point at \`starcrew-setup\`"
 has "only explicit calling-skill fallback permits inline ticket scout" "$HARNESS" \
   "The one exception is a bounded inline fallback that the calling skill itself names for a read-only step"
 has "cannot dispatch discloses inline and both missing properties" "$HARNESS" \
@@ -353,10 +353,10 @@ has "harness conditions parallel dispatch on documented capability" "$HARNESS" \
 has "cycle conditions parallel dispatch on documented capability" "$CYCLE" \
   'in parallel when the harness documents parallel dispatch, otherwise sequentially; never claim parallel execution without that documentation'
 has "corrections condition parallel dispatch on documented capability" \
-  "$REPO/skills/sassy-cycle/references/corrections.md" \
+  "$REPO/skills/starcrew-cycle/references/corrections.md" \
   'Parallel dispatch applies only when the harness documents it'
 has "goal close conditions parallel dispatch on documented capability" \
-  "$REPO/skills/sassy-goal/references/close.md" \
+  "$REPO/skills/starcrew-goal/references/close.md" \
   'in one turn when the harness documents parallel dispatch, otherwise sequentially'
 lacks "glossary no longer claims a harness command list" "$REPO/docs/concepts.md" \
   "lists each harness's command"
@@ -364,21 +364,21 @@ has "glossary defers invocation to harness documentation" "$REPO/docs/concepts.m
   "explains how a run consults that harness's documented invocation"
 has "glossary makes worktree orchestration capability-based" "$REPO/docs/concepts.md" \
   'skill-mediated because the run must be able to ask'
-has "sassy-skill defers reload to running harness documentation" \
-  "$REPO/skills/sassy-skill/SKILL.md" \
-  "Reloading applies changes; consult the running harness's documentation for its reload step, as the \`sassy-setup\` skill's \`references/harness.md\` requires."
-lacks "sassy-skill no longer claims per-harness commands in reference" \
-  "$REPO/skills/sassy-skill/SKILL.md" "the command per harness is in"
-lacks "sassy-skill no longer puts reload commands in the shared reference" \
-  "$REPO/skills/sassy-skill/SKILL.md" "Reload the harness (command per"
-has "sassy-skill delegates harness lookup without claiming a command list" \
-  "$REPO/skills/sassy-skill/SKILL.md" \
+has "starcrew-skill defers reload to running harness documentation" \
+  "$REPO/skills/starcrew-skill/SKILL.md" \
+  "Reloading applies changes; consult the running harness's documentation for its reload step, as the \`starcrew-setup\` skill's \`references/harness.md\` requires."
+lacks "starcrew-skill no longer claims per-harness commands in reference" \
+  "$REPO/skills/starcrew-skill/SKILL.md" "the command per harness is in"
+lacks "starcrew-skill no longer puts reload commands in the shared reference" \
+  "$REPO/skills/starcrew-skill/SKILL.md" "Reload the harness (command per"
+has "starcrew-skill delegates harness lookup without claiming a command list" \
+  "$REPO/skills/starcrew-skill/SKILL.md" \
   "Config resolution, harness documentation lookup, and branch policy"
 has "verify defers reload to running harness documentation" \
-  "$REPO/skills/sassy-skill/references/verify.md" \
+  "$REPO/skills/starcrew-skill/references/verify.md" \
   "Reload the harness using the step its documentation defines"
 lacks "verify no longer claims invocation syntax comes from the reference" \
-  "$REPO/skills/sassy-skill/references/verify.md" "syntax per the"
+  "$REPO/skills/starcrew-skill/references/verify.md" "syntax per the"
 
 CLEAN_SCAN="$TMP/clean-portability.out"
 rc=0
@@ -388,8 +388,8 @@ if [ "$rc" -eq 0 ]; then
 else
   fail "clean suite passes the D9 portability guard" "exit $rc: $(cat "$CLEAN_SCAN")"
 fi
-if grep -Fq -- '.agents/skills/' "$REPO/skills/sassy-setup/references/config.md" \
-  && grep -Fq -- 'disable-model-invocation' "$REPO/skills/sassy-skill/SKILL.md" \
+if grep -Fq -- '.agents/skills/' "$REPO/skills/starcrew-setup/references/config.md" \
+  && grep -Fq -- 'disable-model-invocation' "$REPO/skills/starcrew-skill/SKILL.md" \
   && grep -Fq -- 'A verified example is presentation for that harness' "$HARNESS"; then
   pass "clean scan includes legitimate examples and installer-owned paths"
 else
@@ -398,7 +398,7 @@ fi
 
 POS="$TMP/portability-positive"
 if make_skill_fixture "$POS"; then
-  write_new_skill "$POS/skills/sassy-new/SKILL.md" \
+  write_new_skill "$POS/skills/starcrew-new/SKILL.md" \
     'Example (Claude Code documentation): `claude --resume` is a fixed CLI spelling; installer-owned paths such as `.agents/skills/<name>/`, `~/.claude/skills/sassy-*`, `.claude/skills/`, and `skills-lock.json` stay factual.'
   rc=0
   portability_scan "$POS" "$TMP/scan-positive.out" || rc=$?
@@ -413,17 +413,17 @@ fi
 
 BOUNDARY="$TMP/portability-example-boundary"
 if make_skill_fixture "$BOUNDARY"; then
-  write_new_skill "$BOUNDARY/skills/sassy-new/SKILL.md" \
+  write_new_skill "$BOUNDARY/skills/starcrew-new/SKILL.md" \
     'Example (Claude Code documentation): `claude --resume` is a fixed CLI spelling, not a suite requirement.' \
     'Run `claude --resume` to continue the session.'
   scan_fixture_case "labelled example does not exempt an adjacent unlabelled command" \
-    "$BOUNDARY" "skills/sassy-new/SKILL.md:10" "fixed-command"
+    "$BOUNDARY" "skills/starcrew-new/SKILL.md:10" "fixed-command"
 else
   fail "labelled example boundary fixture" "could not copy skills"
 fi
 
 for spec in \
-  "fixed slash command|Run /sassy-plan to start the workflow.|fixed-command" \
+  "fixed slash command|Run /starcrew-plan to start the workflow.|fixed-command" \
   "fixed claude resume command|Use claude --resume to continue the session.|fixed-command" \
   "fixed claude short resume command|Resume with claude -r <session> after the interruption.|fixed-command" \
   "fixed claude continue command|Use claude --continue to reopen the latest session.|fixed-command" \
@@ -438,9 +438,9 @@ do
   IFS='|' read -r label suspect category <<< "$spec"
   FIXTURE="$TMP/portability-${label// /-}"
   if make_skill_fixture "$FIXTURE"; then
-    write_new_skill "$FIXTURE/skills/sassy-new/SKILL.md" "$suspect"
+    write_new_skill "$FIXTURE/skills/starcrew-new/SKILL.md" "$suspect"
     scan_fixture_case "new skill seeded with $label" "$FIXTURE" \
-      "skills/sassy-new/SKILL.md:8" "$category"
+      "skills/starcrew-new/SKILL.md:8" "$category"
   else
     fail "new skill seeded with $label" "could not copy skills"
   fi
@@ -448,33 +448,33 @@ done
 
 ROLE_FIXTURE="$TMP/portability-role"
 if make_skill_fixture "$ROLE_FIXTURE"; then
-  ROLE_FILE="$ROLE_FIXTURE/skills/sassy-setup/assets/roles/worker.md"
+  ROLE_FILE="$ROLE_FIXTURE/skills/starcrew-setup/assets/roles/worker.md"
   printf '%s\n' 'Use the Read tool before reporting.' >> "$ROLE_FILE"
   ROLE_LINE="$(grep -nF 'Use the Read tool' "$ROLE_FILE" | cut -d: -f1)"
   scan_fixture_case "existing role asset seeded with native tool" "$ROLE_FIXTURE" \
-    "skills/sassy-setup/assets/roles/worker.md:$ROLE_LINE" "native-tool"
+    "skills/starcrew-setup/assets/roles/worker.md:$ROLE_LINE" "native-tool"
 else
   fail "existing role asset seeded with native tool" "could not copy skills"
 fi
 
 EXEC_FIXTURE="$TMP/portability-executable"
 if make_skill_fixture "$EXEC_FIXTURE"; then
-  EXEC_FILE="$EXEC_FIXTURE/skills/sassy-setup/assets/snapshot"
+  EXEC_FILE="$EXEC_FIXTURE/skills/starcrew-setup/assets/snapshot"
   printf '%s\n' 'Run codex resume to continue the workspace run.' >> "$EXEC_FILE"
   EXEC_LINE="$(grep -nF 'Run codex resume' "$EXEC_FILE" | cut -d: -f1)"
   scan_fixture_case "executable extensionless asset seeded with fixed command" "$EXEC_FIXTURE" \
-    "skills/sassy-setup/assets/snapshot:$EXEC_LINE" "fixed-command"
+    "skills/starcrew-setup/assets/snapshot:$EXEC_LINE" "fixed-command"
 else
   fail "executable extensionless asset seeded with fixed command" "could not copy skills"
 fi
 
 ASSET_FIXTURE="$TMP/portability-html-asset"
 if make_skill_fixture "$ASSET_FIXTURE"; then
-  ASSET_FILE="$ASSET_FIXTURE/skills/sassy-sketch/assets/sample-components.html"
+  ASSET_FILE="$ASSET_FIXTURE/skills/starcrew-sketch/assets/sample-components.html"
   printf '%s\n' 'Use the Read tool to inspect each file.' >> "$ASSET_FILE"
   ASSET_LINE="$(grep -nF 'Use the Read tool' "$ASSET_FILE" | cut -d: -f1)"
   scan_fixture_case "generated HTML asset seeded with native tool" "$ASSET_FIXTURE" \
-    "skills/sassy-sketch/assets/sample-components.html:$ASSET_LINE" "native-tool"
+    "skills/starcrew-sketch/assets/sample-components.html:$ASSET_LINE" "native-tool"
 else
   fail "generated HTML asset seeded with native tool" "could not copy skills"
 fi

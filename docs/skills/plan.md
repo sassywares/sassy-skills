@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Plan** (`sassy-plan`) when a change needs decisions about scope, behavior, phases, or proof. Use [Goal](goal.md) if the work is better split across separate deliveries, each useful on its own.
+Use **Plan** (`starcrew-plan`) when a change needs decisions about scope, behavior, phases, or proof. Use [Goal](goal.md) if the work is better split across separate deliveries, each useful on its own.
 
 ## What you get
 
@@ -10,7 +10,7 @@ A `plan.md` that records the intent, agreed decisions, constraints, implementati
 
 ## Try it
 
-> Use sassy-plan to scope team invitations. Help me decide when a seat becomes billable and how we'll prove that retrying acceptance doesn't bill twice. Stop after planning.
+> Use starcrew-plan to scope team invitations. Help me decide when a seat becomes billable and how we'll prove that retrying acceptance doesn't bill twice. Stop after planning.
 
 ## What happens
 

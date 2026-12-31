@@ -6,14 +6,24 @@ A suite of agent skills that takes software from an idea to a verified release. 
 
 ## Installation
 
-Choose **one** global route for your coding agent, not both. You need Node.js 18+, npm, Bash and Git (also rsync for snapshots). Run these commands in a terminal outside any project. Both routes use the current Sassy Skills distribution and register `~/.local/bin/starcrew`. Continue to the matching bootstrap block only after the installer succeeds and you've verified the destination.
+**Before installing:** These instructions target the Starcrew release. Until the repository rename and package publication are verified, use the installation guide for your released version instead.
+
+**If you already have Sassy Skills, stop here.** Don’t run the first-install commands or overwrite your installation. Ask your coding agent:
+
+```text
+Upgrade Sassy Skills to Starcrew.
+```
+
+Review the proposed changes before approving them. The commands below are for a **first install** and follow the current source branch or npm’s latest release. They don’t pin a version. If you need to stay on a specific release, don’t use them.
+
+Choose **one** global route for your coding agent, not both. You need Node.js 18+, npm, Bash and Git (also rsync for snapshots). Run these commands in a terminal outside any project. Both routes register `~/.local/bin/starcrew`. Continue to the matching bootstrap block only after the installer succeeds and you've verified the destination.
 
 <a name="user-installation"></a>
 
 ### Skills CLI (recommended)
 
 ```bash
-npx skills add sassywares/sassy-skills -g
+npx skills add sassywares/starcrew -g
 ```
 
 Select the **full suite** in user scope for your agent. Review the source and destinations before approving; don’t overwrite existing skills. Check the actual destination before continuing. Use **only the block matching the physical copy** you just verified, not a project copy or a link into a development checkout. If neither matches or the source is ambiguous, stop.
@@ -21,9 +31,9 @@ Select the **full suite** in user scope for your agent. Review the source and de
 **For a copy in `~/.agents/skills`:**
 
 ```bash
-SETUP="$HOME/.agents/skills/sassy-setup"
+SETUP="$HOME/.agents/skills/starcrew-setup"
 INSTALL_HOME="$(CDPATH= cd -P -- "${HOME:?HOME is not set}" && pwd -P)" &&
-  test "$(CDPATH= cd -P -- "$SETUP/scripts" && pwd -P)" = "${INSTALL_HOME%/}/.agents/skills/sassy-setup/scripts" &&
+  test "$(CDPATH= cd -P -- "$SETUP/scripts" && pwd -P)" = "${INSTALL_HOME%/}/.agents/skills/starcrew-setup/scripts" &&
   test -f "$SETUP/scripts/bootstrap.mjs" && test ! -L "$SETUP/scripts/bootstrap.mjs" &&
   SASSY_CLI="$(node "$SETUP/scripts/bootstrap.mjs" install)" &&
   "$SASSY_CLI" --help
@@ -32,9 +42,9 @@ INSTALL_HOME="$(CDPATH= cd -P -- "${HOME:?HOME is not set}" && pwd -P)" &&
 **For a copy in `~/.claude/skills` instead:**
 
 ```bash
-SETUP="$HOME/.claude/skills/sassy-setup"
+SETUP="$HOME/.claude/skills/starcrew-setup"
 INSTALL_HOME="$(CDPATH= cd -P -- "${HOME:?HOME is not set}" && pwd -P)" &&
-  test "$(CDPATH= cd -P -- "$SETUP/scripts" && pwd -P)" = "${INSTALL_HOME%/}/.claude/skills/sassy-setup/scripts" &&
+  test "$(CDPATH= cd -P -- "$SETUP/scripts" && pwd -P)" = "${INSTALL_HOME%/}/.claude/skills/starcrew-setup/scripts" &&
   test -f "$SETUP/scripts/bootstrap.mjs" && test ! -L "$SETUP/scripts/bootstrap.mjs" &&
   SASSY_CLI="$(node "$SETUP/scripts/bootstrap.mjs" install)" &&
   "$SASSY_CLI" --help
@@ -43,15 +53,15 @@ INSTALL_HOME="$(CDPATH= cd -P -- "${HOME:?HOME is not set}" && pwd -P)" &&
 ### npm (alternative for package-aware agents)
 
 ```bash
-npm install --global --prefix "$HOME/.local" @sassywares/skills
+npm install --global --prefix "$HOME/.local" @sassywares/starcrew
 ```
 
 Select that package in your agent's user scope. Verify it's the package in this user prefix, not a project dependency, then finish in the terminal:
 
 ```bash
-SETUP="$HOME/.local/lib/node_modules/@sassywares/skills/skills/sassy-setup"
+SETUP="$HOME/.local/lib/node_modules/@sassywares/starcrew/skills/starcrew-setup"
 INSTALL_HOME="$(CDPATH= cd -P -- "${HOME:?HOME is not set}" && pwd -P)" &&
-  test "$(CDPATH= cd -P -- "$SETUP/scripts" && pwd -P)" = "${INSTALL_HOME%/}/.local/lib/node_modules/@sassywares/skills/skills/sassy-setup/scripts" &&
+  test "$(CDPATH= cd -P -- "$SETUP/scripts" && pwd -P)" = "${INSTALL_HOME%/}/.local/lib/node_modules/@sassywares/starcrew/skills/starcrew-setup/scripts" &&
   test -f "$SETUP/scripts/bootstrap.mjs" && test ! -L "$SETUP/scripts/bootstrap.mjs" &&
   SASSY_CLI="$(node "$SETUP/scripts/bootstrap.mjs" install)" &&
   "$SASSY_CLI" --help
@@ -69,24 +79,24 @@ Open a project and send this to **your coding agent**, not the terminal:
 Explain how this project runs and show me where you found each command.
 ```
 
-[Overview](https://github.com/sassywares/sassy-skills/blob/main/docs/skills/overview.md) links project facts to their source files and reports undeclared answers as `unknown`. It reads files without running project commands or writing changes. It doesn't need or start project setup.
+[Overview](https://github.com/sassywares/starcrew/blob/main/docs/skills/overview.md) links project facts to their source files and reports undeclared answers as `unknown`. It reads files without running project commands or writing changes. It doesn't need or start project setup.
 
-[Walk through a new checkout](https://github.com/sassywares/sassy-skills/blob/main/docs/workflows/first-look.md) to see how to check a test command before running it.
+[Walk through a new checkout](https://github.com/sassywares/starcrew/blob/main/docs/workflows/first-look.md) to see how to check a test command before running it.
 
 ### What are you trying to do?
 
-- [Plan and deliver a feature](https://github.com/sassywares/sassy-skills/blob/main/docs/workflows/plan-and-deliver.md) — use Plan for one coordinated team accounts launch.
-- [Coordinate a larger initiative](https://github.com/sassywares/sassy-skills/blob/main/docs/workflows/coordinate-an-initiative.md) — use Goal when the same team accounts scope can ship in independent slices.
-- [Investigate a bug](https://github.com/sassywares/sassy-skills/blob/main/docs/workflows/investigate-a-bug.md) — use Debug to find the cause before choosing a fix.
-- [Review existing changes](https://github.com/sassywares/sassy-skills/blob/main/docs/workflows/review-changes.md) — use Review to decide which findings to address.
-- [Pick up interrupted work](https://github.com/sassywares/sassy-skills/blob/main/docs/workflows/resume-work.md) — use a saved plan or check a Handoff against the current files.
+- [Plan and deliver a feature](https://github.com/sassywares/starcrew/blob/main/docs/workflows/plan-and-deliver.md) — use Plan for one coordinated team accounts launch.
+- [Coordinate a larger initiative](https://github.com/sassywares/starcrew/blob/main/docs/workflows/coordinate-an-initiative.md) — use Goal when the same team accounts scope can ship in independent slices.
+- [Investigate a bug](https://github.com/sassywares/starcrew/blob/main/docs/workflows/investigate-a-bug.md) — use Debug to find the cause before choosing a fix.
+- [Review existing changes](https://github.com/sassywares/starcrew/blob/main/docs/workflows/review-changes.md) — use Review to decide which findings to address.
+- [Pick up interrupted work](https://github.com/sassywares/starcrew/blob/main/docs/workflows/resume-work.md) — use a saved plan or check a Handoff against the current files.
 
 ### Installation help
 
 <details>
 <summary>Command registration, alternate names and recovery</summary>
 
-The bootstrap creates `~/.local/bin/starcrew`. The examples capture its absolute path in `SASSY_CLI` for this shell. It refuses occupied names and competing PATH commands and never edits shell startup files. If you choose another name or `~/.local/bin` isn’t on `PATH`, replace `starcrew` in the [terminal examples](https://github.com/sassywares/sassy-skills/blob/main/docs/terminal.md) with `"$SASSY_CLI"`, as in `"$SASSY_CLI" config check`.
+The bootstrap creates `~/.local/bin/starcrew`. The examples capture its absolute path in `SASSY_CLI` for this shell. It refuses occupied names and competing PATH commands and never edits shell startup files. If you choose another name or `~/.local/bin` isn’t on `PATH`, replace `starcrew` in the [terminal examples](https://github.com/sassywares/starcrew/blob/main/docs/terminal.md) with `"$SASSY_CLI"`, as in `"$SASSY_CLI" config check`.
 
 To use another name, pass it after `install` (for example, `install mycrew`) and use the same name with `remove`. Remove the old registration before renaming or moving installations. Project scripts should use the supplied `SASSY_CLI`, not a hardcoded name or installation path.
 
@@ -101,9 +111,9 @@ If a location check fails, confirm the physical path and file ownership. Don't b
 
 Use the same route and the matching `SETUP` assignment above in your current shell. Check it points to the installation you own before making changes.
 
-**Update deliberately.** Preserve local changes first. For the Skills CLI, inspect `npx skills check -g --source sassywares/sassy-skills` and, if approved, run `npx skills update -g --source sassywares/sassy-skills -y`. For the package, use `npm install --global --prefix "$HOME/.local" @sassywares/skills@latest`. Re-run the bootstrap and help check, refresh the harness and verify resolution. If the update fails, stop; restore the previous known-good user installation and verify it before resuming. Setup and releases never update your installation.
+**Update deliberately.** Preserve local changes first. For the Skills CLI, inspect `npx skills check -g --source sassywares/starcrew` and, if approved, run `npx skills update -g --source sassywares/starcrew -y`. For the package, use `npm install --global --prefix "$HOME/.local" @sassywares/starcrew@latest`. Re-run the bootstrap and help check, refresh the harness and verify resolution. If the update fails, stop; restore the previous known-good user installation and verify it before resuming. Setup and releases never update your installation.
 
-**Remove in reverse order.** Confirm the installation and command you own. Run `node "$SETUP/scripts/bootstrap.mjs" remove` **before** removing the user suite. It removes only its own link; stop on a mismatch. Use `npx skills remove -g sassywares/sassy-skills` or `npm uninstall --global --prefix "$HOME/.local" @sassywares/skills` for the route you chose. Confirm the proposed selection excludes unrelated skills before approving it. Refresh the harness and confirm the old command and suite are no longer selected. Keep project files, personal config, trust, roles, plans and worktrees intact.
+**Remove in reverse order.** Confirm the installation and command you own. Run `node "$SETUP/scripts/bootstrap.mjs" remove` **before** removing the user suite. It removes only its own link; stop on a mismatch. Use `npx skills remove -g sassywares/starcrew` or `npm uninstall --global --prefix "$HOME/.local" @sassywares/starcrew` for the route you chose. Confirm the proposed selection excludes unrelated skills before approving it. Refresh the harness and confirm the old command and suite are no longer selected. Keep project files, personal config, trust, roles, plans and worktrees intact.
 
 </details>
 
@@ -122,7 +132,7 @@ This is a manual **installation** transition. Never run a vendored suite as a fa
 
 <a name="one-time-upgrade-from-legacy-agents"></a>
 
-Already using separate role definitions? Read the [legacy agent guide](https://github.com/sassywares/sassy-skills/blob/main/docs/legacy-agents.md) before changing any links or personal settings.
+Already using separate role definitions? Read the [legacy agent guide](https://github.com/sassywares/starcrew/blob/main/docs/legacy-agents.md) before changing any links or personal settings.
 
 </details>
 
@@ -132,7 +142,7 @@ Already using separate role definitions? Read the [legacy agent guide](https://g
 <a name="repository-maintenance"></a><a name="while-editing-the-suite"></a>
 <a name="skills"></a><a name="why-this-suite"></a><a name="quick-start"></a><a name="workflows"></a><a name="from-idea-to-ship"></a><a name="from-goal-to-done"></a><a name="from-bug-to-ship"></a><a name="gates-and-controls"></a><a name="branching"></a>
 
-- [Skill guides by task](https://github.com/sassywares/sassy-skills/blob/main/docs/skills/README.md) · [Full skill reference](https://github.com/sassywares/sassy-skills/blob/main/docs/reference.md#skills) · [Workflows](https://github.com/sassywares/sassy-skills/blob/main/docs/reference.md#workflows) · [Approvals and controls](https://github.com/sassywares/sassy-skills/blob/main/docs/reference.md#gates-and-controls)
-- Skill categories: <a name="planning-and-execution"></a>[Planning and execution](https://github.com/sassywares/sassy-skills/blob/main/docs/reference.md#planning-and-execution) · <a name="code-quality"></a>[Code quality](https://github.com/sassywares/sassy-skills/blob/main/docs/reference.md#code-quality) · <a name="shipping"></a>[Shipping](https://github.com/sassywares/sassy-skills/blob/main/docs/reference.md#shipping) · <a name="knowledge-and-docs"></a>[Knowledge and docs](https://github.com/sassywares/sassy-skills/blob/main/docs/reference.md#knowledge-and-docs) · <a name="meta"></a>[Meta](https://github.com/sassywares/sassy-skills/blob/main/docs/reference.md#meta)
-- [Terminal commands](https://github.com/sassywares/sassy-skills/blob/main/docs/terminal.md) · [Configuration and permissions](https://github.com/sassywares/sassy-skills/blob/main/docs/configuration.md)
-- [Contributing and release maintenance](https://github.com/sassywares/sassy-skills/blob/main/docs/contributing.md)
+- [Skill guides by task](https://github.com/sassywares/starcrew/blob/main/docs/skills/README.md) · [Full skill reference](https://github.com/sassywares/starcrew/blob/main/docs/reference.md#skills) · [Workflows](https://github.com/sassywares/starcrew/blob/main/docs/reference.md#workflows) · [Approvals and controls](https://github.com/sassywares/starcrew/blob/main/docs/reference.md#gates-and-controls)
+- Skill categories: <a name="planning-and-execution"></a>[Planning and execution](https://github.com/sassywares/starcrew/blob/main/docs/reference.md#planning-and-execution) · <a name="code-quality"></a>[Code quality](https://github.com/sassywares/starcrew/blob/main/docs/reference.md#code-quality) · <a name="shipping"></a>[Shipping](https://github.com/sassywares/starcrew/blob/main/docs/reference.md#shipping) · <a name="knowledge-and-docs"></a>[Knowledge and docs](https://github.com/sassywares/starcrew/blob/main/docs/reference.md#knowledge-and-docs) · <a name="meta"></a>[Meta](https://github.com/sassywares/starcrew/blob/main/docs/reference.md#meta)
+- [Terminal commands](https://github.com/sassywares/starcrew/blob/main/docs/terminal.md) · [Configuration and permissions](https://github.com/sassywares/starcrew/blob/main/docs/configuration.md)
+- [Contributing and release maintenance](https://github.com/sassywares/starcrew/blob/main/docs/contributing.md)

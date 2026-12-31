@@ -2,7 +2,7 @@
 
 ## When to use it
 
-**Cycle** (`sassy-cycle`) is an internal step, not a separate task you need to start. Work uses it to implement a brief. Review and Babysit use it to address findings. If you need to find the cause of a bug first, start with Debug.
+**Cycle** (`starcrew-cycle`) is an internal step, not a separate task you need to start. Work uses it to implement a brief. Review and Babysit use it to address findings. If you need to find the cause of a bug first, start with Debug.
 
 ## What you get
 

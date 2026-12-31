@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Docs** (`sassy-docs`) when a change may have invalidated what people read, or a teammate needs a guide to a substantial feature. Use Compound for a hard-won lesson that the implementation doesn't explain.
+Use **Docs** (`starcrew-docs`) when a change may have invalidated what people read, or a teammate needs a guide to a substantial feature. Use Compound for a hard-won lesson that the implementation doesn't explain.
 
 ## What you get
 
@@ -10,7 +10,7 @@ A review returns a table of stale claims, corrections and outstanding items. A h
 
 ## Try it
 
-> Use sassy-docs to review the changes on this branch. Correct any outdated setup instructions, defaults and examples, and tell me what still needs attention.
+> Use starcrew-docs to review the changes on this branch. Correct any outdated setup instructions, defaults and examples, and tell me what still needs attention.
 
 For a handover:
 

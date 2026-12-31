@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Ship** (`sassy-ship`) when implementation and acceptance checks are complete. Work can call it at the end of a full plan, or you can ask for it after finishing phases separately. If the change still needs implementation or proof, return to Work. For an already-open PR you only want monitored, ask for babysitting instead.
+Use **Ship** (`starcrew-ship`) when implementation and acceptance checks are complete. Work can call it at the end of a full plan, or you can ask for it after finishing phases separately. If the change still needs implementation or proof, return to Work. For an already-open PR you only want monitored, ask for babysitting instead.
 
 ## What you get
 
@@ -10,7 +10,7 @@ A commit and a PR link, or a pushed commit with no PR under the project's direct
 
 ## Try it
 
-> Use sassy-ship on this completed plan from the current feature branch. Show the shipping summary and wait for my approval before writing, committing or pushing. Don't merge.
+> Use starcrew-ship on this completed plan from the current feature branch. Show the shipping summary and wait for my approval before writing, committing or pushing. Don't merge.
 
 ## What happens
 

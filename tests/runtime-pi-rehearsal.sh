@@ -32,9 +32,9 @@ for mode in copy package; do
     suite="$HOME/.agents/skills"
   else
     npm install --silent --offline --ignore-scripts --global --prefix "$HOME/.local" "$TMPDIR/$archive"
-    suite="$HOME/.local/lib/node_modules/@sassywares/skills/skills"
+    suite="$HOME/.local/lib/node_modules/@sassywares/starcrew/skills"
   fi
-  export SCRIPTS="$suite/sassy-setup/scripts"
+  export SCRIPTS="$suite/starcrew-setup/scripts"
   cli=$(node "$SCRIPTS/bootstrap.mjs" install)
   test "$cli" = "$HOME/.local/bin/starcrew"
   name=$(basename "$cli")
@@ -83,7 +83,7 @@ for mode in copy package; do
   node "$SCRIPTS/bootstrap.mjs" remove fixture-alt
   test "$(< "$HOME/.zshrc")" = '# untouched'
   if [[ $mode = package ]]; then
-    npm uninstall --silent --offline --ignore-scripts --global --prefix "$HOME/.local" @sassywares/skills
+    npm uninstall --silent --offline --ignore-scripts --global --prefix "$HOME/.local" @sassywares/starcrew
   else
     rm -rf "$suite"
   fi

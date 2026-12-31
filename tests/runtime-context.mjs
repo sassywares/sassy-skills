@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const setup = fileURLToPath(new URL('../skills/sassy-setup/', import.meta.url));
+const setup = fileURLToPath(new URL('../skills/starcrew-setup/', import.meta.url));
 const mkdir = path => { mkdirSync(path, { recursive: true }); return path; };
 const write = (path, value, mode = 0o600) => {
   mkdir(dirname(path));

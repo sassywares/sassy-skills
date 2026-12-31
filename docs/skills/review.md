@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Review** (`sassy-review`) to find bugs, regressions, security issues, or departures from project rules and design conventions. For “does this satisfy the plan?”, ask for validation instead. For simpler code that keeps the same behavior, ask for simplification.
+Use **Review** (`starcrew-review`) to find bugs, regressions, security issues, or departures from project rules and design conventions. For “does this satisfy the plan?”, ask for validation instead. For simpler code that keeps the same behavior, ask for simplification.
 
 ## What you get
 
@@ -10,7 +10,7 @@ Findings ranked by severity with evidence, plus a report of which rules and desi
 
 ## Try it
 
-> Use sassy-review on my current branch against its base. Pay particular attention to who can accept an invitation. Show your findings and ask before changing anything.
+> Use starcrew-review on my current branch against its base. Pay particular attention to who can accept an invitation. Show your findings and ask before changing anything.
 
 ## What happens
 

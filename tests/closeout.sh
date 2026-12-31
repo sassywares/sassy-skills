@@ -21,14 +21,20 @@
 # Self-contained, offline, bash 3.2.
 set -u
 
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-closeout.XXXXXX")"
-TMP="$(cd "$TMP" && pwd -P)"   # macOS: /var -> /private/var, so paths compare
-trap 'rm -rf "$TMP"' EXIT
-export HOME="$TMP/home" TMPDIR="$TMP" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
-export GIT_ALLOW_PROTOCOL=file GIT_AUTHOR_NAME=Test GIT_COMMITTER_NAME=Test
+umask 077
+unset CDPATH
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)" || exit 1
+# Clear all inherited Git overrides before even the first fixture init. Only
+# the fixture's private config and file-only transport policy may remain.
+. "$REPO/tests/runtime-user-fixture.sh" --fixture-only sassy-closeout || exit 1
+for var in "${!GIT_@}"; do
+  case "$var" in
+    GIT_CONFIG_NOSYSTEM|GIT_CONFIG_GLOBAL|GIT_ALLOW_PROTOCOL) ;;
+    *) printf 'unexpected inherited Git override: %s\n' "$var" >&2; exit 1 ;;
+  esac
+done
+export TMP TMPDIR="$TMP" TEMP="$TMP" GIT_AUTHOR_NAME=Test GIT_COMMITTER_NAME=Test
 export GIT_AUTHOR_EMAIL=test@example.invalid GIT_COMMITTER_EMAIL=test@example.invalid
-mkdir -p "$HOME" || exit 1
 fails=0
 pass() { printf 'ok   %s\n' "$1"; }
 fail() { printf 'FAIL %s\n' "$1"; [ -n "${2:-}" ] && printf '%s\n' "$2" | sed 's/^/     /'; fails=$((fails + 1)); }
@@ -118,6 +124,67 @@ expect_contains "base_map wins over origin/HEAD" "would be created for 'main'" "
 expect "dry run creates no checkout" 1 "$(git -C "$W" worktree list --porcelain | grep -c '^worktree ')"
 closeout --base alternate --dry-run
 expect_contains "explicit base wins over the mapping" "would be created for 'alternate'" "$out"
+# Mixed checkout: the linked PR head has the new dispatcher but the primary
+# still has only the pre-cutover detector. Its rung is neither main nor HEAD.
+PR="$TMP/pr-head"
+git_q -C "$W" worktree add -q --detach "$PR" HEAD || exit 1
+mv "$W/skills/starcrew-setup" "$TMP/current-setup" || exit 1
+old="$W/skills/sassy-setup/scripts"
+mkdir -p "$old" || exit 1
+cat > "$old/detect.sh" <<'DETECT'
+touch "$HOME/detector-ran"
+for var in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0; do
+  [ -z "${!var+x}" ] || exit 2
+done
+[ "$#" = 5 ] && [ "$1" = --root ] && [ "$2" = "$PRIMARY" ] && [ "$3" = --check ] && [ "$4" = --head ] || exit 2
+case "$5" in
+  feat/one) echo "  base for 'feat/one': release/rung"; exit 1 ;;
+  feat/error) echo "  base for 'feat/error': main"; exit 2 ;;
+  feat/empty) exit 0 ;;
+  *) exit 2 ;;
+esac
+DETECT
+# Simulate a hook carrying another repository's Git environment. Keep every
+# sentinel inside the fixture, even if the dispatcher regresses.
+sentinel="$TMP/sentinel"
+mkdir "$sentinel" || exit 1
+mixed_closeout() {
+  out="$(cd "$PR" && PRIMARY="$W" GIT_DIR="$sentinel/git" GIT_WORK_TREE="$sentinel" \
+    GIT_INDEX_FILE="$sentinel/index" GIT_COMMON_DIR="$sentinel/common" \
+    GIT_OBJECT_DIRECTORY="$sentinel/objects" GIT_ALTERNATE_OBJECT_DIRECTORIES="$sentinel/alternate" \
+    GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.worktree GIT_CONFIG_VALUE_0="$sentinel" \
+    ./.agents/skills/sassy-skills-closeout/scripts/closeout --dry-run --head "$1" 2>&1)"; rc=$?
+}
+mixed_closeout feat/one
+expect_rc "linked Starcrew head queries the pre-cutover primary" 0 "$rc"
+expect_contains "pre-cutover base_map wins over both defaults" "would be created for 'release/rung'" "$out"
+for head in feat/error feat/empty; do
+  mixed_closeout "$head"
+  expect_rc "unusable pre-cutover mapping stops close-out for $head" 1 "$rc"
+  expect_contains "no fallback for $head" "could not resolve the configured base" "$out"
+done
+mkdir "$W/skills/starcrew-setup" || exit 1
+mixed_closeout feat/one
+expect_rc "broken current detector never retries the old one" 1 "$rc"
+rmdir "$W/skills/starcrew-setup" || exit 1
+# A regular detector reached through any linked directory must never run.
+for setup in sassy-setup starcrew-setup; do
+  for dir in "$W/skills" "$W/skills/$setup" "$W/skills/$setup/scripts"; do
+    mv "$dir" "$TMP/redirect" && ln -s "$TMP/redirect" "$dir" || exit 1
+    rm -f "$HOME/detector-ran" || exit 1
+    mixed_closeout feat/one
+    expect_rc "dry run rejects symlinked ${dir#"$W"/} ($setup)" 1 "$rc"
+    expect "redirected detector never ran" no "$([ -e "$HOME/detector-ran" ] && echo yes || echo no)"
+    rm "$dir" && mv "$TMP/redirect" "$dir" || exit 1
+  done
+  mv "$W/skills/$setup" "$TMP/old-setup" || exit 1
+  if [ "$setup" = sassy-setup ]; then
+    mv "$TMP/old-setup" "$W/skills/starcrew-setup" || exit 1
+  fi
+done
+expect "inherited Git paths were untouched" "" "$(find "$sentinel" -mindepth 1 -print)"
+mv "$TMP/current-setup" "$W/skills/starcrew-setup" || exit 1
+git_q -C "$W" worktree remove "$PR" || exit 1
 git_q -C "$W" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
 
 # --- the base checked out nowhere: it is created, used, and disposed --------
@@ -127,7 +194,7 @@ expect_rc "a base checked out nowhere is not a failure" 0 "$rc"
 expect "the only steps run on the base, in order" $'== base main\n== release\n== selfcheck\n== done' \
   "$(printf '%s\n' "$out" | grep '^== ')"
 expect_contains "the real detector returned a verdict" "config    verdict:" "$out"
-VENDOR=skills/sassy-setup/scripts/runtime/vendor
+VENDOR=skills/starcrew-setup/scripts/runtime/vendor
 expect "the first release preserves parser and license" "$(git -C "$W" rev-parse "HEAD:$VENDOR")" \
   "$(git -C "$ORIGIN" rev-parse "v9.9.2:$VENDOR")"
 expect_contains "the run says it created a checkout" "(created)" "$out"
@@ -153,13 +220,13 @@ git_q -C "$W" worktree add -q "$MAIN_WT" main
 legacy="$MAIN_WT/.sassywares/last-synced-head"
 printf '%s\n' "$ONE_HEAD" > "$legacy"
 expect "legacy state is inert in an existing holder" "" "$(git -C "$MAIN_WT" status --porcelain)"
-check="$(bash "$W/skills/sassy-setup/scripts/detect.sh" --root "$W" --check 2>&1)"
+check="$(bash "$W/skills/starcrew-setup/scripts/detect.sh" --root "$W" --check 2>&1)"
 expect_contains "a base parked in another checkout is still reported" "a worktree holds 'main'" "$check"
-check="$(cd "$MAIN_WT" && bash skills/sassy-setup/scripts/detect.sh --root . --check 2>&1)"
+check="$(cd "$MAIN_WT" && bash skills/starcrew-setup/scripts/detect.sh --root . --check 2>&1)"
 expect_rc "an ordinary check from the linked base still fails" 1 "$?"
 expect_contains "the active linked base is still a finding" "a worktree holds 'main'" "$check"
 check="$(cd "$MAIN_WT" && SASSY_MAINTENANCE_CHECK="$MAIN_WT:main:$ONE_HEAD" \
-  bash skills/sassy-setup/scripts/detect.sh --root . --check 2>&1)"
+  bash skills/starcrew-setup/scripts/detect.sh --root . --check 2>&1)"
 expect_contains "stale maintenance evidence does not exempt the holder" "a worktree holds 'main'" "$check"
 out=""; rc=0
 closeout --head feat/one
@@ -204,7 +271,7 @@ expect_contains "the resolved base is named" "== base main" "$out"
 # --- a second PR changes a skill; dry run first ----------------------------
 git_q -C "$W" fetch -q origin
 git_q -C "$W" checkout -q -B feat/two origin/main
-printf '\n<!-- probe -->\n' >> "$W/skills/sassy-setup/references/config.md"
+printf '\n<!-- probe -->\n' >> "$W/skills/starcrew-setup/references/config.md"
 git_q -C "$W" add -A
 git_q -C "$W" commit -qm "docs: probe a skill change"
 git_q -C "$W" push -q -u origin feat/two
@@ -265,7 +332,7 @@ printf '\nunreviewed change\n' >> "$MAIN_WT/README.md"
 git_q -C "$MAIN_WT" commit -qam "unpublished base change"
 local_tip="$(git -C "$MAIN_WT" rev-parse HEAD)"
 check="$(cd "$MAIN_WT" && SASSY_MAINTENANCE_CHECK="$MAIN_WT:main:$local_tip" \
-  bash skills/sassy-setup/scripts/detect.sh --root . --check 2>&1)"
+  bash skills/starcrew-setup/scripts/detect.sh --root . --check 2>&1)"
 expect_contains "unpublished local evidence cannot exempt a base" "a worktree holds 'main'" "$check"
 refs="$(git -C "$ORIGIN" show-ref)"
 closeout --head feat/two
@@ -281,7 +348,7 @@ git_q -C "$W" branch -f main origin/main
 # a damaged checker in the disposable base only.
 level
 git_q -C "$M" checkout -q HEAD~1 -- scripts/worktrees/create
-cat > "$M/skills/sassy-setup/scripts/detect.sh" <<'CHECK'
+cat > "$M/skills/starcrew-setup/scripts/detect.sh" <<'CHECK'
 #!/bin/bash
 case " $* " in *" --sync "*) touch "$HOME/unexpected-sync"; exit 1 ;; esac
 if [ -f "$HOME/check-output" ]; then

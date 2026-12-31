@@ -27,7 +27,7 @@
 set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-DETECT="$REPO/skills/sassy-setup/scripts/detect.sh"
+DETECT="$REPO/skills/starcrew-setup/scripts/detect.sh"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-ticket.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 fails=0
@@ -134,14 +134,14 @@ expect "(f) an unknown operation prints no result line" "" "$OUT"
 P="$TMP/badskill"; mkproj "$P" "$(basecfg 'tickets:
   tracker: linear
   operations:
-    read: skill:sassy-plan read')"
+    read: skill:starcrew-plan read')"
 op "$P" read
 expect_rc "(g) a suite skill in an override exits 3" 3 "$RC"
 expect_contains "(g) the stop names the key" "tickets.operations.read" "$ERR"
 expect_contains "(g) the stop explains the no-fallback rule" "never falls back to generic tools" "$ERR"
 expect "(g) an unusable override prints no result line" "" "$OUT"
 check "$P"
-expect_contains "(g) --check reports the suite skill as drift" "drift: tickets.operations.read: 'sassy-plan' is one of our skills" "$COUT"
+expect_contains "(g) --check reports the suite skill as drift" "drift: tickets.operations.read: 'starcrew-plan' is one of our skills" "$COUT"
 
 P="$TMP/noskill"; mkproj "$P" "$(basecfg 'tickets:
   tracker: linear
@@ -314,7 +314,7 @@ expect_contains "(n) the usage error names the conflict" "--ticket-op is a mode 
 
 # (p) the docs a project reads name both override forms; the generated block
 # is checked in (l).
-CFG_TXT="$(cat "$REPO/skills/sassy-setup/references/config.md")"
+CFG_TXT="$(cat "$REPO/skills/starcrew-setup/references/config.md")"
 GUIDE_TXT="$(cat "$REPO/docs/configuration.md")"
 expect_contains "(p) the config reference calls both forms first-class" "Both override forms are first-class" "$CFG_TXT"
 expect_contains "(p) the config reference names the skill form" '`skill:<project-skill> [args…]`' "$CFG_TXT"

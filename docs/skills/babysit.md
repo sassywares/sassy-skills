@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Babysit** (`sassy-babysit`) to follow one GitHub or GitHub Enterprise pull request through feedback and checks. For a one-time explanation of a failing test, use Debug instead. A watch is **not read-only**, even for one checkpoint.
+Use **Babysit** (`starcrew-babysit`) to follow one GitHub or GitHub Enterprise pull request through feedback and checks. For a one-time explanation of a failing test, use Debug instead. A watch is **not read-only**, even for one checkpoint.
 
 ## What you get
 
@@ -10,7 +10,7 @@ A status (merged, closed, looks merge-ready, blocked or paused), the evidence be
 
 ## Try it
 
-> Use sassy-babysit on the open PR for this branch. Watch continuously, handle feedback and checks, and leave the merge to me. Use merge:off and delete-branch:off.
+> Use starcrew-babysit on the open PR for this branch. Watch continuously, handle feedback and checks, and leave the merge to me. Use merge:off and delete-branch:off.
 
 ## What happens
 

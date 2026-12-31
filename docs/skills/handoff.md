@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Handoff** (`sassy-handoff`) when another session needs context that isn't in the diff: why a decision was made, which test is missing, or what must stay untouched. If the plan and checkout already tell the whole story, follow the [resume workflow](../workflows/resume-work.md) with those records instead.
+Use **Handoff** (`starcrew-handoff`) when another session needs context that isn't in the diff: why a decision was made, which test is missing, or what must stay untouched. If the plan and checkout already tell the whole story, follow the [resume workflow](../workflows/resume-work.md) with those records instead.
 
 ## What you get
 
@@ -10,7 +10,7 @@ A small local note with the work goal, branch and commit, outstanding work, deci
 
 ## Try it
 
-> Use sassy-handoff to write a note for a fresh session. Include why invitations only count after acceptance and which tests are still missing. Don't start the next task.
+> Use starcrew-handoff to write a note for a fresh session. Include why invitations only count after acceptance and which tests are still missing. Don't start the next task.
 
 In the fresh session, ask Handoff to read the returned path and compare it with the checkout.
 
