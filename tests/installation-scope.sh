@@ -15,6 +15,8 @@ files = {
     **{name: root / 'docs' / (name + '.md') for name in (
         'reference', 'configuration', 'terminal', 'contributing', 'legacy-agents',
         'skills/overview', 'workflows/first-look',
+        'workflows/plan-and-deliver', 'workflows/coordinate-an-initiative',
+        'workflows/investigate-a-bug', 'workflows/review-changes', 'workflows/resume-work',
     )},
     'template': root / 'skills/sassy-setup/assets/sassywares-readme.md',
     'local guide': root / '.sassywares/README.md',

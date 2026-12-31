@@ -73,6 +73,14 @@ Explain how this project runs and show me where you found each command.
 
 [Walk through a new checkout](https://github.com/sassywares/sassy-skills/blob/main/docs/workflows/first-look.md) to see how to check a test command before running it.
 
+### What are you trying to do?
+
+- [Plan and deliver a feature](https://github.com/sassywares/sassy-skills/blob/main/docs/workflows/plan-and-deliver.md) — use Plan for one coordinated team accounts launch.
+- [Coordinate a larger initiative](https://github.com/sassywares/sassy-skills/blob/main/docs/workflows/coordinate-an-initiative.md) — use Goal when the same team accounts scope can ship in independent slices.
+- [Investigate a bug](https://github.com/sassywares/sassy-skills/blob/main/docs/workflows/investigate-a-bug.md) — use Debug to find the cause before choosing a fix.
+- [Review existing changes](https://github.com/sassywares/sassy-skills/blob/main/docs/workflows/review-changes.md) — use Review to decide which findings to address.
+- [Pick up interrupted work](https://github.com/sassywares/sassy-skills/blob/main/docs/workflows/resume-work.md) — use a saved plan or check a Handoff against the current files.
+
 ### Installation help
 
 <details>

@@ -2,7 +2,7 @@
 
 ## When to use it
 
-Use **Overview** (`sassy-overview`) before trying a command in an unfamiliar checkout. It tells you what the project's files support, not whether the app actually starts. If a known command fails, [investigate the failure](../reference.md#from-bug-to-ship) instead.
+Use **Overview** (`sassy-overview`) before trying a command in an unfamiliar checkout. It tells you what the project's files support, not whether the app actually starts. If a known command fails, [investigate the failure](../workflows/investigate-a-bug.md) instead.
 
 ## What you get
 

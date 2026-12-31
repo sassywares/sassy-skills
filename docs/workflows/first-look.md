@@ -19,7 +19,7 @@ If there's no declared startup task or Compose file, a startup answer of `unknow
 - **Wrong directory?** If the sources belong to another app, switch to the service folder and ask again. If a command has no source, ask for the evidence or treat it as unknown.
 - **Missing evidence?** Check the team's instructions or ask the maintainer. Don't share environment values or credentials in chat.
 - **Enough information?** Stop here. There is no plan, configuration change, commit or saved report to resume. To pick up later, repeat the request against the current files.
-- **Ready to run a test?** Decide separately whether the target and its side effects are acceptable. Running it is outside Overview. If a test you've run fails, see [bug investigation](../reference.md#from-bug-to-ship).
+- **Ready to run a test?** Decide separately whether the target and its side effects are acceptable. Running it is outside Overview. If a test you've run fails, see [bug investigation](investigate-a-bug.md).
 
 The path is the same for other stacks: choose a folder, ask Overview, inspect the source, then decide whether to act.
 
