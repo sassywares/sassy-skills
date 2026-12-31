@@ -610,17 +610,14 @@ expect_contains "(q) the enabled recipe keeps its drift line" \
   "drift: dogfood.recipe is still '.sassywares/dogfood/recipe.md'" "$out"
 expect_not_contains "(q) an enabled legacy recipe is not an action" "action: dogfood.recipe path" "$out"
 
-# (r) The malformed routing block names the hand edit, never "fix it by hand"
-# alone.
+# (r) An unmatched opener needs manual resolution; sync will not repair it.
 T="$TMP/malformed"; mkready "$T" "$CFG_OK"
 printf '<!-- sassywares:skills v2 -->\n' > "$T/AGENTS.md"
 out="$(bash "$DETECT" --root "$T" --check 2>&1)"; rc=$?
 expect_rc "(r) an unterminated block exits 0" 0 "$rc"
-expect_contains "(r) an unterminated block is an action" \
-  "action: agents-md — AGENTS.md has an opening sassywares:skills marker with no matching closing marker" "$out"
-expect_contains "(r) the hand edit says delete both markers" "delete both markers, then run: bash" "$out"
-expect_contains "(r) the hand edit names the sync" "--sync --write" "$out"
-expect_not_contains "(r) no outcome is 'fix it by hand' alone" "fix it by hand" "$out"
+expect_line "(r) an unterminated block needs manual resolution" \
+  "  action: agents-md — AGENTS.md has an opening sassywares:skills marker with no matching closing marker — resolve the routing block manually; --sync --write will leave it untouched" "$out"
+expect_not_contains "(r) no destructive advice for an unmatched opener" "delete both markers" "$out"
 printf '<!-- sassywares:skills v2 -->\n\n<!-- /sassywares:skills v1 -->\n' > "$T/AGENTS.md"
 out="$(bash "$DETECT" --root "$T" --check 2>&1)"; rc=$?
 expect_rc "(r) mismatched markers exit 0" 0 "$rc"

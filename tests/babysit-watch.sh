@@ -5,11 +5,11 @@ set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 WATCH="$REPO/skills/starcrew-babysit/scripts/watch-pr"
-TMP=$(mktemp -d "${TMPDIR:-/tmp}/babysit-watch.XXXXXX")
-trap 'rm -rf "$TMP"' EXIT
+source "$REPO/tests/runtime-user-fixture.sh" --fixture-only babysit-watch || exit 1
+# A colon-free TMPDIR symlink can still resolve to multiple PATH entries.
+[[ "$TMP" != *:* ]] || { printf 'babysit-watch: colon in physical fixture path\n' >&2; exit 1; }
 mkdir "$TMP/bin"
 export TRACE="$TMP/trace" EVENTS="$TMP/events" PR_URL=https://github.example/fixture/repo/pull/1
-export PATH="$TMP/bin:$PATH"
 
 cat > "$TMP/bin/gh" <<'SH'
 #!/usr/bin/env bash
@@ -38,13 +38,16 @@ set -euo pipefail
 printf 'wait\n' >> "$TRACE"
 SH
 chmod +x "$TMP/bin/gh" "$TMP/bin/sleep"
+export PATH="$TMP/bin:$PATH"
+[[ $(command -v gh) == "$TMP/bin/gh" ]] || { printf 'babysit-watch: expected fixture gh\n' >&2; exit 1; }
 
 fixture() {
   : > "$TRACE"
   printf '%s\n' "$@" > "$EVENTS"
 }
 expect() {
-  diff -u <(printf '%s\n' "$@") "$TRACE"
+  printf '%s\n' "$@" > "$TMP/expected"
+  diff -u "$TMP/expected" "$TRACE"
   test ! -s "$EVENTS"
 }
 

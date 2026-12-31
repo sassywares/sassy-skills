@@ -6,7 +6,8 @@
 # QA; offline checks do not execute a harness or claim those conversations ran.
 set -uo pipefail
 
-ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
+ROOT=$(cd "$(dirname "$0")/.." && pwd -P) || exit 1
+source "$ROOT/tests/runtime-user-fixture.sh" --fixture-only focused-corrections || exit 1
 
 build_fixture() { # project dir, bare origin dir
   local project=$1 origin=$2
@@ -264,8 +265,6 @@ HARNESS
 fi
 [[ $# == 0 ]] || { echo 'unknown argument' >&2; exit 2; }
 
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
 FAILS=0
 pass() { printf 'ok   %s\n' "$1"; }
 fail() { printf 'FAIL %s\n' "$1"; FAILS=$((FAILS+1)); }

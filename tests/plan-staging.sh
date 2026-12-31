@@ -2,7 +2,8 @@
 # Offline reference checks; --scaffold prepares a disposable repo for harness QA.
 set -euo pipefail
 
-ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
+ROOT=$(cd "$(dirname "$0")/.." && pwd -P) || exit 1
+source "$ROOT/tests/runtime-user-fixture.sh" --fixture-only plan-staging || exit 1
 
 # The scaffold's config is written from one place so the assertion below proves
 # the exact shape the QA fixture ships, not a copy that can drift from it.
@@ -47,8 +48,7 @@ fi
 # throwaway repo with a bare origin, then assert detect.sh --check exits clean:
 # no drift, and the verdict says the config matches the tree. This is what fails
 # if a bare `topology:` key or a missing git.base_map creeps back in.
-FIXTURE=$(mktemp -d)
-trap 'rm -rf "$FIXTURE"' EXIT
+FIXTURE=$fixture_root
 git init -q --bare --initial-branch=main "$FIXTURE/origin.git"
 git init -q --initial-branch=main "$FIXTURE/project"
 mkdir -p "$FIXTURE/project/.sassywares" "$FIXTURE/worktrees"

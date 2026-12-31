@@ -162,6 +162,10 @@ def check_names(page, text):
             if name.startswith('starcrew-') and re.search(r'(?:^|[\s`])/?$', before):
                 if re.match(r'\.[a-z]+\b', line[match.end():]):  # contributor test filenames
                     continue
+                if (page == DOCS / 'contributing.md' and name == 'starcrew-publish'
+                        and before.endswith('GitHub’s protected `')
+                        and re.match(r'` environment\b', line[match.end():])):
+                    continue
                 require(name in roster, f'{page.relative_to(ROOT)}:{number}: unknown skill {name}')
                 if re.search(r'(?i)(?:/|\b(?:use|invoke|run) +`?)$', before) or line.startswith('>'):
                     require(name not in INTERNAL, f'{page.relative_to(ROOT)}:{number}: internal skill request {name}')
@@ -354,6 +358,11 @@ rejects('stale skill', check_names, REFERENCE, '```text\n/sassy-plan Add invitat
 rejects('internal skill request', check_names, FIRST_LOOK, '> Use starcrew-cycle for this task.')
 rejects('internal skill request', check_names, FIRST_LOOK, '> **/starcrew-cycle**')
 rejects('unknown skill', check_names, FIRST_LOOK, '> **starcrew-unknown**')
+rejects('unknown skill starcrew-bogus', check_names, DOCS / 'contributing.md',
+        'Verify GitHub’s protected `starcrew-bogus` environment.')
+rejects('unknown skill starcrew-publish', check_names, DOCS / 'contributing.md',
+        'Verify GitHub’s protected `starcrew-publish` environment. Run `/starcrew-publish`.')
+rejects('unknown skill starcrew-publish', check_names, FIRST_LOOK, '> Use `starcrew-publish`.')
 rejects('internal skill request', check_names, FIRST_LOOK, '> Use _starcrew-scout_ now.')
 rejects('malformed diagram edge', check_examples, FIRST_LOOK, read_page(FIRST_LOOK).replace('-->', '->', 1))
 rejects('missing diagram text', check_diagrams, FIRST_LOOK, '```mermaid\nflowchart LR\nA[Start] --> B[Stop]\n```', 1)

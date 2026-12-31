@@ -2,8 +2,7 @@
 # Git mechanics proof only: this does not execute setup or agent staging.
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+source "$ROOT/tests/runtime-user-fixture.sh" --fixture-only setup-file-list-safety || exit 1
 mkdir "$TMP/repo"
 git -C "$TMP/repo" init -q
 git -C "$TMP/repo" config user.name Fixture
