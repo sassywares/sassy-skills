@@ -32,7 +32,7 @@ status=0
 grep -riF 'sassy-runtime-dev' "$PACKAGE" || status=$?
 [[ $status == 1 ]] || { echo 'provisional name in archive or scan failed' >&2; exit 1; }
 # The archive ships the first run. The linked guides live on GitHub, not in npm.
-for page in terminal reference configuration contributing legacy-agents skills/overview workflows/first-look \
+for page in terminal reference configuration contributing legacy-agents skills/README skills/overview workflows/first-look \
   workflows/plan-and-deliver workflows/coordinate-an-initiative workflows/investigate-a-bug \
   workflows/review-changes workflows/resume-work; do
   grep -Fq "](https://github.com/sassywares/sassy-skills/blob/main/docs/$page.md" "$PACKAGE/README.md"

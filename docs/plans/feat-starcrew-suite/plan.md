@@ -93,7 +93,7 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 |-------|------|--------|
 | P1 | First-run experience | In progress |
 | P2 | Guides by task | In progress |
-| P3 | One guide per public skill | Pending |
+| P3 | One guide per public skill | In progress |
 | P4 | Rename the public suite safely | Pending |
 | P5 | Documentation maintenance and release checks | Pending |
 

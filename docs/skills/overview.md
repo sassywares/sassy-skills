@@ -35,4 +35,4 @@ Nothing in the project changes. Your agent may ask to read files or run the suit
 ## Related workflows and skills
 
 - [Find out how to test a new checkout](../workflows/first-look.md)
-- [Optional project setup](../configuration.md) · [All skills](../reference.md#skills)
+- [Check or configure the suite with Setup](setup.md) · [Browse skill guides by task](README.md)

@@ -14,10 +14,11 @@ files = {
     'README': root / 'README.md',
     **{name: root / 'docs' / (name + '.md') for name in (
         'reference', 'configuration', 'terminal', 'contributing', 'legacy-agents',
-        'skills/overview', 'workflows/first-look',
+        'workflows/first-look',
         'workflows/plan-and-deliver', 'workflows/coordinate-an-initiative',
         'workflows/investigate-a-bug', 'workflows/review-changes', 'workflows/resume-work',
     )},
+    **{path.relative_to(root).as_posix(): path for path in (root / 'docs/skills').glob('*.md')},
     'template': root / 'skills/sassy-setup/assets/sassywares-readme.md',
     'local guide': root / '.sassywares/README.md',
     'setup': root / 'skills/sassy-setup/SKILL.md',

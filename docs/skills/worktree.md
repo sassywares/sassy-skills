@@ -1,0 +1,34 @@
+# Worktree: give a branch its own checkout
+
+## When to use it
+
+Use **Worktree** (`sassy-worktree`) to isolate a second line of work, or to see which managed checkouts already exist. Use [Work](work.md) to implement an agreed change; a checkout alone doesn't run an agent, test the app or ship anything.
+
+## What you get
+
+A read-only list of managed checkouts, or a verified path, branch and resource namespace for a new one. In a multi-repo workspace, the result names both the repos on the shared feature branch and the supporting repos checked out at their own bases.
+
+## Try it
+
+> Use sassy-worktree to list managed checkouts for this project. Show their state. Don't create or remove anything.
+
+To create one, name the branch: “Use sassy-worktree to create a separate checkout for feat/invite-copy.”
+
+## What happens
+
+The agent uses the suite's registered worktree tooling, not a hand-made clone. For creation it resolves the branch and starting point first. For a workspace, it shows you the working, supporting and excluded repos and waits for you to confirm the selection. Workspace runtime commands are separate and only run on request if supplied by the project.
+
+## What changes and when it asks
+
+List and workspace resume don't change files. Creation needs an explicit request or accepted offer; enabling worktrees in config is not consent. Creation writes checkout files and local Git state; authorized project scripts may prepare or tear down resources. The primary checkout is not switched. Git may need to fetch for the start point, and workspace removal may need live PR and branch evidence. Worktree itself doesn't commit, push or merge.
+
+Workspace expansion, syncing copied root files and removal start with a read-only preview and need confirmation before applying. Removing several single-repo checkouts also requires confirmation of the named set. Removal keeps the branch. A single-repo removal refuses dirty or unpushed work unless you explicitly ask to force past those checks; it never removes the main checkout. Workspace removal needs proof for the entire group and cannot be forced.
+
+## If it goes wrong
+
+If identity or preparation can't be verified, don't use the checkout as ready. Resume a workspace to verify it; if it is partial, retry with the original approved selection. If removal refuses, address the reported blocker rather than deleting the folder by hand. A failed teardown can leave resources even after a single-repo checkout is gone; check the reported stage before retrying.
+
+## Related workflows and skills
+
+- [Run an agreed plan or brief](work.md)
+- [Find the project's run and test commands](overview.md)
