@@ -315,13 +315,13 @@ expect_contains "(n) the usage error names the conflict" "--ticket-op is a mode 
 # (p) the docs a project reads name both override forms; the generated block
 # is checked in (l).
 CFG_TXT="$(cat "$REPO/skills/sassy-setup/references/config.md")"
-README_TXT="$(cat "$REPO/README.md")"
+GUIDE_TXT="$(cat "$REPO/docs/configuration.md")"
 expect_contains "(p) the config reference calls both forms first-class" "Both override forms are first-class" "$CFG_TXT"
 expect_contains "(p) the config reference names the skill form" '`skill:<project-skill> [args…]`' "$CFG_TXT"
 expect_contains "(p) the config reference names the script form" '`script:<relative-path>`' "$CFG_TXT"
-expect_contains "(p) README calls both forms first-class" "one of two first-class forms" "$README_TXT"
-expect_contains "(p) README names the skill form" '`skill:<name> [args…]`' "$README_TXT"
-expect_contains "(p) README names the script form" '`script:<relative-path>`' "$README_TXT"
+expect_contains "(p) configuration guide calls both forms first-class" "one of two first-class forms" "$GUIDE_TXT"
+expect_contains "(p) configuration guide names the skill form" '`skill:<name> [args…]`' "$GUIDE_TXT"
+expect_contains "(p) configuration guide names the script form" '`script:<relative-path>`' "$GUIDE_TXT"
 
 if (( fails )); then printf '\n%d failure(s)\n' "$fails"; exit 1; fi
 printf '\nall ticket cases passed\n'

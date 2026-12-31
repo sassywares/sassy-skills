@@ -341,7 +341,9 @@ for file in "$HARNESS" "$INIT" "$CHECK" "$SETUP" "$ASSET_README"; do
   lacks "no legacy install script ($(basename "$file"))" "$file" "install.sh"
 done
 lacks "harness reference does not name legacy distribution repo" "$HARNESS" "sassy-agents"
-lacks_re "README has no pre-wiring sassy-agents fallback" "$REPO/README.md" "still handles the running harness's agent definitions from sassy-agents|until bundled wiring ships|installs the harness subagent definitions from sassy-agents"
+for guide in README.md docs/reference.md docs/configuration.md docs/legacy-agents.md; do
+  lacks_re "$guide has no pre-wiring sassy-agents fallback" "$REPO/$guide" "still handles the running harness's agent definitions from sassy-agents|until bundled wiring ships|installs the harness subagent definitions from sassy-agents"
+done
 lacks_re "glossary has no pre-wiring sassy-agents fallback" "$REPO/docs/concepts.md" "still installs the running harness's definitions from"
 lacks_re "asset README has no pre-wiring sassy-agents fallback" "$ASSET_README" "Until setup wires missing native definitions"
 

@@ -554,15 +554,15 @@ expect_not_contains "(c) a script override is not judged by the skill resolver" 
 # --- docs contract -----------------------------------------------------------
 CFG_TXT="$(cat "$REPO/skills/sassy-setup/references/config.md")"
 TICKETS_TXT="$(cat "$REPO/skills/sassy-setup/references/tickets.md")"
-README_TXT="$(cat "$REPO/README.md")"
+GUIDE_TXT="$(cat "$REPO/docs/configuration.md")"
 expect_contains "(d) config reference names the bounded walk" "walked from the run's project context" "$CFG_TXT"
 expect_contains "(d) config reference includes the root boundary" "through the configured project or workspace root, inclusive" "$CFG_TXT"
 expect_contains "(d) config reference names the execution lookup" "--project-skill <name>" "$CFG_TXT"
 expect_contains "(d) config reference explains placing an out-of-bound extension" "out-of-bounds" "$CFG_TXT"
 expect_contains "(d) tickets reference names the bounded walk" "never above it or into the harness's personal or native skill scopes" "$TICKETS_TXT"
 expect_contains "(d) tickets reference names the execution lookup" "--root <same project context> --project-skill <name>" "$TICKETS_TXT"
-expect_contains "(d) README names the bounded project resolver" "bounded project resolver" "$README_TXT"
-expect_contains "(d) README explains placing an out-of-bound extension" "previously out-of-bounds extension" "$README_TXT"
+expect_contains "(d) configuration guide names the bounded project resolver" "bounded project resolver" "$GUIDE_TXT"
+expect_contains "(d) configuration guide explains placing an out-of-bound extension" "previously out-of-bounds extension" "$GUIDE_TXT"
 for f in \
   skills/sassy-commit-push-pr/SKILL.md \
   skills/sassy-ship/SKILL.md \

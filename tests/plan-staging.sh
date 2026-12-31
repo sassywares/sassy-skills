@@ -82,8 +82,8 @@ must_contain skills/sassy-setup/references/plan-staging.md 'exactly match `.goal
 must_contain skills/sassy-setup/references/plan-staging.md 'Existing repo plans and goals are not swept, relocated, or deleted'
 must_contain skills/sassy-setup/references/plan-staging.md 'This includes `commit-here`'
 must_contain skills/sassy-setup/references/plan-staging.md 'new absolute plan path'
-must_contain README.md '1. Done for now — ~/.sassywares/plans/<project>/<type>-<slug>/plan.md'
-must_contain README.md 'E["~/.sassywares/plans/<project>/<type>-<slug>/plan.md"]'
+must_contain docs/reference.md '1. Done for now — ~/.sassywares/plans/<project>/<type>-<slug>/plan.md'
+must_contain docs/reference.md 'E["~/.sassywares/plans/<project>/<type>-<slug>/plan.md"]'
 must_contain docs/concepts.md '## Project store'
 must_contain skills/sassy-goal/references/goal-format.md '<project store or artifacts.plans>/<type>-<slug>/'
 must_contain skills/sassy-work/SKILL.md 'open a one-phase plan through `sassy-plan` in the project store'
@@ -105,7 +105,7 @@ if [[ -z $proposal ]] || grep -Eiq 'hooks\.goal|(^|[[:space:]{])goal[[:space:]]*
   printf 'expected a minimal proposal without generated goal hooks:\n%s\n' "$proposal" >&2
   exit 1
 fi
-must_contain README.md "keyed by the goal folder's name (staged or landed), not a branch"
+must_contain docs/configuration.md "keyed by the goal folder's name (staged or landed), not a branch"
 must_contain skills/sassy-setup/references/init.md "keyed by the goal folder's full name, \`<type>-<slug>\`, staged or landed"
 must_contain skills/sassy-plan/references/plan-format.md 'an existing delivered v2 or v1 plan, with a v1 plan following the explicit migration'
 must_contain skills/sassy-goal/references/check.md 'only a landed goal has a shipped slice to check'
@@ -123,6 +123,7 @@ if grep -Fq 'hooks.goal.<slug>' "$ROOT/.sassywares/README.md" ||
 fi
 if grep -Fq 'open `artifacts.plans/<type>-<slug>/plan.md`' "$ROOT/skills/sassy-work/SKILL.md" ||
    grep -Fq '1. Done for now — docs/plans/' "$ROOT/README.md" ||
+   grep -Fq '1. Done for now — docs/plans/' "$ROOT/docs/reference.md" ||
    grep -Fq 'A plan under `docs/plans/`' "$ROOT/docs/concepts.md"; then
   printf '%s\n' 'stale repo-first planning path found' >&2
   exit 1

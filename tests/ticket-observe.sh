@@ -29,7 +29,7 @@ TOOL="$REPO/skills/sassy-ticket/scripts/ticket-observe"
 DETECT="$REPO/skills/sassy-setup/scripts/detect.sh"
 CONFIGURE="$(cat "$REPO/skills/sassy-ticket/references/configure.md")"
 TICKETS_REF="$(cat "$REPO/skills/sassy-setup/references/tickets.md")"
-README="$(cat "$REPO/README.md")"
+GUIDE="$(cat "$REPO/docs/configuration.md")"
 AGENTS="$(cat "$REPO/AGENTS.md")"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-ticket-observe.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
@@ -249,7 +249,7 @@ contains "(i) a canonical spaced harness label is part of the contract" 'canonic
 contains "(i) the ticket contract owns the store" '.sassywares/tickets/sessions/observations.jsonl' "$TICKETS_REF"
 contains "(i) the ticket contract names the writer" 'scripts/ticket-observe' "$TICKETS_REF"
 contains "(i) the ticket contract forbids auto re-probe" 'never re-probed automatically' "$TICKETS_REF"
-contains "(i) the README names the local observation" '.sassywares/tickets/sessions/observations.jsonl' "$README"
+contains "(i) the configuration guide names the local observation" '.sassywares/tickets/sessions/observations.jsonl' "$GUIDE"
 contains "(i) the repo testing notes own the fixture" 'ticket-observe.sh' "$AGENTS"
 
 if [ "$fails" -eq 0 ]; then

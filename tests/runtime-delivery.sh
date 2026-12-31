@@ -31,8 +31,13 @@ cmp "$ROOT/README.md" "$PACKAGE/README.md"
 status=0
 grep -riF 'sassy-runtime-dev' "$PACKAGE" || status=$?
 [[ $status == 1 ]] || { echo 'provisional name in archive or scan failed' >&2; exit 1; }
-grep -Fq 'starcrew config explain worktrees.enabled' "$PACKAGE/README.md"
-grep -Fq 'starcrew --root /path/to/workspace workspace branches' "$PACKAGE/README.md"
+# The archive ships the first run. The linked guides live on GitHub, not in npm.
+for page in terminal reference configuration contributing legacy-agents skills/overview workflows/first-look; do
+  grep -Fq "](https://github.com/sassywares/sassy-skills/blob/main/docs/$page.md" "$PACKAGE/README.md"
+  test -s "$ROOT/docs/$page.md"
+done
+grep -Fq 'starcrew config explain worktrees.enabled' "$ROOT/docs/terminal.md"
+grep -Fq 'starcrew --root /path/to/workspace workspace branches' "$ROOT/docs/terminal.md"
 # Keep the selected Node and Git, but not a maintainer's CLI on PATH.
 mkdir -p "$TMP/bin"
 for tool in node git python3; do ln -s "$(command -v "$tool")" "$TMP/bin/$tool"; done

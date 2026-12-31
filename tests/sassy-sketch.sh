@@ -654,7 +654,7 @@ staging_ref="$(cat "$REPO/skills/sassy-setup/references/plan-staging.md")"
 resolution_ref="$(cat "$REPO/skills/sassy-setup/references/plan-resolution.md")"
 goal_next="$(cat "$REPO/skills/sassy-goal/references/next.md")"
 agents_md="$(cat "$REPO/AGENTS.md")"
-readme_md="$(cat "$REPO/README.md")"
+user_docs="$(cat "$REPO/README.md" "$REPO/docs/reference.md" "$REPO/docs/configuration.md")"
 concepts_md="$(cat "$REPO/docs/concepts.md")"
 expected_plan_hint='argument-hint: "[feature description, requirements, or idea to scope] [out:<plan path>] [mode:revise|attach-sketch] [sketch:<relative-link>]"'
 if [[ "$(grep '^argument-hint:' "$REPO/skills/sassy-plan/SKILL.md")" == "$expected_plan_hint" ]]; then
@@ -666,30 +666,30 @@ check_needles "(o) plan-keep resolves actual staged/landed/slice plan and hands 
   'plan-resolution.md' 'directory, explicit file, and bare' 'cross-project' 'already-resolved `<plan-dir>/plan.md`' 'non-`plan.md`' 'staged plan' 'landed repo plan' 'goal slice plan' 'sketches/' '--plan' 'v1 flat plan' 'Never fall back' 'relative link' '`sassy-sketch` never edits `plan.md`' 'normal plan revision' 'old link' 'old requirements' 'original board file remains byte-for-byte' 'never commits, runs QA, or changes app code' '`sassy-plan <resolved plan.md> mode:attach-sketch sketch:<relative-link>`' 'safe portable Markdown target' 'Never use the first-attachment entry for a later link or real feedback' 'confirmed safe relative link'
 check_needles "(o) sassy-plan owns plan sketch records and preserves exact requirements" "$plan_sketches $plan_format $rev_format $plan_skill" \
   'plan:<path>' 'sassy-sketch' 'sassy-plan' '## Sketches' 'reference-only attachment' 'without opening a formal revision' 'no phase/status reset' 'no implementation or QA' 'updated' 'sketches/<file>.html' 'never requirements' 'never build input' 'quotes the old link' 'old requirements' 'plan-only' 'original board remains readable' 'original path' 'v1 flat plan' 'mode:attach-sketch' '`sassy-plan <resolved plan.md> mode:attach-sketch sketch:<relative-link>`' 'relative-link guard' 'no revision, phase, status, or code change' 'portable slug' '[A-Za-z0-9][A-Za-z0-9_-]*\.html' 'regular HTML file' 'refusal' 'never reused for a later link or real feedback' 'only post-read-back edit outside a revision' 'bypasses no feedback, decision, scope, or requirement change'
-check_needles "(o) absolute revision rule names the one narrow sketch exception" "$agents_md $plan_skill $plan_format $rev_format $readme_md" \
+check_needles "(o) absolute revision rule names the one narrow sketch exception" "$agents_md $plan_skill $plan_format $rev_format $user_docs" \
   'The one narrow post-read-back append outside a revision is `sassy-plan mode:attach-sketch`' 'every later link and all real feedback remain revisions and never reuse it' 'After the read-back, the one non-revision append is the first reference-only sketch link through `mode:attach-sketch`' 'the sole non-revision append is the first reference-only sketch attachment through `mode:attach-sketch`' 'only post-read-back edit outside a revision'
 check_needles "(o) staging, resolution and goal slices carry plan boards beside the slice plan" "$staging_ref $resolution_ref $goal_next" \
   'sketches/' 'travels with it' 'whole goal directory' 'later slice' 'slice plan path' 'goal folder root' 'standalone `artifacts.sketches`' 'bare inputs' 'cross-project' 'already-resolved `plan.md`' 'non-`plan.md` input' 'prose resolution happens before the call' 'v1 flat plan'
 routing_asset="$(cat "$REPO/skills/sassy-setup/assets/agents-md.md")"
 check_needles "(o) shipped routing block is v7" "$routing_asset" \
   '<!-- sassywares:skills v7 -->' '<!-- /sassywares:skills v7 -->'
-check_needles "(o) setup docs describe standalone vs plan destinations and v7 block" "$(cat "$REPO/skills/sassy-setup/references/config.md") $routing_asset $readme_md $concepts_md" \
+check_needles "(o) setup docs describe standalone vs plan destinations and v7 block" "$(cat "$REPO/skills/sassy-setup/references/config.md") $routing_asset $user_docs $concepts_md" \
   'Plan-linked boards ignore this key' '<plan-directory>/sketches/' 'first reference-only attachment' 'normal revision quoting the old' 'mode:attach-sketch' 'safe relative' 'portable slug' 'resolved `plan.md`' 'bare input' 'non-resolving or cross-project'
 
-check_needles "(o) shared board guidance and plan sketch reference keep grounded recognizable UI separate from Sassy chrome" "$body $plan_sketches $readme_md $concepts_md" \
+check_needles "(o) shared board guidance and plan sketch reference keep grounded recognizable UI separate from Sassy chrome" "$body $plan_sketches $user_docs $concepts_md" \
   'existing consented design' 'sanitized screenshot' 'app components' 'reuse the existing design' 'illustrative' 'plausible product UI' 'provenance' 'never claim a pixel match' \
   'priority shell' 'controls' 'visual hierarchy' 'functional states' 'fictional sample data' 'sensitive data' \
   'same stage, surface, frame scale, sample data, and copy' 'side-by-side' 'keyboard-accessible tabs' 'data-narrow' 'explicit surface groups are always tabbed' \
   'data-board-tabs' 'data-tablist' 'role="tablist"' 'role="tab"' 'aria-controls' 'readable without JavaScript' \
   'first-party inline board-navigation script' 'no network, API, or persistence' 'no product handlers' 'no framework' 'behavior change' \
   'board chrome separate from the recognizable app UI' 'vivid Sassy-branded review canvas' 'tomato/peach' 'never rely on color alone'
-if printf '%s' "$body $(cat "$REPO/skills/sassy-plan/references/sketches.md") $(cat "$REPO/README.md") $(cat "$REPO/docs/concepts.md")" | grep -qi 'single centered vertical sequence\|single-column vertical\|neutral, flat app mockups\|flat boxes\|grayscale boxes\|vertical review canvas'; then
+if printf '%s' "$body $(cat "$REPO/skills/sassy-plan/references/sketches.md") $user_docs $(cat "$REPO/docs/concepts.md")" | grep -qi 'single centered vertical sequence\|single-column vertical\|neutral, flat app mockups\|flat boxes\|grayscale boxes\|vertical review canvas'; then
   fail "(o) stale narrow/boxes/vertical-only promises are gone from active sketch guidance"
 else
   pass "(o) stale narrow/boxes/vertical-only promises are gone from active sketch guidance"
 fi
 
-check_needles "(o) sketch guidance maps samples by review use case and treats 2–3 as a usual default, not a cap" "$body $plan_sketches $readme_md $concepts_md $agents_md" \
+check_needles "(o) sketch guidance maps samples by review use case and treats 2–3 as a usual default, not a cap" "$body $plan_sketches $user_docs $concepts_md $agents_md" \
   'worked samples map to review use cases' 'assets/sample-onboarding-layout.html' 'assets/sample-empty-state.html' 'assets/sample-notice-placement.html' \
   'usual default, not a cap' 'specific additional options' 'notice-placement'
 

@@ -624,7 +624,7 @@ SHIP_TXT="$(cat "$REPO/skills/sassy-ship/SKILL.md")"
 CLOSE_TXT="$(cat "$REPO/skills/sassy-ship/references/ticket-closeout.md")"
 TICKETS_TXT="$(cat "$REPO/skills/sassy-setup/references/tickets.md")"
 TICKET_TXT="$(cat "$REPO/skills/sassy-ticket/SKILL.md")"
-README_TXT="$(cat "$REPO/README.md")"
+GUIDE_TXT="$(cat "$REPO/docs/reference.md")"
 CONCEPTS_TXT="$(cat "$REPO/docs/concepts.md")"
 
 contains "(f) common relay prohibits nested questions" "must not ask a nested question or wait at a gate" "$SHIP_TXT"
@@ -666,7 +666,7 @@ contains "(f) the contract defines deduplicated results" '"deduplicated": true' 
 contains "(f) the contract defines the marker" 'sassy-closeout:' "$TICKETS_TXT"
 contains "(f) the contract names the builder" 'scripts/closeout-comment' "$TICKETS_TXT"
 contains "(f) entry sends follow-up creation to ship's closeout" "sassy-ship\` skill's \`references/ticket-closeout.md" "$TICKET_TXT"
-contains "(f) README says ship posts the update" 'close-out update' "$README_TXT"
+contains "(f) reference guide says ship posts the update" 'close-out update' "$GUIDE_TXT"
 contains "(f) the concepts glossary names the closeout" 'close-out' "$CONCEPTS_TXT"
 contains "(f) ship is unchanged for a ticket-less run" 'With no identity, step 6 does not run' "$SHIP_TXT"
 

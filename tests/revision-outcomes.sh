@@ -188,7 +188,7 @@ R=$ROOT/skills/sassy-work/references/revision-outcomes.md
 C=$ROOT/skills/sassy-cycle/references/corrections.md
 CS=$ROOT/skills/sassy-cycle/SKILL.md
 RF=$ROOT/skills/sassy-plan/references/revision-format.md
-README=$ROOT/README.md
+GUIDE=$ROOT/docs/reference.md
 CONCEPTS=$ROOT/docs/concepts.md
 AGENTS=$ROOT/AGENTS.md
 GOALREV=$ROOT/skills/sassy-goal/references/revise.md
@@ -252,10 +252,10 @@ else
   fail 'goal revise prohibition anchored under What it may not do'
 fi
 
-contains 'readme scheduler default and cap' "$README" 'one coherent revision per worker by default, a tiny 2–3 ordinary low-risk same-area exception, and a hard cap of 3 on any revision worker brief'
-contains 'readme apply and seal checkpoint' "$README" 'an applying commit first marked with the artifact path and revision ID, then one seal edit checkpoint referencing its actual hash'
-contains 'readme no auto-ship unresolved selected' "$README" '`mode:ship` never auto-ships over unresolved selected work'
-contains 'readme goal not worker queue' "$README" 'Goal amendments stay document-only through `sassy-goal` and slice plans, never a worker queue.'
+contains 'reference guide scheduler default and cap' "$GUIDE" 'one coherent revision per worker by default, a tiny 2–3 ordinary low-risk same-area exception, and a hard cap of 3 on any revision worker brief'
+contains 'reference guide apply and seal checkpoint' "$GUIDE" 'an applying commit first marked with the artifact path and revision ID, then one seal edit checkpoint referencing its actual hash'
+contains 'reference guide no auto-ship unresolved selected' "$GUIDE" '`mode:ship` never auto-ships over unresolved selected work'
+contains 'reference guide goal not worker queue' "$GUIDE" 'Goal amendments stay document-only through `sassy-goal` and slice plans, never a worker queue.'
 contains 'concepts revision scheduling term' "$CONCEPTS" '## Revision scheduling'
 contains 'concepts hard cap' "$CONCEPTS" 'A hard cap of 3 revisions applies to every revision worker brief'
 contains 'concepts seal after apply' "$CONCEPTS" 'For code-reaching and plan-only work the applying commit lands first without the seal, then the seal edit names that actual commit as its checkpoint'
@@ -309,10 +309,10 @@ contains 'revision format path and revision scope' "$RF" 'matching commits to th
 contains 'revision format clean never-started normal' "$RF" 'a clean never-started revision with no applying commit is normal, not a hold'
 contains 'revision format goal apply-before-seal' "$GOALREV" 'seal `applied` in the single follow-up seal checkpoint naming that actual applying commit'
 contains 'revision format plan-only seal no double edit' "$RF" 'the document-body edit itself landed in the applying commit'
-contains 'readme boundary re-entry' "$README" 'Re-enter the scheduler immediately after each phase boundary commit before any gate, next phase, or end gate'
-contains 'readme topology and plan-only resume' "$README" 'Plan-only revisions use the same apply-before-seal ordering without a cycle'
-contains 'readme failure isolation' "$README" 'failed or dirty residue holds only its revision, dependents, and overlapping or unknown scopes without discarding user edits'
-contains 'readme parallel harness reference cited' "$README" '`references/harness.md`'
+contains 'reference guide boundary re-entry' "$GUIDE" 'Re-enter the scheduler immediately after each phase boundary commit before any gate, next phase, or end gate'
+contains 'reference guide topology and plan-only resume' "$GUIDE" 'Plan-only revisions use the same apply-before-seal ordering without a cycle'
+contains 'reference guide failure isolation' "$GUIDE" 'failed or dirty residue holds only its revision, dependents, and overlapping or unknown scopes without discarding user edits'
+contains 'reference guide parallel harness reference cited' "$GUIDE" '`references/harness.md`'
 contains 'concepts boundary re-entry' "$CONCEPTS" 'The scheduler re-enters immediately after every phase boundary commit'
 contains 'concepts topology none and workspace' "$CONCEPTS" '`git.repo: none` never applies, seals, or unblocks and keeps the no-persistence stop'
 contains 'concepts plan-only apply-before-seal' "$CONCEPTS" 'plan-only revisions use the same order without a cycle and sassy-plan remains sole authority for approved document edits'

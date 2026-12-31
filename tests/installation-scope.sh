@@ -12,6 +12,10 @@ source = 'sassywares/sassy-skills'
 files = {
     'init': init,
     'README': root / 'README.md',
+    **{name: root / 'docs' / (name + '.md') for name in (
+        'reference', 'configuration', 'terminal', 'contributing', 'legacy-agents',
+        'skills/overview', 'workflows/first-look',
+    )},
     'template': root / 'skills/sassy-setup/assets/sassywares-readme.md',
     'local guide': root / '.sassywares/README.md',
     'setup': root / 'skills/sassy-setup/SKILL.md',
@@ -62,6 +66,26 @@ setup = contents['setup']
 check = (root / 'skills/sassy-setup/references/check.md').read_text()
 readme = contents['README']
 section = readme.split('## Installation', 1)[1].split('\n## ', 1)[0]
+# Check each route in isolation. A shared bootstrap or a location in the
+# other route doesn't make a first-run block ready to copy.
+skills, package = section.split('### npm ', 1)
+package, after = package.split('### After either route', 1)
+for route, installer, prefixes in (
+    (skills, 'npx skills add sassywares/sassy-skills -g', ('.agents', '.claude')),
+    (package, 'npm install --global --prefix "$HOME/.local" @sassywares/skills',
+     ('.local/lib/node_modules/@sassywares/skills',)),
+):
+    blocks = re.findall(r'```bash\n(.*?)\n```', route, re.S)
+    if not blocks or blocks[0] != installer:
+        fail(f'README: expected installer first: {installer}')
+    for prefix in prefixes:
+        location = f'SETUP="$HOME/{prefix}/skills/sassy-setup"'
+        if not any(block.startswith(location) and 'bootstrap.mjs" install)' in block
+                   and '"$SASSY_CLI" --help' in block for block in blocks[1:]):
+            fail(f'README: missing standalone bootstrap and help check for {prefix}')
+request = 'Explain how this project runs and show me where you found each command.'
+if 'Reload or restart' not in after.partition(request)[0] or request not in after:
+    fail('README: reload guidance must precede the Overview request')
 for term in ('bootstrap.mjs" install', 'bootstrap.mjs" remove', 'npm install --global --prefix "$HOME/.local" @sassywares/skills',
              'npm uninstall --global --prefix "$HOME/.local" @sassywares/skills', 'All explicit values stay pinned',
              'never edits shell startup files', 'competing PATH commands', 'explicit approval',
@@ -85,7 +109,7 @@ for label, text, terms in (
     for term in terms:
         if term not in text:
             fail(f'{label}: missing commit-safety contract: {term}')
-legacy = readme.split('### One-time upgrade from legacy agents', 1)[1].split('### While editing the suite', 1)[0]
+legacy = contents['legacy-agents'].split('# One-time upgrade from legacy agents', 1)[1]
 paragraphs = legacy.strip().split('\n\n')
 if not all(term in paragraphs[0] for term in ('**Hermes exception:**', 'Preserve existing Hermes links, their source, and effective model and profile choices', 'separate replacement has been independently verified', 'do not automatically migrate Hermes', 'do not use their backup, init, or recovery instructions to move Hermes links')):
     fail('legacy: Hermes exception must precede the migration instructions')
