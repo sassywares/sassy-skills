@@ -1,0 +1,39 @@
+name: Guide checks
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  guides:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.x'
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Check guides and PR impact
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          merge_base="$(git merge-base --all "$BASE_SHA" "$HEAD_SHA")"
+          python3 tests/skill-guides.py
+          python3 tests/guide-impact-fixture.py
+          python3 tests/guide-impact.py --base "$merge_base" --head "$HEAD_SHA"
+
+      - name: Check Starcrew identity
+        run: node --test tests/starcrew-identity.mjs

@@ -90,6 +90,7 @@ The gate for a new or edited skill, and the instrument in `mode:verify`.
 - [ ] A suite-wide surface is named as the `starcrew-setup` skill's reference, not copied into the body.
 - [ ] The body is lean; no always-read detail needlessly hidden in a reference.
 - [ ] No secrets, and no capability the skill cannot actually use.
+- [ ] Check the project's documentation rules before a project skill change is committed. Identify the reader guide for any changed behavior and the workflows for changed handoffs; keep required updates in the same commit. Limit README changes to affected first-run steps, navigation or promises. For internal-only edits, supply any required skill-specific explanation for review, not a blanket waiver. Report missing work to the caller; this check grants no extra write or commit authority, and `verify` stays read-only.
 
 ## Verification — how every mode ends
 

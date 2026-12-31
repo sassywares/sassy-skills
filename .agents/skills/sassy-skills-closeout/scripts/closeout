@@ -88,6 +88,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_IMPLICIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE
   GIT_CEILING_DIRECTORIES GIT_DISCOVERY_ACROSS_FILESYSTEM GIT_EXEC_PATH GIT_TEMPLATE_DIR \
   GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_CONFIG_SYSTEM GIT_CONFIG_GLOBAL
 for var in "${!GIT_CONFIG_KEY_@}" "${!GIT_CONFIG_VALUE_@}"; do unset "$var"; done
+export GIT_NO_REPLACE_OBJECTS=1
 START="${ROOT_ARG:-$PWD}"
 [ -d "$START" ] || usage_err "no such directory: $START"
 common="$(git -C "$START" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
@@ -95,6 +96,13 @@ common="$(git -C "$START" rev-parse --path-format=absolute --git-common-dir 2>/d
 MAIN="$(cd "$common/.." && pwd -P)"
 CONFIG="$MAIN/.sassywares/config.yaml"
 [ -f "$CONFIG" ] || usage_err "no .sassywares/config.yaml in $MAIN — this repo is not wired for the suite"
+
+# Populate once, only by separately authorized source review after verifying
+# the supervised publication. Never infer authorization from tags or callers.
+readonly FIRST_STARCREW_RELEASE=''
+if [ "$DRY" = 0 ] && ! [[ "$FIRST_STARCREW_RELEASE" =~ ^[0-9a-f]{40}$ ]]; then
+  die "Starcrew cutover hold — automatic close-out is not activated; a reviewed first-release commit pin is required"
+fi
 
 # Check each component below the checkout, not just the final script.
 detector_path() {
@@ -172,7 +180,7 @@ trap cleanup EXIT
 
 while IFS=$'\t' read -r path br; do
   [ "$br" = "$base" ] || continue
-  dirt="$(git -C "$path" status --porcelain)" || die "cannot inspect checkout: $path"
+  dirt="$(git --no-optional-locks -C "$path" status --porcelain)" || die "cannot inspect checkout: $path"
   [ -z "$dirt" ] || die "$path holds '$base' but its tree is dirty — commit or stash it there, then re-run"
   FOUND="$path"
   break
@@ -191,8 +199,105 @@ if [ "$DRY" = 1 ]; then
 fi
 
 step "base $base"
-git -C "$MAIN" fetch --quiet origin "+refs/heads/$base:refs/remotes/origin/$base" \
+run="$(git -C "$START" rev-parse --verify 'HEAD^{commit}')" || die "cannot verify run HEAD"
+
+# A first Starcrew release is never an after_merge operation. Require origin's
+# actual release history, not a local tag, a branch argument or a user install.
+# Inspect committed blobs before creating or advancing *any* base checkout.
+verify_history() {
+  cd "$MAIN" && node - "$run" "$FIRST_STARCREW_RELEASE" "$base" <<'NODE'
+const { execFileSync, spawnSync } = require('node:child_process');
+const [, , run, first, base] = process.argv;
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trimEnd();
+const version = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?$/;
+function identity(commit, label, expected) {
+  if (!/^100(?:644|755) blob /.test(git('ls-tree', commit, '--', 'package.json')))
+    throw Error(`${label}: missing or irregular package.json`);
+  const raw = git('cat-file', 'blob', `${commit}:package.json`);
+  const pkg = JSON.parse(raw);
+  // JSON.parse alone silently accepts repeated keys, taking the last value.
+  const keys = [];
+  let depth = 0;
+  for (const [token, string, colon] of raw.matchAll(/("(?:[^"\\]|\\.)*")(\s*:)?|[{}\[\]]/g)) {
+    if (!string) depth += token === '{' || token === '[' ? 1 : -1;
+    else if (depth === 1 && colon) keys.push(JSON.parse(string));
+  }
+  if (['name', 'version'].some(k => keys.filter(key => key === k).length !== 1) ||
+      pkg.name !== '@sassywares/starcrew' || typeof pkg.version !== 'string' ||
+      !version.test(pkg.version) || (expected && pkg.version !== expected))
+    throw Error(`${label}: missing, ambiguous or mismatched Starcrew identity/version`);
+  return pkg.version;
+}
+try {
+  identity(run, 'run HEAD');
+  const ref = `refs/heads/${base}`;
+  const local = git('for-each-ref', '--format=%(refname) %(objectname)', ref);
+  if (local) {
+    const [name, oid] = local.split(' ');
+    if (name !== ref) throw Error(`ambiguous local ${base}`);
+    identity(oid, `local ${base}`);
+  }
+
+  // Follow bin/release's numeric core, stable above prerelease, then -V
+  // suffix order. Use peeled remote IDs for annotated tags, not local refs.
+  const tags = new Map();
+  let tip;
+  for (const line of git('ls-remote', 'origin', ref, 'refs/tags/v*').split('\n')) {
+    const [oid, name] = line.split('\t');
+    if (name === ref) { tip = oid; continue; }
+    if (!name) continue;
+    const v = name.slice('refs/tags/v'.length).replace(/\^\{\}$/, '');
+    const match = version.exec(v);
+    if (!match) continue;
+    const [, major, minor, patch, suffix] = match;
+    const key = `${major}.${minor}.${patch}.${suffix ? '0.' + suffix : '1'}`;
+    if (!tags.has(key) || name.endsWith('^{}')) tags.set(key, { oid, v });
+  }
+  if (!tags.size) throw Error('no prior release tag on origin');
+  const ordered = execFileSync('sort', ['-V'], {
+    input: [...tags.keys()].join('\n') + '\n', encoding: 'utf8'
+  }).trim().split('\n').reverse().map(key => tags.get(key));
+  const firstVersion = identity(first, 'pinned first release');
+  if (!ordered.some(({ oid, v }) => oid === first && v === firstVersion))
+    throw Error(`origin v${firstVersion} does not match the pinned first release`);
+  if (first === run || spawnSync('git', ['merge-base', '--is-ancestor', first, run]).status !== 0)
+    throw Error('run HEAD must strictly follow the pinned first release');
+
+  // A fresh merge may not be local yet. Inspect it without moving any refs
+  // or writing FETCH_HEAD. Only a verified tip may update origin/<base>.
+  if (!tip) throw Error(`cannot verify origin/${base}`);
+  if (spawnSync('git', ['cat-file', '-e', tip]).status !== 0)
+    git('fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--refmap=', 'origin', ref);
+  identity(tip, `origin/${base}`);
+  if (spawnSync('git', ['merge-base', '--is-ancestor', first, tip]).status !== 0)
+    throw Error(`origin/${base} does not contain the pinned first release`);
+  const latest = ordered[0];
+  identity(latest.oid, `origin v${latest.v}`, latest.v);
+  git('merge-base', '--is-ancestor', latest.oid, tip);
+  // A retry can see a new tag even though this is still the cutover PR.
+  // Conversely, a later PR may predate the latest patch on the base.
+  const prior = ordered.find(({ oid }) => {
+    if (oid === run) return false; // A tag on the PR itself is not a prior release.
+    const { status } = spawnSync('git', ['merge-base', '--is-ancestor', oid, run]);
+    if (status !== 0 && status !== 1) throw Error('cannot verify run HEAD ancestry');
+    return status === 0;
+  });
+  if (!prior) throw Error('run HEAD has no prior release on origin');
+  identity(prior.oid, `run ancestor v${prior.v}`, prior.v);
+  git('merge-base', '--is-ancestor', prior.oid, tip);
+  console.log(tip);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
+NODE
+}
+verified="$(verify_history)" || die "Starcrew cutover hold — verify release history; the first Starcrew release requires separate supervision outside close-out"
+
+git -C "$MAIN" fetch --quiet --no-tags --refmap= origin "+refs/heads/$base:refs/remotes/origin/$base" \
   || die "could not fetch origin/$base"
+tip="$(git -C "$MAIN" rev-parse --verify "refs/remotes/origin/$base^{commit}")" || die "cannot verify origin/$base"
+[ "$tip" = "$verified" ] || die "origin/$base changed during close-out — recheck release history"
 
 if [ -z "$FOUND" ]; then
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/sassy-closeout.XXXXXX")"
@@ -204,7 +309,7 @@ if [ -z "$FOUND" ]; then
     # No local base at all (a fresh clone whose default is another name):
     # materialize it as a real branch, because bin/release refuses a detached
     # HEAD and pushes by branch name.
-    git -C "$MAIN" worktree add --quiet -b "$base" "$FOUND" "origin/$base"
+    git -C "$MAIN" worktree add --quiet -b "$base" "$FOUND" "$tip"
   fi
   CREATED=1
   ok "checkout  $FOUND (created)"
@@ -214,9 +319,9 @@ fi
 
 [ "$(git -C "$FOUND" symbolic-ref --short HEAD 2>/dev/null || true)" = "$base" ] \
   || die "$FOUND is not on '$base' — refusing to run the close-out somewhere else"
-git -C "$FOUND" merge --ff-only --quiet "origin/$base" \
+git -C "$FOUND" merge --ff-only --quiet "$tip" \
   || die "$FOUND did not fast-forward to origin/$base — the base diverged; settle it by hand"
-[ "$(git -C "$FOUND" rev-parse HEAD)" = "$(git -C "$FOUND" rev-parse "origin/$base")" ] \
+[ "$(git -C "$FOUND" rev-parse HEAD)" = "$tip" ] \
   || die "$FOUND is ahead of origin/$base — refusing to publish local commits"
 ok "at        $(git -C "$FOUND" rev-parse --short HEAD) ($base)"
 

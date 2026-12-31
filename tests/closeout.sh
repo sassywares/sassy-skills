@@ -62,9 +62,8 @@ mkdir -p "$W/.sassywares" "$W/.agents/skills" || exit 1
 cp "$REPO/.sassywares/config.yaml" "$W/.sassywares/" || exit 1
 cp -R "$REPO/.agents/skills/sassy-skills-closeout" "$W/.agents/skills/" || exit 1
 cp -R "$REPO"/{skills,bin,scripts,docs,AGENTS.md,README.md,LICENSE,package.json,.gitignore} "$W/" || exit 1
-# A known version, so these assertions never track this repo's. The fixture has no
-# tags, so the first release is tagged as it stands and a consumer-facing change
-# after it bumps the patch — whatever `package.json` says today.
+# A known cutover version, independent of this repo's current version. The
+# supervised release uses the real vendor, as do all later automatic releases.
 python3 - "$W/package.json" <<'PYV'
 import re, sys
 p = sys.argv[1]
@@ -79,10 +78,20 @@ git_q -C "$W" config user.email test@example.invalid
 git_q -C "$W" config user.name test
 git_q -C "$W" config commit.gpgsign false
 git_q -C "$W" config tag.gpgsign false
-git_q -C "$W" add -A
-git_q -C "$W" commit -qm "fixture: the suite as it stands"
+mv "$W/package.json" "$TMP/new-package.json" || exit 1
+printf '%s\n' '{"name":"@sassywares/sassy-skills","version":"9.9.1"}' > "$W/package.json"
+git_q -C "$W" add package.json .sassywares/config.yaml || exit 1
+git_q -C "$W" commit -qm "fixture: previous package" || exit 1
+OLD="$(git -C "$W" rev-parse HEAD)" || exit 1
 git_q -C "$W" remote add origin "$ORIGIN"
-git_q -C "$W" push -q -u origin main
+git_q -C "$W" push -q -u origin main || exit 1
+git_q -C "$W" checkout -q -b feat/cutover || exit 1
+mv "$TMP/new-package.json" "$W/package.json" || exit 1
+git_q -C "$W" add -A || exit 1
+git_q -C "$W" commit -qm "fixture: the renamed suite" || exit 1
+INTERMEDIATE="$(git -C "$W" rev-parse HEAD)" || exit 1
+git_q -C "$W" commit -q --allow-empty -m "fixture: final migration changes" || exit 1
+git_q -C "$W" push -q -u origin feat/cutover || exit 1
 
 # Every change to origin/main is made from the second clone, so the fixture's own
 # checkout is never the one that moves. Level it first: a close-out run pushes the
@@ -108,13 +117,103 @@ closeout() { # closeout [args...] — run from the fixture's checkout; sets rc, 
   out="$( cd "$W" && GIT_TRACE2_EVENT="$TMP/transport.jsonl" ./.agents/skills/sassy-skills-closeout/scripts/closeout "$@" 2>&1 )"; rc=$?
 }
 
-git_q -C "$W" checkout -q -b feat/one
-printf '\nfixture probe\n' >> "$W/README.md"
+# A hold must precede even a temporary checkout, not just roll it back. A
+# post-checkout marker catches a create/dispose pair hidden by final state.
+merge_on_remote feat/cutover || exit 1
+git_q -C "$W" branch -D main || exit 1
+mkdir -p "$W/.git/hooks" || exit 1
+printf '#!/bin/sh\ntouch "$HOME/checkout-ran"\n' > "$W/.git/hooks/post-checkout"
+chmod +x "$W/.git/hooks/post-checkout" || exit 1
+hold() {
+  local label="$1" why="$2" before remote local_refs
+  shift 2
+  before="$(git -C "$W" worktree list --porcelain)" || exit 1
+  remote="$(git -C "$ORIGIN" show-ref)" || exit 1
+  local_refs="$(git -C "$W" show-ref)" || exit 1
+  rm -f "$HOME/checkout-ran" || exit 1
+  closeout "$@"
+  expect_rc "$label stops" 1 "$rc"
+  expect_contains "$label identifies the cutover hold" 'Starcrew cutover hold' "$out"
+  expect_contains "$label names the missing evidence" "$why" "$out"
+  expect "$label never starts release" 0 "$(printf '%s\n' "$out" | grep -c '^== release')"
+  expect "$label creates no checkout" no "$([ -e "$HOME/checkout-ran" ] && echo yes || echo no)"
+  expect "$label preserves checkouts" "$before" "$(git -C "$W" worktree list --porcelain)"
+  expect "$label preserves origin" "$remote" "$(git -C "$ORIGIN" show-ref)"
+  expect "$label preserves local refs" "$local_refs" "$(git -C "$W" show-ref)"
+}
+closeout --base main --dry-run
+expect_rc 'unactivated dry run previews routing' 0 "$rc"
+expect 'unactivated dry run does not fetch' no "$([ -e "$W/.git/FETCH_HEAD" ] && echo yes || echo no)"
+git_q -C "$W" tag v9.9.2 || exit 1
+hold 'local-only tag, absent base and explicit override' 'not activated' --base main
+expect 'absence of a local base is preserved' '' "$(git -C "$W" branch --list main)"
+git_q -C "$W" tag -d v9.9.2 || exit 1
+git_q -C "$M" tag -a v9.9.1 -m previous "$OLD" || exit 1
+git_q -C "$M" push origin refs/tags/v9.9.1 || exit 1
+hold 'previous package on origin' 'not activated' --head feat/cutover
+git_q -C "$M" tag v9.9.2 origin/feat/cutover || exit 1
+git_q -C "$M" push origin refs/tags/v9.9.2 || exit 1
+hold 'a tag on the cutover head is not a prior release' 'not activated' --base main
+git_q -C "$M" push origin :refs/tags/v9.9.2 || exit 1
+git_q -C "$M" tag -d v9.9.2 || exit 1
+
+# This tag passes the old highest-tag and strict run-ancestor checks. It
+# still cannot activate the hook, even with an environment override.
+git_q -C "$M" tag -a v9.9.2 -m premature "$INTERMEDIATE" || exit 1
+git_q -C "$M" push origin refs/tags/v9.9.2 || exit 1
+FIRST_STARCREW_RELEASE="$INTERMEDIATE" hold 'premature intermediate tag' 'not activated' --base main
+expect 'unactivated hook never fetched' no "$([ -e "$W/.git/FETCH_HEAD" ] && echo yes || echo no)"
+git_q -C "$M" push origin :refs/tags/v9.9.2 || exit 1
+git_q -C "$M" tag -d v9.9.2 || exit 1
+PREVIOUS="$TMP/previous"
+git_q -C "$W" worktree add -q -b main "$PREVIOUS" "$OLD" || exit 1
+hold 'old base holder' 'not activated' --base main
+
+# Simulate a separately supervised first release on the merged base. The
+# dispatcher cannot bootstrap itself, even if the new tag later appears.
+(cd "$M" && GIT_TRACE2_EVENT="$TMP/transport.jsonl" ./bin/release) || exit 1
+expect 'supervised first release tags the new version' "$(git -C "$M" rev-parse HEAD)" \
+  "$(git -C "$ORIGIN" rev-parse 'v9.9.2^{commit}')"
+hold 'supervised tag alone cannot activate the hook' 'not activated' --base main
+
+# Simulate separate source review in the disposable dispatcher only. Its
+# activation is committed below on the first post-release PR.
+FIRST="$(git -C "$ORIGIN" rev-parse 'v9.9.2^{commit}')" || exit 1
+git_q -C "$W" fetch -q --no-tags origin main || exit 1
+python3 - "$W/.agents/skills/sassy-skills-closeout/scripts/closeout" "$FIRST" <<'PIN' || exit 1
+from pathlib import Path
+import sys
+script = Path(sys.argv[1])
+source = script.read_text()
+empty = "readonly FIRST_STARCREW_RELEASE=''"
+assert source.count(empty) == 1
+script.write_text(source.replace(empty, f"readonly FIRST_STARCREW_RELEASE='{sys.argv[2]}'"))
+PIN
+hold 'new tag but old holder' 'local main' --base main
+expect 'old holder still at previous release' "$OLD" "$(git -C "$PREVIOUS" rev-parse HEAD)"
+expect 'old holder untouched' '' "$(git -C "$PREVIOUS" status --porcelain)"
+git_q -C "$W" worktree remove "$PREVIOUS" || exit 1
+hold 'new tag but unheld old local base' 'local main' --head feat/cutover
+git_q -C "$W" branch -f main origin/main || exit 1
+hold 'cutover head replay after manual release' 'strictly follow the pinned first release' --base main
+
+# A genuinely later PR, descended from the supervised tag. A non-consumer
+# change exercises the no-bump path first; feat/two below earns a patch.
+git_q -C "$W" checkout -q -b feat/one main || exit 1
+hold 'first release itself cannot replay' 'strictly follow the pinned first release' --base main
+printf '\nfixture probe\n' >> "$W/AGENTS.md"
 git_q -C "$W" commit -qam "docs: fixture probe"
 git_q -C "$W" push -q -u origin feat/one
 ONE_HEAD="$(git -C "$W" rev-parse HEAD)"
 merge_on_remote feat/one
 MERGE="$(git -C "$M" rev-parse HEAD)"
+hold 'base predating supervised release' 'does not contain the pinned first release' --base feat/cutover
+git_q -C "$M" tag v9.9.3 main || exit 1
+git_q -C "$M" push origin refs/tags/v9.9.3 || exit 1
+hold 'conflicting highest tag version' 'origin v9.9.3' --base main
+git_q -C "$M" push origin :refs/tags/v9.9.3 || exit 1
+git_q -C "$M" tag -d v9.9.3 || exit 1
+rm "$W/.git/hooks/post-checkout" || exit 1
 
 # Set a different remote default locally: the configured mapping must win.
 git_q -C "$W" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/feat/one
@@ -200,7 +299,7 @@ expect "the first release preserves parser and license" "$(git -C "$W" rev-parse
 expect_contains "the run says it created a checkout" "(created)" "$out"
 expect "origin/main carries the merge" "yes" \
   "$(git -C "$ORIGIN" merge-base --is-ancestor "$MERGE" main && echo yes || echo no)"
-expect "the first release is tagged as it stands" "v9.9.2" \
+expect "the first automatic close-out leaves both release tags intact" "v9.9.1 v9.9.2" \
   "$(git -C "$ORIGIN" tag -l 'v*' | tr '\n' ' ' | sed 's/ $//')"
 expect_contains "the release stamped provenance" "chore: stamp skill provenance" \
   "$(git -C "$ORIGIN" log --format=%s main)"
@@ -300,6 +399,15 @@ expect "the tag follows the bump" "yes" \
   "$(git -C "$ORIGIN" tag -l | grep -qx v9.9.3 && echo yes || echo no)"
 expect "patch stamping preserves upstream bytes" "$(git -C "$W" rev-parse "HEAD:$VENDOR")" \
   "$(git -C "$ORIGIN" rev-parse "v9.9.3:$VENDOR")"
+
+# Neither the new highest release nor a matching local tag can substitute
+# for the exact supervised commit on origin. Preserve the held checkout.
+git_q -C "$M" push origin :refs/tags/v9.9.2 || exit 1
+hold 'missing pinned tag behind later release' 'does not match the pinned first release' --base main
+git_q -C "$M" push origin "$INTERMEDIATE:refs/tags/v9.9.2" || exit 1
+hold 'same-version tag moved to intermediate commit' 'does not match the pinned first release' --base main
+git_q -C "$M" push origin :refs/tags/v9.9.2 || exit 1
+git_q -C "$M" push origin refs/tags/v9.9.2 || exit 1
 
 # --- selfcheck is read-only; omission inherits, real drift stops -----------
 level

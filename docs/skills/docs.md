@@ -20,6 +20,10 @@ For a handover:
 
 Review is the default. The agent reads the named change and follows it to documents describing the affected behavior, even files outside the diff. A missing explanation of a new requirement counts as a problem, too.
 
+For skill changes, the agent follows your project's rules for reader guides and workflows. It traces changes in helpers too, checks that examples work as described and that guides explain the outcome, edits and approval points. It checks the README for changes to first steps, navigation or promises.
+
+If your project requires guide updates in the same commit, the agent checks each changing commit and compares any internal-only explanation with what that skill actually does. It reports missing history or unsupported exceptions for human review. These checks don't expand what the agent may edit.
+
 For a handbook, the agent checks the plan or topic against the actual files. It updates an existing guide where possible and can skip a change too small to justify a handbook.
 
 ## What changes and when it asks

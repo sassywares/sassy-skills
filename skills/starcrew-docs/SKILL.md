@@ -37,7 +37,7 @@ Omitted, detect the mode from the request: an ask for a handbook, handover, or t
 
 | Rule | Requirement |
 |------|-------------|
-| Truth over coverage | A document that is silent about a user-visible change is as stale as one that is wrong. Both get fixed or named. |
+| Truth over coverage | A document that is silent about a user-visible change it covers is as stale as one that is wrong. Follow the project's guide and workflow ownership rules. Fix or name gaps within the caller's approval and write limits. |
 | Never rewrite | Fix the claim, not the document. Every edit is the smallest one that makes the sentence true, and provenance in a learning or decision survives it. |
 | Fix or name | Nothing stale leaves the run unaccounted for: it is fixed, or it is reported with its file, line, and what is wrong. |
 | Grounded | Paths, types, commands, and behaviors match the tree you can read now. Soften or drop a claim you cannot verify, and say which. |

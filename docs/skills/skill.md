@@ -16,9 +16,11 @@ A new `SKILL.md` and any references its different outcomes need, the smallest ed
 
 Creation settles what the skill does, what request should trigger it, and whether it belongs to the project or just to you. The agent asks before writing if any of that is unclear. Retuning reads the existing skill and fixes only the failure you named. Verification checks the skill's name, description, references and routing, then checks discovery and runs it when the harness can do so within the permitted scope.
 
+Before a project skill change is committed, the agent checks your project's documentation rules. It identifies the reader guide for changed behavior and the workflows affected by a changed handoff. If your project requires updates in the same commit, it flags anything missing. For internal-only changes, it gives a separate explanation for each skill when required. README changes are limited to first steps, navigation or promises.
+
 ## What changes and when it asks
 
-Creating or retuning can write skill files in the chosen scope. A project skill is committed locally; a personal skill is written in place. Skill authoring does not push or publish. Verification edits and commits nothing. Reload and discovery follow your own agent's documentation. A live check is not permission to run unrelated project commands, use a service or exercise writes in a target skill; the report should name what could not be checked safely.
+Creating or retuning can write skill files in the chosen scope. A project skill is committed locally; a personal skill is written in place. Skill authoring does not push or publish. The guide check grants no additional permission to edit or commit. Verification edits and commits nothing. Reload and discovery follow your own agent's documentation. A live check is not permission to run unrelated project commands, use a service or exercise writes in a target skill; the report should name what could not be checked safely.
 
 ## If it goes wrong
 
