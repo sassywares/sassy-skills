@@ -22,7 +22,7 @@ argument-hint: "[mode:create|retune|verify] [name, idea, or skill path]"
 
 **Scope:** skills only — not extensions, packages, or prompt templates.
 
-**Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
+**Harness.** Asking for a decision, loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
 
 ## One mode, one reference
 
@@ -45,7 +45,7 @@ The suite targets the **Agent Skills specification** (agentskills.io), so a skil
 - **Description:** required, ≤1024 chars. The harness advertises name + description up front; the body loads only when the skill is used, so the description alone decides whether the skill ever fires. Write **what it does and when to use it**, with concrete verbs and the words a user would actually say — "can't trigger" is almost always a description that named the topic and never the moment.
 - **Frontmatter fields:** `name`, `description` (required); optional `license`, `compatibility`, `metadata`, `allowed-tools`, `disable-model-invocation`.
 - Use `disable-model-invocation: true` for skills that should run only when the user invokes them. A harness may then hide the skill from the model entirely (for example, Claude Code's documentation describes that behavior), so a skill that loads another must read its `SKILL.md` — the `sassy-setup` skill's `references/harness.md` defines that.
-- **Reference other skills by name, never by absolute path.** The suite can live in `~/.agents/skills/`, a project `.agents/skills/`, or inside `node_modules/`, so "load the sassy-commit skill" is portable where a `~/…` path is not. Name a bundled file as "the sassy-setup skill's `references/config.md`".
+- **Reference other skills by name, never by absolute path.** The suite lives in a user skill directory or user package, not a project copy, so "load the sassy-commit skill" is portable where a `~/…` path is not. Name a bundled file as "the sassy-setup skill's `references/config.md`".
 - Harnesses **validate when they load skills**; a malformed or descriptionless skill warns or is skipped. Reloading applies changes; consult the running harness's documentation for its reload step, as the `sassy-setup` skill's `references/harness.md` requires.
 - The spec at agentskills.io is authoritative when the rules here are not enough. Never rely on a field or behavior only one harness supports.
 - **No harness-only machinery.** No harness-specific commands, extensions, tools, or paths in the workflow. Where harnesses genuinely differ, point at the `sassy-setup` skill's `references/harness.md` instead of naming one.

@@ -18,6 +18,7 @@ command -v git >/dev/null 2>&1 || { echo "FAIL: git is required" >&2; exit 2; }
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-agent-wiring.XXXXXX")" || { echo "FAIL: mktemp failed" >&2; exit 2; }
 [ -n "$TMP" ] && [ -d "$TMP" ] || { echo "FAIL: temp directory not created" >&2; exit 2; }
 trap 'rm -rf "$TMP"' EXIT
+. "$REPO/tests/runtime-user-fixture.sh"
 
 pass=0
 fails=0
@@ -312,7 +313,7 @@ has "check stale/conflict route is user resolution then re-evaluation" "$CHECK" 
 has "check no repeated roles in Just so you know" "$CHECK" \
   "Role statuses belong in **Role inventory**, not here."
 has "setup skill no longer promises legacy agents install" "$SETUP" \
-  "wiring only genuinely missing roles in user or project"
+  "wire only genuinely missing roles after approval"
 has "setup says detect.sh --check does not inspect roles" "$SETUP" \
   "**\`detect.sh --check\` does not inspect roles.**"
 has "setup report separates Role inventory from config verdict/action counts" "$SETUP" \
@@ -385,9 +386,9 @@ if [ "$rc" -eq 0 ]; then
 else
   fail "clean suite passes the D9 portability guard" "exit $rc: $(cat "$CLEAN_SCAN")"
 fi
-if grep -Fq -- '.agents/skills/' "$INIT" \
+if grep -Fq -- '.agents/skills/' "$REPO/skills/sassy-setup/references/config.md" \
   && grep -Fq -- 'disable-model-invocation' "$REPO/skills/sassy-skill/SKILL.md" \
-  && grep -Fq -- 'PI_CODING_AGENT' "$HARNESS"; then
+  && grep -Fq -- 'A verified example is presentation for that harness' "$HARNESS"; then
   pass "clean scan includes legitimate examples and installer-owned paths"
 else
   fail "clean scan includes legitimate examples and installer-owned paths" "expected example fixture lines missing"
@@ -486,7 +487,7 @@ printf '%s\n' '---' 'name: scout' 'description: fixture custom role' '---' 'CUST
 agents_before="$(find "$FIX" \( -path '*/.pi/agents*' -o -path '*/.claude/agents*' -o -path '*/.agents/agents*' \) -print | sort)"
 before="$(tree_hash "$FIX")"
 rc=0
-bash "$REPO/skills/sassy-setup/scripts/detect.sh" --root "$FIX" --check > "$TMP/check.out" 2>&1 || rc=$?
+bash "$DETECT" --root "$FIX" --check > "$TMP/check.out" 2>&1 || rc=$?
 after="$(tree_hash "$FIX")"
 agents_after="$(find "$FIX" \( -path '*/.pi/agents*' -o -path '*/.claude/agents*' -o -path '*/.agents/agents*' \) -print | sort)"
 if [ "$rc" -eq 0 ] || [ "$rc" -eq 1 ]; then
@@ -517,20 +518,17 @@ if [ "${1:-}" = "--scaffold" ]; then
   SC="${2:?usage: tests/agent-wiring.sh [--scaffold <dir>]}"
   mkdir -p "$SC" || { echo "FAIL: scaffold directory" >&2; exit 2; }
   init_repo "$SC/repo" "$SC/origin.git" || { echo "FAIL: scaffold bootstrap" >&2; exit 2; }
-  mkdir -p "$SC/repo/.agents/skills" "$SC/repo/.sassywares" || { echo "FAIL: scaffold directories" >&2; exit 2; }
-  cp -R "$REPO/skills/." "$SC/repo/.agents/skills/" || { echo "FAIL: copy candidate suite" >&2; exit 2; }
-  : > "$SC/repo/.sassywares/consumers"
+  mkdir -p "$SC/repo/.sassywares" || { echo "FAIL: scaffold directories" >&2; exit 2; }
   printf 'git:\n  repo: origin\n  base_map:\n    "*": main\ncommit:\n  branch: current\n' > "$SC/repo/.sassywares/config.yaml"
   git -C "$SC/repo" add . || { echo "FAIL: scaffold add" >&2; exit 2; }
-  git -C "$SC/repo" commit -qm "fixture with candidate suite" || { echo "FAIL: scaffold commit" >&2; exit 2; }
+  git -C "$SC/repo" commit -qm "fixture for native role checks" || { echo "FAIL: scaffold commit" >&2; exit 2; }
   cat > "$SC/HARNESS.md" <<MARKDOWN
 # Manual QA fixture — harness portability P2
 
 This fixture is disposable. Its origin is \`origin.git\` inside this directory.
-The candidate suite is vendored in \`repo/.agents/skills/\` and no native agent
-directory exists at any scope. Run the cases in an isolated home and agent
-config directory so no real native definitions or settings are touched. Never
-edit real harness settings, trust, permissions, model, or provider.
+Use an isolated home with the candidate user suite (see README Installation)
+and a clean native agent configuration. No suite files belong in the project.
+Never edit real harness settings, trust, permissions, model, or provider.
 
 1. **Fresh project scope.** Run setup's init path in \`repo\` with a harness that
    documents native agent definitions and dispatch. Confirm each of the five

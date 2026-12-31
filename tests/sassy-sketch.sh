@@ -386,7 +386,7 @@ revref="$(cat "$SKILL/references/revise.md")"
 check_needles "(k) keep reference requires identified reviewed preview and explicit permission" "$keepref" \
   'Identified preview' 'Explicit permission' 'Do not infer keep' 'One version only' 'never overwrites an existing file' 'Refuse' 'locked and immutable'
 check_needles "(k) keep reference resolves config destination and never creates it earlier" "$keepref" \
-  'artifacts.sketches' 'docs/sketches' 'nearest config walking up' 'only this keep write may create it when missing' 'scripts/keep'
+  'artifacts.sketches' 'docs/sketches' '--context sketch' 'only this keep write may create it when missing' 'scripts/keep'
 check_needles "(k) revise reference keeps original untouched and candidate temporary" "$revref" \
   'identified saved board' 'feedback' 'never edit, overwrite, rename, or remove it' 'byte-for-byte untouched' 'fresh temporary candidate' 'same HTML format' 'Do not keep the candidate automatically' 'Do not write any project file' 'stays temporary' 'new file' 'never overwrite the locked original'
 check_needles "(k) SKILL.md fixes immutable boards and no automatic retention" "$body" \
@@ -485,23 +485,23 @@ reject_check() { # <label> <fixture> <expected-substring> [args...]
 }
 
 D1="$(make_rejects_fixture escape '../outside')"
-reject_check "(m) escaping ../ destination refused" "$D1" 'escapes or points at the project root' "$D1/src/board.html"
+reject_check "(m) escaping ../ destination refused" "$D1" 'artifacts.sketches: expected path' "$D1/src/board.html"
 [[ ! -e "$TMP/outside" ]] && pass "(m) escaping destination wrote nothing outside" || fail "(m) escaping destination wrote nothing outside"
 
 D2="$(make_rejects_fixture abs '/tmp/sassy-sketch-abs')"
-reject_check "(m) absolute destination refused" "$D2" 'not relative to the project' "$D2/src/board.html"
+reject_check "(m) absolute destination refused" "$D2" 'artifacts.sketches: expected path' "$D2/src/board.html"
 [[ ! -e /tmp/sassy-sketch-abs ]] && pass "(m) absolute destination wrote nothing" || fail "(m) absolute destination wrote nothing"
 
 D3="$(make_rejects_fixture tilde '~/boards')"
-reject_check "(m) tilde destination refused" "$D3" 'not relative to the project' "$D3/src/board.html"
+reject_check "(m) tilde destination refused" "$D3" 'artifacts.sketches: expected path' "$D3/src/board.html"
 D3B="$(make_rejects_fixture tilde-literal '~boards')"
-reject_check "(m) literal leading tilde destination refused" "$D3B" 'not relative to the project' "$D3B/src/board.html"
+reject_check "(m) literal leading tilde destination refused" "$D3B" 'artifacts.sketches: expected path' "$D3B/src/board.html"
 
 D4="$(make_rejects_fixture root '.')"
 reject_check "(m) root destination refused" "$D4" 'project root' "$D4/src/board.html"
 
 D5="$(make_rejects_fixture dotdot 'docs/../outside')"
-reject_check "(m) inner .. destination component refused" "$D5" 'escapes or points at the project root' "$D5/src/board.html"
+reject_check "(m) inner .. destination component refused" "$D5" 'artifacts.sketches: expected path' "$D5/src/board.html"
 
 D6="$(make_rejects_fixture symlink '.sassywares')"
 # replace config fixture with a real symlink component destination
@@ -534,7 +534,7 @@ D12="$TMP/reject-empty"
 mkdir -p "$D12/.sassywares" "$D12/src"
 cp "$SKILL/assets/sample-auth-flow.html" "$D12/src/board.html"
 printf 'artifacts:\n  sketches:\n' > "$D12/.sassywares/config.yaml"
-reject_check "(m) empty artifacts.sketches refused" "$D12" 'artifacts.sketches is empty' "$D12/src/board.html"
+reject_check "(m) empty artifacts.sketches refused" "$D12" 'artifacts.sketches: expected path' "$D12/src/board.html"
 [[ ! -e "$D12/docs" && ! -e "$D12/sketches" ]] && pass "(m) empty destination created nothing" || fail "(m) empty destination created nothing"
 
 D11="$(make_rejects_fixture symlink-leaf 'docs/sketches')"
@@ -585,7 +585,7 @@ else fail "(n) setup sync writes config without creating the sketches folder" "$
 C1="$TMP/config-escape"; mkdir -p "$C1/.sassywares"
 printf 'artifacts:\n  sketches: ../outside\n' > "$C1/.sassywares/config.yaml"
 out="$(bash "$DETECT" --root "$C1" --check 2>&1)"; rc=$?
-if [[ "$rc" -ne 0 ]] && printf '%s' "$out" | grep -q 'artifacts.sketches.*walks outside'; then
+if [[ "$rc" -ne 0 ]] && printf '%s' "$out" | grep -q 'artifacts.sketches: expected path'; then
   pass "(n) escaping artifacts.sketches is check drift"
 else fail "(n) escaping artifacts.sketches is check drift" "rc=$rc $out"; fi
 C2="$TMP/config-symlink"; mkdir -p "$C2/.sassywares" "$C2/real" "$C2/out"
@@ -605,12 +605,11 @@ else fail "(n) conflicting artifacts.sketches file is check drift" "rc=$rc $out"
 C4="$TMP/config-tilde"; mkdir -p "$C4/.sassywares"
 printf 'artifacts:\n  sketches: ~boards\n' > "$C4/.sassywares/config.yaml"
 out="$(bash "$DETECT" --root "$C4" --check 2>&1)"; rc=$?
-if [[ "$rc" -ne 0 ]] && printf '%s' "$out" | grep -qF "drift: artifacts.sketches '~boards' is not relative to the config"; then
+if [[ "$rc" -ne 0 ]] && printf '%s' "$out" | grep -qF "drift: artifacts.sketches: expected path"; then
   pass "(n) literal leading tilde in artifacts.sketches is check drift"
 else fail "(n) literal leading tilde in artifacts.sketches is check drift" "rc=$rc $out"; fi
 bash "$DETECT" --root "$C4" --sync --write --no-agents >/dev/null 2>&1
-if grep -q 'sketches: docs/sketches' "$C4/.sassywares/config.yaml" \
-   && ! grep -q 'sketches: ~boards' "$C4/.sassywares/config.yaml"; then
+if [[ $? -ne 0 ]] && grep -q 'sketches: ~boards' "$C4/.sassywares/config.yaml"; then
   pass "(n) sync rejects a literal leading tilde like check does"
 else fail "(n) sync rejects a literal leading tilde like check does" "$(cat "$C4/.sassywares/config.yaml" 2>/dev/null)"; fi
 
@@ -696,7 +695,7 @@ check_needles "(o) sketch guidance maps samples by review use case and treats 2â
 
 # (p) P3 fixtures: staged plan landing, later goal slice, active first
 # attachment, revised board, and refusals. Every fixture is inside TMP with a
-# disposable local bare origin and no real consumers.
+# disposable local bare origin.
 P3SRC="$TMP/preview/p3-auth-flow.html"
 cp "$SKILL/assets/sample-auth-flow.html" "$P3SRC"
 P3COMP="$TMP/preview/p3-profile-flow-v2.html"

@@ -9,11 +9,10 @@ generated_by: sassy-worktree@0.19.8
 Read the shared sections in `SKILL.md` first. This file is the remove path only.
 
 1. **Name one checkout.** A slug or a branch is enough; `remove` accepts both. For a request like "remove the merged ones", run `list` first, confirm once, then run `remove` for each checkout in turn — see the last section.
-2. **Resolve the project's remove script and run it once:**
+2. **Run the registered user CLI once:**
 
    ```bash
-   bash <sassy-setup skill>/scripts/detect.sh --root <project> --worktree-script remove
-   <resolved-path> <slug|branch>
+   <CLI> --root <project> worktree remove <slug|branch>
    ```
 
    The project script owns the order in one run, and `references/worktree.md` owns

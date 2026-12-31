@@ -6,29 +6,76 @@ generated_by: sassy-setup@0.19.14
 
 # Project config
 
-One file: `.sassywares/config.yaml` at the project root. Every config-reading
-skill follows this document. `sassy-setup` is the only skill that writes it.
+Each scope can own one `.sassywares/config.yaml`: global at home, defaults in an inheritance-only folder, workspace at its coordinating root, project in a repo or non-Git folder. A file is optional. Write only required local identity, confirmed membership and explicit overrides. Preserve existing values, even when equal to inherited ones, and keep examples short and commented. Never snapshot the effective config. The full example below is a schema illustration, not an init template.
 
-No file means today's behavior — every default below is the fallback.
+## Checking one file offline
 
-The file `sassy-setup` writes is **fully commented**: every key carries its
-meaning and its allowed values, and `detect.sh` emits those comments as part of
-the proposal. Keep them. For a teammate opening the file, the comments *are* the
-documentation, and a stripped config is an incomplete one.
+`scripts/detect.sh [--root DIR] --validate-config[=KEY]` needs Node.js 18+
+and the bundled parser. Read only `DIR/.sassywares/config.yaml` (default
+cwd); no parent search, probing, defaults, execution or authorization.
+Expect one UTF-8 YAML 1.2 mapping (up to 1 MiB, 32 levels), string keys,
+typed values and no duplicates, explicit tags, anchors, aliases or merges.
+Quote wildcard keys and numeric-looking names. Both flow and block lists
+work. Unknown keys fail validation. Optional `scope` (global, defaults,
+workspace or project) and boolean `inherit` are source metadata.
+
+Success: `{"valid":true}`. A dotted key of literal, dot-free segments such
+as `pr.merge` adds just its declared `value`; request the enclosing map for
+keys containing dots. Errors go to stderr: 1 for a missing file, invalid
+declaration or absent requested key; 2 for usage or runtime prerequisites.
+Do not combine with other modes. Use `--check` for project consistency:
+single-file validation does not check topology, required siblings, Git refs,
+path containment on disk, or extension availability.
+
+## Effective queries (read-only, Node.js 18+)
+
+The registered CLI presents results for people when all three standard streams share a terminal. Its interactive `help` browser is read-only; `--help` never waits. Use the detector below or capture CLI stdout for structured results. Do not parse the display, turn examples into approvals or ask the person to transcribe commands. For unattended calls keep stdin noninteractive; separate permission and workflow gates still apply.
+
+Use `scripts/detect.sh [--root DIR] [--scope project|workspace]` with
+`--get KEY[,KEY...]` or `--explain KEY`. Use them for specific fields not in an operation projection. They return JSON with `scope`, `root`,
+`projectRoot`, `workspaceRoot` and `member`, then `values` keyed by the
+requested names or one `key`, `value`, source `layers` and per-leaf history.
+Use the containing map for literal keys with dots or commas. An absent
+optional scalar reads as null. Exit 1 for resolution errors (no partial
+answer), 2 for usage or runtime prerequisites. Diagnostics go to stderr.
+
+- Project scope (default): walk from DIR or cwd to the nearest configured
+  project, direct member named by a workspace’s own `repos` map, or Git root;
+  otherwise use DIR. An ordinary config is a project boundary. A folder
+  with `scope: defaults` supplies settings without creating one. Only the
+  home file can use `scope: global`; home is always personal, never a project
+  because of that file. Use real directories and regular config files, not links.
+- Workspace scope requires an applicable `scope: workspace` or legacy
+  `git.repo: workspace` boundary. The workspace owns shared decisions such as
+  `commit.branch`; incompatible explicit member requirements block the
+  affected query. Check the current member, or all declared present members
+  from the workspace root. Repository-owned values such as `pr.merge` and
+  `git.base_map` use the selected member’s layers, with `repos.<member>`
+  supplying its wildcard base before its own overrides. A project run uses
+  its own effective policy. Topology, membership and source directives never
+  inherit. The active root owns project-relative paths; member paths use the
+  member root. Existing symlinks must not lead outside that boundary.
+- From lowest to highest: suite defaults, personal `~/.sassywares/config.yaml`
+  (including for projects outside home), ancestors from far to near, local
+  declarations, then optional `--session JSON` and `--request JSON` mappings
+  of explicit settings. Omit unspecified keys. Maps merge by key; lists
+  replace, including `[]`; `false` is explicit. `inherit: false` cuts off
+  higher layers, including personal, not descendants. A new query reads
+  current files. Invalid declarations are reported; only dependent reads
+  fail. Unreadable layers and ambiguous discovery stop resolution.
+- These are values and sources, **not approvals**. A request token is not
+  standing configuration (notably for direct pushes below). No command runs
+  an extension, grants permission, registers a project or saves a choice.
 
 ## Discovery
 
-Walk up from the working directory until `.sassywares/config.yaml` is found.
-Nearest wins. **Never merge files** — one project, one config.
-
-Walking up crosses repo boundaries on purpose: run from `fe/` inside a workspace
-and you must still find the workspace root's config.
+Use the shared runtime for setup and the standalone CLI. Select a scope independently of the file supplying preferences. Only local declarations belong to an edit; an inherited source is never a fallback write target. Legacy readouts use the same runtime. `<CLI>` denotes the registered user command, never a project path. For a missing user installation point at README Installation; never install tools during project setup.
 
 ## Precedence
 
 ```
 explicit token in the request  >  instruction in this session
->  .sassywares/config.yaml  >  skill default
+>  applicable config layers (nearest override first)  >  skill default
 ```
 
 **A token is explicit only when the caller supplied it.** Three sources qualify:
@@ -46,9 +93,22 @@ silently outranks the project's config. A skill defers to config by **omitting**
 the token, never by passing a value it invented. That is how `commit.branch`
 became unreachable while every skill still read as if it explained the rule.
 
-Read it once per run. An orchestrator resolves every config-backed value and
-passes the resolved values into subagent briefs; subagents never re-read the
-file. A skill invoked directly resolves it itself.
+## Workflow contract
+
+At direct entry use this user skill’s `scripts/detect.sh --root DIR --scope project|workspace --context OP`. Use project for independent work. For coordination select workspace explicitly, check shared policy at the root and refresh each member from its own checkout with that scope before fan-out. A conflict or a blocked dependency stops its action. Never merge sources in a brief or infer the scope from where a preference came from.
+
+- Keep the returned `runId` across connected skill handoffs and pauses. Refresh at each handoff, on resume and after checkout moves: e.g. `--context work` → `--context ship --run-id <runId>` → `--context pr --run-id <runId>` → `--context babysit --run-id <runId>`. Pass the same start and scope options, updated for the active checkout. Recheck live Git, targets and user decisions before effects. A changed proposal returns to its gate.
+- Give leaf agents only the task’s resolved paths, decisions and explicit choices. Query extra fields only when needed (`--get knowledge.write`, `--get artifacts.plans`, `--get dogfood.enabled`, `--get tickets.tracker`). Preserve explicit request/session inputs on auxiliary queries. Request overrides last one query. Never forward a default as authorization. Ticket re-reads, approval, upload and dedupe checks are always live.
+- The outer caller finishes with `--complete-context <runId>` on completion, not while paused or between skills. Independent runs and distinct projects/scopes need new IDs. Never guess an ID or retry corrupt/busy state as fresh. After expiry resolve afresh and repeat gates.
+
+### Configured effects
+
+This applies equally to direct and delegated runs. A true setting requests an effect. Neither it, an inspection path, nor a selection ID is approval. Use the trusted host API in this user skill’s `scripts/runtime/actions.mjs`:
+
+1. Preview `selectActions({start, scope}, event)` for the **current** event, with any applicable session/request inputs. Use `{kind:'hook',group,point,subject}` (subject = actual head, or full goal folder for goal), `{kind:'ticket',point:operation}`, or `{kind:'push'|'merge'|'delete'}`. One selection per occurrence in declared order. An absent hook skips; never substitute for a configured but unavailable action. Keep merge and deletion separate; a fan-out, slice restriction, or user veto still wins. A live explicit user choice independent of settings retains its own gate, never manufactured from a default or used to bypass a denial.
+   When a workflow pauses for a separate **standing** review, call `reviewAction(options, selection, ask, payload)` with the same inputs and a trusted blocking picker or foreground `terminalReview` (see `harness.md`). The caller waits for verified setup readback and automatic re-selection. It receives `ready` only for the matching allowed request, otherwise `withheld` with a reason. Neither status runs anything. Report any returned `review` separately; never retry on interruption or change. On `ready` refresh workflow gates, then use the same selection below without a second prompt. Use the normal first-use route below for a one-time choice.
+2. After separate workflow approval and fresh head, target and scope checks, call `useAction(options, selection, invoke, ask, payload)` once per selected action. It uses `withPermission` for fresh inspection and any required source review. Only a trusted synchronous human UI may supply `ask` (see “Permission review” in `harness.md`); omit unattended. Withhold on denial, missing UI, change or any result other than `used`. Stop dependent steps; report unrelated work separately. Never retry an uncertain effect automatically.
+3. Perform the exact approved operation **inside** the callback. For skills, dispatch only the verified entry `bytes`, verbatim `args` and bounded brief; bind every reference, helper and other skill read to `files.paths` and `files.read(name)`. Never reopen the target, search by name or issue a path to a worker. For ticket scripts the runtime itself executes a private copy of the inspected bytes with the approved payload. If the host cannot bind reads or execute inline, stop as unavailable. Lifecycle and automatic cleanup use the registered CLI’s own runtime checks, not this host callback.
 
 ## Schema
 
@@ -157,7 +217,7 @@ tickets:                     # optional ticket entry; no block = ticket-less wor
 | `worktrees.enabled` | `false` | `true` lets a run *offer* its own checkout; it asks, or takes one on a `worktree:on` token, and works in this checkout on `worktree:off`. Needs `commit.branch: new` |
 | `worktrees.prune` | `false` | `true` lets `sassy-babysit` remove the managed checkout the run is standing in after it observes the PR merged — including one already merged — but only after every `after_merge` hook succeeded. In a workspace it records that working repo's delivery proof and asks guarded group `remove --auto`, which removes the group only when every working/supporting member is proven clean and delivered, copies are reconciled, and project teardown succeeds; one merge never removes the group. It never forces, never sweeps, and leaves checkouts/workspace and branch refs in place on a refusal or failure. It is not the retired toolbox `prune` and not `git worktree prune`: nothing is classified or swept, only the one checkout this run took. Needs `worktrees.enabled: true` to have a checkout at all |
 | `worktrees.dir` | `~/.sassywares/worktrees` | Parent of the per-repo worktree folder. The one path here that may be absolute or `~/` |
-| `worktrees.create`, `worktrees.remove` | absent | In a repo, the project wrappers (absent or missing uses the built-in, with a warning for a missing declared path). In a workspace, the root hook pair inside the toolbox, relative to the primary workspace: declare both paths or neither, with an explicit no-op counterpart when one side has no work. A single-sided declaration is drift and refuses new create/expand. Invalid workspace hooks are drift and prevent lifecycle work. |
+| `worktrees.create`, `worktrees.remove` | absent | In a repo, the project wrappers (absent uses Git alone; an unusable declaration blocks). In a workspace, the root hook pair inside the toolbox, relative to the primary workspace: declare both paths or neither, with an explicit no-op counterpart when one side has no work. A single-sided declaration is drift and refuses new create/expand. Invalid workspace hooks are drift and prevent lifecycle work. |
 | `worktrees.repos.<repo>` | absent | Workspace only. A repo in this map is enabled for working or supporting checkouts. Use `{}` for Git-only or declare both `create` and `remove` relative to that repo's primary checkout, or neither. A missing entry disables the repo. |
 | `worktrees.groups.<name>` | absent | Workspace only. Inline list of enabled worktree members (e.g. `core: [api, web]`). Groups don't select themselves. |
 
@@ -181,10 +241,7 @@ through the same bounded resolver as hooks: from the run's project context up
 through the configured project or workspace root, inclusive, nearest
 `.agents/skills/<name>/SKILL.md` first; never search above that root or the
 harness's personal or native skill scopes. A missing, invalid, or escaping
-skill stops the operation and names the skill and boundary. To execute a
-resolved `skill:` entry, pass the same context to
-`detect.sh --root <project> --project-skill <name>` and load the path it prints,
-never a skill found by harness name search. To bring an out-of-bounds
+skill stops the operation and names the skill and boundary. Use the configured-effects contract above, never a path or harness name search. To bring an out-of-bounds
 extension inside the boundary, place it at `.agents/skills/<name>/SKILL.md` in
 the configured root or in a nested directory on the context path (see Hooks →
 Contract).
@@ -247,8 +304,7 @@ Fixed, so nothing has to be guessed:
 .sassywares/
 ├── config.yaml
 └── workspace/
-    ├── snapshot      the script; its header carries the version
-    ├── .gitignore    exclude patterns, one per line
+    ├── .gitignore    optional exclude patterns, one per line
     └── mirror/       the side clone, untracked
 ```
 
@@ -259,15 +315,12 @@ itself, so no pattern is needed for it.
 `.sassywares/workspace/.gitignore` is a pattern list for the sync, and it is
 itself synced into the mirror, where git honors it for paths under
 `.sassywares/workspace/`. Two safeguards keep a broad pattern from silently
-dropping the config or the script: the sync includes `config.yaml`,
-`workspace/.gitignore`, and `workspace/snapshot` ahead of every user pattern,
+dropping required metadata: the sync includes `config.yaml` and
+`workspace/.gitignore` ahead of every user pattern,
 and the mirror stages with `git add -A -f`. Anchor patterns with a leading `/`
 when you mean the workspace root.
 
-The script's header carries `# snapshot-version: N`. Bump `N` whenever the asset
-changes; `sassy-setup --check` compares the installed copy against the skill's
-and reports a stale one as drift. Setup never overwrites an existing script
-without asking, so the version line is how staleness surfaces.
+The user CLI supplies `workspace snapshot`. Never install the script in a project or run it during setup.
 
 ### What each topology does
 
@@ -355,18 +408,7 @@ goal points the same way, under `--check`; it takes the goal folder's full name,
 `<type>-<slug>`, because that is the `hooks.goal` key — a bare slug does not match. Use them instead of merging maps by
 hand.
 
-In a `workspace`, `base_map` does not apply — there are no branches at the
-workspace level. A nested repo's base resolves in this order:
-
-1. that repo's own `.sassywares/config.yaml` → `base_map` — **authoritative**
-2. `repos[<dir>]` in the workspace config — the inventory, and the fallback for a
-   repo that carries no config
-3. stop and ask
-
-`repos` exists because a workspace can hold repos you do not own and cannot add a
-config to. When a repo has both, the nested config wins and `--check` reports
-the disagreement rather than picking silently. A nested config needs no ladder
-of its own unless its PRs target more than one branch.
+A workspace has no branch of its own. Use the selected member’s effective base map: the inventory supplies a wildcard before local overrides, not a substitute for the repository’s effective map. Confirm a probed remote default; stop on an unknown base.
 
 **Branch name**, one per run. Derived once from the plan slug or topic when the
 run starts, then used in every repo. The branch is cut at the start of the run,
@@ -453,18 +495,17 @@ An entry is `<skill>` or `<skill> <args…>`, split on the first whitespace. Arg
 are passed to the hook verbatim — they are that skill's vocabulary, not ours. A
 hook skill documents the args it accepts and must not silently ignore one.
 
-Args are how a project pre-authorizes a step: `tap2-version mode:auto` runs
-versioning without its approval prompt. Treat it like `pr.merge: true` — visible
-in review, and commented when it is deliberate.
+A hook may interpret `mode:auto` as skipping its own prompt. The entry and
+arguments still require runtime trust and the calling workflow’s gates.
 
 ### Contract
 
-Place a project extension inside the boundary at `.agents/skills/<name>/SKILL.md` in the configured project or workspace root, or in a nested directory on the run's project-context path (for a workspace repo `fe` invoked from `fe/`, `fe/.agents/skills/<name>/SKILL.md`). A skill in `~/.agents/skills`, a harness personal scope, or an ancestor above the configured root is out of bounds and never substitutes; move or place it inside the root or the applicable nested directory and keep the configured name. Commit it so every clone resolves it.
+Place a project extension inside the boundary at `.agents/skills/<name>/SKILL.md` in the configured project or workspace root, or in a nested directory on the run's project-context path (for a workspace repo `fe` invoked from `fe/`, `fe/.agents/skills/<name>/SKILL.md`). A skill in `~/.agents/skills`, a harness personal scope, or an ancestor above the configured root is out of bounds and never substitutes; move or place the out-of-bounds extension inside the root or the applicable nested directory and keep the configured name. Commit it so every clone resolves it.
 
 - **Resolution**: `.agents/skills/<name>/SKILL.md`, walked from the run's project context (`--root`, default cwd) up through the configured project or workspace root, inclusive, nearest first. Never search above that root or the harness's personal or native skill scopes. A present but malformed, unsearchable, looping, escaping, or invalid directory component or candidate stops the walk instead of falling through to an ancestor.
-- **One resolver**: `detect.sh --root <context> --project-skill <name>` prints the path a run loads, and `--check`, `--ticket-op`, and `ticket-config` validate through the same resolver with the same context and root. A missing or unsafe skill is reported by name and boundary and stops the run — no substitute, no fallback.
-- **Execution**: before loading a hook, resolve each name with `detect.sh --root <same project context> --project-skill <name>`, load exactly the path it prints, and pass the entry's args verbatim. A non-zero exit stops and reports the name and boundary; never load a same-named personal, native, or out-of-bound skill.
-- **Names**: one safe single path component — letters, numbers, dots, hyphens, and underscores, not `.` or `..`, with no slash. Safe non-roster names that start with `sassy-` (for example `sassy-project-tool`) and names such as `tap2_verify` are allowed. A name in the suite roster is never a hook; roster membership comes from `assets/roster`, falling back to the `sassy-*` prefix only when that roster is missing. Ticket overrides keep their narrower lowercase letters, numbers, and hyphens skill-name grammar.
+- **One resolver**: `detect.sh --root <context> --project-skill <name>` prints a diagnostic path, never an execution instruction, and `--check`, `--ticket-op`, and `ticket-config` validate through the same resolver with the same context and root. A missing or unsafe skill is reported by name and boundary and stops the run — no substitute, no fallback.
+- **Execution**: use the configured-effects contract above for every hook. Never load a same-named personal, native, or out-of-bound skill.
+- **Names**: one safe single path component — letters, numbers, dots, hyphens, and underscores, not `.` or `..`, with no slash. Safe non-roster names that start with `sassy-` (for example `sassy-project-tool`) and names such as `tap2_verify` are allowed. A name in the suite roster is never a hook; roster membership comes from `assets/roster`, and a missing roster stops resolution. Ticket overrides keep their narrower lowercase letters, numbers, and hyphens skill-name grammar.
 - **Order**: declared order, one worker each, sequential.
 - **Brief**: plan path, changed files, artifact paths, base, branch, commit hash,
   and the PR URL where one exists. `after_push` has no PR and also gets the
@@ -476,7 +517,7 @@ Place a project extension inside the boundary at `.agents/skills/<name>/SKILL.md
   pipeline's commit. `after_push` may commit and push the checked-out head and
   push tags, never forcing, opening or merging a PR, or touching another branch.
   `after_merge` may act **in a checkout of the base** — fast-forward it to
-  `<remote>/<base>` and run steps there — because a release or a consumer sync
+  `<remote>/<base>` and run steps there — because a release
   belongs on the base and cannot be done from the run's checkout, which is on the
   PR head (a linked worktree, under `worktrees.enabled`). The run's own checkout
   is never switched, moved, or dirtied. Every other point leaves the tree clean.
@@ -608,28 +649,7 @@ second place the lifecycle lives, so `--check` fails a value with whitespace, an
 absolute path, a path that walks outside the project, a list, or a block — one
 path is the whole shape.
 
-**Absent falls back silently; a declared value that is unusable warns.** With no
-`create:`/`remove:` key, a run executes the built-in
-`.sassywares/worktree/create|remove` and says nothing — a project that deleted the
-pair means it. A key that declares a file that is missing or not executable, or a
-value with whitespace or arguments, an absolute or `~/` path, `..`, a list, or a
-block, falls back to the same built-in and warns on stderr naming the key and the
-file:
-
-```text
-warning: worktrees.create names 'scripts/worktrees/create' but /…/scripts/worktrees/create is missing or not executable — using the built-in .sassywares/worktree/create
-```
-
-That is the git-only baseline: the checkout is cut or deleted and nothing is
-prepared or disposed. A declared-but-unusable key is never a silent success — the
-warning is the point — and a create that exits 0 without the `WT_*` lines is
-reported as "checkout is real but unprepared".
-
-**The scripts are the entry point.** `sassy-worktree` runs the project's pair; the
-contract, the slots, and the scaffold are [`worktree.md`](worktree.md)'s and
-[`scaffold-header.md`](scaffold-header.md)'s. The automatic post-merge removal
-uses the same configured `remove` script; its ordering and identity rules are
-[`worktree.md`](worktree.md)'s.
+**Absent means Git alone.** A missing, invalid, denied or changed project script blocks execution. After workflow approval, the CLI separately checks the selected source, scope, path and executable content through the trust runtime. Never call a declared path directly. A successful create without the identity lines remains unprepared. See [worktree.md](worktree.md) for the wrapper environment and [scaffold-header.md](scaffold-header.md) for provenance.
 
 **Order is the script's.** Identity → stop → delete → dispose, and the slot that
 holds each step, are in [`worktree.md`](worktree.md).
@@ -652,10 +672,9 @@ worktrees:
   remove: scripts/worktrees/remove
 ```
 
-The scripts in `.sassywares/worktree/` own the git mechanics, the project's pair
-owns everything else, and `sassy-worktree` runs the pair (see Lifecycle).
+The user CLI owns Git mechanics and invokes the approved project lifecycle around them.
 
-**`prune` is the only automatic removal.** With `true`,
+**Only trusted prune can authorize automatic removal.** With a verified grant and `true`,
 `sassy-babysit` removes the run's own managed checkout after it observes the PR
 merged and every `after_merge` hook has succeeded. It resolves the checkout by
 the PR head, requires the run to be standing in it, runs the project's configured
@@ -747,8 +766,7 @@ with a `Prove it:` step. One without the other keeps the row `Manual`, which is
 how an unfinished recipe degrades safely instead of producing a green gate that
 proves nothing.
 
-`enabled` is written explicitly by `sassy-setup`, never inferred: no block means
-`false`, which is today's behavior — every QA row is manual. The format, the
+An omitted `enabled` inherits; the suite default is false. The format, the
 report layout, the verdict classes, and the lint are in
 [`dogfood.md`](dogfood.md).
 
@@ -790,19 +808,11 @@ over-quota note are [`dogfood.md`](dogfood.md)'s *Reports* section.
   a nonblocking cleanup action, never drift, and `--sync` keeps it as written;
   setup deletes it only when the user asks.
 - `worktrees.enabled` and `worktrees.prune` are `true` or `false`. A checkout must resolve outside the
-  working tree and must not hold a branch `base_map` names as a base. An
-  `enabled: true` with no tooling installed is drift, and so is an older tooling
-  set than the one this skill ships: a stale set lacks the flags and helpers the
-  project's own create/remove scripts were written against, so a run stops
-  mid-operation. `--check` names it stale and then lists every file that differs
-  or is no longer shipped; the fix is re-running setup. A set carrying a *newer*
-  header is drift too, reported file by file without the stale wording — it
-  works, it is simply not the set this skill ships.
+  working tree and must not hold a branch `base_map` names as a base. Use the user installation only; diagnose legacy project copies without changing them.
 - `commit.branch` is `current` or `new`; `pr.*` are `true` or `false`. Write
   booleans as `true`/`false`, never `on`/`off` — bare `on`/`off` are YAML 1.1
   booleans and parse inconsistently.
-- `knowledge.read` is an inline list (`read: [a, b]`). A block list is not read
-  by the config reader, so it would silently scout nothing.
+- `knowledge.read` accepts inline and block lists.
 - `dogfood.*` is `enabled`, `recipe`, `reports`, `timeout`, `keep`, plus
   `recipes` in a workspace; `enabled` is `true` or `false`, `timeout`
   is a positive integer, `keep` is an integer `>= 1` (`0` would delete the report
@@ -831,25 +841,4 @@ over-quota note are [`dogfood.md`](dogfood.md)'s *Reports* section.
 - An unknown key is an error, not a fallback: a typo parses, is ignored, and the
   run uses a default this project never chose.
 
-`scripts/detect.sh --check` enforces all of the above and reports each breach as
-a `drift:` line, exiting non-zero. When the suite is installed in project
-scope it also verifies the vendored pin offline: every `.agents/skills/<name>` folder whose name is a suite skill (a name in the suite's roster, `assets/roster` in sassy-setup, not merely `sassy-`-prefixed) is hashed with the `skills` CLI's own
-definition and compared to `computedHash` in `skills-lock.json`, the lock is
-checked against the installed set in both directions, and git-tracked state of
-the lock is reported. Both lock eras count: the definition named by the lock's
-`version` is tried first and the other second, so a pin written by an older
-`skills` CLI reads as a match (with a note) rather than as drift — the
-`skills` CLI changed its folder hash and still reads both. A stale, hand-edited,
-or half-installed suite is drift even when the config itself matches the tree. A
-user-scope install (`~/.agents/skills/`) has no pin to verify; the check notes
-it, and a suite found in neither scope is noted, not drift.
-
-A config that passes every rule can still be behind this template — a missing
-block, key, comment layer, or example — and the check says so in an
-`action: template — …` line, never as drift; [`check.md`](check.md) has the outcomes. The merge that
-closes it is `detect.sh --root <path> --sync --write`: it keeps every leaf the
-check accepts, value and same-line trailing comment byte for byte, and takes the
-rest from the template, so a comment carries the project's confirmation forward
-and a malformed value is replaced. The same command also creates, appends, or
-replaces the `AGENTS.md` routing block; `--no-agents` scopes it to this config,
-and `--agents` to the block alone.
+Scoped `scripts/detect.sh --check` reports structural errors as drift. Legacy project suite folders and lock entries are transition evidence, not a supported installation. `--sync` keeps config byte-identical; only a separately approved project/workspace routing block can change via `--write`. `--no-agents` excludes that change, `--agents` scopes to routing alone. No project suite installation, lock, or shared tool is written.

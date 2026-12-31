@@ -8,7 +8,7 @@ generated_by: sassy-worktree@0.19.8
 
 Read the shared sections in `SKILL.md` first. This file is the list path only. `list` is the default because it is the only mode that changes nothing.
 
-1. Run `.sassywares/worktree/list` and present it as it prints — branch, worktree, dirty, upstream, state. Never summarise the table away: the columns are the answer. A non-zero exit means the state cannot be read: report its message and stop; never guess a state.
+1. Run `<CLI> worktree list` and present it as it prints — branch, worktree, dirty, upstream, state. Never summarise the table away: the columns are the answer. A non-zero exit means the state cannot be read: report its message and stop; never guess a state.
 2. Paths in the table are shortened to `~`. `--path <slug>` prints the real absolute path, which is what you hand a user who wants to open the checkout in an editor.
 3. A row's upstream is what the branch tracks, or `—` when nothing. An empty upstream is normal for a branch cut here; an upstream that is not the branch's own name is worth pointing at.
 4. **Read the state column.** The definitions live in the `sassy-setup` skill's `references/worktree.md`; say what the row shows instead of guessing.

@@ -2,16 +2,37 @@
 # generated_by: sassy-setup@0.19.14
 # Detect project topology and emit a proposed .sassywares/config.yaml.
 #
-# Read-only. Writes nothing. sassy-setup runs this, asks the few questions the
-# detection cannot answer, then writes the file itself.
+# Detection is read-only. --sync --write, workflow contexts and an explicit
+# terminal trust review have separate, disjoint write boundaries.
 #
 # Usage:
-#   detect.sh [--root DIR]            print a proposed config to stdout
+#   detect.sh [--root DIR] [--init] [--scope global|defaults|workspace|project]
+#                                    preview one local file; --init --write
+#                                    creates only if missing. --settings JSON
+#                                    supplies explicit fresh overrides.
+#   detect.sh [--root DIR] --validate-config[=KEY]
+#                                    validate DIR/.sassywares/config.yaml only;
+#                                    optional dotted declared value, JSON output
+#                                    (Node.js 18+, no discovery or permissions)
+#   detect.sh [--root DIR] --get KEY[,KEY...] | --explain KEY
+#                                    read effective values or their sources (JSON)
+#                                    [--scope project|workspace] [--request JSON]
+#                                    [--session JSON]; Node.js 18+, no grants
+#   detect.sh [--root DIR] --context OPERATION [--run-id ID] [--stats]
+#                                    compact JSON decisions for a workflow;
+#                                    --scope, --session, --request as above;
+#                                    --stats prints reuse counters to stderr
+#   detect.sh --complete-context ID   remove this disposable workflow
+#   detect.sh [--root DIR] --trust-review [--scope project|workspace]
+#                                    review effective permissions (Node.js 18+);
+#                                    no action; private records only after an
+#                                    explicit response on an interactive terminal
 #   detect.sh [--root DIR] --check [--head BRANCH] [--goal FOLDER]
-#                                    compare the existing config, and the
-#                                    vendored pin, to reality; --head and
+#                                    compare config and user tooling with the
+#                                    tree; --head and
 #                                    --goal scope the hook/base resolution
-#   detect.sh [--root DIR] --branch [--head BRANCH] [--policy P]
+#   detect.sh [--root DIR] --branch [--head BRANCH] [--policy P] [--name BRANCH]
+#   Branch, ticket, project-skill and worktree queries accept --scope project|workspace.
 #                                    resolve the branch decision for this run
 #   detect.sh [--root DIR] --worktree-script MODE
 #                                    print the absolute path of the create,
@@ -27,8 +48,8 @@
 #                                    failing name and boundary when missing or
 #                                    unsafe
 #   detect.sh [--root DIR] --sync [--write] [--agents|--no-agents]
-#                                    merge the existing config onto the template
-#                                    and print it (or write it with --write)
+#                                    preserve the local config byte for byte;
+#                                    sync approved routing with --write
 #                                    --agents syncs only the AGENTS.md block,
 #                                    --no-agents only the config
 #
@@ -41,13 +62,8 @@
 # BRANCH resolves the base/hooks for one branch under --check or --branch. The
 # folder's full name (`<type>-<slug>`) keys hooks.goal, not a branch, and a bare
 # slug does not match.
-# --worktree-script MODE asks one question: which path does a run execute? The
-# config's worktrees.<mode> when it names an executable file, else the built-in
-# .sassywares/worktree/<mode> (workspace topology: workspace/worktree/<mode>;
-# workspace lifecycle hooks are dispatched inside the guarded toolbox). A
-# declared path that is gone warns on stderr and falls back; an absent key falls
-# back silently. It never writes and never creates a directory, so it answers
-# even before setup has installed one.
+# --worktree-script MODE returns a guarded user entry, never a project script.
+# Run it from the intended target. A declared but broken lifecycle blocks use.
 # --ticket-op OPERATION resolves the tickets block the same way, but never
 # falls back: none means no tracker is configured, generic means the harness's
 # connected tools, and a configured skill|script override must be usable or the
@@ -56,17 +72,8 @@
 # The walk starts at this context and stops at the config root, inclusive; it
 # never searches above that root or the harness's personal skill scopes. Missing,
 # invalid, or escaping candidates exit 3 naming the skill and boundary.
-# --sync is the one mode that writes. It starts from the same proposal the
-# default mode prints, then keeps every line the current file declares and
-# --check accepts — value and same-line trailing comment, byte for byte — and
-# takes every block, key, comment layer, and example the file lacks from the
-# proposal. A malformed value is not accepted, so it comes from the proposal,
-# exactly as --check judges it. A dry run prints the merged file and writes
-# nothing.
-# --sync owns two files: the config merge and the AGENTS.md routing block.
-# --agents scopes it to the block, --no-agents to the config, so a run that
-# declined one of the two diffs can fix the other with the same command. With
-# neither flag it does both, exactly as before.
+# --sync never backfills an inherited key or rewrites an existing file.
+# Only project/workspace routing is eligible; --no-agents never writes it.
 set -euo pipefail
 
 ROOT_ARG=""
@@ -80,12 +87,50 @@ PROJECT_SKILL=""
 CHECK=0
 BRANCH=0
 SYNC=0
+INIT=0
+SETTINGS=""
 SINGLE=0
 AGENTS_ONLY=0
 NO_AGENTS=0
+VALIDATE=0
+VALIDATE_KEY=""
+LEGACY_ARGS=0
+QUERY=""
+QUERY_KEY=""
+SCOPE=""
+REQUEST=""
+SESSION=""
+RUN_ID=""
+STATS=""
 
 while (( $# )); do
   case "$1" in
+    --root|--root=*|--validate-config|--validate-config=*|--get|--explain|--scope|--request|--session|--trust-review|--context|--run-id|--complete-context|--stats) ;;
+    *) LEGACY_ARGS=1 ;;
+  esac
+  case "$1" in
+    --trust-review)
+      [[ -z "$QUERY" ]] || { echo "repeated or conflicting runtime option: $1" >&2; exit 2; }
+      QUERY=trust-review ;;
+    --stats)
+      [[ -z "$STATS" ]] || { echo "repeated --stats" >&2; exit 2; }
+      STATS=1 ;;
+    --get|--explain|--scope|--request|--session|--context|--run-id|--complete-context)
+      opt="$1"
+      shift
+      [[ -n "${1:-}" && "$1" != --* ]] || { echo "missing value after $opt" >&2; exit 2; }
+      case "$opt" in
+        --run-id) [[ -z "$RUN_ID" ]] && RUN_ID="$1" ;;
+        --get|--explain|--context|--complete-context) [[ -z "$QUERY" ]] && { QUERY="${opt#--}"; QUERY_KEY="$1"; } ;;
+        --scope)   [[ -z "$SCOPE" ]] && SCOPE="$1" ;;
+        --request) [[ -z "$REQUEST" ]] && REQUEST="$1" ;;
+        --session) [[ -z "$SESSION" ]] && SESSION="$1" ;;
+      esac || { echo "repeated or conflicting runtime option: $opt" >&2; exit 2; } ;;
+    --validate-config|--validate-config=*)
+      (( ! VALIDATE )) && [[ "$1" != --validate-config= ]] \
+        || { echo "use --validate-config once, optionally with =KEY" >&2; exit 2; }
+      VALIDATE=1
+      if [[ "$1" == *=* ]]; then VALIDATE_KEY="${1#*=}"; fi ;;
     --root)   shift; [[ $# -ge 1 ]] || { echo "missing DIR after --root" >&2; exit 2; }; ROOT_ARG="$1" ;;
     --root=*) ROOT_ARG="${1#*=}" ;;
     --head)   shift; [[ $# -ge 1 ]] || { echo "missing BRANCH after --head" >&2; exit 2; }; HEAD_ARG="$1" ;;
@@ -104,6 +149,8 @@ while (( $# )); do
     --project-skill=*) PROJECT_SKILL="${1#*=}" ;;
     --branch) BRANCH=1 ;;
     --check)  CHECK=1 ;;
+    --init) INIT=1 ;;
+    --settings) shift; [[ -n "${1:-}" && -z "$SETTINGS" ]] || { echo "expected --settings JSON once" >&2; exit 2; }; SETTINGS="$1" ;;
     --sync)   SYNC=1 ;;
     --write)  SINGLE=1 ;;
     --agents)    AGENTS_ONLY=1 ;;
@@ -123,9 +170,10 @@ START="${ROOT_ARG:-$PWD}"
 # would each silently drop it.
 (( ! SYNC )) || (( ! CHECK && ! BRANCH )) \
   || { echo "--sync is a mode of its own; run it apart from --check and --branch" >&2; exit 2; }
-# --write is read by --sync. Alone it would print the proposal and drop itself.
-(( ! SINGLE )) || (( SYNC )) \
-  || { echo "--write is read with --sync; run them together" >&2; exit 2; }
+(( ! INIT )) || { (( ! BRANCH && ! CHECK && ! SYNC && ! VALIDATE )) && [[ -z "$WT_SCRIPT$TICKET_OP$PROJECT_SKILL$QUERY" ]]; } \
+  || { echo "--init is a separate mode" >&2; exit 2; }
+[[ -z "$SETTINGS" ]] || (( INIT )) || { echo "--settings requires --init" >&2; exit 2; }
+(( ! SINGLE || SYNC || INIT )) || { echo "--write requires --sync or --init" >&2; exit 2; }
 # --agents and --no-agents name opposite halves of --sync: together they
 # contradict, and alone they would print the proposal and drop themselves.
 (( ! AGENTS_ONLY || ! NO_AGENTS )) \
@@ -148,75 +196,10 @@ START="${ROOT_ARG:-$PWD}"
 # --project-skill is the same shape: one read-only path answer and return.
 [[ -z "$PROJECT_SKILL" ]] || { (( ! CHECK && ! BRANCH && ! SYNC )) && [[ -z "$WT_SCRIPT" && -z "$TICKET_OP" ]]; } \
   || { echo "--project-skill is a mode of its own; run it apart from --check, --branch, --sync, --worktree-script, and --ticket-op" >&2; exit 2; }
-# Absolute, or the walk-up loop below re-reads "." forever.
+# Runtime lookups use the physical start directory.
 START="$(cd "$START" && pwd -P)"
 
-SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SELF="${BASH_SOURCE[0]}"
-
-# The suite roster ships with sassy-setup (assets/roster, one skill name per
-# line). Only these names are "ours"; a project skill that merely starts with
-# `sassy-` is the project's. Never derived from sibling folders: in project scope
-# those are the project's own skills. Empty/missing falls back to the prefix.
-SUITE_ROSTER=""
-if [[ -s "$SKILL_DIR/assets/roster" ]]; then
-  while IFS= read -r _n || [[ -n "$_n" ]]; do
-    _n="${_n//[$'\r\t ']/}"
-    [[ -n "$_n" ]] && SUITE_ROSTER="${SUITE_ROSTER:+$SUITE_ROSTER,}$_n"
-  done < "$SKILL_DIR/assets/roster"
-fi
-ASSET_SNAPSHOT="$SKILL_DIR/assets/snapshot"
-ASSET_WORKSPACE="$SKILL_DIR/assets/workspace"
-ASSET_WORKTREE="$SKILL_DIR/assets/worktree"
-ASSET_WORKSPACE_WORKTREE="$SKILL_DIR/assets/workspace-worktree"
-
-# The nearest config wins, walking up. Report where it is if one exists.
-CONFIG=""
-probe="$START"
-while :; do
-  if [[ -f "$probe/.sassywares/config.yaml" ]]; then CONFIG="$probe/.sassywares/config.yaml"; break; fi
-  [[ "$probe" == "/" ]] && break
-  probe="$(dirname "$probe")"
-done
-
-# A --check run validates the config against the tree the CONFIG describes, which
-# is not the git toplevel when you are standing inside one of its nested repos.
-if [[ -n "$CONFIG" ]]; then
-  ROOT="${CONFIG%/.sassywares/config.yaml}"
-  if git -C "$ROOT" rev-parse --show-toplevel >/dev/null 2>&1; then
-    TOPOLOGY="repo"
-  else
-    TOPOLOGY="workspace"
-    shopt -s nullglob
-    NESTED_FOUND=0
-    for child in "$ROOT"/*/; do
-      [[ -e "$child/.git" ]] && { NESTED_FOUND=1; break; }
-    done
-    shopt -u nullglob
-    [[ "$NESTED_FOUND" -eq 1 ]] || TOPOLOGY="none"
-  fi
-# Topology root: the git toplevel when inside a work tree, else the start dir.
-elif TOPLEVEL="$(git -C "$START" rev-parse --show-toplevel 2>/dev/null)"; then
-  ROOT="$TOPLEVEL"
-  TOPOLOGY="repo"
-else
-  ROOT="$(cd "$START" && pwd -P)"
-  TOPOLOGY="workspace"
-  # No nested repos below means there is nothing for a workspace to hold.
-  shopt -s nullglob
-  NESTED_FOUND=0
-  for child in "$ROOT"/*/; do
-    if [[ -e "$child/.git" ]]; then NESTED_FOUND=1; break; fi
-  done
-  shopt -u nullglob
-  [[ "$NESTED_FOUND" -eq 1 ]] || TOPOLOGY="none"
-fi
-
-# --- Modules ---------------------------------------------------------------
-# One file per mode, under lib/. detect.sh owns the shell options, the argument
-# parsing, and the bootstrap paths; a lib defines functions and reads those
-# paths, never recomputes them, and never sets a shell option.
-
 # The script file is resolved first, so lib/ is found through either a
 # skill-directory link or a direct file symlink.
 SCRIPT_DIR="$(
@@ -228,6 +211,12 @@ SCRIPT_DIR="$(
   done
   cd -P "$(dirname "$_self")" && pwd
 )"
+case "$SCRIPT_DIR" in
+  "$HOME"/.agents/skills/sassy-setup/scripts|"$HOME"/.claude/skills/sassy-setup/scripts) ;;
+  */.agents/skills/*|*/.claude/skills/*)
+    echo "unsupported project suite copy; use the user installation" >&2
+    exit 2 ;;
+esac
 load() {
   local f="$SCRIPT_DIR/lib/$1" fn="$2"
   [[ -r "$f" ]] || { echo "detect.sh: missing module $f — the sassy-setup skill is incomplete; reinstall it" >&2; exit 2; }
@@ -239,12 +228,66 @@ load() {
     || { echo "detect.sh: incomplete module $f — missing $fn; the sassy-setup skill is incomplete; reinstall it" >&2; exit 2; }
 }
 
-load common.sh is_suite_skill
+# Runtime queries never fall through to legacy discovery or any write mode.
+if [[ -n "$QUERY$REQUEST$SESSION$RUN_ID$STATS" ]]; then
+  if [[ "$QUERY" == context || "$QUERY" == complete-context ]]; then
+    (( ! LEGACY_ARGS && ! VALIDATE )) && { [[ "$QUERY" == context ]] || [[ -z "$SCOPE$REQUEST$SESSION$RUN_ID$STATS" ]]; } \
+      || { echo "run workflow queries separately from other modes" >&2; exit 2; }
+    load runtime.sh mode_runtime
+    mode_runtime "$QUERY" "$START" "$QUERY_KEY" "${SCOPE:-project}" "$REQUEST" "$SESSION" "$RUN_ID" "$STATS"
+    exit 0
+  fi
+  [[ -z "$RUN_ID$STATS" ]] || { echo "--run-id and --stats require --context" >&2; exit 2; }
+  if [[ "$QUERY" == trust-review ]]; then
+    (( ! LEGACY_ARGS && ! VALIDATE )) && [[ -z "$REQUEST$SESSION" ]] \
+      || { echo "--trust-review accepts only --root and --scope" >&2; exit 2; }
+    load runtime.sh mode_runtime
+    mode_runtime trust-review "$START" "${SCOPE:-project}"
+    exit 0
+  fi
+  (( ! LEGACY_ARGS && ! VALIDATE )) && [[ -n "$QUERY" ]] \
+    || { echo "use --get or --explain separately from other modes" >&2; exit 2; }
+  load runtime.sh mode_runtime
+  mode_runtime "$QUERY" "$START" "$QUERY_KEY" "${SCOPE:-project}" "$REQUEST" "$SESSION"
+  exit 0
+fi
+if (( VALIDATE )) && [[ -n "$SCOPE" ]]; then echo "invalid mode with --scope" >&2; exit 2; fi
+if (( BRANCH )) || [[ -n "$PROJECT_SKILL$TICKET_OP$WT_SCRIPT" ]]; then
+  SCOPE="${SCOPE:-project}"
+  case "$SCOPE" in project|workspace) ;; *) echo "expected --scope project|workspace" >&2; exit 2 ;; esac
+fi
+# Single-file validation must not probe ancestors, Git or the legacy parser.
+if (( VALIDATE )); then
+  (( ! LEGACY_ARGS )) || { echo "--validate-config accepts only --root DIR" >&2; exit 2; }
+  load runtime.sh mode_runtime
+  mode_runtime validate "$START/.sassywares/config.yaml" "$VALIDATE_KEY"
+  exit 0
+fi
+
+SKILL_DIR="$(cd "$SCRIPT_DIR/.." && pwd -P)"
+
+ASSET_SNAPSHOT="$SKILL_DIR/assets/snapshot"
+ASSET_WORKSPACE="$SKILL_DIR/assets/workspace"
+ASSET_WORKTREE="$SKILL_DIR/assets/worktree"
+ASSET_WORKSPACE_WORKTREE="$SKILL_DIR/assets/workspace-worktree"
+
+# Legacy modes depend on the same runtime too; no hierarchy fallback.
+load runtime.sh mode_runtime
+CALLERS="$SCRIPT_DIR/runtime/callers.mjs"
+[[ -s "$CALLERS" ]] || { echo "missing runtime $CALLERS" >&2; exit 2; }
+
+# --- Modules ---------------------------------------------------------------
+# One file per mode, under lib/. detect.sh owns the shell options, the argument
+# parsing, and the bootstrap paths; a lib defines functions and reads those
+# paths, never recomputes them, and never sets a shell option.
+
+
+load common.sh project_skill_resolve
 load yaml.sh yaml_flat
 load worktree.sh mode_worktree_script
 load ticket.sh mode_ticket_op
 load project.sh mode_project_skill
-load agents-md.sh merged_config
+load agents-md.sh agents_md_sync
 load proposal.sh emit_proposal
 load check.sh mode_check
 load branch.sh mode_branch
@@ -254,15 +297,12 @@ load sync.sh mode_sync
 # One order, and it is load-bearing: --worktree-script answers and returns
 # before any mode, then exactly one of --check, --branch, --sync runs, and the
 # proposal is the fall-through default.
-if [[ -n "$WT_SCRIPT" ]]; then mode_worktree_script; fi
 if [[ -n "$PROJECT_SKILL" ]]; then mode_project_skill "$PROJECT_SKILL"; fi
 if [[ -n "$TICKET_OP" ]]; then mode_ticket_op "$TICKET_OP"; fi
 
-resolve_artifacts
-resolve_git_defaults
-
-if (( CHECK )); then mode_check; fi
 if (( BRANCH )); then mode_branch; fi
+if [[ -n "$WT_SCRIPT" ]]; then mode_worktree_script; fi
+if (( ! CHECK && ! SYNC )); then emit_proposal; exit 0; fi
+setup_inputs
+if (( CHECK )); then mode_check; fi
 if (( SYNC )); then mode_sync; fi
-
-emit_proposal

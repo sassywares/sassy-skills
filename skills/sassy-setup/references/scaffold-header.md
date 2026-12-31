@@ -11,9 +11,7 @@ One header, one owner. Every project-owned file the suite plants **outside**
 or config setup writes — carries the line below. Files inside `.sassywares/` are
 either suite-owned assets or carry their own H1.
 
-A file the project already had never gets one. The worktree toolbox under
-`.sassywares/worktree/` is copied, not scaffolded: it is suite-owned and carries
-its own `worktree-version` line instead.
+A file the project already had never gets one. The suite-owned worktree tools stay in the user installation and carry their own version; never copy them into a project.
 
 ## The bytes
 

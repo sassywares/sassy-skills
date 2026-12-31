@@ -4,70 +4,30 @@ artifact: reference
 generated_by: sassy-setup@0.19.14
 ---
 
-# Workspace install
+# Workspace configuration
 
-Read this only when the topology is `workspace`. Everything setup installs
-lives under one directory:
+Use the registered user CLI with `--root DIR workspace` or from the selected workspace. Never install shared helpers in the workspace or add aliases. Only project-specific configuration, ignore patterns, hooks, approved artifacts and local mirror state belong here.
 
-```text
-.sassywares/
-├── config.yaml
-└── workspace/
-    ├── snapshot        sync + commit + push the glue (tracked)
-    ├── branches        current branch per repo (tracked)
-    ├── pull            fetch + fast-forward per repo (tracked)
-    ├── checkout-bases  put each repo on its base (tracked)
-    ├── _lib.sh         shared helpers; reads `repos:` (tracked)
-    ├── worktree/       optional selective-workspace toolbox (tracked)
-    │   ├── _lib.sh     identity, manifest, verification, lock/journal helpers
-    │   ├── create      create or verified-resume one selective workspace
-    │   ├── list        read-only list and --env identity
-    │   ├── resume      verify identity and print WW_*/WT_* values
-    │   ├── expand      preview/apply in-place promotion or added working repos
-    │   ├── reconcile   baseline preview/apply for approved copied root files
-    │   ├── deliver     record a working repo's verified delivery outcome
-    │   ├── remove      guarded group preflight/removal and final auto-prune
-    │   ├── start       fail-closed built-in; defers to project-owned runtime
-    │   └── stop        fail-closed built-in; defers to project-owned runtime
-    ├── .gitignore      exclude patterns for the sync (tracked)
-    └── mirror/         the side clone (untracked, self-excluded)
-```
+## Configure
 
-## Install
 
-- **Snapshot.** Copy `assets/snapshot` to `.sassywares/workspace/snapshot` and
-  make it executable. **If a `snapshot` file is already there, say so and ask** —
-  it may carry hand edits. Report the version you installed
-  (`snapshot --version`) so a later `--check` can catch a stale copy.
-- **Git helpers.** Copy every file in `assets/workspace/` flat into
-  `.sassywares/workspace/` and make the three scripts executable. Report
-  `_lib.sh`'s `workspace-git-version` (or `branches --version`) the same way.
-  **Ask before overwriting any of them when they already exist** — from the first
-  install on they are the project's files, and extending them is expected.
-- **Aliases.** Optional, and only into a command file the project already has.
-  The scripts work by path without them. See below.
 - **Excludes.** Write `.sassywares/workspace/.gitignore` for excluded paths
   (vendored trees, generated dirs, `.run/`). One pattern per line, `.gitignore`
   style. Skip it when there is nothing to exclude; the sync works without it. The
   mirror needs no line — the script excludes it itself.
 - Do **not** add a `.gitignore` at the project root, and do not modify one that
   exists. A workspace's only ignore file is the one in `workspace/`.
-- **Snapshot refuses a managed root.** The snapshot carries `# snapshot-version: 3`
-  and exits non-zero when `.sassywares/workspace-worktree/identity` exists in its
-  root, saying to snapshot from the primary workspace after reconciliation. Its
-  mirror walker checks `.git` with `-e`/`-L`, so a linked checkout's `.git` file
-  is never copied as a file. `--check` reports an older snapshot as drift.
+- **Snapshot refuses a managed root.** Reconcile first; snapshot the primary only. A linked checkout's `.git` file excludes it just like a directory.
 - Do **not** run the snapshot during setup. It clones and pushes; that is the
   user's call. Offer `--dry-run` and run it only if they ask.
-- **Selective worktree setup is opt-in.** Preview the suite-owned toolbox install
-  at `.sassywares/workspace/worktree/`, optional root create/remove scaffolds
+- **Selective worktree setup is opt-in.** Preview optional root create/remove scaffolds
   under `<home>/workspace-worktrees/`, enabled repos and repo-local hook paths,
   dependency groups, and any root copy declarations. Ask before writing; never
   overwrite project scripts or assume a repo's standalone wrapper is a hook.
   Root and repo-local lifecycle hooks are paired: declare both `create` and
   `remove`, or neither, using an explicit no-op counterpart when only one side
   has work. `--check` validates configuration, including pairing, without
-  executing hooks, and hashes only the suite toolbox. Setup itself creates no
+  executing hooks. Setup itself creates no
   checkouts and starts no services.
 
 ## Selective workspace checkouts
@@ -111,7 +71,7 @@ primary workspace and managed homes untouched.
   and print the same `WT_*` identity plus `WW_*` selection lines. `resume`
   re-prompts for nothing. An existing branch held elsewhere is refused, never
   adopted or reset.
-- **Snapshot is primary-only.** `.sassywares/workspace/snapshot` refuses to run
+- **Snapshot is primary-only.** `workspace snapshot` refuses to run
   inside a managed root (`.sassywares/workspace-worktree/identity`) and never
   treats a linked checkout's `.git` file as a workspace file. Snapshot from the
   primary workspace after reconciliation, never from a selective copy.
@@ -183,8 +143,8 @@ primary workspace and managed homes untouched.
 
 ## The routing block
 
-A workspace has one config, so it has one set of `artifacts.*` paths and one routing
-block, and both belong to the root that holds `.sassywares/`. Render it from the
+The workspace routing block uses the workspace’s effective `artifacts.*`
+paths and belongs to the coordinating root. Preserve separate member overrides. Render it from the
 shipped `assets/agents-md.md` exactly as `references/init.md` step 5 says — resolved
 paths, anchors named with the absent note, idempotent, a difference shown as a diff
 and asked about. Where it goes is the one place a workspace differs:
@@ -250,9 +210,8 @@ dogfood:
   stop**, whatever `enabled` says: the split is under way, so keep it until every
   section is distributed and delete it yourself. The reader decides which
   sections belong to which repo, and no command copies or deletes the old file.
-- **Never a per-repo config.** A nested repo does not get its own
-  `.sassywares/config.yaml`; the root's map is the only place the dogfood keys
-  live, and the run passes the repo it is proving.
+- **The workspace recipe map is workspace-owned.** Don’t write member configs
+  to configure it. A nested project may still have its own independent settings.
 
 **What a run writes.** One directory per repo it ran, at
 `reports/<repo>/<run-id>/` under `dogfood.reports` — never a workspace-level
@@ -262,61 +221,13 @@ from the path. `dogfood.keep` caps each `reports/<repo>/` bucket by itself;
 dogfooded. What a run covers, and the rollup it prints, are `sassy-dogfood`'s
 `references/run.md` §1 and §7.
 
-`--sync --write` keeps the map as written: every entry the check accepts is
-carried through byte for byte, including `false`, so a valid map is never
-replaced by the commented example the template carries.
-
-## Script aliases (optional)
-
-The scripts are executable and tracked, so the whole contract is the path itself:
-
-```bash
-.sassywares/workspace/branches          # branch + dirty marker per repo
-.sassywares/workspace/pull              # fetch, then ff-only per repo
-.sassywares/workspace/checkout-bases    # put each repo on its base
-.sassywares/workspace/snapshot          # commit + push the glue
-```
-
-That works in every shell, hook, and delegation brief, and it is what the setup
-README tells the user. Aliases are an offer, not a step: if the project **already**
-has a file at the **workspace root only** — never inside a repo — that carries
-named commands, setup may add one entry per installed script so they are also
-reachable from the project's own runner.
-
-| Already at the root | Add the aliases to |
-| --- | --- |
-| `package.json` | its `scripts` |
-| `deno.json` / `deno.jsonc` | its `tasks` |
-| `composer.json` | its `scripts` |
-| `Makefile` / `justfile` | a `workspace:<script>` target, if the user wants one at all |
-| `go.mod`, `pyproject.toml`, `Cargo.toml`, `Gemfile`, `pubspec.yaml`, `pom.xml`, … | **nowhere** — these name dependencies, not commands. Run the scripts by path |
-
-**Never create a file to hold an alias.** Not a `package.json` in a Go, Python, or
-Dart project, not a `Makefile` to dodge one. A manifest that exists only so five
-aliases have a home is a file the project has to maintain and the next reader has
-to explain, and the scripts already work without it. Skipping the aliases is a
-complete install: say in the report that the scripts are run by path, and why.
-
-When there is a file to wire, and the user says yes:
-
-- **Name and value are fixed**: `workspace:<script>` → `.sassywares/workspace/<script>`.
-  No `./`, no absolute paths, no `bin/`.
-- **Merge, never rewrite**: existing scripts and every other field stay as they
-  are; new keys go at the end of the scripts block; keep the file's indentation.
-  Never touch dependencies, `postinstall`, or `skills:*`.
-- **Idempotent**: a matching alias is left alone, a stale value is corrected, and
-  an alias the project added itself is never removed.
-- **Prove the file still parses** with that file's own tool, and keep `git diff`
-  to added lines. An alias pointing at a script that is not installed is not
-  added at all.
+Sync preserves the local map exactly as written. Approve explicit edits separately.
 
 ## What the git helpers are for
 
 `branches`, `pull`, and `checkout-bases` do across the workspace's repos what the
 same commands do in one repo, and they are a **human/CI convenience**. They read
-the repo inventory and the PR bases from `repos:` in `config.yaml` — no second
-base map, no probing, no inference: a repo missing from the map is reported as
-unmapped, never guessed at.
+the declared workspace inventory, member overrides and effective bases via the runtime. A repo missing from the map is reported as unmapped, never guessed at.
 
 - `branches` — current branch and dirty marker per repo, `(base: …)` when off base.
 - `pull` — `fetch --prune`, then `pull --ff-only` when there is an upstream.
@@ -326,12 +237,11 @@ unmapped, never guessed at.
 
 They are **not** part of the skill pipeline: skills resolve bases from the config
 themselves and run their own git (`sassy-commit` cuts the branch, `sassy-babysit`
-checks out the PR head). Never point a hook at these scripts. If a project wants
-more — a status summary, a rebase flow — it extends its own copy; setup never
-rewrites them without asking.
+checks out the PR head). Never point a hook at these scripts. Keep project extensions separate from the shared tools.
 
 ## The mirror
 
 The mirror remote comes from `git.remote`. The script falls back to the mirror's
-own `origin` once it exists. Never create the GitHub repository without the
-explicit approval described in the skill.
+own `origin` only when no remote was selected. A different existing origin,
+push URL or current branch is a stop: preserve the mirror and review the target.
+Never create the GitHub repository without explicit approval for `--create-remote`.

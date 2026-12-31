@@ -13,11 +13,10 @@ drift apart the way two hand-copied paragraphs would.
 ## Resolve
 
 Run the `sassy-setup` skill's `scripts/detect.sh` — by skill name, never by an
-absolute install path, because a consumer's copy may live in `.agents/skills/`
-or anywhere else a harness puts it:
+absolute install path. Use the user installation only:
 
 ```bash
-bash scripts/detect.sh --branch [--policy infer|current|new] [--name BRANCH]
+bash scripts/detect.sh --root DIR --scope project|workspace --branch [--policy infer|current|new] [--name BRANCH]
 ```
 
 `--policy` is the `branch:` token: `infer` (the default), `current`, or `new`.
@@ -25,16 +24,14 @@ Omit it to let `commit.branch` decide; `branch:infer` means exactly that and is
 passed only to be explicit. `--name` is optional and answers one question early:
 which base a PR from the branch you are about to name will target.
 
-The detector is read-only, but not network-free: when the config names no base it
-falls back to the remote HEAD, which may shell out to `gh`.
+Refresh `--context branch --run-id <runId>` on connected handoffs. The readout uses the same runtime, with local Git probes only. Confirm a probed default; stop if unknown. Invalid policy or a shared-policy conflict blocks the decision.
 
 ## Output — repo topology
 
 | Key | Meaning |
 |---|---|
-| `note` | present only when the config is unusable, e.g. a bad `commit.branch`; it names the fallback taken |
 | `topology` | `repo`, `workspace`, or `none` |
-| `config` | the config file in force, or `none` |
+| `config` | the local declaration file, or `none` (settings may be inherited) |
 | `configured` | `commit.branch` from the config (after validation), or `none` |
 | `policy` | what actually applies: the token, else the config, else `new` |
 | `checked-out` | printed only with `--head`, when you asked about a branch you are not on |
@@ -138,7 +135,7 @@ ask at step 6, never a token of its own. There is no `worktree:ask`.
    actually parallel, so guessing wrong moves the work to another directory,
    leaves the uncommitted tree behind, and spends the project's create-script setup
    on a checkout nobody needed. Ask once, here, with the branch named — *this
-   checkout, or a worktree of its own?* — and take the answer, **unless the
+   checkout, or a worktree of its own?* **1** This checkout · **2** Separate worktree — and take the answer, **unless the
    caller forwarded a `worktree:` token**, which is the user answering before
    being asked. Silence is not a yes, and never ask when the answer cannot
    matter: a run already on a non-base branch reuses its branch and its
@@ -218,15 +215,9 @@ nested repo**. The detector prints one line per repo:
 
 ```
 repo fe: head=staging state=on-base base=staging start-point=origin/staging unpublished=0 action=create
-drift fe: commit.branch=current
 ```
 
-`base` is that repo's own `base_map["*"]` when it carries a config, else its
-`repos[<dir>]` rung. Apply `action` per repo — cut where it is `create`, keep the
-rest — and stop if any repo reports `stop-and-ask` or `refuse`. A nested repo
-carrying its own `commit.branch` that disagrees is printed as `drift` — a config
-bug to report, not a per-repo override, because one run cannot follow two
-policies.
+`base` uses that member’s effective map for the selected head or proposed name. Check the entire coordinated decision before acting; stop on conflicting requirements, `stop-and-ask` or `refuse`.
 
 When the workspace has `worktrees.enabled: true`, the run offers one selective
 workspace after resolving the branch name and before cutting any primary

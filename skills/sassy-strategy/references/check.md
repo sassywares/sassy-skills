@@ -66,7 +66,7 @@ verdict is not another argument. State that it is the second one, and make
 **exactly one** offer to revise the strategy:
 
 > This is the second override of "<line>". The strategy may be the thing that is
-> stale — want to revise Boundaries?
+> stale — want to revise Boundaries? **1** Revise · **2** Leave unchanged.
 
 The offer, and what a declined one means, follow the "A second override on the
 same boundary" rule in the `sassy-setup` skill's `references/anchors.md`.

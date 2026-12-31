@@ -72,7 +72,11 @@ must_contain skills/sassy-plan/SKILL.md 'create its staged directory with `plan.
 must_contain skills/sassy-goal/references/write.md 'create staged `<type>-<slug>/goal.md`'
 must_contain skills/sassy-goal/references/next.md 'Mark it `Planned` in the staged goal only.'
 must_contain skills/sassy-setup/references/plan-resolution.md 'in both the project store and `artifacts.plans`'
-must_contain skills/sassy-setup/references/plan-staging.md 'the **main checkout'\''s directory name**'
+# The primary checkout's directory name comes from the verified logical root,
+# never from the name or editable metadata of a linked checkout.
+must_contain skills/sassy-setup/references/plan-staging.md 'Use the basename of the runtime’s verified `logicalRoot` from `--context plan` or `--context goal`'
+must_contain skills/sassy-setup/references/plan-staging.md 'Linked and managed checkouts therefore use the same folder; never infer a primary from editable metadata'
+must_contain skills/sassy-setup/references/plan-staging.md 'the canonical absolute Git common directory for a repo, or the physical project root for other projects'
 must_contain skills/sassy-setup/references/plan-staging.md 'require that marker to be a plain, owned file and to match exactly'
 must_contain skills/sassy-setup/references/plan-staging.md 'exactly match `.goal-base`'
 must_contain skills/sassy-setup/references/plan-staging.md 'Existing repo plans and goals are not swept, relocated, or deleted'
@@ -89,11 +93,18 @@ must_contain skills/sassy-setup/assets/agents-md.md 'staged privately under'
 must_contain skills/sassy-setup/assets/agents-md.md '`~/.sassywares/plans/<project>/` as `<type>-<slug>/plan.md`'
 must_contain skills/sassy-setup/assets/agents-md.md 'lands under `{{artifacts.plans}}` when work'
 must_contain skills/sassy-setup/assets/sassywares-readme.md "keyed by the goal folder's full name — \`<type>-<slug>\`, staged or landed —"
-must_contain .sassywares/README.md "keyed by the goal folder's full name — \`<type>-<slug>\`, staged or landed —"
+# The repository's short setup note now points to the canonical hook contract.
+must_contain .sassywares/README.md 'config.md'
 must_contain skills/sassy-setup/references/config.md "keyed by the goal folder's full name, \`<type>-<slug>\`, staged or landed (see Goal hooks)"
 must_contain skills/sassy-setup/references/config.md "keyed by the goal folder's full name, \`<type>-<slug>\`, staged or"
 must_contain skills/sassy-setup/references/config.md 'exact folder name, the longest matching family'
-must_contain skills/sassy-setup/scripts/lib/proposal.sh "goal folder's full name (staged or landed) for hooks.goal"
+# The minimal proposal no longer templates hooks. Check the actual output,
+# not the retired inline example in the shell bridge.
+proposal=$(bash "$ROOT/skills/sassy-setup/scripts/detect.sh" --root "$FIXTURE/project")
+if [[ -z $proposal ]] || grep -Eiq 'hooks\.goal|(^|[[:space:]{])goal[[:space:]]*:' <<< "$proposal"; then
+  printf 'expected a minimal proposal without generated goal hooks:\n%s\n' "$proposal" >&2
+  exit 1
+fi
 must_contain README.md "keyed by the goal folder's name (staged or landed), not a branch"
 must_contain skills/sassy-setup/references/init.md "keyed by the goal folder's full name, \`<type>-<slug>\`, staged or landed"
 must_contain skills/sassy-plan/references/plan-format.md 'an existing delivered v2 or v1 plan, with a v1 plan following the explicit migration'
@@ -103,7 +114,8 @@ must_contain skills/sassy-goal/SKILL.md 'hooks.goal.<goal-folder>'
 must_contain skills/sassy-goal/references/next.md 'hooks.goal.<goal-folder>.before_slice'
 must_contain skills/sassy-goal/references/close.md 'hooks.goal.<goal-folder>.after_close'
 must_contain skills/sassy-setup/references/config.md 'it takes the goal folder'\''s full name,'
-if grep -Fq 'hooks.goal.<slug>' "$ROOT/skills/sassy-goal/SKILL.md" ||
+if grep -Fq 'hooks.goal.<slug>' "$ROOT/.sassywares/README.md" ||
+   grep -Fq 'hooks.goal.<slug>' "$ROOT/skills/sassy-goal/SKILL.md" ||
    grep -Fq 'hooks.goal.<slug>' "$ROOT/skills/sassy-goal/references/next.md" ||
    grep -Fq 'hooks.goal.<slug>' "$ROOT/skills/sassy-goal/references/close.md"; then
   printf '%s\n' 'goal hooks are documented by bare slug, not the full folder name' >&2

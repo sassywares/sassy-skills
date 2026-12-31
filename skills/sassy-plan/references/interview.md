@@ -48,7 +48,7 @@ Decisions the user made earlier in the conversation with the trade-off in view e
 - **One question per turn**, the one that unblocks the most of the tree. Parents before children: do not ask how revocation works before you know who can invite.
 - **Recommend every time.** State your answer and the one reason that matters here. The user confirms in a word or overrides.
 - **Prefer a choice when real options exist.** Follow the blocking-question rule in the `sassy-setup` skill's `references/harness.md`. Put your recommendation first and say so. Use an open question when the answer is a story — evidence, current workaround, who the user is — or when you could not write 2–4 distinct, defensible options without padding.
-- **Be concrete.** Name the scenario. "When the invitee's email already belongs to a member of another workspace, do we merge, reject, or add a second membership?" — not "what about existing users?".
+- **Be concrete.** Name the scenario. "When the invitee's email already belongs to a member of another workspace, what should happen? **1** Merge · **2** Reject · **3** Add a second membership." — not "what about existing users?".
 - **Explore first.** Anything the repo can answer, look up. Show the found answer and its citation as settled ground so the user can object; do not spend a turn on it.
 
 ## Pushback
@@ -84,12 +84,12 @@ Before the read-back, walk this list against the settled tree. Every applicable 
 | Verification | Done-when for the whole and per slice; what the user will check by hand. |
 | Non-goals | What this deliberately does not do, so the work cannot drift into it. Pre-filled from an `active` strategy's **Boundaries** per the `sassy-setup` skill's `references/anchors.md`: offer each quoted line as a candidate non-goal and let the user confirm or cut it. A `draft` pre-fills nothing. |
 
-**Integration check.** Then combine what was decided and look for consequences no single answer showed: "invites expire in 7 days (D1) and revoking deletes the record (D4), so a revoked link and an expired link show the same error — intended?" One probe per real combined effect.
+**Integration check.** Then combine what was decided and look for consequences no single answer showed: "invites expire in 7 days (D1) and revoking deletes the record (D4), so a revoked link and an expired link show the same error — intended? **1** Yes · **2** No." One probe per real combined effect.
 
 **Implementation-time unknowns** — exact helper names, final query shape, anything only touching the code can answer — are not open branches. Name them in Deferred as implementation-time, with the user's agreement, so they are visible rather than pretended away. Anything that would change behavior, scope, or the done-when is not an implementation detail; it gets asked.
 
 ## Read-back
 
-Show the whole ledger: decisions with provenance, constraints, non-goals, deferred items, assumptions — and an empty Open bucket. Ask one question: is this complete and correct? Render it from the file, not from memory: what the user confirms has to be what the document says, or the confirmation buys nothing. A correction reopens that branch, replaces its line in the same edit, and the walk resumes there. Only a confirmed read-back with zero open items lets the run proceed — to the status flip, and then the picker.
+Show the whole ledger: decisions with provenance, constraints, non-goals, deferred items, assumptions — and an empty Open bucket. Ask one question: is this complete and correct? **1** Confirm · **2** Correct something. Render it from the file, not from memory: what the user confirms has to be what the document says, or the confirmation buys nothing. A correction reopens that branch, replaces its line in the same edit, and the walk resumes there. Only a confirmed read-back with zero open items lets the run proceed — to the status flip, and then the picker.
 
 If the user ends the interview early, every open item moves to Assumptions with your recommended answer, the user sees that list, and the picker follows. That is their explicit call, not your shortcut.

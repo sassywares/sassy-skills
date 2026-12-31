@@ -23,7 +23,7 @@ fails=0
 pass() { printf 'ok   %s\n' "$1"; }
 fail() { printf 'FAIL %s\n' "$1"; [[ -n "${2:-}" ]] && printf '%s\n' "$2" | sed 's/^/     /'; fails=$((fails + 1)); }
 
-LOCK="$REPO/tests/hash-lock.mjs"
+. "$REPO/tests/runtime-user-fixture.sh"
 RUN_MD="$REPO/skills/sassy-dogfood/references/run.md"
 DOGFOOD_STEPS='## catalog — a search returns products
 
@@ -34,10 +34,7 @@ DOGFOOD_STEPS='## catalog — a search returns products
 
 mkproject() { # mkproject <dir> <config>
   local p="$1"
-  mkdir -p "$p/.agents/skills" "$p/.sassywares"
-  cp -R "$REPO"/skills/* "$p/.agents/skills/"
-  # shellcheck disable=SC2046
-  node "$LOCK" "$p/.agents/skills" $(ls "$REPO/skills") > "$p/skills-lock.json"
+  mkdir -p "$p/.sassywares"
   git -C "$p" init -q 2>/dev/null
   git -C "$p" remote add origin https://example.invalid/x.git 2>/dev/null
   printf '%s\n' "$2" > "$p/.sassywares/config.yaml"
@@ -52,11 +49,6 @@ mkworkspace() { # mkworkspace <dir> <config>
     mkdir -p "$p/$r"
     git -C "$p/$r" init -q 2>/dev/null
   done
-  mkdir -p "$p/.sassywares/workspace"
-  cp -R "$REPO/skills/sassy-setup/assets/workspace/." "$p/.sassywares/workspace/"
-  cp "$REPO/skills/sassy-setup/assets/snapshot" "$p/.sassywares/workspace/snapshot"
-  chmod +x "$p"/.sassywares/workspace/*
-  printf '{\n  "name": "fixture",\n  "scripts": {\n    "workspace:branches": "bash .sassywares/workspace/branches",\n    "workspace:pull": "bash .sassywares/workspace/pull"\n  }\n}\n' > "$p/package.json"
 }
 
 writerecipe() { # writerecipe <dir> <path>
@@ -74,7 +66,7 @@ mkruns() { # mkruns <dir> <bucket-prefix> <count>
 }
 
 runcheck() { # runcheck <dir> — sets CHECK_OUT/CHECK_RC
-  CHECK_OUT="$(bash "$1/.agents/skills/sassy-setup/scripts/detect.sh" --root "$1" --check 2>&1)"
+  CHECK_OUT="$(bash "$DETECT" --root "$1" --check 2>&1)"
   CHECK_RC=$?
 }
 
@@ -182,7 +174,7 @@ $CHECK_OUT"; fi
 D="$TMP/d"; mkworkspace "$D" "$WS_CFG"
 printf '  recipes: docs/dogfood.md\n' >> "$D/.sassywares/config.yaml"
 runcheck "$D"
-if [[ "$CHECK_RC" -ne 0 ]] && printf '%s' "$CHECK_OUT" | grep -q "dogfood.recipes 'docs/dogfood.md' is one value — write a map keyed by repo"; then
+if [[ "$CHECK_RC" -ne 0 ]] && printf '%s' "$CHECK_OUT" | grep -q 'dogfood.recipes: expected a mapping'; then
   pass "(d) a scalar workspace recipes: is drift naming the map shape"
 else fail "(d) a scalar workspace recipes: is drift naming the map shape" "rc=$CHECK_RC
 $CHECK_OUT"; fi

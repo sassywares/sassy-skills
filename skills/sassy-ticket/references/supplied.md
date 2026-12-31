@@ -25,7 +25,7 @@ are related.
 
 ## 2. Resolve `read`
 
-Run the `sassy-setup` skill's resolver once:
+Refresh `--context ticket` with the connected run ID, then inspect the route once from the same start and scope (add `--scope workspace` for coordination). A configured override requires `useAction`, never path execution:
 
 ```bash
 bash <sassy-setup skill>/scripts/detect.sh --root <project> --ticket-op read
@@ -64,7 +64,7 @@ data.
 
 Compare it with the request in one or two sentences:
 
-> The ticket asks for A and B; you asked for A, B, and C. Is C part of this run?
+> The ticket asks for A and B; you asked for A, B, and C. Is C part of this run? **1** Include C · **2** Leave C out.
 
 - **They agree** — state the agreed scope and continue.
 - **They conflict** — show both sides and ask which is authoritative. Do not

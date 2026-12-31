@@ -4,8 +4,8 @@
 # Refuses: the main checkout, a dirty tree, and commits that are on no remote.
 # Only the checkout goes — the branch survives, so the work stays reachable.
 #
-# Usage: .sassywares/worktree/remove <slug|branch> [--force]
-#        .sassywares/worktree/remove --version
+# Usage: worktree remove <slug|branch> [--force]
+#        worktree remove --version
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,7 +14,7 @@ source "$SCRIPT_DIR/_lib.sh"
 
 usage() {
   cat <<'EOF'
-Usage: .sassywares/worktree/remove <slug|branch> [--force]
+Usage: worktree remove <slug|branch> [--force]
 
   --force    skip the dirty-tree and unpushed-commit refusals. Never skips the
              main checkout.

@@ -42,7 +42,8 @@
 # skills that changed since the highest tag; a hand-written version (minor,
 # major, first release) restamps every skill, because that is a deliberate
 # suite-wide release. `skills/<skill>/assets/` is never stamped: those files are
-# rendered into a consumer's project, not ours. A skill keeps its old version
+# rendered into projects. Vendor trees also retain their original bytes.
+# A skill keeps its old version
 # until the release that changes it, so the stamp reads "shipped in".
 #
 # Never commits anything but the version file and provenance stamps, never
@@ -186,7 +187,7 @@ STAMPER=$(cat <<'NODE'
 const fs = require("fs"), path = require("path");
 const version = process.env.STAMP_VERSION;
 const skills = fs.readFileSync(0, "utf8").split("\n").map(s => s.trim()).filter(Boolean);
-const SKIP_DIRS = new Set(["assets", ".git", "node_modules", "dist", "build"]);
+const SKIP_DIRS = new Set(["assets", "vendor", ".git", "node_modules", "dist", "build"]);
 const SLASH = new Set([".js", ".mjs", ".cjs", ".ts", ".mts", ".cts"]);
 const HASH = new Set([".sh", ".bash", ".zsh", ".py", ".rb", ".pl", ".php", ".yml", ".yaml", ".toml"]);
 
@@ -387,7 +388,7 @@ if [ -z "$release" ]; then
 fi
 
 # Provenance goes in before the push, so the tag carries the stamps and a
-# consumer that syncs this release sees them. A rerun after a failed push stamps
+# user installing this release sees them. A rerun after a failed push stamps
 # nothing (the files already say this version), so this stays idempotent.
 stamped="$(stamp_skills "$release" "$([ "$stamp_scope" = changed ] && printf '%s' "$highest" || printf 'all')")"
 if [ "$stamped" != 0 ]; then

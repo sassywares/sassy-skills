@@ -15,6 +15,8 @@ argument-hint: "[mode:identify] [key...]"
 
 # Sassy Overview
 
+Before asking for a decision, read the choice rules in the `sassy-setup` skill's `references/harness.md`.
+
 **Outcome:** one definitive, sourced answer to "what is this project and how does it run" — or `unknown` where the project has not said — so no skill has to guess a stack or invent a command.
 
 **The script answers; the skill reads it.** `scripts/identify.sh` (with `scripts/lib.sh`) does the work by inspecting files. It is invoked by path from this skill's directory, is never installed into a project's `.sassywares/`, and needs no config, no pin, and no reconciliation: it is a query.

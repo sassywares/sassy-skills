@@ -8,7 +8,7 @@
 // still read as current. Instead hash both folders with the `skills` CLI's own
 // definition (./hash-skill.mjs — the one skills-lock.json uses), and when the
 // hashes differ, name every file that differs. The expected hash is the shipped
-// asset folder's: setup installs it by copying that folder flat, so no separate
+// asset folder's: legacy setup installed it by copying that folder flat, so no separate
 // state file records it and no second hash definition exists.
 //
 // The shipped set is four files — _lib.sh, create, list, remove. `prune` is
@@ -52,10 +52,10 @@ if (!installed || !shipped) {
   process.exit(0);
 }
 
-// A missing installed set is the caller's "re-run setup" finding, not an empty
+// A missing installed set is the caller's "preserve local edits and review the transition to user tooling" finding, not an empty
 // folder that happens to hash differently.
 if (!existsSync(installed)) {
-  drift("missing .sassywares/worktree — re-run setup");
+  drift("missing .sassywares/worktree — preserve local edits and review the transition to user tooling");
   console.log(lines.join("\n"));
   process.exit(0);
 }
@@ -102,7 +102,7 @@ if (got === want) {
 // Verdict first, evidence after: the stale line says what it costs, and the walk
 // below names the files so the report cannot be read as vague.
 if (stale) {
-  drift("worktree setup is stale — it goes off mid-run, not here; re-run setup");
+  drift("worktree setup is stale — preserve local edits and review the transition to user tooling");
 }
 
 const byPath = (files) => new Map(files.map((file) => [file.path, file.body]));
@@ -111,9 +111,9 @@ const shippedByPath = byPath(shippedFiles);
 
 for (const [path, body] of shippedByPath) {
   if (!installedByPath.has(path)) {
-    drift(`.sassywares/worktree/${path} is missing from the installed set — re-run setup`);
+    drift(`.sassywares/worktree/${path} is missing from the installed set — preserve local edits and review the transition to user tooling`);
   } else if (!installedByPath.get(path).equals(body)) {
-    drift(`.sassywares/worktree/${path} differs from the shipped copy — re-run setup`);
+    drift(`.sassywares/worktree/${path} differs from the shipped copy — preserve local edits and review the transition to user tooling`);
   }
 }
 // A file this skill no longer ships is left over from an older set, and the
@@ -121,11 +121,11 @@ for (const [path, body] of shippedByPath) {
 // command that cannot work.
 for (const path of installedByPath.keys()) {
   if (!shippedByPath.has(path)) {
-    drift(`${path} is retired and its helpers went with it — it cannot run; re-run setup`);
+    drift(`${path} is retired and its helpers went with it — it cannot run; preserve local edits and review the transition to user tooling`);
   }
 }
 
 // Always say the hashes disagreed, even when only a mode or a file the walk
 // cannot see moved: the failure is the hash, and the lines above are the detail.
-drift(`.sassywares/worktree hash ${got} != the shipped ${want} — re-run setup`);
+drift(`.sassywares/worktree hash ${got} != the shipped ${want} — preserve local edits and review the transition to user tooling`);
 console.log(lines.join("\n"));

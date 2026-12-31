@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Compatibility with callers that require an executable path (not shell words).
+set -eu
+exec node "$(cd "$(dirname "$0")" && pwd -P)/command.mjs" worktree remove "$@"

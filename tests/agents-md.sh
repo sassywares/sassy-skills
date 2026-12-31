@@ -237,18 +237,18 @@ expect_rc "(g) --sync --write exits 0 on an unterminated block" 0 "$rc"
 expect "(g) --sync --write leaves an unterminated block byte-identical" "$sum_before" "$sum_after"
 expect_contains "(g) the write says nothing was written" "nothing written" "$(cat "$TMP/err")"
 
-# --- (h) literal characters: & and \ in a configured path ------------------
+# --- (h) literal characters: & and + in a configured path ------------------
 H="$TMP/literal"; mkproj "$H"
 # Both are legal in a path, and neither is a substring of a rendered default,
 # so a damaged splice shows up in the block.
 sed -e 's|^  plans: .*|  plans: docs/r\&d|' \
-    -e 's|^  solutions: .*|  solutions: docs/back\\slash|' \
+    -e 's|^  solutions: .*|  solutions: docs/back+plus|' \
     "$H/.sassywares/config.yaml" > "$TMP/h-config"
 mv "$TMP/h-config" "$H/.sassywares/config.yaml"
 sync "$H"; rc=$?
 expect_rc "(h) --sync --write renders a literal path" 0 "$rc"
 expect_contains "(h) an ampersand survives" 'docs/r&d' "$(cat "$H/AGENTS.md")"
-expect_contains "(h) a backslash survives" 'docs/back\slash' "$(cat "$H/AGENTS.md")"
+expect_contains "(h) a plus sign survives" 'docs/back+plus' "$(cat "$H/AGENTS.md")"
 expect_not_contains "(h) no placeholder is left after a literal path" "{{" "$(cat "$H/AGENTS.md")"
 
 # --- (i) --agents/--no-agents scope the two halves of --sync ----------------
@@ -261,8 +261,7 @@ cat > "$I/AGENTS.md" <<'EOF'
 OLD-BLOCK-BODY
 <!-- /sassywares:skills v0 -->
 EOF
-# mkproj's config lacks template blocks and the block is stale, so the fixture
-# needs both halves of --sync.
+# Only routing may change; an omitted setting is not template lag.
 cp "$I/.sassywares/config.yaml" "$TMP/i-config-before"
 cp "$I/AGENTS.md" "$TMP/i-agents-before"
 
@@ -279,9 +278,7 @@ expect_same_file "(i) a dry --agents writes no config" "$TMP/i-config-before" "$
 sync_with "$I" --no-agents; rc=$?
 expect_rc "(i) --sync --write --no-agents exits 0" 0 "$rc"
 expect_same_file "(i) --no-agents leaves AGENTS.md byte-identical" "$TMP/i-agents-before" "$I/AGENTS.md"
-if cmp -s "$TMP/i-config-before" "$I/.sassywares/config.yaml"; then
-  fail "(i) --no-agents fixes the config" "the config did not change"
-else pass "(i) --no-agents fixes the config"; fi
+expect_same_file "(i) --no-agents preserves declarations" "$TMP/i-config-before" "$I/.sassywares/config.yaml"
 expect_contains "(i) --no-agents says AGENTS.md is untouched" "AGENTS.md untouched (--no-agents)" "$(cat "$TMP/err")"
 
 cp "$I/.sassywares/config.yaml" "$TMP/i-config-mid"

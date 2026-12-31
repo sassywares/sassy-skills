@@ -20,9 +20,9 @@ argument-hint: "[mode:review|handbook] [plan path, topic, branch, or file list]"
 
 **Documents, not code.** This skill never changes behavior. A code fix it uncovers is reported, and belongs to `sassy-cycle` through the caller.
 
-**Config.** Resolve `.sassywares/config.yaml` (nearest, walking up) per the `sassy-setup` skill's `references/config.md`. Handbooks land in `artifacts.handbooks`; the review's document set starts from `artifacts.*` and `knowledge.read`.
+**Config.** Use `--context docs` with the connected `--run-id` when supplied, per the `sassy-setup` skill’s `references/config.md` workflow contract. Handbooks land in `artifacts.handbooks`; the review's document set starts from `artifacts.*` and `knowledge.read`.
 
-**Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
+**Harness.** Asking for a decision, loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
 
 ## Modes
 

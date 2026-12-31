@@ -278,6 +278,16 @@ if [ "$APPLY" != "1" ]; then
   print_preflight
   exit 0
 fi
+# Approval encloses the actual removal, not a token handed back to this
+# process. Re-enter the ordinary apply path with exactly the parsed evidence;
+# it reruns the full preflight and lock checks before the first mutation.
+if [ "$AUTO" = 1 ]; then
+  set -- "$WANT"
+  [ -z "$WANT_PR" ] || set -- "$@" "--pr=$WANT_PR"
+  [ -z "$WANT_COMMIT" ] || set -- "$@" "--commit=$WANT_COMMIT"
+  [ -z "$WANT_REPO" ] || set -- "$@" "--repo=$WANT_REPO"
+  exec node "$WW_RUNTIME" auto-remove "$PRIMARY" "$@"
+fi
 
 ww_lock_acquire "$HOME_DIR" "$SLUG" "remove $SLUG"
 LOCK="$WW_LOCK"

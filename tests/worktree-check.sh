@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A stale worktree set has to be drift, not a note.
+# A stale project set is diagnosed in detail, but no longer runs.
 #
 # The incident this guards: a project carried a v8 `.sassywares/worktree/` under
 # v13 create/remove scripts. `--check` saw the older header, called it "an
@@ -15,12 +15,12 @@
 #     the load-bearing assertion: restore the old short-circuit and it fails);
 #   * files the skill no longer ships are reported as retired commands, not as
 #     untidy leftovers;
-#   * a *newer* set is drift but never borrows the "it goes off mid-run"
+#   * a *newer* set is drift but never borrows the "setup is stale"
 #     wording — a set ahead of the shipped one works, and claiming otherwise
 #     would be the same confident lie the old note told;
 #   * a set that matches says so and reports nothing;
-#   * end to end, `detect.sh --check` exits non-zero on a stale set and does not
-#     print `config matches the tree`.
+#   * end to end, `detect.sh --check` reports the legacy differences without
+#     making a supported user installation depend on project-owned files.
 #
 # Stale fixtures are built by editing a copy's header down, never by rolling a
 # project back. Self-contained, offline, bash 3.2.
@@ -32,6 +32,7 @@ CHECK="$REPO/skills/sassy-setup/scripts/worktree-check.mjs"
 DETECT="$REPO/skills/sassy-setup/scripts/detect.sh"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-wtcheck.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
+. "$REPO/tests/runtime-user-fixture.sh"
 fails=0
 pass() { printf 'ok   %s\n' "$1"; }
 fail() { printf 'FAIL %s\n' "$1"; [[ -n "${2:-}" ]] && printf '%s\n' "$2" | sed 's/^/     /'; fails=$((fails + 1)); }
@@ -80,13 +81,13 @@ chmod +x "$A/prune" "$A/stop"
 out="$(check "$A")"
 expect_rc "(a) stale set still exits 0 (the caller owns the verdict)" 0 "$?"
 expect_contains "(a) stale set is named stale" \
-  "drift	worktree setup is stale — it goes off mid-run, not here; re-run setup" "$out"
+  "drift	worktree setup is stale — preserve local edits and review the transition to user tooling" "$out"
 expect_contains "(a) the set was actually read: differing files are named" \
   ".sassywares/worktree/_lib.sh differs from the shipped copy" "$out"
 expect_contains "(a) unshipped prune is a retired command" \
-  "prune is retired and its helpers went with it — it cannot run; re-run setup" "$out"
+  "prune is retired and its helpers went with it — it cannot run; preserve local edits and review the transition to user tooling" "$out"
 expect_contains "(a) unshipped stop is a retired command" \
-  "stop is retired and its helpers went with it — it cannot run; re-run setup" "$out"
+  "stop is retired and its helpers went with it — it cannot run; preserve local edits and review the transition to user tooling" "$out"
 expect_not_contains "(a) the old shrug is gone" "an upgrade, not drift" "$out"
 expect_not_contains "(a) no order the user cannot execute" "then delete" "$out"
 expect_not_contains "(a) a stale set never claims to match" "matches the shipped set" "$out"
@@ -119,19 +120,21 @@ out="$(check "$D")"
 expect_contains "(d) an edited file is named" ".sassywares/worktree/list differs from the shipped copy" "$out"
 expect_not_contains "(d) an equal header is not stale" "worktree setup is stale" "$out"
 
-# --- (e) end to end: --check fails a stale set ------------------------------
+# --- (e) Legacy diagnostics do not control user tooling ---------------------
 E="$TMP/project"
 mkdir -p "$E/.sassywares"
 git -C "$E" init -q
+git init -q --bare "$TMP/origin.git"
+git -C "$E" remote add origin "$TMP/origin.git"
 cp -R "$ASSETS" "$E/.sassywares/worktree"
 set_version "$E/.sassywares/worktree" 8
-printf 'worktrees:\n  enabled: true\ncommit:\n  branch: current\n' > "$E/.sassywares/config.yaml"
+printf 'git: {base_map: {"*": main}}\nworktrees:\n  enabled: true\ncommit:\n  branch: current\n' > "$E/.sassywares/config.yaml"
 out="$(bash "$DETECT" --root "$E" --check 2>&1)"
 rc=$?
-expect_rc "(e) --check exits non-zero on a stale set" 1 "$rc"
+expect_rc "(e) --check reports an unused stale set without blocking" 0 "$rc"
 expect_contains "(e) --check prints the stale line verbatim" \
-  "drift: worktree setup is stale — it goes off mid-run, not here; re-run setup" "$out"
-expect_not_contains "(e) a stale set is not \"config matches the tree\"" "config matches the tree" "$out"
+  "legacy project tool: worktree setup is stale — preserve local edits and review the transition to user tooling" "$out"
+expect_contains "(e) a legacy set is never used" "not used; preserve custom code" "$out"
 
 # --- (f) end to end: --check passes the current set -------------------------
 F="$TMP/current-project"

@@ -11,7 +11,6 @@ set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 DETECT="$REPO/skills/sassy-setup/scripts/detect.sh"
-LOCK="$REPO/tests/hash-lock.mjs"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-check-findings.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 fails=0
@@ -42,20 +41,15 @@ $3"; fi
 # --- fixture --------------------------------------------------------------
 # A real repo with a real bare origin: the setup checks git.repo against the
 # remotes, and a fixture that could not push would prove nothing about a repo
-# topology. The suite is vendored and pinned the way a project installs it, so
-# the pin has something to verify and no drift is manufactured by the fixture.
+# topology. Legacy pins are exercised separately; project suites never run.
 ORIGIN="$TMP/origin.git"
 git init -q --bare "$ORIGIN"
 
 mkproject() { # <dir> <config-yaml>
   local p="$1"
-  mkdir -p "$p/.agents/skills" "$p/.sassywares"
-  cp -R "$REPO"/skills/* "$p/.agents/skills/"
-  # shellcheck disable=SC2046
-  node "$LOCK" "$p/.agents/skills" $(ls "$REPO/skills") > "$p/skills-lock.json"
+  mkdir -p "$p/.sassywares"
   git -C "$p" init -q 2>/dev/null
   git -C "$p" remote add origin "$ORIGIN"
-  git -C "$p" add skills-lock.json
   printf '%s\n' "$2" > "$p/.sassywares/config.yaml"
 }
 
@@ -82,7 +76,7 @@ drop_reports_key() { # <dir>
   sed -i.bak '/^  reports: /d' "$1/.sassywares/config.yaml"
 }
 
-# A fixture whose config is already at the shipped template, with its routing
+# A fixture with explicit local settings and its routing
 # block rendered: the only findings left are the ones the case is about.
 mkready() { # <dir> <config-yaml>
   mkproject "$1" "$2"
@@ -161,9 +155,7 @@ expect "(b) the verdict line is verbatim and last" \
   "$(printf '%s\n' "$out" | tail -n 1)"
 expect_not_contains "(b) the legacy key is never drift" "  drift:" "$out"
 expect_not_contains "(b) no accept closing is printed" "accept: add" "$out"
-# Deleting the block is the whole cleanup: a sync adds the shipped comments
-# like any other template lag, and then the run is clean — no follow-up action
-# and no leftover key.
+# Deleting the block is the whole cleanup.
 sed -i.bak '/^check:$/,/^  accept:/d' "$B/.sassywares/config.yaml"
 bash "$DETECT" --root "$B" --sync --write >/dev/null 2>&1
 out="$(bash "$DETECT" --root "$B" --check 2>&1)"; rc=$?
@@ -236,18 +228,11 @@ git -C "$C2" diff --cached > "$TMP/legacy-index-after"
 expect_cmp "(c2) status unchanged" "$TMP/legacy-status-before" "$TMP/legacy-status-after" "status changed"
 expect_cmp "(c2) index unchanged" "$TMP/legacy-index-before" "$TMP/legacy-index-after" "index changed"
 
-# (d) --sync --write keeps the legacy block byte for byte and adds the missing
-# template blocks, so an old config is never rewritten behind its owner.
+# (d) --sync --write keeps local text and never materializes omitted blocks.
 D="$TMP/sync"; mkproject "$D" "$CFG_LEGACY_INLINE"
+cp "$D/.sassywares/config.yaml" "$TMP/d-before"
 bash "$DETECT" --root "$D" --sync --write >/dev/null 2>&1
-if grep -qxF '  accept: [hooks]' "$D/.sassywares/config.yaml"; then
-  pass "(d) --sync --write keeps check.accept byte for byte"
-else fail "(d) --sync --write keeps check.accept byte for byte" "$(sed -n '1,80p' "$D/.sassywares/config.yaml")"; fi
-if grep -qxF 'worktrees:' "$D/.sassywares/config.yaml" \
-   && grep -qxF 'dogfood:' "$D/.sassywares/config.yaml" \
-   && grep -qxF '  accept: [hooks]' "$D/.sassywares/config.yaml"; then
-  pass "(d) --sync --write adds the missing template blocks and keeps the legacy one"
-else fail "(d) --sync --write adds the missing template blocks and keeps the legacy one" "$(sed -n '1,80p' "$D/.sassywares/config.yaml")"; fi
+expect_cmp "(d) sync preserves legacy YAML without adding defaults" "$TMP/d-before" "$D/.sassywares/config.yaml" "YAML changed"
 if grep -q '^# --- Check' "$D/.sassywares/config.yaml"; then
   fail "(d) --sync --write generates no Check comment section" "$(cat "$D/.sassywares/config.yaml")"
 else pass "(d) --sync --write generates no Check comment section"; fi
@@ -259,6 +244,7 @@ if [[ "$sum_before" == "$sum_after" ]]; then
   pass "(d) a second --sync --write changes nothing"
 else fail "(d) a second --sync --write changes nothing" "the legacy block was rewritten"; fi
 
+export REAL_NODE="$(command -v node)"
 # (e) a node checker's action is admitted, not dropped as an unknown kind. The
 # protocol is `<action>\t<label>\t<message>`; a fake node on PATH proves the
 # shell reads it rather than exiting on an unknown kind.
@@ -266,6 +252,7 @@ E="$TMP/node"; mkready "$E" "$CFG_OK"
 mkdir -p "$TMP/bin"
 cat > "$TMP/bin/node" <<'EOF'
 #!/usr/bin/env bash
+case "$*" in *setup.mjs\ tools\ *) ;; *) exec "$REAL_NODE" "$@" ;; esac
 printf 'action\tlock\ta fake node finding\n'
 exit 0
 EOF
@@ -283,8 +270,9 @@ F="$TMP/node-empty-label"; mkready "$F" "$CFG_OK"
 mkdir -p "$TMP/bin-empty"
 cat > "$TMP/bin-empty/node" <<'EOF'
 #!/usr/bin/env bash
+case "$*" in *setup.mjs\ tools\ *) ;; *) exec "$REAL_NODE" "$@" ;; esac
 case "$*" in
-  *lockcheck.mjs*) printf 'action\t\tmessage-with-no-label\n' ;;
+  *setup.mjs*) printf 'action\t\tmessage-with-no-label\n' ;;
 esac
 exit 0
 EOF
@@ -302,8 +290,9 @@ G="$TMP/node-repeat"; mkready "$G" "$CFG_OK"
 mkdir -p "$TMP/bin-repeat"
 cat > "$TMP/bin-repeat/node" <<'EOF'
 #!/usr/bin/env bash
+case "$*" in *setup.mjs\ tools\ *) ;; *) exec "$REAL_NODE" "$@" ;; esac
 case "$*" in
-  *lockcheck.mjs*)
+  *setup.mjs*)
     printf 'action\tlock\tfirst finding\n'
     printf 'action\tlock\tsecond finding\n' ;;
 esac
@@ -322,8 +311,9 @@ H="$TMP/node-legacy"; mkready "$H" "$CFG_LEGACY_INLINE"
 mkdir -p "$TMP/bin-legacy"
 cat > "$TMP/bin-legacy/node" <<'EOF'
 #!/usr/bin/env bash
+case "$*" in *setup.mjs\ tools\ *) ;; *) exec "$REAL_NODE" "$@" ;; esac
 case "$*" in
-  *lockcheck.mjs*) printf 'action\thooks\ta genuine finding the project used to accept\n' ;;
+  *setup.mjs*) printf 'action\thooks\ta genuine finding the project used to accept\n' ;;
 esac
 exit 0
 EOF
@@ -334,8 +324,8 @@ expect_contains "(h) the raised finding is still printed" "action: hooks — a g
 expect_not_contains "(h) the raised finding is not named accepted" "accepted" "$out"
 expect "(h) both the cleanup and the raised finding are actions" "2" \
   "$(printf '%s\n' "$out" | grep -c '^  action:')"
-expect_line "(h) the verdict lists the cleanup then the raised label" \
-  "verdict: 2 actions, not drift — config matches the tree: check.accept, hooks" "$out"
+expect_line "(h) the verdict lists the raised label then cleanup" \
+  "verdict: 2 actions, not drift — config matches the tree: hooks, check.accept" "$out"
 
 # (i) Actions plus the cleanup action: the verdict is a plain label list; there
 # is no accepted clause to trail it.
@@ -343,8 +333,9 @@ I="$TMP/node-actions-legacy"; mkready "$I" "$CFG_LEGACY_INLINE"
 mkdir -p "$TMP/bin-actions-legacy"
 cat > "$TMP/bin-actions-legacy/node" <<'EOF'
 #!/usr/bin/env bash
+case "$*" in *setup.mjs\ tools\ *) ;; *) exec "$REAL_NODE" "$@" ;; esac
 case "$*" in
-  *lockcheck.mjs*)
+  *setup.mjs*)
     printf 'action\tagents-md\tthe routing block is missing\n'
     printf 'action\tstrategy\tthe strategy is a draft\n' ;;
 esac
@@ -355,7 +346,7 @@ out="$(PATH="$TMP/bin-actions-legacy:$PATH" bash "$DETECT" --root "$I" --check 2
 expect_rc "(i) actions plus the cleanup action still exit 0" 0 "$rc"
 expect "(i) three action lines are printed" "3" "$(printf '%s\n' "$out" | grep -c '^  action:')"
 expect_line "(i) the verdict is the cleanup and both labels, no accepted clause" \
-  "verdict: 3 actions, not drift — config matches the tree: check.accept, agents-md, strategy" "$out"
+  "verdict: 3 actions, not drift — config matches the tree: agents-md, strategy, check.accept" "$out"
 
 
 # --- P2: the promoted findings --------------------------------------------
@@ -520,29 +511,21 @@ out="$(bash "$DETECT" --root "$FM7" --check 2>&1)"
 expect_contains "(l7) a BOM and leading blank lines still open the fence" \
   "action: strategy — the strategy at 'docs/strategy.md' is a draft" "$out"
 
-# (m) Template lag is an action naming the sync.
+# (m) Omission inherits; a missing default is not template lag.
 N="$TMP/template"; mkready "$N" "$CFG_OK"
-sed -i.bak '/^worktrees:/,$d' "$N/.sassywares/config.yaml"
 out="$(bash "$DETECT" --root "$N" --check 2>&1)"; rc=$?
-expect_rc "(m) template lag exits 0" 0 "$rc"
-expect_contains "(m) template lag is an action" "action: template — --sync --write would add" "$out"
-expect_contains "(m) the template action keeps the accepted-values clause" "values the check accepts stay" "$out"
-expect_line "(m) the template action reaches the verdict" \
-  "verdict: 1 action, not drift — config matches the tree: template" "$out"
+expect_rc "(m) omitted blocks exit 0" 0 "$rc"
+expect_not_contains "(m) omitted blocks are not an action" "action: template" "$out"
+expect_line "(m) omitted blocks leave a clean verdict" "verdict: clean — config matches the tree" "$out"
 
-# (n) An untracked, present lock is an action.
+# (n) A legacy pin is a note. No lock is ever proposed for commit.
 O="$TMP/lock"; mkready "$O" "$CFG_OK"
-git -C "$O" rm --cached -q skills-lock.json
+printf '%s\n' '{"version":2,"skills":{"sassy-setup":{"computedHash":"old"}}}' > "$O/skills-lock.json"
 out="$(bash "$DETECT" --root "$O" --check 2>&1)"; rc=$?
 expect_rc "(n) an untracked lock exits 0" 0 "$rc"
-expect_contains "(n) an untracked lock is an action" \
-  "action: lock — skills-lock.json is not tracked yet" "$out"
-expect_contains "(n) the lock action requires inspection and separation" \
-  "inspect its complete contents; block a mixed or uncertain lock" "$out"
-expect_not_contains "(n) no blanket staging advice" "git add skills-lock.json" "$out"
-expect_not_contains "(n) the lock action carries no accept closing" "accept: add" "$out"
-expect_line "(n) the lock action reaches the verdict" \
-  "verdict: 1 action, not drift — config matches the tree: lock" "$out"
+expect_contains "(n) legacy pins are reported" "legacy project suite pins" "$out"
+expect_not_contains "(n) no lock action" "action: lock" "$out"
+expect_line "(n) the lock leaves a clean verdict" "verdict: clean — config matches the tree" "$out"
 
 # A mixed untracked lock must retain the foreign entry and index unchanged.
 node -e 'const fs=require("fs"), p=process.argv[1], x=JSON.parse(fs.readFileSync(p)); x.skills.foreign={source:"other/repo",sourceType:"local",computedHash:"abc"}; fs.writeFileSync(p,JSON.stringify(x,null,2)+"\n")' "$O/skills-lock.json"
@@ -551,9 +534,7 @@ git -C "$O" status --porcelain > "$TMP/mixed-status-before"
 git -C "$O" diff --cached > "$TMP/mixed-index-before"
 out="$(bash "$DETECT" --root "$O" --check 2>&1)"; rc=$?
 expect_rc "mixed untracked lock remains nonblocking" 0 "$rc"
-expect_contains "mixed lock is an action" "action: lock" "$out"
-expect_contains "mixed lock can be blocked" "block a mixed or uncertain lock" "$out"
-expect_contains "mixed lock requires gate approval" "preview and approve only an entirely attributable file" "$out"
+expect_not_contains "mixed lock has no commit action" "action: lock" "$out"
 expect_not_contains "mixed lock has no blanket staging advice" "git add skills-lock.json" "$out"
 expect_cmp "mixed lock unchanged" "$TMP/mixed-lock-before" "$O/skills-lock.json" "lock changed"
 git -C "$O" status --porcelain > "$TMP/mixed-status-after"
@@ -561,53 +542,15 @@ git -C "$O" diff --cached > "$TMP/mixed-index-after"
 expect_cmp "mixed status unchanged" "$TMP/mixed-status-before" "$TMP/mixed-status-after" "status changed"
 expect_cmp "mixed index unchanged" "$TMP/mixed-index-before" "$TMP/mixed-index-after" "index changed"
 
-# Full detector ownership: isolate HOME and mutate only this disposable fixture.
+# A non-suite lock is not a suite install. Unreadable locks get a note only.
 Q="$TMP/lock-ownership"; mkready "$Q" "$CFG_OK"
-git -C "$Q" rm --cached -q skills-lock.json
-mkdir -p "$TMP/empty-home"
-cp "$Q/skills-lock.json" "$TMP/suite-lock.json"
-rm -rf "$Q/.agents/skills"
-printf '%s\n' '{"version":2,"skills":{"other":{"source":"other/repo","sourceType":"local","computedHash":"abc"}}}' > "$Q/skills-lock.json"
-out="$(HOME="$TMP/empty-home" bash "$DETECT" --root "$Q" --check 2>&1)"
-expect_not_contains "unrelated untracked lock has no lock action" "action: lock" "$out"
-expect_not_contains "unrelated untracked lock has no lock drift" "drift: skills-lock.json" "$out"
-expect_not_contains "unrelated lock does not invent user install" "suite installed in user scope" "$out"
-printf '%s\n' '{broken' > "$Q/skills-lock.json"
-out="$(HOME="$TMP/empty-home" bash "$DETECT" --root "$Q" --check 2>&1)"
-expect_contains "malformed lock is drift" "invalid JSON" "$out"
-expect_not_contains "malformed lock has no commit advice" "action: lock" "$out"
-expect_not_contains "malformed lock has no install advice" "npx skills add" "$out"
 printf '%s\n' '{"version":2,"skills":{"other":{"source":"other/repo"}}}' > "$Q/skills-lock.json"
-out="$(HOME="$TMP/empty-home" bash "$DETECT" --root "$Q" --check 2>&1)"
-expect_contains "malformed entry is drift" "malformed shape" "$out"
-expect_not_contains "malformed entry has no commit advice" "action: lock" "$out"
-printf '%s\n' '{"version":2,"skills":{"other":{"source":"other/repo","computedHash":"abc"}}}' > "$Q/skills-lock.json"
-mkdir -p "$Q/.agents/skills/sassy-setup"
-out="$(HOME="$TMP/empty-home" bash "$DETECT" --root "$Q" --check 2>&1)"; rc=$?
-expect_rc "partial project with foreign lock fails" 1 "$rc"
-expect_contains "partial project with foreign lock is drift" "pins no suite skill" "$out"
-expect_not_contains "partial project does not fall back" "suite not found in the project or user scope" "$out"
-touch "$Q/.agents/skills/sassy-setup/SKILL.md"
-out="$(HOME="$TMP/empty-home" bash "$DETECT" --root "$Q" --check 2>&1)"
-expect_contains "vendored suite without pin is drift" "pins no suite skill" "$out"
-expect_not_contains "unrelated lock with vendored suite has no commit advice" "action: lock" "$out"
-rm -rf "$Q/.agents/skills"
-cp "$TMP/suite-lock.json" "$Q/skills-lock.json"
-out="$(HOME="$TMP/empty-home" bash "$DETECT" --root "$Q" --check 2>&1)"
-expect_contains "suite pins without files are drift" "vendored copies are missing" "$out"
-expect_contains "untracked genuine suite pins are an action" "action: lock" "$out"
-mkdir -p "$TMP/bin-probe"
-REAL_NODE="$(command -v node)"
-cat > "$TMP/bin-probe/node" <<EOF
-#!/usr/bin/env bash
-case "\$*" in *--has-suite-pins*) exit 42 ;; esac
-exec "$REAL_NODE" "\$@"
-EOF
-chmod +x "$TMP/bin-probe/node"
-out="$(HOME="$TMP/empty-home" PATH="$TMP/bin-probe:$PATH" bash "$DETECT" --root "$Q" --check 2>&1)"; rc=$?
-expect_rc "ownership probe failure fails closed" 1 "$rc"
-expect_contains "ownership probe failure is diagnosed" "could not determine skills-lock.json ownership" "$out"
-expect_not_contains "ownership probe failure does not claim action" "action: lock" "$out"
+out="$(bash "$DETECT" --root "$Q" --check 2>&1)"
+expect_not_contains "foreign lock ignored" "legacy project suite pins" "$out"
+printf '%s\n' '{broken' > "$Q/skills-lock.json"
+out="$(bash "$DETECT" --root "$Q" --check 2>&1)"
+expect_contains "broken lock is not repaired" "could not inspect project lock; left untouched" "$out"
+expect_not_contains "broken lock has no commit advice" "action: lock" "$out"
 
 # (o) A hook that can never fire is an action, with the same message.
 CFG_HOOKS="$CFG_OK
@@ -629,23 +572,19 @@ expect_not_contains "(o) the hooks action carries no accept closing" "accept: ad
 expect_line "(o) the hooks action reaches the verdict" \
   "verdict: 1 action, not drift — config matches the tree: hooks" "$out"
 
-# (p) Two declared worktree scripts that are gone are two actions sharing one
-# label: the verdict counts occurrences and names the label once.
+# (p) Missing scripts are drift, never a silent fallback.
 CFG_WT="$CFG_OK
 worktrees:
   create: scripts/worktrees/create
   remove: scripts/worktrees/remove"
 Q="$TMP/worktree-script"; mkready "$Q" "$CFG_WT"
 out="$(bash "$DETECT" --root "$Q" --check 2>&1)"; rc=$?
-expect_rc "(p) missing worktree scripts exit 0" 0 "$rc"
-expect "(p) both missing scripts are actions" "2" "$(printf '%s\n' "$out" | grep -c '^  action: worktree-script — ')"
-expect_contains "(p) the create script is named" "worktrees.create 'scripts/worktrees/create' is missing or not executable" "$out"
-expect_contains "(p) the remove script is named" "worktrees.remove 'scripts/worktrees/remove' is missing or not executable" "$out"
-expect_contains "(p) the create script action names its fix" \
-  "Fix: recreate 'scripts/worktrees/create', or remove the 'worktrees.create' key" "$out"
-expect_not_contains "(p) the worktree action carries no accept closing" "accept: add" "$out"
-expect_line "(p) the verdict counts two actions and names the label once" \
-  "verdict: 2 actions, not drift — config matches the tree: worktree-script" "$out"
+expect_rc "(p) missing worktree scripts fail closed" 1 "$rc"
+for op in create remove; do
+  expect_contains "(p) missing $op is drift" "drift: worktrees.$op" "$out"
+done
+expect_contains "(p) no fallback" "no fallback" "$out"
+expect_not_contains "(p) no clean verdict" "config matches the tree" "$out"
 
 # (q) The legacy dogfood recipe with dogfood off is an action with the move and
 # the config line; with dogfood on the same state stays the existing drift.
@@ -708,7 +647,7 @@ mkdir -p "$WT/.sassywares"; cp -R "$REPO/skills/sassy-setup/assets/worktree" "$W
 out="$(bash "$DETECT" --root "$WT" --check 2>&1)"; rc=$?
 expect_rc "(u) an enabled worktree switch exits 0" 0 "$rc"
 expect_contains "(u) the built-in scripts are named as the fallback" \
-  "no create/remove declared — the built-in .sassywares/worktree/create and .sassywares/worktree/remove scripts are the fallback" "$out"
+  "no create/remove declared — using the user Git mechanics" "$out"
 expect_not_contains "(u) the fallback is never an action" "action: worktree-script" "$out"
 expect_line "(u) the fallback leaves the run clean" "verdict: clean — config matches the tree" "$out"
 
@@ -717,13 +656,13 @@ expect_line "(u) the fallback leaves the run clean" "verdict: clean — config m
 S="$TMP/notes"; mkready "$S" "$CFG_OK
 knowledge:
   read: [docs/solutions, docs/missing.md]"
-mkdir -p "$S/.claude/skills"
+mkdir -p "$S/.claude/skills/sassy-setup"
 for n in $(seq 1 11); do
   mkdir -p "$S/.sassywares/dogfood/reports/20260101-$(printf '%06d' "$n")"
 done
 out="$(bash "$DETECT" --root "$S" --check 2>&1)"; rc=$?
 expect_rc "(s) the note fixture exits 0" 0 "$rc"
-expect_contains "(s) .claude/skills is a note" ".claude/skills is not gitignored" "$out"
+expect_contains "(s) a project suite is unused" "legacy project suite:" "$out"
 expect_contains "(s) dogfood off is a note" "dogfood.enabled: false" "$out"
 expect_contains "(s) a missing knowledge.read path is a note" \
   "knowledge.read 'docs/missing.md' does not exist — skipped, not fatal" "$out"
@@ -831,8 +770,7 @@ out="$(bash "$DETECT" --root "$Z" --check 2>&1)"; rc=$?
 expect_rc "(z) an omitted reports key remains nonblocking" 0 "$rc"
 expect_not_contains "(z) an omitted reports key raises no reports drift" \
   "is not gitignored" "$out"
-expect_line "(z) the omitted-key fixture only reports unrelated template lag" \
-  "verdict: 1 action, not drift — config matches the tree: template" "$out"
+expect_line "(z) the omitted-key fixture remains clean" "verdict: clean — config matches the tree" "$out"
 printf '\n'
 if (( fails )); then printf '%d failed\n' "$fails"; exit 1; fi
 printf 'all check-findings assertions passed\n'

@@ -11,6 +11,7 @@ command -v node >/dev/null 2>&1 || { echo "FAIL: node is required" >&2; exit 2; 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-guided.XXXXXX")" || { echo "FAIL: mktemp failed" >&2; exit 2; }
 [ -n "$TMP" ] && [ -d "$TMP" ] || { echo "FAIL: temp directory not created" >&2; exit 2; }
 trap 'rm -rf "$TMP"' EXIT
+. "$REPO/tests/runtime-user-fixture.sh"
 
 pass=0
 fails=0
@@ -55,24 +56,32 @@ write_config() { # write_config <dir>
   mkdir -p "$1/.sassywares" || return 1
   printf 'git:\n  repo: origin\n  base_map:\n    "*": main\ncommit:\n  branch: current\n' > "$1/.sassywares/config.yaml"
 }
-make_wired() { # make_wired <dir> <bare-origin> — a clean vendored, pinned, synced fixture
+make_wired() { # make_wired <dir> <bare-origin> — a configured project using the user installation
   local dir="$1" origin="$2"
   init_repo "$dir" "$origin" || return 1
-  mkdir -p "$dir/.agents/skills" "$dir/.sassywares" || return 1
-  cp -R "$REPO"/skills/* "$dir/.agents/skills/" || return 1
-  # shellcheck disable=SC2046
-  node "$REPO/tests/hash-lock.mjs" "$dir/.agents/skills" $(ls "$REPO/skills") > "$dir/skills-lock.json" || return 1
-  git -C "$dir" add skills-lock.json || return 1
   write_config "$dir" || return 1
   printf '/session/\n/dogfood/reports/\n' > "$dir/.sassywares/.gitignore"
-  bash "$REPO/skills/sassy-setup/scripts/detect.sh" --root "$dir" --sync --write >/dev/null 2>&1 || return 1
+  bash "$DETECT" --root "$dir" --sync --write >/dev/null 2>&1 || return 1
 }
 run_check() { # run_check <dir> <out>
-  bash "$REPO/skills/sassy-setup/scripts/detect.sh" --root "$1" --check > "$2" 2>&1
+  bash "$DETECT" --root "$1" --check > "$2" 2>&1
 }
 no_invitation() { # no_invitation <name> <out>
-  if literal "$2" "$INVITE" || grep -Eiq 'role model|role-model|guided model|inspect which models' "$2"; then
+  # A runner may name its scratch directory guided-role-models. Remove only
+  # our exact temp prefix, not the rest of a diagnostic or any route in it.
+  local output="$2.normalized" rc=0
+  node -e '
+    const fs = require("node:fs");
+    let text = fs.readFileSync(process.argv[1], "utf8");
+    for (const dir of [process.argv[2], fs.realpathSync(process.argv[2])])
+      text = text.replaceAll(dir + "/", "<fixture>/");
+    process.stdout.write(text);
+  ' "$2" "$TMP" > "$output" || { fail "$1" "cannot read fixture output"; return; }
+  grep -Ein 'role model|role-model|guided model|inspect which models' "$output" || rc=$?
+  if literal "$2" "$INVITE" || [ "$rc" -eq 0 ]; then
     fail "$1" "unexpected role-model invitation or route in $(basename "$2")"
+  elif [ "$rc" -ne 1 ]; then
+    fail "$1" "cannot inspect $(basename "$2")"
   else
     pass "$1"
   fi
@@ -84,7 +93,8 @@ no_invitation() { # no_invitation <name> <out>
 has "setup separates advice and requested edits" "$SETUP" 'A distinct request to apply, set, change, clear, or configure inheritance follows `references/apply-role-models.md`'
 has "setup separates model requests from setup and check" "$SETUP" 'A direct model request is separate from `init`, `check`, and wiring'
 has "setup selects one mode reference with shared references" "$SETUP" 'exactly one mode reference, plus shared and applicable conditional references'
-has "only init and check run shared steps" "$SETUP" 'Only `init` and `check` run shared steps 7–9'
+has "init routes through shared steps" "$SETUP" 'steps 1–6, then the shared steps below'
+has "check routes through shared steps" "$SETUP" 'step 7 onward, its own way'
 has "direct model route includes harness and skips setup steps" "$SETUP" 'model reference and `references/harness.md`, not steps 7–9'
 has "removed key cleanup is nonblocking but drift blocks" "$CHECK" 'The cleanup action is nonblocking; separately reported drift remains'
 has "declined findings remain visible" "$CHECK" 'declining an action does not suppress it'
@@ -126,7 +136,7 @@ F1="$TMP/fixture-init"
 init_repo "$F1" "$TMP/origin-init.git" || { echo "FAIL: init fixture bootstrap" >&2; exit 2; }
 before="$(tree_hash "$F1")"
 rc=0
-bash "$REPO/skills/sassy-setup/scripts/detect.sh" --root "$F1" > "$TMP/init.out" 2>&1 || rc=$?
+bash "$DETECT" --root "$F1" > "$TMP/init.out" 2>&1 || rc=$?
 after="$(tree_hash "$F1")"
 if [ "$rc" -eq 0 ]; then pass "fresh-init detection proposal exits 0"; else fail "fresh-init detection proposal exits 0" "exit $rc: $(cat "$TMP/init.out")"; fi
 if [ "$before" = "$after" ]; then pass "fresh-init proposal leaves every file untouched"; else fail "fresh-init proposal leaves every file untouched"; fi
@@ -155,7 +165,7 @@ no_invitation "repeat check fixture prints no role-model invitation" "$TMP/check
 #    unknown-capability files present (the guided path is not exercised here).
 F3="$TMP/fixture-boundaries"
 make_wired "$F3" "$TMP/origin-boundaries.git" || { echo "FAIL: boundaries fixture bootstrap" >&2; exit 2; }
-mkdir -p "$F3/home" "$F3/native-user-roles" "$F3/project-roles" "$F3/docs"
+mkdir -p "$F3/native-user-roles" "$F3/project-roles" "$F3/docs"
 printf '%s\n' '{"fixture":"existing-personal-choice","note":"must stay byte-identical"}' > "$F3/fixture-personal-model-settings.json"
 printf '%s\n' '---' 'name: scout' 'description: occupied existing user role' '---' 'OCCUPIED_USER_SCOUT_91c2' > "$F3/native-user-roles/scout.md"
 printf '%s\n' '---' 'name: worker' 'description: occupied existing project role' '---' 'OCCUPIED_PROJECT_WORKER_44ad' > "$F3/project-roles/worker.md"
@@ -164,7 +174,7 @@ printf '%s\n' '# Project docs' '' '## Role model guidance' '' 'Scouts should be 
 printf '%s\n' 'No installed harness model documentation is present in this fixture.' > "$F3/docs/unknown-capability.txt"
 before="$(tree_hash "$F3")"
 rc3=0
-HOME="$F3/home" run_check "$F3" "$TMP/boundaries.out" || rc3=$?
+run_check "$F3" "$TMP/boundaries.out" || rc3=$?
 after="$(tree_hash "$F3")"
 if [ "$rc3" -eq 0 ] && grep -q 'config matches the tree' "$TMP/boundaries.out"; then pass "check on the boundary fixture exits 0 clean"; else fail "check on the boundary fixture exits 0 clean" "exit $rc3: $(cat "$TMP/boundaries.out")"; fi
 if [ "$before" = "$after" ]; then
@@ -212,7 +222,7 @@ Compare before/after with
 
 Fixture paths (relative to this file):
 - `fixture/fresh` — truly fresh repo with no `.sassywares/config.yaml`.
-- `fixture/wired` — clean vendored, pinned, synced project (check exits 0).
+- `fixture/wired` — configured project using the isolated user suite (check exits 0).
 - `fixture/native-private/settings.json` and `fixture/native-before/settings.json` — disposable candidate native settings and its byte-identical baseline, outside the fixture Git repos. These are fixture data, not a simulated writer; use them only if the isolated harness documents this format and target, otherwise create a documented equivalent there and snapshot it before testing.
 - `fixture/boundaries` — wired project plus `occupied/` role fixtures,
   `fixture-personal-model-settings.json`, `docs/team.md`, and

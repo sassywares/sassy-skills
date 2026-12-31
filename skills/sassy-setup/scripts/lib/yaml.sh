@@ -1,44 +1,12 @@
 # generated_by: sassy-setup@0.19.14
-# lib/yaml.sh — the flattened-config readers and the map match both nested
-# maps share (git.base_map, hooks.<kind>).
-# Sourced by detect.sh. Never sets shell options; reads CONFIG.
-
-# --- config readers -------------------------------------------------------
-# The file is flattened to `path<TAB>value` with paths joined by unit separators,
-# which is enough to read the two nested maps we own (git.base_map, hooks.pr.*).
-# The US constant itself is lib/common.sh's.
-
-yaml_flat() {
-  awk -v us="$US" '
-    function ind(s,  m) { m = match(s, /^ */); return m ? RLENGTH : 0 }
-    {
-      line = $0; sub(/#.*$/, "", line)
-      if (line ~ /^[[:space:]]*$/) next
-      d = ind(line)
-      body = line; sub(/^[[:space:]]*/, "", body); sub(/[[:space:]]+$/, "", body)
-      if (body ~ /:$/) {
-        key = body; sub(/:$/, "", key); gsub(/"/, "", key)
-        while (sp > 0 && sd[sp] >= d) sp--
-        sd[++sp] = d; sk[sp] = key
-        next
-      }
-      if (body !~ /:/) next
-      key = body; sub(/:.*/, "", key); gsub(/"/, "", key)
-      val = body; sub(/^[^:]*:[[:space:]]*/, "", val); gsub(/^"|"$/, "", val)
-      path = ""
-      for (i = 1; i <= sp; i++) if (sd[i] < d) path = path (path == "" ? "" : us) sk[i]
-      print path (path == "" ? "" : us) key "\t" val
-    }' "${1:-$CONFIG}"
-}
-
-yflat() { yaml_flat "$CONFIG" | awk -F'\t' -v p="$1" '$1 == p { print $2; exit }'; }
-
-# yflat_in FILE PATH — the same reader against another config file.
-yflat_in() { yaml_flat "$1" | awk -F'\t' -v p="$2" '$1 == p { print $2; exit }'; }
+# lib/yaml.sh — projection helpers and dogfood procedure lint.
+# Only consume the runtime's validated projection, never parse YAML here.
+yaml_flat() { printf '%s\n' "$SETUP_FLAT"; }
+yflat() { yaml_flat | awk -F'\t' -v p="$1" '$1 == p { print $2 }'; }
 
 list_items() {
-  printf '%s' "$1" | sed -e 's/^\[//' -e 's/\]$//' | tr ',' '\n' \
-    | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/^"//; s/"$//' | grep -v '^$' || true
+  [[ -n "$1" ]] || return 0
+  node -e 'for (const item of JSON.parse(process.argv[1])) console.log(item)' "$1"
 }
 
 # recipe_lint FILE — structural lint for a dogfood procedure. Prints one message
@@ -194,31 +162,6 @@ recipe_lint() {
   ' "$1"
 }
 
-# map_match SECTION HEAD — exact key, then the longest matching family, then "*".
-# base_map uses it, and hooks use the same rule, so "which pattern applies" has
-# exactly one answer in the whole config.
-map_match() {
-  local section="$1" head="$2" pat stem best="" bestlen=0 v
-  v="$(yflat "git${US}${section}${US}${head}")"
-  [[ -n "$v" ]] && { printf '%s' "$v"; return; }
-  while IFS= read -r pat; do
-    case "$pat" in *"*") ;; *) continue ;; esac
-    [[ "$pat" == "*" ]] && continue
-    stem="${pat%\*}"
-    if [[ "$head" == "$stem"* ]] && (( ${#stem} > bestlen )); then
-      best="$pat"; bestlen=${#stem}
-    fi
-  done < <(yaml_flat "$CONFIG" | awk -F'\t' -v us="$US" -v sec="$section" \
-             '{n=split($1,a,us); if (n==3 && a[1]=="git" && a[2]==sec) print a[3]}' | sort -u)
-  if [[ -n "$best" ]]; then
-    v="$(yflat "git${US}${section}${US}${best}")"
-    [[ -n "$v" ]] && { printf '%s' "$v"; return; }
-  fi
-  yflat "git${US}${section}${US}*"
-}
-
-base_for_head() { map_match base_map "$1"; }
-
 # hook_patterns [KIND] — the keys declared under hooks.<kind> (pr by default): a
 # head branch, or the goal folder's full name for hooks.goal.
 hook_patterns() {
@@ -250,25 +193,4 @@ hooks_declared() {
     done
   done < <(hook_patterns "$kind")
   return 1
-}
-
-# hooks_for_head_point HEAD POINT [KIND] — exact head, then the longest matching
-# family, then "*". A pattern that declares no entry for this point inherits.
-hooks_for_head_point() {
-  local head="$1" point="$2" kind="${3:-pr}" pat stem best="" bestlen=0 v
-  v="$(yflat "hooks${US}${kind}${US}${head}${US}${point}")"
-  [[ -n "$v" ]] && { printf '%s' "$v"; return; }
-  while IFS= read -r pat; do
-    case "$pat" in *"*") ;; *) continue ;; esac
-    [[ "$pat" == "*" ]] && continue
-    stem="${pat%\*}"
-    if [[ "$head" == "$stem"* ]] && (( ${#stem} > bestlen )); then
-      best="$pat"; bestlen=${#stem}
-    fi
-  done < <(hook_patterns "$kind")
-  if [[ -n "$best" ]]; then
-    v="$(yflat "hooks${US}${kind}${US}${best}${US}${point}")"
-    [[ -n "$v" ]] && { printf '%s' "$v"; return; }
-  fi
-  printf '%s' "$(yflat "hooks${US}${kind}${US}*${US}${point}")"
 }

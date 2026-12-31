@@ -54,7 +54,7 @@ Everything is file inspection: no network, no executing the project's tooling (n
 
 `up` and `down` are the only keys a project might reasonably have and not declare, and this script reads only what a file declares: a `Makefile`/`justfile` target or a compose file. A project that prepares and stops a checkout in its `worktrees.create`/`worktrees.remove` scripts is answering in code, not in a manifest — this script still reports `unknown` for them, because it never reads the suite's config or executes those scripts for a stack fact.
 
-`wired` is the one key that always has an answer: `yes` with the nearest `.sassywares/config.yaml` as its source, otherwise `no` with `-`. The search walks up from `--root` the same way `sassy-setup`'s `detect.sh` resolves a config, so a repo nested inside a folder that owns one is `wired: yes`; the source is then that config's absolute path, since it sits outside the root.
+`wired` reports a declaration at the runtime-selected project boundary: `yes` with its source, `no` with `-` if absent. Defaults and personal preferences alone do not wire a project. A resolution failure is `unknown`, not absence.
 
 ## The manifest table
 

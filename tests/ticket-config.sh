@@ -425,7 +425,7 @@ S="$TMP/scalar"
 mkproj "$S" "$(basecfg "tickets: acme")"
 run_cfg --root "$S" --tracker acme
 expect_rc "(f) a scalar tickets block exits 3" 3 "$RC"
-contains "(f) a scalar tickets block names the fix" "tickets must be a block" "$ERR"
+contains "(f) a scalar tickets block names the fix" "tickets: expected a mapping" "$ERR"
 
 # --- ticket-less work is unchanged ------------------------------------------
 L="$TMP/plain"

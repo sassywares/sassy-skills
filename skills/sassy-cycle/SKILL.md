@@ -41,7 +41,7 @@ Read only the path for this run; a correction never runs the initial tiered qual
 
 **Subagent-maximal by design.** The orchestrator (the main context) does not read source files, diffs, or the tree itself. Every heavy read is delegated to a separate role dispatch with an independent context when the harness documents one; where it cannot dispatch, only the bounded inline fallback in the `sassy-setup` skill's `references/harness.md` applies, says it ran inline, and is never presented as independent context or enforced read-only access. The orchestrator only writes briefs and reads compact structured results. This is what keeps the caller's context small across many phases.
 
-**Harness.** Loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
+**Harness.** Asking for a decision, loading another skill, dispatching an agent, and any command you hand the user follow the `sassy-setup` skill's `references/harness.md`. Read it once per run, before the first of those.
 
 ## Inputs
 

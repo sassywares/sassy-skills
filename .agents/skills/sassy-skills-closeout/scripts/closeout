@@ -5,11 +5,9 @@
 # babysit checks out the PR head, so under `commit.branch: new` the checkout is
 # on `feat/…`, and with worktrees enabled it is a linked worktree where no
 # checkout holds the base at all. Every step after a merge is about the base,
-# though — `bin/release` tags only on `main` and refuses a detached HEAD, the
-# config sync commits on the base, the consumer sync reads and writes the base's
-# `.sassywares/`. So this script resolves a checkout of the base, fast-forwards
-# it to `origin/<base>`, runs the three steps there, and disposes the checkout it
-# made. The run's own checkout is never touched.
+# though — `bin/release` tags only on `main`, and the config check must see the
+# released tree. Resolve a checkout of the base, fast-forward it to origin/base,
+# run both steps there, then dispose only the checkout we made.
 #
 # Usage: scripts/closeout [--base BRANCH] [--head BRANCH] [--root DIR] [--dry-run]
 #
@@ -23,8 +21,6 @@
 # Exit: 0 every step ran, 1 a step stopped the run, 2 bad usage or no repo.
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-
 BASE_ARG=""
 HEAD_ARG=""
 ROOT_ARG=""
@@ -33,7 +29,6 @@ DRY=0
 say()  { printf '%s\n' "$*"; }
 step() { printf '\n== %s\n' "$*"; }
 ok()   { printf '  ok      %s\n' "$*"; }
-warn() { printf '  !       %s\n' "$*" >&2; }
 die()  { printf '  ✗ %s\n' "$*" >&2; exit 1; }
 
 # has_line TEXT PREFIX — a pipe-free prefix test. `… | grep -q` is wrong here:
@@ -56,8 +51,7 @@ Close out a merged PR: find (or make) a checkout of the base, fast-forward it to
 origin/<base>, then run the repo's post-merge steps there, in order:
 
   release    bin/release       bump, commit, tag, push — tags only on the base
-  selfcheck  detect.sh         keep .sassywares/config.yaml at the template
-  sync       scripts/sync      sync vendored skills and report setup findings
+  selfcheck  detect.sh         validate this repository without writing
 
 The run's own checkout is never touched. A checkout this script created is
 removed on the way out; one it found is left where it was.
@@ -99,8 +93,15 @@ DETECT="$MAIN/skills/sassy-setup/scripts/detect.sh"
 resolve_base() {
   local head="$1" v=""
   if [ -f "$DETECT" ] && [ -n "$head" ]; then
-    v="$(bash "$DETECT" --root "$MAIN" --check --head "$head" 2>/dev/null \
-      | sed -n "s/^  base for '[^']*': //p" | head -1 || true)"
+    local result status=0
+    result="$(bash "$DETECT" --root "$MAIN" --check --head "$head" 2>&1)" || status=$?
+    # A held base can itself be a finding from the PR checkout. Require a
+    # resolved mapping even then; never substitute main for a broken lookup.
+    v="$(sed -n "s/^  base for '[^']*': //p" <<< "$result")"
+    if [ "$status" -ne 0 ] && { [ "$status" -ne 1 ] || [ -z "$v" ]; }; then
+      printf '%s\n' "$result" >&2
+      die "could not resolve the configured base for $head"
+    fi
   fi
   if [ -z "$v" ]; then
     v="$(git -C "$MAIN" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||' || true)"
@@ -129,18 +130,22 @@ worktree_records() {
 
 CREATED=0
 FOUND=""
+tmp=""
 cleanup() {
-  [ "$CREATED" = 1 ] || return 0
-  [ -n "$FOUND" ] || return 0
-  git -C "$MAIN" worktree remove --force "$FOUND" >/dev/null 2>&1 || true
-  rm -rf "$(dirname "$FOUND")"
+  [ -n "$tmp" ] || return 0
+  if [ "$CREATED" = 1 ]; then
+    git -C "$MAIN" worktree remove --force "$FOUND" \
+      || die "could not dispose temporary checkout: $FOUND"
+  fi
+  rmdir "$tmp" || die "could not remove temporary directory: $tmp"
+  tmp=""
 }
 trap cleanup EXIT
 
 while IFS=$'\t' read -r path br; do
   [ "$br" = "$base" ] || continue
-  [ -n "$(git -C "$path" status --porcelain 2>/dev/null)" ] \
-    && die "$path holds '$base' but its tree is dirty — commit or stash it there, then re-run"
+  dirt="$(git -C "$path" status --porcelain)" || die "cannot inspect checkout: $path"
+  [ -z "$dirt" ] || die "$path holds '$base' but its tree is dirty — commit or stash it there, then re-run"
   FOUND="$path"
   break
 done < <(worktree_records)
@@ -153,7 +158,7 @@ if [ "$DRY" = 1 ]; then
   else
     say "  checkout  would be created for '$base' under ${TMPDIR:-/tmp}"
   fi
-  say "  steps     release → selfcheck → sync"
+  say "  steps     release → selfcheck"
   exit 0
 fi
 
@@ -183,12 +188,12 @@ fi
   || die "$FOUND is not on '$base' — refusing to run the close-out somewhere else"
 git -C "$FOUND" merge --ff-only --quiet "origin/$base" \
   || die "$FOUND did not fast-forward to origin/$base — the base diverged; settle it by hand"
+[ "$(git -C "$FOUND" rev-parse HEAD)" = "$(git -C "$FOUND" rev-parse "origin/$base")" ] \
+  || die "$FOUND is ahead of origin/$base — refusing to publish local commits"
 ok "at        $(git -C "$FOUND" rev-parse --short HEAD) ($base)"
 
 # --- the steps ------------------------------------------------------------
-# Order is the pipeline: the release's version stamp is what the consumer sync
-# writes into its commit subject, and the config sync must see the release's
-# tree. One at a time, fail closed.
+# The check must see the released tree. A failed release stops here.
 
 step "release"
 [ -x "$FOUND/bin/release" ] \
@@ -197,69 +202,28 @@ step "release"
 ok "release   done"
 
 step "selfcheck"
-run_check() { # $1 root -> check output; status in CHECK_RC
-  CHECK_RC=0
-  CHECK_OUT="$( cd "$1" && bash skills/sassy-setup/scripts/detect.sh --root "$1" --check 2>&1 )" || CHECK_RC=$?
-}
-run_check "$FOUND"
-# Only drift and a surviving template action stop this step. This repo keeps no
-# routing block in AGENTS.md on purpose, so an `action: agents-md` is expected on
-# every run and is a nonblocking observation, not a failure.
-if has_line "$CHECK_OUT" '  drift:'; then
-  printf '%s\n' "$CHECK_OUT" | grep '^  drift:' >&2
-  die "selfcheck: config drift — a template merge must not paper over it"
+status=0
+# Release can advance the base. Bind the one check to the published tip,
+# never to an arbitrary local HEAD or a sibling holding another base.
+published="$(git -C "$FOUND" rev-parse --verify "refs/remotes/origin/$base")" \
+  || die "selfcheck: cannot verify origin/$base"
+check="$(cd "$FOUND" && SASSY_MAINTENANCE_CHECK="$FOUND:$base:$published" \
+  bash skills/sassy-setup/scripts/detect.sh --root "$FOUND" --check 2>&1)" || status=$?
+# Current sync preserves existing YAML. A legacy template action still
+# requires maintenance, not an automatic fill or a silent success.
+if has_line "$check" '  action: template '; then
+  printf '%s\n' "$check" >&2
+  die "selfcheck: template repair required — review the detector and required local settings in a separate approved PR, then rerun close-out; sync cannot safely fill defaults"
 fi
-if has_line "$CHECK_OUT" '  action: template —'; then
-  ( cd "$FOUND" && bash skills/sassy-setup/scripts/detect.sh --root "$FOUND" --sync --write --no-agents ) >/dev/null 2>&1 \
-    || die "selfcheck: the template merge failed"
-  # --no-agents is load-bearing: this repo's AGENTS.md carries no routing block
-  # on purpose, and an unscoped sync would append one (and clear a deliberately
-  # kept nonblocking agents-md observation).
-  run_check "$FOUND"
-  has_line "$CHECK_OUT" '  action: template —' \
-    && die "selfcheck: the template note survived the merge"
-  if has_line "$CHECK_OUT" '  drift:'; then
-    printf '%s\n' "$CHECK_OUT" | grep '^  drift:' >&2
-    die "selfcheck: the merge introduced drift"
-  fi
-
-  changed="$(git -C "$FOUND" diff --name-only)"
-  dirt="$(git -C "$FOUND" status --porcelain)"
-  stray="$(printf '%s\n' "$dirt" | grep -v -E '^( M|M |MM) ' || true)"
-  [ -z "$stray" ] || { printf '%s\n' "$stray" >&2; die "selfcheck: unexpected changes in $FOUND"; }
-
-  if [ -z "$changed" ]; then
-    ok "config    template merged, nothing to commit"
-  else
-    files=()
-    while IFS= read -r p; do [ -n "$p" ] && files+=("$p"); done <<< "$changed"
-    git -C "$FOUND" commit -q -m 'chore: sync config template' -- "${files[@]}" \
-      || die "selfcheck: could not commit the merged config"
-    git -C "$FOUND" push --quiet origin "$base" \
-      || die "selfcheck: could not push $base (a non-fast-forward is a stop, never a force)"
-    ok "config    committed and pushed ($changed)"
-  fi
-else
-  ok "config    already current"
+# Other actions (notably the absent routing block) are nonblocking.
+if [ "$status" -ne 0 ] || has_line "$check" '  drift:' || ! has_line "$check" 'verdict: '; then
+  printf '%s\n' "$check" >&2
+  die "selfcheck: config drift or incomplete check (exit $status)"
 fi
+ok "config    $(printf '%s\n' "$check" | grep '^verdict: ')"
 
-step "sync"
-# The engine that ships in the base checkout is the one that runs: it is the
-# post-merge truth, and it resolves its own source repo by walking up.
-engine="$FOUND/.agents/skills/sassy-skills-closeout/scripts/sync"
-if [ ! -x "$engine" ]; then
-  engine="$SCRIPT_DIR/sync"
-  warn "base checkout has no closeout engine — running the one that invoked this"
-fi
-[ -x "$engine" ] || die "no consumer sync engine found"
-SYNC_RC=0
-( cd "$FOUND" && "$engine" --write ) || SYNC_RC=$?
-case "$SYNC_RC" in
-  0) ok "sync      done" ;;
-  1) die "sync: a consumer is blocked — a push was rejected twice and its checkout is kept" ;;
-  2) die "sync: the consumer registry or this repo is malformed" ;;
-  *) die "sync: exited $SYNC_RC" ;;
-esac
-
+tip="$(git -C "$FOUND" rev-parse --short HEAD)"
+trap - EXIT
+cleanup
 step "done"
-ok "closed out $base at $(git -C "$FOUND" rev-parse --short HEAD)"
+ok "closed out $base at $tip"

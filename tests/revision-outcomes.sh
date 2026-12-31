@@ -22,10 +22,9 @@ if [[ ${1:-} == --scaffold ]]; then
   git -C "$project" config user.name Fixture
   git -C "$project" config user.email fixture@example.invalid
   git -C "$project" remote add origin "$origin"
-  mkdir -p "$project/.sassywares" "$project/.agents/skills" "$project/src" \
+  mkdir -p "$project/.sassywares" "$project/src" \
     "$project/docs/plans/feat-revision-dispatch/revisions" \
     "$project/docs/goals/feat-goal/revisions"
-  : > "$project/.sassywares/consumers"
   printf 'README\n' > "$project/README.md"
   printf 'export const seed = 0\n' > "$project/src/a.ts"
   printf 'artifacts:\n  plans: docs/plans\ngoals: docs/goals\ngit:\n  repo: origin\n  base_map:\n    "*": main\ncommit:\n  branch: new\nworktrees:\n  enabled: false\n' \

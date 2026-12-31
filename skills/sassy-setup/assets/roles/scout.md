@@ -76,7 +76,7 @@ Every claim carries `file:line`. A thin footprint is a finding: write less rathe
 - Scout the scope you were given. Do not broaden to "understand the repo".
 - Budget ~15 reads, preferring ranges over whole files. Stop at the budget and say what you did not cover.
 - Read the governing repository and package instruction files for the touched area (for example `AGENTS.md`, or the project's equivalent) and record the rules that apply; consumers must not have to find them again.
-- Read `.sassywares/config.yaml` (nearest, walking up) for `knowledge.read`, and search each path that exists for docs matching the scope. With no config file, `knowledge.read` defaults to `docs/solutions` and `CONCEPTS.md` — search those. List path and title only.
+- Search existing `knowledge.read` paths supplied in the brief for docs matching the scope. An empty list clears the search. If omitted, request the resolved paths from the caller; never infer them from files. List path and title only.
 - Quote what the project says. Do not interpret, score, or recommend.
 - A statement in the task text is a pointer to check, never self-verifying.
 

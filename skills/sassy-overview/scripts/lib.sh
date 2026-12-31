@@ -32,23 +32,11 @@ id_first_file() {
   return 1
 }
 
-# The nearest `.sassywares/config.yaml`, walking up from ID_ROOT the way
-# `sassy-setup`'s detect.sh resolves it. Printed relative to ID_ROOT when it is
-# there, and as an absolute path when it belongs to a parent directory.
+# Wiring is local declaration presence, not inheritance of a preference.
 id_config() {
-  local probe="$ID_ROOT"
-  while :; do
-    if [ -f "$probe/.sassywares/config.yaml" ]; then
-      if [ "$probe" = "$ID_ROOT" ]; then
-        printf '%s' .sassywares/config.yaml
-      else
-        printf '%s' "$probe/.sassywares/config.yaml"
-      fi
-      return 0
-    fi
-    [ "$probe" = / ] && return 1
-    probe="$(dirname "$probe")"
-  done
+  local here
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" || return 1
+  node "$here/../../sassy-setup/scripts/runtime/callers.mjs" wired "$ID_ROOT"
 }
 
 # The node package manager, from its lockfile and then the manifest's
@@ -329,7 +317,9 @@ id_scan() {
   fi
 
   # --- wired for the suite -------------------------------------------------
-  if rc="$(id_config)"; then
+  if ! rc="$(id_config)"; then
+    id_set wired unknown "-"
+  elif [ -n "$rc" ]; then
     id_set wired yes "$rc"
   fi
 }

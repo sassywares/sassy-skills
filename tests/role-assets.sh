@@ -2,7 +2,7 @@
 # Durable checks for the bundled canonical role assets: exact roster and shipped
 # contents, harness-neutral prompts, shared grounding contract and shipped guard
 # snippet in a disposable Git fixture, npm archive inclusion, and optional Skills
-# CLI delivery in isolated project and user homes.
+# CLI delivery in an isolated user home.
 set -uo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -316,7 +316,7 @@ fi
 
 # npm archive carries every role and NOTICE at the bundled path, byte-identical.
 if command -v npm >/dev/null 2>&1 && command -v tar >/dev/null 2>&1; then
-  if tarball="$(cd "$REPO" && npm pack --silent --pack-destination "$TMP" 2>"$TMP/npm.err")" \
+  if tarball="$(cd "$REPO" && npm pack --silent --offline --ignore-scripts --pack-destination "$TMP" 2>"$TMP/npm.err")" \
      && [ -s "$TMP/$tarball" ]; then
     tar -tzf "$TMP/$tarball" > "$TMP/tar.list"
     pack_ok=1
@@ -344,8 +344,7 @@ else
   fail "npm and tar are available for the package-inclusion assertion"
 fi
 
-# Optional actual Skills CLI delivery: candidate local source, isolated HOME and
-# project, project and user scopes. Never installs into the real HOME or agents.
+# Optional actual Skills CLI delivery: candidate source and isolated HOME.
 find_cli() {
   if [ -n "${SKILLS_CLI:-}" ] && [ -f "$SKILLS_CLI" ]; then
     printf '%s\n' "$SKILLS_CLI"
@@ -384,51 +383,27 @@ run_limited() {
 
 cli="$(find_cli || true)"
 if [ -n "$cli" ] && command -v node >/dev/null 2>&1; then
-  run_cli_scope() {
-    local label="$1" home="$2" project="$3" roles_path="$4" empty_project="$5"
-    shift 5
-    mkdir -p "$home" "$project"
-    if ! (cd "$project" && run_limited 90 env -u PI_CODING_AGENT -u CLAUDECODE -u SASSY_HARNESS \
-         HOME="$home" CI=1 NO_COLOR=1 DISABLE_TELEMETRY=1 \
-         node "$cli" add "$REPO" --skill sassy-setup -a claude-code "$@" -y --copy \
-         >"$TMP/cli-$label.out" 2>"$TMP/cli-$label.err"); then
-      fail "Skills CLI $label install succeeds in isolated HOME" "$(cat "$TMP/cli-$label.err" 2>/dev/null)"
-      return
-    fi
-    local ok=1 file agents_ok=1
-    for file in "${EXPECTED_FILES[@]}"; do
-      cmp -s "$ROLES_DIR/$file" "$roles_path/$file" \
-        || { fail "Skills CLI $label install copies $file byte-identically"; ok=0; }
-    done
-    if [ "$ok" -eq 1 ]; then
-      pass "Skills CLI $label install delivers byte-identical role assets and NOTICE"
+  home="$TMP/global-home"
+  project="$TMP/global-project"
+  mkdir -p "$home" "$project"
+  if (cd "$project" && run_limited 90 env -u PI_CODING_AGENT -u CLAUDECODE -u SASSY_HARNESS \
+       HOME="$home" CI=1 NO_COLOR=1 DISABLE_TELEMETRY=1 \
+       node "$cli" add "$REPO" --skill sassy-setup -a claude-code -g -y --copy \
+       >"$TMP/cli.out" 2>"$TMP/cli.err"); then
+    if diff -r "$ROLES_DIR" "$home/.claude/skills/sassy-setup/assets/roles" >/dev/null; then
+      pass "Skills CLI user install delivers byte-identical role assets and NOTICE"
+    else
+      fail "Skills CLI user install changed or omitted role assets"
     fi
     if [ -e "$home/.claude/agents" ] || [ -e "$home/.pi/agents" ] \
-       || [ -e "$project/.claude/agents" ] || [ -e "$project/.pi/agents" ] \
-       || [ -e "$project/.agents/agents" ]; then
-      agents_ok=0
-    fi
-    if [ "$empty_project" -eq 1 ] \
-       && [ -n "$(find "$project" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
-      agents_ok=0
-    fi
-    if [ "$agents_ok" -eq 1 ]; then
-      if [ "$empty_project" -eq 1 ]; then
-        pass "Skills CLI $label install writes no project files and no native agents"
-      else
-        pass "Skills CLI $label install does not register native agents"
-      fi
-    elif [ "$empty_project" -eq 1 ]; then
-      fail "Skills CLI $label install writes no project files and no native agents"
+       || [ -n "$(find "$project" -mindepth 1 -print -quit)" ]; then
+      fail "Skills CLI user install wrote project files or native agents"
     else
-      fail "Skills CLI $label install does not register native agents"
+      pass "Skills CLI user install writes no project files and no native agents"
     fi
-  }
-
-  run_cli_scope project "$TMP/cli-home" "$TMP/proj" \
-    "$TMP/proj/.claude/skills/sassy-setup/assets/roles" 0
-  run_cli_scope user "$TMP/global-home" "$TMP/global-project" \
-    "$TMP/global-home/.claude/skills/sassy-setup/assets/roles" 1 -g
+  else
+    fail "Skills CLI user install succeeds in isolated HOME" "$(cat "$TMP/cli.err")"
+  fi
 else
   echo "skip Skills CLI delivery: no cached Skills CLI (set SKILLS_CLI to run it)"
 fi

@@ -24,9 +24,9 @@ It covers the whole path from a rough idea to a shipped PR, and from a bug repor
 - [Gates and controls](#gates-and-controls)
 - [Branching](#branching)
 - [Installation](#installation)
-  - [Per project](#per-project)
-  - [Globally](#globally)
-  - [Both at once](#both-at-once)
+  - [User installation](#user-installation)
+  - [Update or remove](#update-or-remove)
+  - [Existing projects](#existing-projects)
 - [Repository maintenance](#repository-maintenance)
 
 ## Why this suite
@@ -44,7 +44,7 @@ It covers the whole path from a rough idea to a shipped PR, and from a bug repor
 
 Examples use simple slash commands; if your harness spells skill invocation differently, use its documented spelling for the same skill name and arguments.
 
-Project configuration is optional: `/sassy-setup` can detect the project and write `.sassywares/config.yaml`, so plans, learnings, and PR bases land where your repo actually keeps them; omitted keys use documented defaults. Separately, workflows requiring specialized roles need those roles ready in the running harness; installing the suite alone does not register them.
+Project configuration is optional: `/sassy-setup` can detect the project and write `.sassywares/config.yaml`, so plans, learnings, and PR bases land where your repo actually keeps them; omitted keys inherit or use suite defaults. Separately, workflows requiring specialized roles need those roles ready in the running harness; installing the suite alone does not register them.
 
 ```text
 /sassy-plan Add workspace invitations
@@ -155,11 +155,128 @@ Each does one job and takes `mode:manual` (default: ask which to fix), `mode:aut
 | Skill | What it does |
 |---|---|
 | **`sassy-skill`** | Creates, retunes, or restructures Agent Skills. |
-| **`sassy-setup`** | Detects the project topology and writes `.sassywares/config.yaml`; wires the five canonical role assets in `assets/roles/` into the running harness's native definitions, globally or per project, only when genuinely missing and after preview and approval; writes the routing block into `AGENTS.md`; installs the snapshot tooling for a multi-repo workspace; commits the files it wrote. On a direct natural-language request it also inspects the effective model for each role and its source, read-only, and gives safe recommendations, reading optional labeled team guidance only when asked; once all five roles are ready, setup offers model customization; separately requested native edits require their own approval. `mode:check` verifies an existing setup, including a project install's pin, and reports a config that has fallen behind the shipped template with the `--sync --write` merge that closes it; its `detect.sh --check` validates config and suite skills only, not role definitions. |
+| **`sassy-setup`** | Detects the project topology and writes `.sassywares/config.yaml`; wires the five canonical role assets in `assets/roles/` into the running harness's native definitions, globally or per project, only when genuinely missing and after preview and approval; writes the routing block into `AGENTS.md`; checks the user-level CLI and configures approved project extensions; commits the files it wrote. On a direct natural-language request it also inspects the effective model for each role and its source, read-only, and gives safe recommendations, reading optional labeled team guidance only when asked; once all five roles are ready, setup offers model customization; separately requested native edits require their own approval. `mode:check` verifies an existing setup, without installing tools, editing locks or filling in omitted settings; its `detect.sh --check` validates config and suite skills only, not role definitions. |
 
 ## Project config
 
-Every skill resolves one file, `.sassywares/config.yaml`, found by walking up from where you are. It is optional — no file means the documented defaults.
+The trust runtime checks the whole permission list again after setup or first-use review. If a permission appeared during the prompt, review again. Keeping one hook declaration and revoking another preserves the kept grant; conflicting overlapping choices stop the update. Approving changed content replaces the superseded grant even when its branch pattern narrowed. Project skill actions receive the inspected entry, helpers and references together, not permission to reopen project files. These checks do not replace workflow approval.
+
+**Offline file validation.** With Node.js 18 or newer on PATH, run the
+`sassy-setup` skill’s `scripts/detect.sh --root DIR --validate-config`.
+It checks only `DIR/.sassywares/config.yaml` (default: the current directory)
+and rejects files larger than 1 MiB. The YAML parser ships with the skill;
+there is no project dependency install.
+Success prints `{"valid":true}`; append `=pr.merge` to the flag to include
+that declared value, for example `{"valid":true,"value":false}`. Missing or
+invalid input exits 1; usage or an incomplete runtime exits 2. This is a
+read-only syntax and schema check, not inheritance, a permission decision,
+or a substitute for `--check` against the actual tree. Setup and user tools require Node.js 18+.
+
+**Configuration trust review.** With Node.js 18+, the detector’s
+`--root DIR --trust-review` (optional `--scope project|workspace`) shows
+each action, its project, declaring file and any executable. Press one
+displayed key at a time. Enter is optional and never selects an answer.
+**D** shows details, **?** explains why, **B** goes back and **Q** cancels.
+An unlisted key lets you try again. Wait for each question. Bracketed
+paste and queued or batched answers stop the review. Nothing is saved
+until the final confirmation screen receives **1**. A delayed, unmarked
+byte from a paste looks exactly like a keypress, even at confirmation.
+If you need to verify the source of the input, use the harness’s trusted
+human picker directly. Setup runs no actions. Piped input cannot approve.
+Interactive receipts go to the reviewing terminal, never a different
+terminal on stdout. Redirected stdout remains JSON. A cancelled, pending, failed or
+blocked-only review exits 1. A verified review exits 0 even if removals
+requiring the original folder are blocked in a linked copy; review those
+separately in the original. Any other blocked permission still exits 1.
+The receipt names each permission and scope after reading the records back
+for this project and source. A skipped or revoked action is not allowed.
+If verification fails, some files may already have changed. Check the
+working folder, scope and private storage before reviewing again. Choose
+**project** for this project only or **inheritors** for this source and
+all present and future projects inheriting that same permission. Deny
+skips an entry; keep, change scope or revoke an existing grant at review.
+Changing an inherited grant to project-only withdraws that broader grant.
+
+The runtime checks automatic merge, branch deletion, direct push, pruning,
+hooks, lifecycle scripts and ticket adapters immediately before use. Its
+first-use review groups the project's permissions; later prompts concern
+only the missing permission. **Once** covers just the requested action,
+never another invocation. In a harness with a trusted human picker the
+agent can present these same choices directly. A host using the blocking
+review API with that picker or your foreground terminal regains control
+automatically and checks the exact request again. A verified permission
+does not run the action or replace its workflow gates. A detached window
+has no automatic return path; closing it or replying in chat proves nothing.
+If interrupted, the host stops rather than retrying.
+Ordinary preferences, unrelated edits and reductions need no new approval.
+A child declaration, an inheritance cutoff or a different executable cannot
+borrow an ancestor’s approval. Runtime trust never replaces workflow gates;
+the user CLI checks lifecycle scripts and automatic group pruning at use.
+
+Review completion and standing grants live outside the project, in private
+`~/.sassywares/trust/<sha256-of-canonical-config-path>.json` records
+(directory mode 700, files 600). Missing, corrupt, unsafe or concurrently
+changing state grants nothing. A completed deny or once review can record
+the reviewed project path but no grant. The runtime never repairs or
+overwrites unsafe records. No existing configuration needs a rewrite.
+
+**Read-only layered queries.** With the same Node prerequisite, use the
+detector’s `--root DIR --get artifacts.plans,pr.babysit` to see effective
+values or `--root DIR --explain pr.babysit` to see the sources and overrides.
+The default `--scope project` finds the nearest project, declared workspace
+member or Git root; `--scope workspace` targets its workspace. Without a
+boundary, project scope uses the starting directory. JSON output identifies
+both the operation root and local project. Relative paths use the active root.
+
+Personal defaults in `~/.sassywares/config.yaml` apply even outside home and
+never define a project. A parent file with `scope: defaults` shares settings
+without becoming a project. Closer declarations override individual map keys;
+`false` overrides, lists replace and `[]` clears. `inherit: false` excludes
+all higher defaults, including personal ones. Optional `--session JSON` and
+`--request JSON` mapping arguments take precedence in that order, not over
+identity or membership. Invalid values block affected queries; unreadable
+layers stop resolution. These queries grant no permissions. The detector’s `--branch`, `--ticket-op`,
+`--project-skill` and `--worktree-script` readouts use the same resolver.
+Use the actual working directory as `--root DIR` and add `--scope workspace`
+for coordinated work. A workspace can share a branch policy and artifact
+destinations while members keep their own PR bases and review settings.
+In a managed workspace, branch reports cover the verified working and
+supporting checkouts only. A member’s nested defaults still apply. Without a
+proposed branch name, the supplied or current head selects its target even
+when that head is itself a base. Hook selection validates the winning list
+for the requested event; a broken winner never falls back to a broader rule.
+A diagnostic path never authorizes executing a file.
+
+**Connected workflow decisions.** The same detector accepts `--root DIR --context work`
+to start a connected workflow. Pass the returned `runId` explicitly as
+`--run-id ID` on each handoff, e.g. `--context ship --run-id ID`, including
+after a pause. Keep the same scope; use `--scope workspace` for coordinated
+runs. Omit the ID for independent work, even in the same chat. The response
+contains the operation’s decisions, not the configuration history. Use
+`--explain KEY` separately for sources. A session mapping carries forward;
+a request applies to just one query. Optional `--stats` prints layer parse
+and hit counts and merge reuse to stderr.
+
+Linked checkouts and verified managed workspaces use the original parent
+layers and the active checkout’s own file. Nested repositories retain their
+own identity and cannot target the enclosing checkout for cleanup. Managed
+workspace lifecycle scripts resolve from the primary workspace or member.
+Paths, branch, HEAD, permissions and executable identities are checked again;
+`--context cleanup` uses the primary checkout, never the run copy or
+transient overrides. Permission
+selections are **not grants**. Every action still needs its workflow gates
+and a fresh authorization check. No context query executes an action.
+
+Use `--complete-context ID` when finished. Disposable state lives in
+`/tmp/sassywares/runtime/<run-id>/context.json`, not in a project. Other
+workflow queries discard abandoned state after 24 hours of inactivity,
+skipping busy or uncertain entries. A missing or expired ID starts fresh:
+carry the new ID and reconfirm choices. A busy handoff must be retried.
+Static queries don't create workflows.
+
+**Scoped setup.** Ask `sassy-setup` for `scope:global` (personal), `scope:defaults` (an inheritance-only folder), `scope:workspace` (shared workspace policy) or `scope:project` (repo or non-Git project). Ambiguous targets need a decision. Only an existing file at the chosen target counts as already set up. Init previews required local settings and explicit overrides, never a snapshot of inherited values, even in comments. Existing settings remain pinned until you manually remove them. Check and sync use the original working directory’s effective settings for routing anchors at the selected target. Sync preserves config bytes and can update approved project routing only. Setup never installs or updates tools or pins.
+
+The following is a schema example, **not** a starter file. Workflows refresh the affected settings at handoff and before acting. If an inherited change alters an approved operation, review it again.
 
 ```yaml
 artifacts:                       # where plans, sketches, learnings, handbooks, and the anchors live
@@ -237,7 +354,7 @@ tickets:                         # optional ticket entry; no block = ticket-less
 
 A project is one topology or the other. A repo declares one `recipe:`; a workspace declares `recipes:` keyed by `repos:`, and the two forms never coexist — `--check` names whichever form the topology does not use.
 
-`tickets:` is off by default and names no product. With no block, no ticket handling loads and nothing is offered, and setup's `mode:check` prints one "not configured" note naming the route to set it up — never drift and never a gate. Ask `sassy-ticket` to set it up. It discovers first: one read-only `scout` dispatch over the project's ticket configuration, plans, docs, ticket references, and local tooling, or the same bounded inspection inline when `scout` is unavailable. An already-configured tracker is named for you to confirm, not asked for again. The orchestrating run also inspects this harness's connected tools and any public documentation itself, and presents those sources separately from the scout's evidence, because a subagent may not see the parent's tools. It presents only connections the evidence supports — an existing CLI, a connected harness MCP, a project-owned script or skill, or a path you supply — never a fixed menu or an MCP-first sequence. It inspects only the tools this harness has connected: a missing MCP is explained and left for you to connect, never installed or configured by the suite. A discovered CLI becomes a project-owned adapter through the same approval and creation gate, never an arbitrary command the resolver runs. It can write project scripts in the project's own conventions, or create a project skill through `sassy-skill` named `<project>-<what-it-does>`, both only with your consent. It asks permission before one read-only probe of discovered tooling, records the result in a repo checkout as one timestamped, gitignored, scoped observation in `.sassywares/tickets/sessions/observations.jsonl` holding no credentials or ticket contents (a workspace has no ignored checkout, so it refuses there), and never re-probes automatically. Existing repos must ignore `/tickets/sessions/` in `.sassywares/.gitignore` before recording; observations at the former `.sassywares/session/tickets/observations.jsonl` stay there and are not read or moved automatically. Conflicting evidence is shown to you and resolved with you; with no evidence it stops and offers tracker-only only on your explicit approval. It shows only the proposed `.sassywares/config.yaml` addition or change and explains what each line is used for, then writes only after you approve; it never shows or rewrites the rest of the file, and a cancelled run writes nothing. It names no product of its own and never proposes or chooses one, and keeps every other key and comment. If you decline the connection it stops with ticket operations unavailable, keeping the tracker label only if you explicitly say so. A supplied ticket still starts ticket work on its own: `sassy-ticket` reads it through the harness's connected tools, or pauses and explains the connection when it cannot. With `tickets.tracker` set, a run with no ticket makes the find/create/skip offer. `tickets.operations` overrides an individual operation with one of two first-class forms, chosen per operation: a project skill (`skill:<name> [args…]`) or one executable file (`script:<relative-path>`). Either form can serve any of the five operations, and an override that is missing, unsafe, or fails stops that operation instead of silently falling back to the connected tools. A project skill uses the same bounded resolver as hooks — inside the configured project or workspace root, never a personal or ancestor copy — and a previously out-of-bound skill belongs at `.agents/skills/<name>/SKILL.md` in that root (or the applicable nested context on the run's path). The config holds pointers, never credentials, and `detect.sh --ticket-op <op>` prints where one operation resolves without running it. The five operations, their JSON contract, the configuration mode, and their approval gates are in [`skills/sassy-setup/references/tickets.md`](skills/sassy-setup/references/tickets.md) and [`skills/sassy-ticket/references/configure.md`](skills/sassy-ticket/references/configure.md); `comment` is ship's one close-out update and `upload` is its separately approved artifact.
+`tickets:` is off by default and names no product. With no effective tracker, no ticket handling loads and nothing is offered, and setup's `mode:check` prints one "not configured" note naming the route to set it up — never drift and never a gate. Ask `sassy-ticket` to set it up. It discovers first: one read-only `scout` dispatch over the project's ticket configuration, plans, docs, ticket references, and local tooling, or the same bounded inspection inline when `scout` is unavailable. An already-configured tracker is named for you to confirm, not asked for again. The orchestrating run also inspects this harness's connected tools and any public documentation itself, and presents those sources separately from the scout's evidence, because a subagent may not see the parent's tools. It presents only connections the evidence supports — an existing CLI, a connected harness MCP, a project-owned script or skill, or a path you supply — never a fixed menu or an MCP-first sequence. It inspects only the tools this harness has connected: a missing MCP is explained and left for you to connect, never installed or configured by the suite. A discovered CLI becomes a project-owned adapter through the same approval and creation gate, never an arbitrary command the resolver runs. It can write project scripts in the project's own conventions, or create a project skill through `sassy-skill` named `<project>-<what-it-does>`, both only with your consent. It asks permission before one read-only probe of discovered tooling, records the result in a repo checkout as one timestamped, gitignored, scoped observation in `.sassywares/tickets/sessions/observations.jsonl` holding no credentials or ticket contents (a workspace has no ignored checkout, so it refuses there), and never re-probes automatically. Existing repos must ignore `/tickets/sessions/` in `.sassywares/.gitignore` before recording; observations at the former `.sassywares/session/tickets/observations.jsonl` stay there and are not read or moved automatically. Conflicting evidence is shown to you and resolved with you; with no evidence it stops and offers tracker-only only on your explicit approval. An inherited tracker can be used without copying it into the local file. It shows only the proposed `.sassywares/config.yaml` addition or change and explains what each line is used for, then writes only after you approve; it never shows or rewrites the rest of the file, and a cancelled run writes nothing. It names no product of its own and never proposes or chooses one, and keeps every other key and comment. If you decline the connection it stops with ticket operations unavailable, keeping the tracker label only if you explicitly say so. A supplied ticket still starts ticket work on its own: `sassy-ticket` reads it through the harness's connected tools, or pauses and explains the connection when it cannot. With `tickets.tracker` set, a run with no ticket makes the find/create/skip offer. `tickets.operations` overrides an individual operation with one of two first-class forms, chosen per operation: a project skill (`skill:<name> [args…]`) or one executable file (`script:<relative-path>`). Either form can serve any of the five operations, and an override that is missing, unsafe, or fails stops that operation instead of silently falling back to the connected tools. A project skill uses the same bounded resolver as hooks — inside the configured project or workspace root, never a personal or ancestor copy — and a previously out-of-bound skill belongs at `.agents/skills/<name>/SKILL.md` in that root (or the applicable nested context on the run's path). The config holds pointers, never credentials, and `detect.sh --ticket-op <op>` prints where one operation resolves without running it. The five operations, their JSON contract, the configuration mode, and their approval gates are in [`skills/sassy-setup/references/tickets.md`](skills/sassy-setup/references/tickets.md) and [`skills/sassy-ticket/references/configure.md`](skills/sassy-ticket/references/configure.md); `comment` is ship's one close-out update and `upload` is its separately approved artifact.
 
 ### Working in parallel
 
@@ -250,24 +367,14 @@ directory, a namespace, a database. `worktrees:` turns that on:
 └── feat-catalog-search/
 ```
 
-Only checkouts this tooling manages are listed or removed: one under `worktrees.dir`
-that also carries `.sassywares/config.yaml`. Anything else — another tool's
-worktree, or one cut from a ref that predates the wiring — is counted in a footer
-and left alone.
+Only Git-registered checkouts under the exact worktree home with managed identity are listed or removed. A fresh branch can inherit settings without a local config.
 
 `enabled: true` makes a checkout **available**, never default: a run asks before it
 takes one and otherwise works in the main checkout, because two runs only collide
 when they are actually parallel. `sassy-worktree create` takes one whenever you
 ask for it, and a run carrying `worktree:on` has already been told yes.
 
-Setup installs the git mechanics as three scripts plus a shared helper in
-`.sassywares/worktree/` — `create`, `list`, `remove`, and `_lib.sh` — run by path,
-`.sassywares/worktree/create feat/catalog`. For a standalone repo it also
-scaffolds this project's own pair at `<home>/worktrees/create` and `remove`,
-recording them as `worktrees.create` and `worktrees.remove`. In a `workspace`
-that opts in, setup installs `.sassywares/workspace/worktree/` (`create`, `list`,
-`resume`, `expand`, `reconcile`, `deliver`, `remove`, `_lib.sh`) and scaffolds
-root `create` and `remove` hooks under `<home>/workspace-worktrees/`.
+Use the user CLI's `worktree create|list|remove` or `workspace create|list|resume|expand|reconcile|deliver|remove`. For Git alone no project script is necessary. Setup can scaffold approved custom lifecycle slots in new files only. Configured scripts run from freshly verified bytes after separate trust checks, not by reopening project paths. Missing or denied scripts block the action. Use the project working directory (`SASSY_ROOT`), not the temporary executable's location. The CLI supplies `SASSY_CLI` and, to standalone wrappers, the matching Git operation `"$SASSY_WORKTREE_GIT" "$@"`. Workspace hooks are not Git wrappers.
 `worktrees.repos` explicitly enables members (`web: {}` for Git only); its
 create/remove hook pair is relative to each repo.
 Workspace lifecycle hooks are paired at each scope: the root and a repo-local
@@ -310,20 +417,18 @@ existing workspace without changing it. Snapshot
 refuses a managed root and runs from the primary workspace after reconciliation.
 In a selective workspace, reconcile previews approved root copies against the baseline, primary and workspace (deterministic digest; conflict preserves both sides and writes nothing). Ship-time reconcile is part of shipping approval; standalone reconcile needs its own yes; snapshot runs only from the original primary workspace after approved reconciliation and never from the managed root or with linked repos. Each working repo ships its own PR/base/hooks and delivery outcome (`deliver`); supporting repos are never shipped. Group prune runs only after all delivered PRs are confirmed merged, hooks succeeded, unchanged members are proven clean at base, supporting repos have no unpublished commits, approved files are reconciled, no member is dirty, runtime teardown succeeds and the primary config opts in (`worktrees.prune: true`). One merged PR never removes the group; unknown/pending/failed outcomes, dirty/unpushed/unreconciled work and failed teardown retain it, local branch refs survive, and a late partial failure is reported for retry without force or sweeping. `<home>` is probed: the first existing
 of `scripts/`, `bin/`, `tool/`, `tools/`, else `tool/` for a Dart/Flutter stack
-and `scripts/` otherwise. For a standalone repo, `sassy-worktree` runs the project's pair; those call
-the toolbox when they need git. An absent pair falls back to the built-in
-silently; a declared file that is gone or not executable warns, naming the key
-and the file, then falls back — never a silent success when a key declares one.
-No command runner is required: if the project already has one that carries named
-commands, setup offers to wire `worktree:<script>` aliases into it, and never
-creates a manifest to hold them, so a Go, Python, or Dart project keeps its own
-tooling file and nothing else.
+and `scripts/` otherwise. For a standalone repo, the CLI runs a configured
+project wrapper or performs the built-in Git operation when undeclared.
+Missing, changed or unapproved scripts never fall back to Git alone. Setup
+doesn't add aliases, install dependencies or edit a project manifest.
 
 `create` derives the identity from the branch and prints it — `WT_PATH`,
 `WT_BRANCH`, `WT_SLUG`, `WT_NAMESPACE` — so the project's create script derives
 `.env`, a database name, or a simulator from one source instead of inventing its
 own. `list --env <slug|branch>` hands the same four lines back for scripting.
 
+A new branch starts at the active checkout's HEAD unless you pass `--from`,
+even when you run `create` from a linked checkout. The primary owns the pool.
 A checkout's branch is cut **untracked**, and `create` prints the upstream it
 found — `none` on a fresh branch, and a plain-English warning when an existing
 branch tracks something other than its own name. Cut from `origin/staging`, git's
@@ -352,7 +457,10 @@ one callback URL, so the usual answer is to copy or link the main checkout's
 session in the create script's after-the-checkout slot: a cookie is host-scoped,
 while a `localStorage` session is origin-scoped and has to be injected per origin.
 
-Nothing here keeps state: `list` reports branch, path, dirty, upstream, and a
+New checkouts carry a private ownership record in Git's per-worktree directory.
+Older configured checkouts remain recognizable. For a checkout without local
+configuration, the pool marker alone never authorizes listing or removal.
+`list` reports branch, path, dirty, upstream, and a
 state of `merged`, `gone`, or `unmerged`. `remove` refuses a dirty tree, unpushed
 commits, or the main checkout, deletes the checkout, and leaves the branch so the
 work stays reachable. There is no bulk sweep: removing several is `list`, one
@@ -441,16 +549,15 @@ A workspace still carrying one combined `recipe:` is stopped too while `enabled`
 
 A QA row is `Auto` only when `dogfood.enabled` is `true` **and** the row names a recipe section with a `Prove it:` step. One without the other keeps the row `Manual`, which is how an unfinished recipe degrades safely instead of turning into a gate that proves nothing. Anything subjective, physical, irreversible, or unobservable stays a human's check — a false `Auto` pass is unrecoverable. The directory also makes a good fence: a run that trips on a step may not edit the recipe to pass, only propose the diff.
 
-Precedence is always explicit token > session instruction > config > skill default. `sassy-setup` writes the file from the tree it detects and keeps `pr.merge` off unless you say otherwise. The full schema, resolution chains, and the three topologies are in [`skills/sassy-setup/references/config.md`](skills/sassy-setup/references/config.md).
+Precedence is always explicit token > session instruction > config > skill default. `sassy-setup` writes only required local declarations and explicit overrides. The full schema, resolution chains, and the three topologies are in [`skills/sassy-setup/references/config.md`](skills/sassy-setup/references/config.md).
 
-In a `workspace` there is exactly one ignore file, and it is not at the root:
+Workspace snapshot state and optional exclusions live beside the workspace config:
 
 ```text
 .sassywares/
 ├── config.yaml
 └── workspace/
-    ├── snapshot      installed by sassy-setup
-    ├── .gitignore    what the snapshot leaves out
+    ├── .gitignore    optional exclusions for the user CLI's snapshot
     └── mirror/       the side clone, excluded by the script itself
 ```
 
@@ -458,7 +565,7 @@ In a `workspace` there is exactly one ignore file, and it is not at the root:
 
 Setup also writes `AGENTS.md` — the file an agent reads before anyone tells it a suite exists — with a routing block between `<!-- sassywares:skills v7 -->` markers: what the suite is, where each anchor lives, and which gates a run keeps. A project with no `AGENTS.md` gets the whole file from the shipped template; a project with an existing file but no block gets the block appended; an existing stale block is replaced only with approval, and no other line of that file changes. Every path in it comes from the resolved `artifacts.*` values, so a project that moved its plans, its glossary, or its strategy is described correctly, and the strategy route is named whether or not the file has been written yet, with `sassy-strategy` beside it. Routing instructions belong in `AGENTS.md` only: setup does not copy them into per-harness files or touch `CLAUDE.md` for routing. Routing edits preserve unrelated content, but staging and committing the whole file happens only after setup's ownership, approval and index-safety gate; mixed or uncertain files are blocked. This is separate from the approved missing-role wiring procedure.
 
-The write is idempotent — a second run that finds the same block leaves the file alone — and any difference, a hand-edited row or an older marker version, is shown as a diff and asked about, never replaced blind. The version in the marker is what makes a stale block reportable: `mode:check` reports a missing or out-of-date block as an exit-0 action — never drift, and never a block — and `--sync --write` is what replaces it in place, byte for byte outside the markers. `--no-agents` scopes that run to the config and `--agents` to the block alone, so a project that declines one half can still fix the other. A project that has decided to keep its own file simply leaves the block out: `mode:check` reports it as an exit-0 action on every run — never drift, never a gate — and nothing records the decision for it. If the blocks can’t be compared, setup reports the error instead of calling the block stale; sync leaves `AGENTS.md` untouched until the comparison succeeds.
+The write is idempotent — a second run that finds the same block leaves the file alone — and any difference, a hand-edited row or an older marker version, is shown as a diff and asked about, never replaced blind. The version in the marker is what makes a stale block reportable: `mode:check` reports a missing or out-of-date block as an exit-0 action — never drift, and never a block — and `--sync --write` is what replaces it in place, byte for byte outside the markers. `--no-agents` omits the routing write. Neither mode rewrites the config. A project that has decided to keep its own file simply leaves the block out: `mode:check` reports it as an exit-0 action on every run — never drift, never a gate — and nothing records the decision for it. If the blocks can’t be compared, setup reports the error instead of calling the block stale; sync leaves `AGENTS.md` untouched until the comparison succeeds.
 
 In a `workspace` the block goes at the workspace root always, and into a nested repo only when that repo already keeps an `AGENTS.md`: setup writes both lists into the report, and never invents an `AGENTS.md` in a repo that never had one. Nothing commits it — the root isn't a repo, so the block rides the next snapshot.
 
@@ -578,6 +685,8 @@ The fix gate offers four options:
 
 ## Gates and controls
 
+**Agent choices.** Reply with the number beside an option or answer in your own words. When shown, **D** gives details, **?** explains why, **B** goes back and **Q** cancels. Open questions still take free text. Your choice applies only to the question shown; silence and navigation never count as approval. Permission review stays separate.
+
 | Control | When it applies |
 |---|---|
 | Code approval | Always on for `sassy-work`. |
@@ -612,58 +721,65 @@ The three skills take `branch:infer|current|new` to override the config's branch
 
 ## Installation
 
-The suite installs from this repository with the open `skills` CLI. Install it per project, globally, or both. Either scope delivers the whole `skills/sassy-setup/` folder, including `assets/roles/` and its five canonical role files and upstream `NOTICE`; no second install command is needed for those assets. They do not register native agents by themselves: setup inspects the running harness's documented scopes, previews proposed additions, and writes only explicitly approved roles that are genuinely missing. It reports existing, stale, conflicting, unavailable, and newly wired roles distinctly, never overwrites or shadows an existing definition, and check mode never wires. The config check (`detect.sh --check`) validates config and suite skills only; it does not inspect roles.
+### User installation
 
-### Per project
+Install the suite **once per user**, not per project. Node.js 18+, Bash and Git are required for the tools; snapshot also uses rsync. Choose **one** delivery route:
 
-The team's setup. The CLI vendors the skill files into the project and pins them, so a clone needs no network and every checkout runs the same skills.
+- Skills CLI: `npx skills add sassywares/sassy-skills -g`. Select the full suite in user scope. Set `SETUP="$HOME/.agents/skills/sassy-setup"` (or `SETUP="$HOME/.claude/skills/sassy-setup"` for a physical user copy there). Confirm the files are present; a link back to a development checkout is not a user installation.
+- For a package-aware harness, install the package in the supported user prefix with `npm install --global --prefix "$HOME/.local" @sassywares/skills`. Set `SETUP="$HOME/.local/lib/node_modules/@sassywares/skills/skills/sassy-setup"` and select that package in your harness's user scope. Bootstrap checks the physical package location and manifest; a project dependency under your home directory does not qualify.
 
-```bash
-npx skills add sassywares/sassy-skills -p
-```
-
-That writes the selected skill files under `.agents/skills/` and records their source and content hashes in `skills-lock.json`. Depending on selected agents and install mode, it may also create per-agent links or copies, including under `.claude/skills/`. The explicit `-p` prevents a remembered or configured global scope from redirecting the install.
-
-Which directories a harness discovers, and the precedence between its scopes, follows that harness's documentation rather than an assumption here; the installed `sassy-setup` skill's `references/harness.md` holds the shared rule.
-
-Commit the vendored skills and lock; ignore `.claude/skills` only when it is a generated link, not authored content.
-
-Before a frozen restore, inspect and preserve edits in all affected installed copies, including unrelated skills: it covers the whole project lock, not just this suite, and can replace locally edited files. Frozen mode validates fetched content against locked hashes and fails on missing hashes or a mismatch; it does not preserve local edits.
+**Starcrew** is the project and workspace CLI for Sassy Skills. Finish **either** route with the included bootstrap. No second package or per-project installation is needed.
 
 ```bash
-npx skills check -p --source sassywares/sassy-skills       # read-only upstream and local check
-npx skills update -p --source sassywares/sassy-skills -y   # update suite pins
-npx skills install --frozen-lockfile                      # restore the project lock after preserving edits
-npx skills remove sassywares/sassy-skills -p              # remove this source from project scope
+SASSY_CLI="$(node "$SETUP/scripts/bootstrap.mjs" install)"
+"$SASSY_CLI" --help
 ```
 
-Use `-p` for project removal and `-g` for personal removal: a configured default can otherwise redirect removal. `skills check` is read-only, unlike `update`. `sassy-setup mode:check` checks project configuration and suite detection and pins, and separately inspects and reports native roles without wiring them; the detector itself does not inspect roles. An unrelated valid local lock with no suite pins or vendored suite is not itself a suite installation or drift.
+The bootstrap creates `~/.local/bin/starcrew` and prints its absolute path. It refuses occupied names and competing PATH commands and never edits shell startup files. If you choose another name or `~/.local/bin` isn’t on `PATH`, replace `starcrew` in the examples below with `"$SASSY_CLI"`, as in `"$SASSY_CLI" config check`.
 
-### Globally
+To use another name, pass it after `install` and use the same name with `remove`. Remove the old registration before renaming or moving installations. Project scripts should use the supplied `SASSY_CLI`, not a hardcoded name or installation path.
 
-Your own setup, in every project on this machine, with nothing committed anywhere.
+Refresh your harness as its documentation describes. Confirm it resolves the whole suite from that one installation, with no competing project copy. Stop on ambiguity. Native agents and project-owned extensions are separate.
+
+From outside a harness, use the current directory or put `--root DIR` before the command group. Examples:
 
 ```bash
-npx skills add sassywares/sassy-skills -g
+starcrew config init --scope project           # preview only
+starcrew config init --scope project --write   # after approval, missing file only
+starcrew config check
+starcrew config explain worktrees.enabled
+starcrew worktree list
+starcrew --root /path/to/workspace workspace branches
 ```
 
-That installs the selected skill files under `~/.agents/skills/`. Selected agents may also receive links or copies. The global lock is `$XDG_STATE_HOME/skills/.skill-lock.json` when `XDG_STATE_HOME` is set, otherwise `~/.agents/.skill-lock.json`.
+**Terminal guide.** `starcrew --help` prints a quick reference and exits. `starcrew help` opens a read-only guide in a terminal: choose **1** config, **2** worktree or **3** workspace, then Enter. **D** shows examples, **?** explains, **B** goes back and **Q** closes it. Nothing in the guide runs a command. For one topic, try `starcrew help workspace reconcile`.
 
-```bash
-npx skills check -g --source sassywares/sassy-skills
-npx skills update -g --source sassywares/sassy-skills -y
-npx skills remove -g sassywares/sassy-skills
-```
+With input, output and errors on the same terminal, commands use your terminal’s standard ANSI colors: magenta for headings and choice numbers, green for success, yellow for warnings and red for errors. Your theme sets the shades. Secondary text uses the default foreground, dimmed where supported. `config check` marks problems to **Fix** separately from **Optional** actions. `config explain KEY` shows the winning source and any overridden values. Use `NO_COLOR=1` for plain text; dumb terminals use it automatically. Permission review still needs a live terminal and an explicit decision and confirmation. Cancelling saves no choices.
 
-A global install is yours alone: teammates do not get it, and it moves whenever you update rather than with the project.
+`config trust-review` explains blocked permissions below the summary. Each question shows the action, its consequences and the project requesting it. Numbered choices are separate from help and navigation. Review the summary before confirming; saving a setup review does not run the actions.
 
-### Both at once
+For automation, capture stdout rather than parsing the display. Piped or redirected commands retain their script formats (including JSON queries and checkout identity lines), as do list lookups with `--env` or `--path`, version queries and context `--stats`. Diagnostics stay on stderr. Redirecting stdout alone is not a way to answer or suppress a permission prompt: use nonterminal stdin for unattended runs.
 
-A skill installed in both places is listed once, not twice; the harness resolves which copy wins according to its documented scopes and precedence. Check your harness's documentation for that precedence — for example, a harness that prefers the user-scope copy means the project's pin does not decide which version it runs there. When a project's pinned version must be the one that runs, skip the global install on that machine.
+For fresh init, add `--settings '{"pr":{"babysit":false}}'` to both preview and approved write for a specific override. Setup rejects out-of-scope declarations before preview or creation. Workspace setup also needs confirmed `repos` and `git.remote`. `config sync` previews, `--write` applies routing and `--no-agents` excludes it. Direct commands are explicit requests: confirm targets, selection and any destructive options before invoking them. Never automate an affirmative answer to trust review. Workspace `pull`, `checkout-bases` and `snapshot` are standalone actions too. Snapshot syncs and pushes to the mirror unless given `--dry-run` or `--no-push`; only request `--create-remote` after approving creation of the named private GitHub repository.
 
-`sassy-setup` reports where the suite is installed and offers a scope when it is missing. A project install checks the pin and may include eligible suite-only files and the lock in setup's commit; a generated Claude link may receive an ignore line. A global install has no project pin. The v7 project routing block renders the six configured artifact paths: strategy, concepts, plans, solutions, handbooks, and sketches. Under its normal commit gate, setup may include an identified project suite pin changed during installation or already dirty before `mode:check`, plus matching suite-only files; it never blanket-stages vendored files or an unrelated-only lock. Setup inspects the complete diff, untracked contents and index; mixed tracked or untracked files, including locks, conflicting staged versions and uncertain ownership are left blocked. Only entirely attributable files whose exact content was reviewed and approved and whose index is safe can be included; setup revalidates before delegation. Partial staging cannot protect unrelated edits from a file-list commit, and setup never juggles, restores or stashes unrelated work or rewrites history. The detector is read-only; this separate setup commit gate is not.
+The five canonical roles and upstream NOTICE ship in `assets/roles/` but delivery does not register native agents. Setup inspects the running harness's documented scopes, previews genuinely missing roles and wires them only after approval. Existing, stale, conflicting, unavailable and newly wired roles are reported separately. Check never wires; the config check (`detect.sh --check`) does not inspect roles.
 
-<a id="upgrading-legacy-agents"></a>
+### Update or remove
+
+**Update deliberately.** Preserve local changes first. For the Skills CLI, inspect `npx skills check -g --source sassywares/sassy-skills` and, if approved, run `npx skills update -g --source sassywares/sassy-skills -y`. For the package, use `npm install --global --prefix "$HOME/.local" @sassywares/skills@latest`. Re-run the bootstrap and help check, refresh the harness and verify resolution. If the update fails, stop; restore the previous known-good user installation and verify it before resuming. Setup and releases never update your installation.
+
+**Remove in reverse order.** Confirm the installation and command you own. Run `node "$SETUP/scripts/bootstrap.mjs" remove` **before** removing the user suite. It removes only its own link; stop on a mismatch. Use `npx skills remove -g sassywares/sassy-skills` or `npm uninstall --global --prefix "$HOME/.local" @sassywares/skills` for the route you chose. Verify the proposed selection excludes unrelated skills. Refresh the harness and confirm the old command and suite are no longer selected. Keep project files, personal config, trust, roles, plans and worktrees intact.
+
+### Existing projects
+
+This is a manual **installation** transition. Never run a vendored suite as a fallback. Setup reports legacy files but does not remove, replace or repin them.
+
+1. Inventory old suite directories, harness links, shared tools, project scripts and active worktrees. Compare the installed roster with the suite source and inspect ownership and local changes, including mixed `skills-lock.json` entries. A name alone is not proof. Back up affected files and link targets privately outside discovery. Preserve custom code and unrelated project skills.
+2. Verify the user installation outside the project. Obtain explicit approval for the exact project changes. If an old copy shadows the user suite, set aside only the identified copy and links after approval. Keep project-owned hooks and ticket adapters. For custom standalone wrappers, delegate Git to `"$SASSY_WORKTREE_GIT" "$@"`; use the supplied `SASSY_ROOT` and `SASSY_CLI`, not paths inside an installation. Preserve retained groups’ approved lifecycle paths until safely retired.
+3. Refresh the harness, verify user-only resolution inside the project and check the configuration. Review trust separately before consequential operations. If verification fails, stop; restore only approved backups to vacant destinations without overwriting newer work. Do not resume with a project suite. Retire obsolete copies and suite-only lock entries manually after approval; leave unrelated entries and project artifacts intact.
+
+**Existing YAML needs no migration.** All explicit values stay pinned, even if they equal an inherited value. Remove an override yourself only when you want to inherit it. Use `config explain KEY` to inspect the result.
+
 ### One-time upgrade from legacy agents
 
 **Hermes exception:** Preserve existing Hermes links, their source, and effective model and profile choices until a separate replacement has been independently verified. The steps below do not automatically migrate Hermes; do not use their backup, init, or recovery instructions to move Hermes links.
@@ -678,21 +794,16 @@ After the approved backup, run `sassy-setup mode:init` in the intended context f
 
 ### While editing the suite
 
-`.pi/settings.json` in this repo declares `./skills`, so pi loads your working copy directly. Consumers see a change once it is pushed to `main` and they update the suite in the intended scope using the source-filtered command above — no release step in between.
+`.pi/settings.json` here loads `./skills` for source development only. It does not register a user command. Prove delivery in an isolated user home. The Skills CLI reads the source on `main`; the npm route follows tagged releases.
 
-### Also published as a package
-
-`@sassywares/skills` is on npm for harnesses that install packages rather than skill directories:
-
-```bash
-pi install npm:@sassywares/skills
-```
 
 ## Repository maintenance
 
-Work here lands on `main` through a branch and a PR: `sassy-ship` (`commit.branch: new`, `pr.merge: true`) cuts a branch, pushes it, opens the PR, and merges it once the checks are green. The merge — not a push — is what runs this repo's close-out, because a run observes its merge from the PR head and never from `main`: one `hooks.pr` `after_merge` entry, the `sassy-skills-closeout` skill, finds or makes a checkout of `main` under `$TMPDIR`, fast-forwards it, and runs three steps there in order. The release, which on `main`, when files consumers receive changed, bumps the patch version and tags it — the tag publishes `@sassywares/skills` to npm — and stamps every skill file it ships with `generated_by: <skill>@<version>`, so an installed copy names the release it came from. A self-check that syncs this repo's own config template. And a consumer sync that reads [`.sassywares/consumers`](.sassywares/consumers). A checkout the close-out created is removed; one it found is left where it was.
+Changes land on `main` by reviewed PR. The approved `sassy-skills-closeout` after-merge hook leaves the PR checkout alone, finds a clean checkout of the base or creates a temporary one, and fast-forwards it to the remote tip. It runs exactly two steps:
 
-- `<path> <branch>` refreshes vendored skills when the suite's skills change: it mirrors and repins the roster, then commits and pushes to the recorded branch.
-- `<path> --check` checks setup after every merge, even when no skills changed. It works for workspaces like Knit without a root Git repository or a vendored copy of the suite. It never installs skills or pushes anything.
+1. **Release.** On `main`, `bin/release` bumps the patch when shipped files changed, stamps first-party skill provenance and tags the release. Assets and vendored dependencies stay byte-identical. The tag triggers npm publication.
+2. **Self-check.** Validate this repository’s configuration against the released tree without changing it. Missing overrides remain omitted. Drift, an incomplete check or an outstanding `template` action stops close-out; the release is not rolled back. Other actions, such as the absent routing block here, are nonblocking.
 
-Both kinds of entries report out-of-date setups without rewriting them or blocking the close-out on those findings. [`AGENTS.md`](AGENTS.md) is the full guide: layout, adding a skill, testing, and releasing.
+The former template auto-fill is retired: `--sync` preserves existing YAML. If even a legacy detector requests template repair, review the detector and any required local declarations in a separate approved PR, then retry. Never copy inherited defaults into the file. Only the maintenance check of the active linked base at the published tip exempts that holder; an ordinary check still reports it.
+
+The hook removes only a checkout it created, including on failure. It never checks or updates other projects. See [AGENTS.md](AGENTS.md) for the maintainer guide.

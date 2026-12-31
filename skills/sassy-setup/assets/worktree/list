@@ -4,7 +4,7 @@
 #
 # Read-only: nothing here creates, edits, or deletes a checkout.
 #
-# Usage: .sassywares/worktree/list [--path <slug>] [--env <slug|branch>] [--version]
+# Usage: worktree list [--path <slug>] [--env <slug|branch>] [--version]
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -13,7 +13,7 @@ source "$SCRIPT_DIR/_lib.sh"
 
 usage() {
   cat <<'EOF'
-Usage: .sassywares/worktree/list [--path <slug>] [--env <slug|branch>]
+Usage: worktree list [--path <slug>] [--env <slug|branch>]
 
 Print every worktree with its branch, path, dirty state, upstream, and state
 (merged / gone / unmerged).

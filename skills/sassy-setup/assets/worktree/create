@@ -8,8 +8,8 @@
 # a successful run; every human line goes to stderr. A caller can eval stdout
 # while a person still reads the narration.
 #
-# Usage: .sassywares/worktree/create <branch> [--from <start-point>]
-#        .sassywares/worktree/create --version
+# Usage: worktree create <branch> [--from <start-point>]
+#        worktree create --version
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -22,7 +22,7 @@ ok() { printf '  %-9s %s\n' "$1" "$2" >&2; }
 
 usage() {
   cat <<'EOF'
-Usage: .sassywares/worktree/create <branch> [--from <start-point>]
+Usage: worktree create <branch> [--from <start-point>]
 
 Create (or find) the worktree for <branch>. stdout carries the identity a run
 inherits — WT_PATH, WT_BRANCH, WT_SLUG, WT_NAMESPACE, one per line — and nothing
@@ -69,10 +69,7 @@ show() { # $1 path
   [ -z "$up" ] || [ "${up#*/}" = "$branch" ] \
     || warn upstream "this branch tracks '$up', not '$branch' — a plain 'git push' lands there"
   ok namespace "$ns"
-  # A branch cut from a ref that predates setup has no config and no tooling, so
-  # this checkout is not managed here: `list` skips it and never offers it.
-  [ -f "$1/.sassywares/config.yaml" ] \
-    || ok unmanaged "this branch has no .sassywares/config.yaml — cut from a ref that predates setup; list will skip it"
+
   wt_print_env "$1" "$branch" "$slug"
 }
 
@@ -84,6 +81,7 @@ if [ -n "$existing" ]; then
   if wt_is_main "$epath"; then
     die "'$branch' is checked out in the main checkout — leave it, or switch the main checkout first"
   fi
+  wt_managed "$epath" || die "'$branch' is already checked out but not managed here"
   show "$epath"
   exit 0
 fi
@@ -93,8 +91,13 @@ if [ -e "$path" ]; then
 fi
 
 home="$(wt_home)"
+[ ! -L "$home" ] && [ ! -L "$home/.repo" ] || die "unsafe worktree pool"
 (umask 077; mkdir -p "$home")
-printf '%s\n' "$MAIN" > "$home/.repo"
+if [ ! -e "$home/.repo" ]; then
+  (umask 077; set -C; printf '%s\n' "$MAIN" > "$home/.repo")
+elif [ ! -f "$home/.repo" ] || [ "$(cat "$home/.repo")" != "$MAIN" ]; then
+  die "worktree pool belongs to another checkout"
+fi
 
 if git show-ref --verify --quiet "refs/heads/$branch"; then
   git worktree add --quiet "$path" "$branch"
@@ -105,4 +108,5 @@ else
   git worktree add --quiet --no-track -b "$branch" "$path" "$from"
 fi
 
+node "$SCRIPT_DIR/../../scripts/runtime/tools.mjs" record "$path" "$MAIN"
 show "$path"

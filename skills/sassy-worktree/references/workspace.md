@@ -8,12 +8,12 @@ artifact: reference
 
 Read the shared sections in `SKILL.md` first. This file is for `git.repo: workspace` only. The workspace's primary config is authoritative across every managed copy.
 
-1. **Resolve the primary workspace and its toolbox.** The toolbox lives at `.sassywares/workspace/worktree/` (`create`, `list`, `resume`, `expand`, `reconcile`, `deliver`, `remove`, `_lib.sh`). Installing it is setup's job; if it is missing, say to run `sassy-setup`, never hand-run `git worktree`. Config is read from the primary root, even when invoked from inside a managed workspace. `worktrees.enabled: true` is permission: list is read-only; create runs only on a human ask or a run's accepted offer.
-2. **List (`list`, the default).** Run `.sassywares/workspace/worktree/list` and print the `SLUG / BRANCH / STATUS / WORKING / SUPPORTING / PATH` table as it prints. `--path` prints managed roots, `--env <slug|branch>` verifies one workspace and prints its identity. A `partial` row is not ready; resume or report it. Exit `3` from `--env` means no match, distinct from a drift/refusal exit `1` and usage exit `2`.
+1. **Resolve the primary workspace and its toolbox.** Use the registered user CLI's `workspace` commands (never a project toolbox or manual Git substitute). Management and membership come from the primary root, even when invoked from inside a managed workspace. `worktrees.enabled: true` is permission: list is read-only; create runs only on a human ask or a run's accepted offer.
+2. **List (`list`, the default).** Run `<CLI> workspace list` and print the `SLUG / BRANCH / STATUS / WORKING / SUPPORTING / PATH` table as it prints. `--path` prints managed roots, `--env <slug|branch>` verifies one workspace and prints its identity. A `partial` row is not ready; resume or report it. Exit `3` from `--env` means no match, distinct from a drift/refusal exit `1` and usage exit `2`.
 3. **Select before create.** Follow `sassy-setup`'s `references/branching.md`: propose working repos (affected), supporting repos (required dependencies), dependency groups from `worktrees.groups`, and excluded/unrelated repos; wait for the user's confirmation. Pass the confirmed selection as comma lists or repeated flags:
 
    ```bash
-   .sassywares/workspace/worktree/create <branch> \
+   <CLI> workspace create <branch> \
      [--working repo,repo] [--supporting repo,repo] \
      [--group name] [--exclude repo,repo]
    ```

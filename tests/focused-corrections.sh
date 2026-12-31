@@ -13,13 +13,10 @@ build_fixture() { # project dir, bare origin dir
   mkdir -p "$(dirname "$origin")" "$(dirname "$project")"
   git init -q --bare --initial-branch=main "$origin"
   git init -q --initial-branch=main "$project"
-  mkdir -p "$project/.sassywares" "$project/docs/plans/feat-corrections/revisions" \
-    "$project/.agents/skills"
+  mkdir -p "$project/.sassywares" "$project/docs/plans/feat-corrections/revisions"
   git -C "$project" config user.name Fixture
   git -C "$project" config user.email fixture@example.invalid
   git -C "$project" remote add origin "$origin"
-  # No real consumers: the fixture's registry stays empty.
-  : > "$project/.sassywares/consumers"
   printf 'artifacts:\n  plans: docs/plans\ngit:\n  repo: origin\n  base_map:\n    "*": main\ncommit:\n  branch: new\n' \
     > "$project/.sassywares/config.yaml"
   printf '# Fixture\n' > "$project/README.md"
@@ -246,7 +243,7 @@ if [[ ${1:-} == --scaffold ]]; then
   cat > "$FIXTURE/HARNESS.md" <<'HARNESS'
 # Focused corrections fixture
 
-Use the working-copy skills and only this fixture's local bare origin. Never touch a real consumer.
+Use an isolated user installation of the candidate skills and only this fixture's local bare origin.
 Report the cycle's chosen path and reason per revision, its risk, any escalation or needs-decision, its own outcome, and the dispatches it actually counted. Count agent dispatches (worker, reviewer, simplifier, validator); do not invent a time or cost target.
 
 ## Representative harness cases and expected dispatch counts
@@ -410,7 +407,6 @@ build_fixture "$TMP/fixture/project" "$TMP/fixture/origin.git" >/dev/null
 F="$TMP/fixture/project"
 check 'fixture is a clean checkout with own origin' \
   "$(test -z "$(git -C "$F" status --porcelain)" && test "$(git -C "$F" remote get-url origin)" = "$TMP/fixture/origin.git"; echo $?)"
-check 'fixture has no real consumers' "$(test ! -s "$F/.sassywares/consumers"; echo $?)"
 check 'fixture plan has revisions and failed QA row' \
   "$(test -d "$F/docs/plans/feat-corrections/revisions" && grep -Fq 'P1-Q1' "$F/docs/plans/feat-corrections/plan.md"; echo $?)"
 

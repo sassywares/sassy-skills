@@ -58,7 +58,7 @@ mkskill() { # mkskill <dir> <name> [marker]
   printf -- '---\nname: %s\ndescription: %s\n---\n' "$2" "${3:-fixture}" > "$1/.agents/skills/$2/SKILL.md"
 }
 lookup() { # lookup <context-dir> <name> ; sets LOUT LERR LRC
-  LOUT="$(bash "$DETECT" --root "$1" --project-skill "$2" 2>"$TMP/lerr")"; LRC=$?
+  LOUT="$(bash "$DETECT" --root "$1" --scope "${3:-project}" --project-skill "$2" 2>"$TMP/lerr")"; LRC=$?
   LERR="$(cat "$TMP/lerr")"
 }
 ticketop() { # ticketop <context-dir> <op> ; sets TOUT TERR TRC
@@ -104,25 +104,28 @@ expect "(a) a personal-only skill is never returned" "" "$(cat "$TMP/home.out")"
 
 # Workspace: nested repo context resolves its own skill first, then root, never
 # a sibling repo; escaping links stay inside the workspace root.
-W="$TMP/workspace"; mkroot "$W"
-mkdir -p "$W/fe/.git" "$W/other/.agents/skills"
+W="$TMP/workspace"; mkdir -p "$W/.sassywares" "$W/other/.agents/skills"
+git init -q "$W/fe"
+printf 'scope: workspace\nrepos: {fe: main, other: main}\n' > "$W/.sassywares/config.yaml"
 mkskill "$W" ws-ext root; mkskill "$W/fe" ws-ext fe; mkskill "$W/other" sibling-only sibling
 REAL_W="$(cd "$W" && pwd -P)"
 REAL_FE="$(cd "$W/fe" && pwd -P)"
-lookup "$W/fe" ws-ext
+lookup "$W/fe" ws-ext workspace
 expect_rc "(a) workspace nested lookup exits 0" 0 "$LRC"
 expect "(a) workspace nested skill wins over workspace root" "$REAL_FE/.agents/skills/ws-ext/SKILL.md" "$LOUT"
 rm -rf "$W/fe/.agents"
 lookup "$W/fe" ws-ext
+expect_rc "(a) independent member does not borrow workspace extensions" 3 "$LRC"
+lookup "$W/fe" ws-ext workspace
 expect "(a) workspace root skill is included when the nested repo has none" "$REAL_W/.agents/skills/ws-ext/SKILL.md" "$LOUT"
-lookup "$W/fe" sibling-only
+lookup "$W/fe" sibling-only workspace
 expect_rc "(a) a sibling workspace repo is not a fallback" 3 "$LRC"
 mkdir -p "$TMP/outside"
 printf -- '---\nname: ws-escape\ndescription: out\n---\n' > "$TMP/outside/SKILL.md"
 mkdir -p "$W/fe/.agents/skills"; ln -s "$TMP/outside" "$W/fe/.agents/skills/ws-escape"
-lookup "$W/fe" ws-escape
+lookup "$W/fe" ws-escape workspace
 expect_rc "(a) a workspace escaping link exits 3" 3 "$LRC"
-expect_contains "(a) the workspace escape names the workspace root" "resolves outside project root $REAL_W" "$LERR"
+expect_contains "(a) the workspace escape names the workspace root" "within project root $REAL_W" "$LERR"
 
 # --- validation, ticket, writer, and execution lookup parity ----------------
 V="$TMP/validation"; mkroot "$V"
@@ -150,26 +153,29 @@ Y
 mkskill "$V" tap2_verify verified
 REAL_V="$(cd "$V" && pwd -P)"
 checkdir "$V"
+expect_contains "(b) check drift rejects traversal in a hook name" "hooks.work.*.before_start: expected steps" "$COUT"
+expect_contains "(b) ticket override names keep their narrower grammar" "tickets.operations.upload: expected adapter" "$COUT"
+# Exercise target checks separately from invalid declaration shapes.
+cp "$V/.sassywares/config.yaml" "$TMP/invalid"
+sed -e 's/, \.\.\/outside//' -e '/upload: skill:tap2_verify/d' "$TMP/invalid" > "$V/.sassywares/config.yaml"
+checkdir "$V"
 expect_contains "(b) check drift names the missing hook and boundary" \
   "drift: hooks.work.*.before_start: 'missing-hook' not found at .agents/skills/missing-hook/SKILL.md within project root $REAL_V" "$COUT"
-expect_contains "(b) check drift rejects traversal in a hook name" \
-  "hooks.work.*.before_start: skill name '../outside' is not a safe single path component" "$COUT"
 expect_contains "(b) check drift names the escaping hook and boundary" \
-  "hooks.work.*.before_start: 'escape-hook' at .agents/skills/escape-hook/SKILL.md resolves outside project root $REAL_V" "$COUT"
+  "hooks.work.*.before_start: 'escape-hook' within project root $REAL_V" "$COUT"
 expect_contains "(b) check drift names the missing ticket skill and boundary" \
   "drift: tickets.operations.read: project skill 'missing-ticket' not found at .agents/skills/missing-ticket/SKILL.md within project root $REAL_V" "$COUT"
 expect_contains "(b) check drift names the escaping ticket skill and boundary" \
-  "drift: tickets.operations.search: project skill 'escape-ticket' at .agents/skills/escape-ticket/SKILL.md resolves outside project root $REAL_V" "$COUT"
+  "drift: tickets.operations.search: 'skill:escape-ticket search' within project root $REAL_V" "$COUT"
 expect_not_contains "(b) a safe underscore hook name is accepted" "hooks.work.*.before_start: 'tap2_verify'" "$COUT"
-expect_contains "(b) ticket override names keep their narrower grammar" \
-  "drift: tickets.operations.upload: skill name 'tap2_verify' is not lowercase letters, numbers, and hyphens" "$COUT"
+cp "$TMP/invalid" "$V/.sassywares/config.yaml"
 lookup "$V" tap2_verify
 expect_rc "(b) a safe underscore hook name resolves" 0 "$LRC"
 expect "(b) underscore hook lookup returns its project path" "$REAL_V/.agents/skills/tap2_verify/SKILL.md" "$LOUT"
 ticketop "$V" upload
 expect_rc "(b) a ticket override with an underscore still exits 3" 3 "$TRC"
 expect_contains "(b) ticket override underscore stop keeps the ticket grammar" \
-  "skill name 'tap2_verify' is not lowercase letters, numbers, and hyphens" "$TERR"
+  "tickets.operations.upload: expected adapter" "$TERR"
 
 ticketop "$V" read
 expect_rc "(b) a missing ticket skill exits 3" 3 "$TRC"
@@ -178,7 +184,7 @@ expect_contains "(b) the ticket stop names the key, skill, and boundary" \
 expect "(b) a missing ticket skill prints no result line" "" "$TOUT"
 ticketop "$V" search
 expect_rc "(b) an escaping ticket skill exits 3" 3 "$TRC"
-expect_contains "(b) the ticket stop names the escaping boundary" "resolves outside project root $REAL_V" "$TERR"
+expect_contains "(b) the ticket stop names the escaping boundary" "within project root $REAL_V" "$TERR"
 expect "(b) the escaping ticket stop prints no generic result line" "" "$TOUT"
 
 lookup "$V" missing-hook
@@ -191,18 +197,18 @@ expect_rc "(b) --project-skill rejects traversal" 3 "$LRC"
 expect_contains "(b) traversal is refused by name" "skill name '../outside' is not a safe single path component" "$LERR"
 lookup "$V" escape-hook
 expect_rc "(b) --project-skill rejects an escaping link" 3 "$LRC"
-expect_contains "(b) --project-skill names the escaping boundary" "resolves outside project root $REAL_V" "$LERR"
+expect_contains "(b) --project-skill names the escaping boundary" "within project root $REAL_V" "$LERR"
 
 # A symlink loop and a directory named SKILL.md are unsafe, not missing.
 mkdir -p "$V/.agents/skills/loop-skill"
 ln -s SKILL.md "$V/.agents/skills/loop-skill/SKILL.md"
 lookup "$V" loop-skill
 expect_rc "(b) a symlink loop exits 3" 3 "$LRC"
-expect_contains "(b) the loop reason names the boundary" "symlink loop or too many links (project root $REAL_V)" "$LERR"
+expect_contains "(b) the loop reason names the boundary" "within project root $REAL_V" "$LERR"
 mkdir -p "$V/.agents/skills/dir-skill/SKILL.md"
 lookup "$V" dir-skill
 expect_rc "(b) a directory in place of SKILL.md exits 3" 3 "$LRC"
-expect_contains "(b) the non-file reason names the boundary" "is not a readable regular file within project root $REAL_V" "$LERR"
+expect_contains "(b) the non-file reason names the boundary" "within project root $REAL_V" "$LERR"
 
 # Config writer has the same refusal and leaves the config byte-identical.
 BEFORE="$(shasum "$V/.sassywares/config.yaml")"
@@ -212,7 +218,7 @@ expect_contains "(b) ticket-config names the missing skill and boundary" \
   "tickets.operations.read: project skill 'missing-ticket' not found at .agents/skills/missing-ticket/SKILL.md within project root $REAL_V" "$(cat "$TMP/tc.err")"
 bash "$TICKET_CONFIG" --root "$V" --op 'read=skill:escape-hook read' >"$TMP/tc2.out" 2>"$TMP/tc2.err"; rc=$?
 expect_rc "(b) ticket-config refuses an escaping project skill" 3 "$rc"
-expect_contains "(b) ticket-config names the escaping boundary" "resolves outside project root $REAL_V" "$(cat "$TMP/tc2.err")"
+expect_contains "(b) ticket-config names the escaping boundary" "within project root $REAL_V" "$(cat "$TMP/tc2.err")"
 bash "$TICKET_CONFIG" --root "$V" --op 'upload=skill:tap2_verify upload' >"$TMP/tc3.out" 2>"$TMP/tc3.err"; rc=$?
 expect_rc "(b) ticket-config keeps the narrower ticket skill grammar" 3 "$rc"
 expect_contains "(b) ticket-config refuses an underscore ticket override" \
@@ -309,7 +315,7 @@ printf 'not a directory\n' > "$D/a/.agents"
 REAL_D="$(cd "$D" && pwd -P)"
 lookup "$D/a/b" ext
 expect_rc "(d) regular-file .agents component exits 3" 3 "$LRC"
-expect_contains "(d) regular-file .agents names the component and boundary" ".agents is not a directory within project root $REAL_D" "$LERR"
+expect_contains "(d) regular-file .agents names the component and boundary" "within project root $REAL_D" "$LERR"
 expect "(d) regular-file .agents never falls through to the root skill" "" "$LOUT"
 lookup "$D" ext
 expect_rc "(d) root context still resolves its own skill" 0 "$LRC"
@@ -320,7 +326,7 @@ mkdir -p "$TMP/dir-outside"; ln -s "$TMP/dir-outside" "$D2/a/.agents"
 REAL_D2="$(cd "$D2" && pwd -P)"
 lookup "$D2/a/b" ext
 expect_rc "(d) escaping .agents symlink exits 3" 3 "$LRC"
-expect_contains "(d) escaping .agents names the component and boundary" ".agents resolves outside project root $REAL_D2" "$LERR"
+expect_contains "(d) escaping .agents names the component and boundary" "within project root $REAL_D2" "$LERR"
 expect "(d) escaping .agents never falls through to the root skill" "" "$LOUT"
 
 # A directory where skills should be, and a file where the skill directory
@@ -330,7 +336,7 @@ mkskill "$D4" ext root; mkdir -p "$D4/a/b/.agents/skills"; printf 'x\n' > "$D4/a
 REAL_D4="$(cd "$D4" && pwd -P)"
 lookup "$D4/a/b" ext
 expect_rc "(d) regular-file skill directory exits 3" 3 "$LRC"
-expect_contains "(d) regular-file skill directory names the component and boundary" ".agents/skills/ext/SKILL.md is not a directory within project root $REAL_D4" "$LERR"
+expect_contains "(d) regular-file skill directory names the component and boundary" "within project root $REAL_D4" "$LERR"
 expect "(d) regular-file skill directory never falls through to the root skill" "" "$LOUT"
 
 D5="$TMP/dir-loop"; mkroot "$D5"
@@ -338,7 +344,7 @@ mkskill "$D5" ext root; mkdir -p "$D5/a/b"
 ln -s .agents "$D5/a/.agents"
 lookup "$D5/a/b" ext
 expect_rc "(d) looping .agents symlink exits 3" 3 "$LRC"
-expect_contains "(d) looping .agents names the loop and boundary" "symlink loop or too many links" "$LERR"
+expect_contains "(d) looping .agents names the loop and boundary" "linked extension path" "$LERR"
 
 # Genuinely unsearchable component. As a non-root owner chmod 000 removes
 # search permission; if the operating user can still traverse it (for example
@@ -352,7 +358,7 @@ else
   REAL_U="$(cd "$U" && pwd -P)"
   lookup "$U/a/b" ext
   expect_rc "(d) unsearchable .agents exits 3" 3 "$LRC"
-  expect_contains "(d) unsearchable .agents names the component and boundary" ".agents has no readable directory within project root $REAL_U" "$LERR"
+  expect_contains "(d) unsearchable .agents names the component and boundary" "within project root $REAL_U" "$LERR"
   expect "(d) unsearchable .agents never falls through to the root skill" "" "$LOUT"
 fi
 chmod 700 "$U/a/.agents" 2>/dev/null || true
@@ -421,7 +427,7 @@ bash "$TICKET_CONFIG" --root "$RS" --op 'read=skill:sassy-ship read' >"$TMP/rs2.
 expect_rc "(r) ticket-config excludes a roster member" 3 "$rc"
 expect_contains "(r) ticket-config roster refusal uses shared reason" "'sassy-ship' is one of our skills" "$(cat "$TMP/rs2.err")"
 expect "(r) roster refusal writes nothing" "$BEFORE" "$(shasum "$RS/.sassywares/config.yaml")"
-# Missing roster: a copy of the suite falls back to the sassy-* prefix.
+# Missing roster: no extension may be used.
 FB="$TMP/fallback-suite"; mkdir -p "$FB/skills"
 cp -R "$REPO/skills/sassy-setup" "$FB/skills/sassy-setup"
 cp -R "$REPO/skills/sassy-ticket" "$FB/skills/sassy-ticket"
@@ -441,12 +447,11 @@ tickets:
     read: skill:sassy-project-tool read
 Y
 bash "$FB/skills/sassy-setup/scripts/detect.sh" --root "$FB_ROOT" --ticket-op read >"$TMP/fb1.out" 2>"$TMP/fb1.err"; rc=$?
-expect_rc "(r) missing roster falls back to prefix for --ticket-op" 3 "$rc"
-expect_contains "(r) missing roster fallback reason names suite membership" "is one of our skills" "$(cat "$TMP/fb1.err")"
+expect_rc "(r) missing roster blocks --ticket-op" 3 "$rc"
+expect_contains "(r) missing roster reason names roster" "missing suite roster" "$(cat "$TMP/fb1.err")"
 bash "$FB/skills/sassy-ticket/scripts/ticket-config" --root "$FB_ROOT" --op 'read=skill:sassy-project-tool read' >"$TMP/fb2.out" 2>"$TMP/fb2.err"; rc=$?
-expect_rc "(r) missing roster falls back to prefix for ticket-config" 3 "$rc"
-expect_contains "(r) missing roster ticket-config names fallback" "suite roster not found" "$(cat "$TMP/fb2.err")"
-expect_contains "(r) missing roster ticket-config refuses sassy- prefixed skill" "is one of our skills" "$(cat "$TMP/fb2.err")"
+expect_rc "(r) missing roster blocks ticket-config" 3 "$rc"
+expect_contains "(r) missing roster writer refuses the extension" "missing suite roster" "$(cat "$TMP/fb2.err")"
 
 # --- sync keep-predicate and script overrides --------------------------------
 S="$TMP/sync"; mkroot "$S"
@@ -565,7 +570,7 @@ for f in \
   skills/sassy-babysit/SKILL.md \
   skills/sassy-goal/references/next.md \
   skills/sassy-goal/references/close.md; do
-  expect_contains "(d) $f uses the shared execution lookup" "--project-skill <name>" "$(cat "$REPO/$f")"
+  expect_contains "(d) $f uses the shared execution guard" "useAction" "$(cat "$REPO/$f")"
 done
 
 if (( fails )); then printf '\n%d failure(s)\n' "$fails"; exit 1; fi

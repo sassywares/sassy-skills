@@ -25,7 +25,7 @@ nothing this quarter?"**
 
 Read before asking anything, bounded to the smallest set that answers the
 questions: `README.md`, the package manifest, the top-level tree, the configured
-`artifacts.plans` and `artifacts.solutions` folders, `.sassywares/config.yaml`,
+`artifacts.plans` and `artifacts.solutions` folders (resolve with `--get artifacts.plans,artifacts.solutions` in the run’s scope),
 and the last thirty commits' subjects. On a large repo, load `sassy-scout` for
 this instead of reading wide.
 
@@ -129,7 +129,7 @@ syntax per the `sassy-setup` skill's `references/harness.md`).
 
 Then the seed offer, **only when the project root has no `README.md`**:
 
-> There is no README. Want me to seed one from the strategy?
+> There is no README. Want me to seed one from the strategy? **1** Seed it · **2** Skip.
 
 On yes, write a minimal `README.md`: the project's title, one paragraph of
 what-this-is drawn from Purpose and Positioning (their words, not new claims), and
