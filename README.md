@@ -174,11 +174,24 @@ or a substitute for `--check` against the actual tree. Setup and user tools requ
 
 **Configuration trust review.** With Node.js 18+, the detector’s
 `--root DIR --trust-review` (optional `--scope project|workspace`) shows
-each action, its project, declaring file and any executable. Choose a
-number and press Enter. **D** shows details, **?** explains why, **B**
-goes back and **Q** cancels. Nothing is saved until you confirm the
-review. Setup runs no actions. Piped input cannot approve; redirected
-stdout remains JSON. A pending or blocked review exits 1. Choose
+each action, its project, declaring file and any executable. Press one
+displayed key at a time. Enter is optional and never selects an answer.
+**D** shows details, **?** explains why, **B** goes back and **Q** cancels.
+An unlisted key lets you try again. Wait for each question. Bracketed
+paste and queued or batched answers stop the review. Nothing is saved
+until the final confirmation screen receives **1**. A delayed, unmarked
+byte from a paste looks exactly like a keypress, even at confirmation.
+If you need to verify the source of the input, use the harness’s trusted
+human picker directly. Setup runs no actions. Piped input cannot approve.
+Interactive receipts go to the reviewing terminal, never a different
+terminal on stdout. Redirected stdout remains JSON. A cancelled, pending, failed or
+blocked-only review exits 1. A verified review exits 0 even if removals
+requiring the original folder are blocked in a linked copy; review those
+separately in the original. Any other blocked permission still exits 1.
+The receipt names each permission and scope after reading the records back
+for this project and source. A skipped or revoked action is not allowed.
+If verification fails, some files may already have changed. Check the
+working folder, scope and private storage before reviewing again. Choose
 **project** for this project only or **inheritors** for this source and
 all present and future projects inheriting that same permission. Deny
 skips an entry; keep, change scope or revoke an existing grant at review.
@@ -189,9 +202,12 @@ hooks, lifecycle scripts and ticket adapters immediately before use. Its
 first-use review groups the project's permissions; later prompts concern
 only the missing permission. **Once** covers just the requested action,
 never another invocation. In a harness with a trusted human picker the
-agent can present these same choices directly and carry out the approved
-operation for you. Otherwise use an interactive terminal; a chat reply
-cannot grant permission. No prompt or approval means no unapproved action.
+agent can present these same choices directly. A host using the blocking
+review API with that picker or your foreground terminal regains control
+automatically and checks the exact request again. A verified permission
+does not run the action or replace its workflow gates. A detached window
+has no automatic return path; closing it or replying in chat proves nothing.
+If interrupted, the host stops rather than retrying.
 Ordinary preferences, unrelated edits and reductions need no new approval.
 A child declaration, an inheritance cutoff or a different executable cannot
 borrow an ancestor’s approval. Runtime trust never replaces workflow gates;

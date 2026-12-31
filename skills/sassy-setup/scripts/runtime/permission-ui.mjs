@@ -1,3 +1,5 @@
+import { primaryCleanupReason } from './trust.mjs';
+
 // All project-controlled fields are quoted literal text, including paths and
 // diagnostics. A host must render these strings as plain text, never markup.
 export const literal = value => JSON.stringify(String(value)).replace(/[\u007f-\uffff]/g,
@@ -59,10 +61,26 @@ export function blockedLines(blocked, style = unstyled, rows = []) {
   return blocked.flatMap(({ path, index, reason }) => {
     const step = index == null ? '' : ` · step ${index + 1}`;
     const heading = style('warn', 'Blocked') + ` · ${blockedName(path)}${step}`;
-    if (reason === 'inspect cleanup from the primary checkout') return [heading,
+    if (reason === primaryCleanupReason) return [heading,
       'Review removal from the original project folder, not this temporary copy.',
       ...(rows.length ? ['You can still review other permissions here.'] : [])];
     return [heading, `Could not verify this permission: ${literal(reason)}`];
+  });
+}
+
+// A receipt describes verified standing permissions, not effects performed.
+// Keep project text literal and omit task arguments and record internals.
+export function reviewLines({ reviewed, rows, choices }) {
+  if (!reviewed) return [];
+  const outcome = { keep: 'Kept', revoke: 'Revoked', deny: 'Skipped', project: 'Allowed', inheritors: 'Allowed' };
+  return rows.flatMap(({ project, source, permission, index, allowed }, i) => {
+    const { path, target, effect } = permission;
+    const label = action(permission)[0];
+    const lines = [`${outcome[choices[i]]}: ${label}${allowed ? ' — ' + scope[allowed] : ''}`];
+    if (effect === 'hook') lines.push(`  Pattern: ${literal(path[2])} · step ${index + 1}`);
+    if (target) lines.push(`  File: ${literal(target.path)}`);
+    lines.push(`  Project: ${literal(project)} · Source: ${literal(source)}`);
+    return lines;
   });
 }
 

@@ -3,7 +3,7 @@
 import { isDeepStrictEqual as matches } from 'node:util';
 import { patternFor } from './branch.mjs';
 import { resolveConfig } from './resolve.mjs';
-import { inspectTrust, withPermission } from './trust.mjs';
+import { inspectTrust, reviewTrust, withPermission } from './trust.mjs';
 import { execute } from './lifecycle.mjs';
 
 // Use declared points only. An omitted point inherits a less-specific
@@ -37,7 +37,7 @@ function route(options, event) {
   return { path, root: identity.projectRoot, values: value === (kind === 'push' ? 'current' : true) ? [value] : [] };
 }
 
-export function selectActions(options, event) {
+function resolveActions(options, event) {
   const selection = route(options, event);
   if (!selection.values.length) return [];
   const { rows, blocked } = inspectTrust(options);
@@ -50,8 +50,51 @@ export function selectActions(options, event) {
   return selection.values.map((value, index) => {
     const row = byIndex.get(index);
     if (!row || row.permission.value !== value) throw new Error('selection changed');
-    return { ...selection, event, index, id: row.id };
+    return { selection: { ...selection, event, index, id: row.id }, allowed: row.allowed };
   });
+}
+
+export function selectActions(options, event) {
+  return resolveActions(options, event).map(item => item.selection);
+}
+
+function matchesTicket(request, event, { tracker, root }) {
+  return request?.operation === event.point && request?.tracker === tracker && request?.project?.root === root;
+}
+
+// Blocking rendezvous for a host requesting standing permission. The trusted
+// UI runs on this stack; a window exit, chat reply or detached process is
+// not a review. "ready" is a hint to resume gates, never a capability.
+export function reviewAction(options, selection, ask, request) {
+  const withheld = reason => ({ status: 'withheld', reason });
+  if (typeof ask !== 'function') return withheld('Use a trusted picker or a foreground human terminal.');
+  try {
+    const expected = structuredClone({ options, selection, request });
+    const { event, index, id } = expected.selection;
+    function reselect() {
+      if (!matches({ options, selection, request }, expected) ||
+          (event.kind === 'ticket' && !matchesTicket(request, event, expected.selection))) throw new Error('request changed');
+      const item = resolveActions(options, event)[index];
+      if (!matches(item?.selection, expected.selection)) throw new Error('selection changed');
+      return item.allowed;
+    }
+    reselect();
+    const review = reviewTrust(options, prompt => {
+      const reply = ask(prompt);
+      if (reply) reselect();
+      return reply;
+    });
+    if (!review.reviewed) return withheld('Review cancelled or unavailable. No action ran.');
+    const row = review.rows.find(item => item.id === id);
+    const allowed = reselect();
+    if (!row?.allowed || row.allowed !== allowed) {
+      return { ...withheld('No matching standing permission. Nothing ran.'), review };
+    }
+    return { status: 'ready', review };
+  } catch {
+    return withheld('Review interrupted or changed. Could not verify all choices; some may be saved. ' +
+      'Nothing ran. Check the request, folder and scope before reviewing again.');
+  }
 }
 
 export function useAction(options, selection, invoke, ask, request) {
@@ -60,8 +103,9 @@ export function useAction(options, selection, invoke, ask, request) {
   function verify(row) {
     if (!matches(route(options, event), expected) || row?.index !== index ||
         !matches(row.permission.path, expected.path)) throw new Error('action changed; review again');
-    if (event.kind === 'ticket' && (payload?.operation !== event.point || payload.tracker !== expected.tracker ||
-        payload.project?.root !== expected.root || !matches(request, payload))) throw new Error('ticket request changed');
+    if (event.kind === 'ticket' && (!matchesTicket(payload, event, expected) || !matches(request, payload))) {
+      throw new Error('ticket request changed');
+    }
   }
   const review = typeof ask === 'function' ? prompt => {
     const row = prompt.rows.find(item => item.id === id);

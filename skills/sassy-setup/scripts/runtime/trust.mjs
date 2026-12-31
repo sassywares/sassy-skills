@@ -8,6 +8,8 @@ import { logicalRoot } from './checkout.mjs';
 import { resolveTarget } from './targets.mjs';
 import { digest, readRecord, updateRecord } from './trust-store.mjs';
 
+export const primaryCleanupReason = 'inspect cleanup from the primary checkout';
+
 function requests(leaf) {
   const { value } = leaf.source;
   if (value == null || value === false) return [];
@@ -85,7 +87,7 @@ function inspect(config, start, cleanup, selected, relevant) {
       if (!source || realpathSync(source) !== source) throw new Error('permission requires a real configuration source');
       const teardown = leaf.trust === 'prune' || (leaf.trust === 'lifecycle' && path.at(-1) === 'remove');
       if (cleanup && !teardown) continue;
-      if (!cleanup && teardown && config.move) throw new Error('inspect cleanup from the primary checkout');
+      if (!cleanup && teardown && config.move) throw new Error(primaryCleanupReason);
       const owner = leaf.trust === 'direct-push' ? identity.projectRoot : leaf.root;
       const project = cleanup ? owner : logicalRoot(config.move, owner);
       if (identity.member && !config.layers.project.some(layer => layer.file === source)) {
@@ -131,6 +133,11 @@ function optionsFor(row, selected) {
   return row.id === selected ? ['deny', 'once', 'project', 'inheritors'] : ['deny', 'project', 'inheritors'];
 }
 
+function expectedScope(choice, previous) {
+  if (!choice || choice === 'keep') return previous;
+  return ['project', 'inheritors'].includes(choice) ? choice : undefined;
+}
+
 function editRecord(current, relevant, edits, decisions) {
   const changes = edits.filter(row => ['project', 'inheritors', 'revoke'].includes(decisions.get(row.id)));
   const matched = matchGrants(relevant, current.grants);
@@ -159,9 +166,7 @@ function editRecord(current, relevant, edits, decisions) {
   // A retained wildcard must not silently move onto a revoked declaration.
   const after = matchGrants(relevant, current.grants);
   for (const row of relevant) {
-    const choice = decisions.get(row.id);
-    const expected = !choice || choice === 'keep' ? matched.get(row)?.scope :
-      ['project', 'inheritors'].includes(choice) ? choice : undefined;
+    const expected = expectedScope(decisions.get(row.id), matched.get(row)?.scope);
     if (after.get(row)?.scope !== expected) throw new Error('conflicting trust choices; review overlapping permissions');
   }
 }
@@ -212,14 +217,31 @@ function review(options, state, selected, ask) {
     ) : record.revision;
     revisions.set(source, revision);
   }
-  return { decisions, revisions };
+  // An answer (even a successful rename) is not a receipt. Re-resolve the
+  // original rows and read all affected sources after the last independent
+  // write. For live use capture the executable in this same verified scan.
+  const saved = scan(options, selected);
+  if ((!use || first) && (saved.rows.length !== rows.length || !isDeepStrictEqual(saved.blocked, state.blocked))) {
+    throw new Error('could not verify review: permissions changed');
+  }
+  for (const row of rows) {
+    const record = saved.records.get(row.source);
+    const allowed = expectedScope(decisions.get(row.id), row.allowed) ?? null;
+    if (!record?.reviewed.includes(row.project) || record.revision !== revisions.get(row.source) ||
+        !isDeepStrictEqual(saved.byId.get(row.id), { ...row, allowed })) {
+      throw new Error('could not verify review: permission or saved record changed');
+    }
+  }
+  return { decisions, saved };
 }
 
 // Setup route. A completed review is not permission to perform an action.
 export function reviewTrust(options, ask) {
   const state = scan(options);
-  const reviewed = !!review(options, state, null, ask);
-  return { reviewed, ...inspectTrust(options) };
+  const result = review(options, state, null, ask);
+  if (!result) return { reviewed: false, ...inspectTrust(options) };
+  const { identity, rows, blocked } = result.saved;
+  return { reviewed: true, identity, rows, blocked, choices: rows.map(row => result.decisions.get(row.id)) };
 }
 
 // First-use and subsequent use route. Call *after* workflow gates. Invoke
@@ -229,7 +251,7 @@ export function withPermission(options, id, action, ask) {
   if (typeof action !== 'function') throw new Error('expected an action');
   const state = scan(options);
   const row = select(state, id);
-  let revision = state.records.get(row.source).revision;
+  let fresh;
   let once = false;
   if (!row.allowed) {
     const result = review(options, state, id, ask);
@@ -237,11 +259,15 @@ export function withPermission(options, id, action, ask) {
     const choice = result.decisions.get(id);
     if (choice === 'deny') return { status: 'denied' };
     once = choice === 'once';
-    revision = result.revisions.get(row.source);
+    fresh = result.saved;
+  } else {
+    fresh = scan(options, id);
+    if (fresh.records.get(row.source)?.revision !== state.records.get(row.source).revision) {
+      throw new Error('permission changed before use');
+    }
   }
-  const fresh = scan(options, id);
   const current = select(fresh, id);
-  if ((!once && !current.allowed) || readRecord(current.source).revision !== revision) {
+  if ((!once && !current.allowed) || readRecord(current.source).revision !== fresh.records.get(row.source).revision) {
     throw new Error('permission changed before use');
   }
   const { bytes, files } = fresh.snapshot;

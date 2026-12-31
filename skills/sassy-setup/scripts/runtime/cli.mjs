@@ -1,7 +1,8 @@
 // No mode executes actions. Only trust-review can request human consent.
-import { reviewTrust } from './trust.mjs';
+import { primaryCleanupReason, reviewTrust } from './trust.mjs';
+import { writeSync } from 'node:fs';
 import { isatty } from 'node:tty';
-import { blockedLines, literal, totals } from './permission-ui.mjs';
+import { blockedLines, reviewLines, totals } from './permission-ui.mjs';
 import { reviewDisplay, terminalReview } from './terminal-review.mjs';
 import { paint } from './display.mjs';
 import { parseConfig, readConfig } from './config.mjs';
@@ -69,24 +70,35 @@ export function main([mode, file, key, ...extra]) {
     if (!file || !['project', 'workspace'].includes(key) || extra.length) return 2;
     try {
       const result = reviewTrust({ start: file, scope: key }, terminalReview);
-      if (!isatty(1)) console.log(JSON.stringify(result));
-      else {
-        const interactive = !!reviewDisplay();
+      const display = reviewDisplay();
+      const stdoutTTY = isatty(1);
+      if (!stdoutTTY) {
+        const { reviewed, identity, rows, blocked } = result;
+        console.log(JSON.stringify({ reviewed, identity, rows, blocked }));
+      }
+      // A second TTY on stdout is not the terminal that reviewed the choices.
+      if (result.reviewed ? display : stdoutTTY) {
+        const show = display ? line => writeSync(display, line + '\n') : console.log;
         let status;
-        if (result.reviewed) status = 'Review complete';
-        else if (result.rows.length && interactive) status = 'No review saved';
+        if (result.reviewed) status = 'Saved and verified';
+        else if (result.rows.length && display) status = 'No review saved';
         else if (result.rows.length) status = 'Not reviewed — use an interactive terminal to review permissions';
         else if (result.blocked.length) status = 'Review blocked';
         else status = 'No permissions requested';
-        console.log(`\n${status}. Nothing ran.\n${totals(result, paint)}`);
-        if (result.blocked.length && (!result.rows.length || !interactive)) {
-          console.log('');
-          for (const line of blockedLines(result.blocked, paint)) console.log(line);
+        show(`\n${status}. Nothing ran.\n${totals(result, paint)}`);
+        for (const line of reviewLines(result)) show(line);
+        if (result.blocked.length && (result.reviewed || !result.rows.length || !display)) {
+          show('');
+          for (const line of blockedLines(result.blocked, paint)) show(line);
         }
       }
-      return result.blocked.length || (!result.reviewed && result.rows.length) ? 1 : 0;
-    } catch (error) {
-      console.error(isatty(2) ? 'Review failed: ' + literal(error.message) : error.message);
+      // A linked copy cannot review primary-only removal. That separate
+      // task does not invalidate a verified review of the available rows.
+      if (result.reviewed && result.blocked.every(b => b.reason === primaryCleanupReason)) return 0;
+      return result.blocked.length || !result.reviewed && result.rows.length ? 1 : 0;
+    } catch {
+      console.error('Review failed: could not verify all choices. Some changes may have been saved. Nothing ran. ' +
+        'Check the project folder, scope and private trust storage, then review again.');
       return 1;
     }
   }

@@ -7,19 +7,33 @@ export function reviewDisplay() {
   return isatty(0) && isatty(2) && fstatSync(0).rdev === fstatSync(2).rdev ? 2 : null;
 }
 
-// Use the same terminal for input and display. Raw mode lets us reject
-// type-ahead, escapes, Ctrl-D and multiple lines instead of leaving a pasted
-// answer for the next prompt. No flags, environment defaults or stdin pipes.
+// Use the same terminal for input and display. Reject queued or batched
+// answers and escapes (including bracketed paste). A delayed unmarked byte
+// is indistinguishable from a keypress. No flags, environment defaults or pipes.
 export function terminalReview(prompt) {
   const fd = reviewDisplay();
-  if (!fd || process.stdin.isRaw || process.stdin.readableFlowing || process.stdin.readableLength) return null;
+  if (!fd) return null;
+  const say = line => writeSync(fd, line + '\n');
+  const stopped = 'Review stopped: expected one key at a time from this terminal. No choices saved.';
+  if (process.stdin.isRaw || process.stdin.readableFlowing || process.stdin.readableLength) {
+    say(stopped);
+    return null;
+  }
   const input = Buffer.alloc(4096);
   const wait = new Int32Array(new SharedArrayBuffer(4));
   const read = () => {
-    try { return input.toString('latin1', 0, readSync(0, input, 0, input.length, null)); }
-    catch (error) { if (error.code === 'EAGAIN') return null; throw error; }
+    // Ignore standalone Enter fragments even across screens. Only EAGAIN
+    // means the queue is clear; EOF or a read failure stops the review.
+    for (;;) {
+      let length;
+      try { length = readSync(0, input, 0, input.length, null); }
+      catch (error) { return error.code === 'EAGAIN' ? null : ''; }
+      if (!length) return '';
+      const part = input.toString('latin1', 0, length);
+      if (!/^[\r\n]+$/.test(part)) return part;
+    }
   };
-  const say = line => writeSync(fd, line + '\n');
+  let cancelled = false;
   function pick({ title, lines, choices }) {
     if (read() !== null) return null;
     say('');
@@ -33,28 +47,29 @@ export function terminalReview(prompt) {
       if (!decisions.includes(choice)) say(paint('muted', `  ${choice.key}  ${choice.label}`));
     }
     say('');
-    say(paint('muted', '› Choose a key, then Enter:'));
-    let answer = '';
     for (;;) {
-      const part = read();
-      if (part === '') return null;
-      if (part !== null) {
-        answer += part;
-        if (!/^[1-9dDbBqQ?][\r\n]?$/.test(answer)) return null;
-        if (answer.length === 2) {
-          Atomics.wait(wait, 0, 0, 50);
-          if (read() !== null) return null;
-          return choices.find(choice => choice.key === answer[0].toUpperCase());
-        }
+      if (read() !== null) return null; // type-ahead during display or retry
+      say(paint('muted', '› Choose a key:'));
+      let part;
+      while ((part = read()) === null) Atomics.wait(wait, 0, 0, 20);
+      const key = /^[\r\n]*([ -~])[\r\n]*$/.exec(part)?.[1];
+      if (!key) return null;
+      // Catch closely spaced keys split across reads, not their provenance.
+      Atomics.wait(wait, 0, 0, 50);
+      if (read() !== null) return null;
+      const choice = choices.find(choice => choice.key === key.toUpperCase());
+      if (choice) {
+        cancelled = choice.key === 'Q';
+        return choice;
       }
-      Atomics.wait(wait, 0, 0, 20);
+      say(paint('warn', 'Key not listed. Choose one of: ' + choices.map(c => c.key).join(', ')));
     }
   }
   try {
     process.stdin.setRawMode(true);
     writeSync(fd, '\x1b[?2004h'); // bracketed paste starts with a rejected escape
     const answer = hostReview(pick, paint)(prompt);
-    if (!answer) say('Review cancelled. No choices saved.');
+    if (!answer) say(cancelled ? 'Review cancelled. No choices saved.' : stopped);
     return answer;
   } finally {
     process.stdin.setRawMode(false);

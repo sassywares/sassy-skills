@@ -179,11 +179,19 @@ elif case == 'review':
     try:
         source.write_text('worktrees: {remove: prepare}\n')
         blocked = tty(*review, status=1)
-        contains(blocked, 'Blocked · Remove a temporary work folder',
+        contains(blocked, 'Review blocked. Nothing ran.', 'Blocked · Remove a temporary work folder',
                  'Review removal from the original project folder, not this temporary copy.')
         assert 'You can still review other permissions here.' not in blocked, blocked
+        assert 'Saved and verified' not in blocked and 'Choose a key' not in blocked, blocked
     finally:
         source.write_bytes(original)
+    # A verified review is distinct from cancellation and from an action.
+    saved = tty(*review, keys='1111', status=0).split('Saved and verified. Nothing ran.')
+    assert len(saved) == 2, saved
+    contains(saved[1], '0 allowed · 3 not allowed · 1 blocked', 'Skipped: Merge pull requests',
+             'Skipped: Run a project task after a pull request merges',
+             'Skipped: Run a script when creating a temporary work folder',
+             'Review removal from the original project folder, not this temporary copy.')
 elif case == 'permission':
     action = ('worktree', 'create', 'feat/one')
     ran = root / 'ran'
