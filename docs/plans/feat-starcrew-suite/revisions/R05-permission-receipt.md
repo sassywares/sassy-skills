@@ -3,12 +3,12 @@ artifact: revision
 r: 5
 date: 2027-01-01
 generated_by: sassy-plan@0.19.16
-status: open
+status: applied
 confirmed: true
 supersedes: []
 depends_on: []
 phases: [P4]
-commit: null
+commit: 2d81336ef302e1eca15665b45c0a419810a36601
 ---
 
 # R05 — Clarify the permission receipt
@@ -25,3 +25,7 @@ commit: null
 
 - **R05.1 — amend · P4.** Refine the final verified summary, not the interaction flow. Lead with what was saved and where it applies. Distinguish unchanged, skipped, revoked and blocked decisions as applicable, retain verifiable details and make clear that no action ran.
   - Superseded: none — additional P4 criterion. Defer implementation until the combined review ends.
+
+## Recorded
+
+- **R05.1 — applied.** The verified terminal receipt confirms nothing ran, groups decisions by project and settings source, and shows blocked permissions before totals. The prompts are unchanged. All 28 sandboxed tests in `tests/runtime-trust.mjs` and `tests/permission-receipt.mjs` passed, covering receipt order, attribution, CLI and detector output, and redirected JSON. No plan text was superseded.
