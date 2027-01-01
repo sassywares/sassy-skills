@@ -28,7 +28,11 @@ After a setup review is saved and verified in the terminal, the receipt confirms
 
 ## If it goes wrong
 
-If the scope is ambiguous, confirm the directory before any write. For drift, request a fresh init and review the proposed fix; existing settings are not silently replaced. Resolve role conflicts or stale definitions in your harness and recheck. If tooling is missing or shadowed, resolve the user installation first. If your host can’t collect a required permission directly, the agent pauses only the affected action and its dependents. It won’t open a terminal for approval. You may independently start an interactive CLI review; the agent checks permissions afresh before acting.
+If the scope is ambiguous, confirm the directory before any write. For drift, request a fresh init and review the proposed fix; existing settings are not silently replaced. Resolve role conflicts or stale definitions in your harness and recheck. If tooling is missing or shadowed, resolve the user installation first.
+
+When you upgrade from Sassy Skills to Starcrew, other sessions must not be able to see or use a partly upgraded installation, even if the upgrade stops halfway. If your agent can’t verify that protection, it leaves your installation alone.
+
+If your host can’t collect a required permission directly, the agent pauses only the affected action and its dependents. It won’t open a terminal for approval. You may independently start an interactive CLI review; the agent checks permissions afresh before acting.
 
 ## Related workflows and skills
 

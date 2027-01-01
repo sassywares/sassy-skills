@@ -48,6 +48,14 @@ PI_SDK_INDEX=/absolute/path/to/dist/index.js timeout 90 node --test tests/starcr
 
 This runs the SDK's `loadSkills` in fresh processes with explicit skill paths and defaults disabled. Copied skill-directory and package layouts exercise old-only selection, overlap, interrupted retirement, restoration and new-only selection. It checks the exact roster, paths, skill and setup helper bytes and five bundled role files, rejecting wrong or duplicate sources, damage and redirection. It tests neither package registration nor a live session. Reading role files is not native role resolution or dispatch; restarting a loader does not prove a persistent guard.
 
+On macOS, run [the D33 isolation rehearsal](../tests/starcrew-upgrade-isolation.py) from the checkout with the same local commit and trusted SDK:
+
+```sh
+PI_SDK_INDEX=/absolute/path/to/pi-coding-agent/dist/index.js /opt/homebrew/bin/timeout --foreground -k 30s 120s python3 -IB tests/starcrew-upgrade-isolation.py
+```
+
+In a disposable home, `sandbox-exec` restricts competing default and explicit SDK discovery and direct reads. The test interrupts an inspection, checks a continuing competitor and its child, then kills the competitor’s supervisor and starts a separate one with the same kernel policy reapplied. Allowed reads show the difference. This does not protect unsupervised sessions, prove continuous host policy during restart, or test stale definitions, caches, native resolution or dispatch.
+
 **Release and cutover are blocked.** Require trusted evidence for the target harness: exclusive selection in one isolated upgrade session, no other discovery or sessions, no effective stale native definitions and all dispatch disabled throughout overlap, even across interruptions. After the switch verify normal discovery and enforced native role selection, including child dispatch. Do not edit roles or settings to make the rehearsal pass. SDK results cannot establish these guarantees or support in other harnesses.
 
 The upgrade and rollback rehearsal with local artifacts (P4-Q1) remains pending. Confirm actual harness resolution and historical plan, goal and revision handling; structural tests alone cannot establish these. The user confirmed both permission reviews (P4-Q2) succeeded. The final comparison file was unavailable for independent verification. This result grants no authorization. Neither old grants nor upgrade approval authorize configured actions.
