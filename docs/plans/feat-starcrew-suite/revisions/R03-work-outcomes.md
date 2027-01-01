@@ -3,12 +3,12 @@ artifact: revision
 r: 3
 date: 2027-01-01
 generated_by: sassy-plan@0.19.16
-status: open
+status: applied
 confirmed: true
 supersedes: []
 depends_on: []
 phases: [P3]
-commit: null
+commit: 93fbb3079047cc96f8d05d38aa45c6fcfdade7da
 ---
 
 # R03 — Explain what the user gets from Work and its reviews
@@ -27,3 +27,8 @@ commit: null
 
 - **R03.1 — amend · P3.** Lead with the implemented change the user can inspect and the reasons for the independent checks. Explain what each applicable agent catches, when and how many participate; do not promise three reviewers for every change or imply automatic shipping. Put mechanics under process and approvals, not in the opening value statement. Use this outcome-first lens to check the other guides for the same issue; preserve Commit as accepted.
   - Superseded: none — addition to P3’s Done when. Guide copy only; defer implementation until the combined review ends.
+
+## Recorded
+
+- **R03.1 — applied.** Work now explains what readers can inspect, how many checks apply and what each agent looks for. Cycle, Scout, Ticket and Worktree also lead with user outcomes. Guide checks passed for 24 guides and 196 links, including mutation checks.
+- Superseded plan text: none.
