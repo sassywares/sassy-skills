@@ -8,13 +8,15 @@ A suite of agent skills that takes software from an idea to a verified release. 
 
 **Before installing:** These instructions target the Starcrew release. Until the repository rename and package publication are verified, use the installation guide for your released version instead.
 
-**If you already have Sassy Skills, stop here.** Don’t run the first-install commands or overwrite your installation. Ask your coding agent:
+**Already using Sassy Skills?** Starcrew is the new name for Sassy Skills. Instead of installing from scratch, ask your coding agent:
 
 ```text
 Upgrade Sassy Skills to Starcrew.
 ```
 
-Review the proposed changes before approving them. The commands below are for a **first install** and follow the current source branch or npm’s latest release. They don’t pin a version. If you need to stay on a specific release, don’t use them.
+Review the proposed changes before approving them.
+
+The commands below are for a **first install** and follow the current source branch or npm’s latest release. They don’t pin a version. If you need to stay on a specific release, don’t use them.
 
 Choose **one** global route for your coding agent, not both. You need Node.js 18+, npm, Bash and Git (also rsync for snapshots). Run these commands in a terminal outside any project. Both routes register `~/.local/bin/starcrew`. Continue to the matching bootstrap block only after the installer succeeds and you've verified the destination.
 
