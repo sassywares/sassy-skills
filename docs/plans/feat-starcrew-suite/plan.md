@@ -230,4 +230,4 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 | R03 | 2027-01-01 | amend | P3 | Lead with user outcomes and explain the value of Work’s applicable reviews. | applied |
 | R04 | 2027-01-01 | amend | P4 | Simplify the existing-user introduction to the rename and agent request. | applied |
 | R05 | 2027-01-01 | amend | P4 | Clarify the verified permission receipt without changing CLI interaction. | applied |
-| R06 | 2027-01-01 | amend | P4 | Use available trusted in-window tools without harness-specific dependencies. | open |
+| R06 | 2027-01-01 | amend | P4 | Use available trusted in-window tools without harness-specific dependencies. | applied |
