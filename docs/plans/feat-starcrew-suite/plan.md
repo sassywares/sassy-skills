@@ -2,7 +2,7 @@
 type: feat
 status: active
 created: 2026-12-30
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Starcrew — the suite, its first run and its user guides
@@ -118,11 +118,13 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 
 **Done when:** A developer already using an AI coding agent can identify Starcrew, choose one global install route, paste one natural-language request, and understand the source-backed, read-only result without navigating internal instructions. Explain what to expect without presenting a mock transcript. The README contains no workflow charts or step-by-step delivery manuals.
 
+**Done when (R01, additional):** Both installation routes end with a concise, verified result, harness-specific reload guidance and the first request to ask the coding agent. The offline rehearsal summarizes its own checks and limitations, keeping diagnostics available separately. Preserve explicit CLI help and machine-readable output.
+
 #### QA — P1 (Manual)
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P1-Q1 | Starting with only the rendered README, install in a clean fixture and try the example. Verify source-backed answers and no project changes. | Manual | Pending | |
+| P1-Q1 | Starting with only the rendered README, install in a clean fixture and try the example. Verify source-backed answers and no project changes. | Manual | Pending | README reviewed; offline install ran, but output needs R01. Live agent request and revised experience not verified. |
 
 ### P2 — Guides by task
 
@@ -143,7 +145,7 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P2-Q1 | Compare the team-accounts example with a single coordinated change. Follow both links and confirm that boundaries, approvals and outcomes differ clearly. | Manual | Pending | |
+| P2-Q1 | Compare the team-accounts example with a single coordinated change. Follow both links and confirm that boundaries, approvals and outcomes differ clearly. | Manual | Pending | Asked what to change in the two workflow guides; user answered “nothing”. No revision requested. |
 
 ### P3 — One guide per public skill
 
@@ -160,11 +162,13 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 
 **Done when:** Every public roster entry has exactly one discoverable human page, each example is valid, and users can tell whether it reads, writes, commits, pushes or waits.
 
+**Additional guide criteria:** R02 — Overview describes a short, source-backed inventory of the reader’s project without assuming specific files, commands or tools. R03 — “What you get” leads with the user’s result and why it matters. Work explains what each applicable review protects against and when the number of agents varies. Check other guides for the same issue; leave Commit as reviewed. Keep process and approvals in their own sections.
+
 #### QA — P3 (Manual)
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P3-Q1 | Pick one read-only, one writing and one coordinating skill. Use only their pages to predict inputs, outputs and approvals; compare with actual disposable runs. | Manual | Pending | |
+| P3-Q1 | Pick one read-only, one writing and one coordinating skill. Use only their pages to predict inputs, outputs and approvals; compare with actual disposable runs. | Manual | Pending | Commit fine; Overview and Work need R02 and R03. Disposable comparisons still outstanding. |
 
 ### P4 — Rename the public suite safely
 
@@ -183,12 +187,18 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 
 **Done when:** A clean user and an upgrading user can each discover one consistent suite, retain control of their files and run the documented first task. Block release when names, publishing access, transition or rollback remain unverified.
 
+**Additional criterion (R04):** Keep the README introduction for existing users to the name change and one agent request in place of a fresh install. The upgrade safeguards stay in force.
+
+**Additional criterion (R05):** Keep the interactive CLI flow. Make the verified receipt clear about saved permissions, scope and other outcomes, distinct from running an action.
+
+**Additional criterion (R06):** Keep permission review portable. Prefer an available trusted in-window prompt, with command handling and verification behind the scenes. No harness-specific dependencies. Without direct human input, pause the affected operation and explain in chat; retain optional interactive CLI review. D32 still applies.
+
 #### QA — P4 (Manual)
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
 | P4-Q1 | Rehearse upgrade and rollback using local artifacts. Confirm existing plans and custom extensions remain usable, with no duplicate skill resolution. | Manual | Pending | |
-| P4-Q2 | In a disposable, isolated installation, confirm the user personally reviews a new permission and that old approvals alone cannot authorize the renamed suite. Confirm old trust records remain unchanged. | Manual | Pending | |
+| P4-Q2 | In a disposable, isolated installation, confirm the user personally reviews a new permission and that old approvals alone cannot authorize the renamed suite. Confirm old trust records remain unchanged. | Manual | Pending | CLI flow liked; receipt needs R05. Lab started but final comparison file not present at review. Do not infer approval or repeat the run. |
 
 ### P5 — Documentation maintenance and release checks
 
@@ -209,9 +219,15 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P5-Q1 | Change a sample skill without its guide, then add the guide change; also try a documented internal-only exception. Verify structural checks require an update or explanation, and separately review whether the guide or exception is semantically accurate. | Manual | Pending | |
+| P5-Q1 | Change a sample skill without its guide, then add the guide change; also try a documented internal-only exception. Verify structural checks require an update or explanation, and separately review whether the guide or exception is semantically accurate. | Manual | Pending | User happy with the documentation approach; individual fixture comparisons not attested. |
 
 ## Revisions
 
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
+| R01 | 2026-12-31 | amend | P1 | Make installation and rehearsal results useful; implement after the combined review. | open |
+| R02 | 2027-01-01 | amend | P3 | Describe Overview as an inventory tailored to the actual project. | open |
+| R03 | 2027-01-01 | amend | P3 | Lead with user outcomes and explain the value of Work’s applicable reviews. | open |
+| R04 | 2027-01-01 | amend | P4 | Simplify the existing-user introduction to the rename and agent request. | open |
+| R05 | 2027-01-01 | amend | P4 | Clarify the verified permission receipt without changing CLI interaction. | open |
+| R06 | 2027-01-01 | amend | P4 | Use available trusted in-window tools without harness-specific dependencies. | open |
