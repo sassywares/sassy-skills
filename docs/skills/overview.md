@@ -6,7 +6,7 @@ Use **Overview** (`starcrew-overview`) before trying a command in an unfamiliar 
 
 ## What you get
 
-A short inventory of the stack, task runner, install, start, stop and test commands, Compose and environment file paths, and whether there's a project configuration for the suite. Each known command comes with its source file. A missing answer is `unknown`, not a guess.
+A short inventory of your project to help you get oriented before running anything. Overview shows what it finds in your files, where each answer comes from, and what’s still unknown.
 
 ## Try it
 
