@@ -169,6 +169,7 @@ elif case == 'review':
     contains(why, 'cannot approve itself', '\n\n  B  Back')
     contains(confirm, 'Confirm choices', str(entry), str(source), '1  Confirm review — run nothing\n\n  B  Back',
              'Review cancelled. No choices saved.', 'No review saved. Nothing ran.')
+    assert 'saved and verified' not in confirm.lower(), confirm
     # Redirected output is still the structured result with the original blocked reason.
     result = redirected(cli, '--root', root, *review, status=1)
     data = json.loads(result.stdout)
@@ -182,16 +183,27 @@ elif case == 'review':
         contains(blocked, 'Review blocked. Nothing ran.', 'Blocked · Remove a temporary work folder',
                  'Review removal from the original project folder, not this temporary copy.')
         assert 'You can still review other permissions here.' not in blocked, blocked
-        assert 'Saved and verified' not in blocked and 'Choose a key' not in blocked, blocked
+        assert 'saved and verified' not in blocked.lower() and 'Choose a key' not in blocked, blocked
     finally:
         source.write_bytes(original)
     # A verified review is distinct from cancellation and from an action.
-    saved = tty(*review, keys='1111', status=0).split('Saved and verified. Nothing ran.')
+    saved = tty(*review, keys='1111', status=0).split('Permission review saved and verified. Nothing ran.')
     assert len(saved) == 2, saved
-    contains(saved[1], '0 allowed · 3 not allowed · 1 blocked', 'Skipped: Merge pull requests',
-             'Skipped: Run a project task after a pull request merges',
-             'Skipped: Run a script when creating a temporary work folder',
-             'Review removal from the original project folder, not this temporary copy.')
+    assert saved[1].strip('\n').splitlines() == [
+        f'Project: "{args[1]}"',
+        f'  Settings source: "{source}"',
+        '    Skipped: Merge pull requests',
+        '    Skipped: Run a project task after a pull request merges',
+        '      Branch pattern: "*" · step 1',
+        f'      File: "{entry}"',
+        '    Skipped: Run a script when creating a temporary work folder',
+        f'      File: "{root / "prepare"}"',
+        '',
+        'Blocked · Remove a temporary work folder',
+        'Review removal from the original project folder, not this temporary copy.',
+        '',
+        '0 allowed · 3 not allowed · 1 blocked',
+    ], saved[1]
 elif case == 'permission':
     action = ('worktree', 'create', 'feat/one')
     ran = root / 'ran'
