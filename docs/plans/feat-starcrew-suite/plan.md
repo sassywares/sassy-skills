@@ -226,7 +226,7 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 | R | Date | Class | Target | Summary | Status |
 |---|------|-------|--------|---------|--------|
 | R01 | 2026-12-31 | amend | P1 | Make installation and rehearsal results useful; implement after the combined review. | applied |
-| R02 | 2027-01-01 | amend | P3 | Describe Overview as an inventory tailored to the actual project. | open |
+| R02 | 2027-01-01 | amend | P3 | Describe Overview as an inventory tailored to the actual project. | applied |
 | R03 | 2027-01-01 | amend | P3 | Lead with user outcomes and explain the value of Work’s applicable reviews. | open |
 | R04 | 2027-01-01 | amend | P4 | Simplify the existing-user introduction to the rename and agent request. | open |
 | R05 | 2027-01-01 | amend | P4 | Clarify the verified permission receipt without changing CLI interaction. | open |

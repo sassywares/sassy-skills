@@ -3,12 +3,12 @@ artifact: revision
 r: 2
 date: 2027-01-01
 generated_by: sassy-plan@0.19.16
-status: open
+status: applied
 confirmed: true
 supersedes: []
 depends_on: []
 phases: [P3]
-commit: null
+commit: a8154515964db8f6c110d0b6ba3585a7bae8ea28
 ---
 
 # R02 — Describe the project the reader actually has
@@ -27,3 +27,8 @@ commit: null
 
 - **R02.1 — amend · P3.** Present Overview as a short inventory of the reader’s own project, based on what can be found. Show where answers come from and what remains unknown. Do not lead with a checklist of jargon, imply every project has particular tools or files, or promise exhaustive discovery.
   - Superseded: none — addition to P3’s Done when. Guide copy only; defer implementation until the combined review ends.
+
+## Recorded
+
+- **R02.1 — applied.** Overview now describes an inventory based on the reader’s project, with sources and unknowns rather than assumed tools. Guide checks passed for 24 guides and 196 links, including mutation checks.
+- Superseded plan text: none.
