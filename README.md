@@ -14,7 +14,7 @@ A suite of agent skills that takes software from an idea to a verified release. 
 Upgrade Sassy Skills to Starcrew.
 ```
 
-Review the proposed changes before approving them. If another session could see a partial upgrade, your agent stops before changing your installation.
+Approve each change separately. Both suites may be unavailable during the switch. If your agent can’t verify a safe switch and recovery, it stops at the preview.
 
 The commands below are for a **first install** and follow the current source branch or npm’s latest release. They don’t pin a version. If you need to stay on a specific release, don’t use them.
 

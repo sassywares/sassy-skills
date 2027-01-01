@@ -50,7 +50,7 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 - D30 (user-approved): Offer a reviewed, project-by-project update of identified suite-owned `sassy-*` references to their corresponding `starcrew-*` names, rather than relying on compatibility aliases. Never silently edit projects; preserve custom skills and unrelated text, use the known suite roster rather than prefix matching, and preview changes before approval. Resolve ambiguous references with the user; do not guess or overwrite.
 - D31 (user-approved): Offer to replace verified suite-owned global `sassy-*` installations with `starcrew-*`, after a preview and explicit approval. Preserve custom skills, refuse ambiguous or occupied destinations, and maintain a tested rollback path; do not leave duplicate suites as the intended completed state. The ownership proof and concrete replacement procedure are still to be designed.
 - D32 (user-approved): Make the primary upgrade entry an agent-guided request, not a new standalone upgrade command. The agent inspects and explains the proposed upgrade; the person approves each consequential change and completes any fresh permission review through a trusted direct-human UI. Agent facilitation is not approval.
-- D33 (user-approved): Provide access to new upgrade guidance by installing Starcrew alongside the old suite temporarily, then offer the reviewed replacement of verified old copies (D31). Prevent ambiguous skill selection during that interval; retain old copies unless their removal is explicitly approved. The concrete safe routing and rollback mechanism remain to be designed and proved; do not assume a harness resolves duplicates safely.
+- D33 (user-approved; temporary overlap superseded by R07, see P4): Provide access to new upgrade guidance by installing Starcrew alongside the old suite temporarily, then offer the reviewed replacement of verified old copies (D31). Prevent ambiguous skill selection during that interval; retain old copies unless their removal is explicitly approved. The concrete safe routing and rollback mechanism remain to be designed and proved; do not assume a harness resolves duplicates safely.
 - D34 (user-directed): Keep everything at existing home locations under `~/.sassywares/`; do not create or migrate to a `starcrew` subdirectory. Retain the existing global config path. This supersedes the home-path relocation in D23 and the associated home-copy proposal in D24; it does not itself authorize a change to trust records or project files.
 - D35 (user-approved): Preserve existing active and completed plans and goals without rewriting old skill names solely for the rename. Starcrew must continue to understand those historical references and preserve artifact identity and revision history; that reader compatibility is not a blanket executable alias or permission to bypass current trust gates. Prove representative old records can still be read and resumed safely.
 - D36 (user-approved in principle): After `@sassywares/starcrew` is published and verified, propose marking the old npm package deprecated with a link to Starcrew. Explicit approval at that time is required for the registry change; never unpublish the old package or imply it updates existing installations.
@@ -81,11 +81,11 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 
 ## Deferred
 - Visual branding, artwork and palette/typography guidance — a separate later pass handled by the user (D44–D46).
-- Implementation-time mechanisms for ownership proof, safe temporary dual installation, distinct fresh trust and rollback — delegated within A1; investigate and fixture-prove before cutover, returning consequential choices to the user. Exact package/repository availability and publishing access must be rechecked at the release gate; current lookups do not reserve names.
+- Implementation-time mechanisms for ownership proof, a guarded no-overlap switch (R07 replaces “safe temporary dual installation”), distinct fresh trust and rollback — delegated within A1; investigate and fixture-prove before cutover, returning consequential choices to the user. Exact package/repository availability and publishing access must be rechecked at the release gate; current lookups do not reserve names.
 - Final release version, old npm-package deprecation and the maintainer machine's local transition — each has its own later release/approval gate (D36, D41, D43, D48); none is authorized by confirming this plan.
 
 ## Assumptions
-- A1 (user-delegated): Design the technical mechanisms for proving suite ownership, avoiding ambiguous duplicate selection during temporary overlap, preserving old trust records while requiring fresh Starcrew approval, and rollback. Stay within the confirmed boundaries, prove each in disposable fixtures, and stop for the user on a consequential trade-off, ambiguity or expansion. Delegation does not authorize external operations, changes to personal installations or manufacture of human approval.
+- A1 (user-delegated): Design the technical mechanisms for proving suite ownership, preventing overlap in both directions (R07 replaces “avoiding ambiguous duplicate selection during temporary overlap”), preserving old trust records while requiring fresh Starcrew approval, and rollback. Stay within the confirmed boundaries, prove each in disposable fixtures, and stop for the user on a consequential trade-off, ambiguity or expansion. Delegation does not authorize external operations, changes to personal installations or manufacture of human approval.
 
 ## Phase tracking
 
@@ -193,6 +193,8 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 
 **Additional criterion (R06):** Keep permission review portable. Prefer an available trusted in-window prompt, with command handling and verification behind the scenes. No harness-specific dependencies. Without direct human input, pause the affected operation and explain in chat; retain optional interactive CLI review. D32 still applies.
 
+**Additional criterion (R07; supersedes D33’s “installing Starcrew alongside the old suite temporarily”):** Prepare and verify Starcrew and recovery copies outside discovery. Prove a guarded switch and reverse with independent discovery at every interruption boundary: one intact suite or a clearly unavailable suite, never mixed or partial. Preserve originals, approvals, project extensions and trust boundaries. Stop before changing a live installation if that guarantee cannot be met.
+
 #### QA — P4 (Manual)
 
 | ID | Check | Mode | Status | Notes |
@@ -231,3 +233,4 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 | R04 | 2027-01-01 | amend | P4 | Simplify the existing-user introduction to the rename and agent request. | applied |
 | R05 | 2027-01-01 | amend | P4 | Clarify the verified permission receipt without changing CLI interaction. | applied |
 | R06 | 2027-01-01 | amend | P4 | Use available trusted in-window tools without harness-specific dependencies. | applied |
+| R07 | 2027-01-01 | amend | P4 | Prepare outside discovery and switch without overlap in either direction. | open |
