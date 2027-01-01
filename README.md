@@ -36,7 +36,12 @@ INSTALL_HOME="$(CDPATH= cd -P -- "${HOME:?HOME is not set}" && pwd -P)" &&
   test "$(CDPATH= cd -P -- "$SETUP/scripts" && pwd -P)" = "${INSTALL_HOME%/}/.agents/skills/starcrew-setup/scripts" &&
   test -f "$SETUP/scripts/bootstrap.mjs" && test ! -L "$SETUP/scripts/bootstrap.mjs" &&
   SASSY_CLI="$(node "$SETUP/scripts/bootstrap.mjs" install)" &&
-  "$SASSY_CLI" --help
+  CLI_HELP="$("$SASSY_CLI" --help)" &&
+  printf '%s\n' "$CLI_HELP" | grep '^Usage: starcrew ' >/dev/null &&
+  printf '%s\n' 'Starcrew’s terminal command is ready.' \
+    'Reload or restart your coding agent, then open a project and ask:' \
+    'Explain how this project runs and show me where you found each command.' ||
+  { printf '%s\n' 'Could not verify Starcrew. Stop and see Installation help below.' >&2; false; }
 ```
 
 **For a copy in `~/.claude/skills` instead:**
@@ -47,7 +52,12 @@ INSTALL_HOME="$(CDPATH= cd -P -- "${HOME:?HOME is not set}" && pwd -P)" &&
   test "$(CDPATH= cd -P -- "$SETUP/scripts" && pwd -P)" = "${INSTALL_HOME%/}/.claude/skills/starcrew-setup/scripts" &&
   test -f "$SETUP/scripts/bootstrap.mjs" && test ! -L "$SETUP/scripts/bootstrap.mjs" &&
   SASSY_CLI="$(node "$SETUP/scripts/bootstrap.mjs" install)" &&
-  "$SASSY_CLI" --help
+  CLI_HELP="$("$SASSY_CLI" --help)" &&
+  printf '%s\n' "$CLI_HELP" | grep '^Usage: starcrew ' >/dev/null &&
+  printf '%s\n' 'Starcrew’s terminal command is ready.' \
+    'Reload or restart your coding agent, then open a project and ask:' \
+    'Explain how this project runs and show me where you found each command.' ||
+  { printf '%s\n' 'Could not verify Starcrew. Stop and see Installation help below.' >&2; false; }
 ```
 
 ### npm (alternative for package-aware agents)
@@ -64,12 +74,17 @@ INSTALL_HOME="$(CDPATH= cd -P -- "${HOME:?HOME is not set}" && pwd -P)" &&
   test "$(CDPATH= cd -P -- "$SETUP/scripts" && pwd -P)" = "${INSTALL_HOME%/}/.local/lib/node_modules/@sassywares/starcrew/skills/starcrew-setup/scripts" &&
   test -f "$SETUP/scripts/bootstrap.mjs" && test ! -L "$SETUP/scripts/bootstrap.mjs" &&
   SASSY_CLI="$(node "$SETUP/scripts/bootstrap.mjs" install)" &&
-  "$SASSY_CLI" --help
+  CLI_HELP="$("$SASSY_CLI" --help)" &&
+  printf '%s\n' "$CLI_HELP" | grep '^Usage: starcrew ' >/dev/null &&
+  printf '%s\n' 'Starcrew’s terminal command is ready.' \
+    'Reload or restart your coding agent, then open a project and ask:' \
+    'Explain how this project runs and show me where you found each command.' ||
+  { printf '%s\n' 'Could not verify Starcrew. Stop and see Installation help below.' >&2; false; }
 ```
 
 ### After either route
 
-You should see CLI help. If not, stop and check the installation path and command registration below. **Reload or restart your coding agent** if needed, following its own instructions. Confirm it finds the full suite from that one installation, without a competing project copy. Native agent roles and project extensions are separate.
+The short success message confirms the terminal command works; it doesn't confirm skill discovery in your agent. **Reload or restart your coding agent** following its own instructions. Confirm it finds the full suite from that one installation, without a competing project copy. Native agent roles and project extensions are separate.
 
 ### Try Overview
 
@@ -96,7 +111,9 @@ Explain how this project runs and show me where you found each command.
 <details>
 <summary>Command registration, alternate names and recovery</summary>
 
-The bootstrap creates `~/.local/bin/starcrew`. The examples capture its absolute path in `SASSY_CLI` for this shell. It refuses occupied names and competing PATH commands and never edits shell startup files. If you choose another name or `~/.local/bin` isn’t on `PATH`, replace `starcrew` in the [terminal examples](https://github.com/sassywares/starcrew/blob/main/docs/terminal.md) with `"$SASSY_CLI"`, as in `"$SASSY_CLI" config check`.
+The bootstrap creates `~/.local/bin/starcrew`. The examples capture its absolute path in `SASSY_CLI` for this shell. The bootstrap refuses occupied names and competing PATH commands and never edits shell startup files. **Only after the bootstrap block reports success**, run `"$SASSY_CLI" --help` when you want terminal usage. If you choose another name or `~/.local/bin` isn’t on `PATH`, use the verified `"$SASSY_CLI"` in the [terminal examples](https://github.com/sassywares/starcrew/blob/main/docs/terminal.md), as in `"$SASSY_CLI" config check`.
+
+If verification fails, stop. A new link may already exist, and `SASSY_CLI` may still point to an earlier registration. Don’t use that variable or rerun the block blindly. Inspect the command link and the install path first. If you need to remove a partial registration, use the removal step below only after confirming that you own both the installation and that link.
 
 To use another name, pass it after `install` (for example, `install mycrew`) and use the same name with `remove`. Remove the old registration before renaming or moving installations. Project scripts should use the supplied `SASSY_CLI`, not a hardcoded name or installation path.
 
@@ -111,7 +128,7 @@ If a location check fails, confirm the physical path and file ownership. Don't b
 
 Use the same route and the matching `SETUP` assignment above in your current shell. Check it points to the installation you own before making changes.
 
-**Update deliberately.** Preserve local changes first. For the Skills CLI, inspect `npx skills check -g --source sassywares/starcrew` and, if approved, run `npx skills update -g --source sassywares/starcrew -y`. For the package, use `npm install --global --prefix "$HOME/.local" @sassywares/starcrew@latest`. Re-run the bootstrap and help check, refresh the harness and verify resolution. If the update fails, stop; restore the previous known-good user installation and verify it before resuming. Setup and releases never update your installation.
+**Update deliberately.** Preserve local changes first. For the Skills CLI, inspect `npx skills check -g --source sassywares/starcrew` and, if approved, run `npx skills update -g --source sassywares/starcrew -y`. For the package, use `npm install --global --prefix "$HOME/.local" @sassywares/starcrew@latest`. Re-run the matching bootstrap block, refresh the harness and verify resolution. If the update fails, stop; restore the previous known-good user installation and verify it before resuming. Setup and releases never update your installation.
 
 **Remove in reverse order.** Confirm the installation and command you own. Run `node "$SETUP/scripts/bootstrap.mjs" remove` **before** removing the user suite. It removes only its own link; stop on a mismatch. Use `npx skills remove -g sassywares/starcrew` or `npm uninstall --global --prefix "$HOME/.local" @sassywares/starcrew` for the route you chose. Confirm the proposed selection excludes unrelated skills before approving it. Refresh the harness and confirm the old command and suite are no longer selected. Keep project files, personal config, trust, roles, plans and worktrees intact.
 

@@ -66,6 +66,7 @@ section = readme.split('## Installation', 1)[1].split('\n## ', 1)[0]
 # other route doesn't make a first-run block ready to copy.
 skills, package = section.split('### npm ', 1)
 package, after = package.split('### After either route', 1)
+request = 'Explain how this project runs and show me where you found each command.'
 for route, installer, prefixes in (
     (skills, 'npx skills add sassywares/starcrew -g', ('.agents', '.claude')),
     (package, 'npm install --global --prefix "$HOME/.local" @sassywares/starcrew',
@@ -77,9 +78,16 @@ for route, installer, prefixes in (
     for prefix in prefixes:
         location = f'SETUP="$HOME/{prefix}/skills/starcrew-setup"'
         if not any(block.startswith(location) and 'bootstrap.mjs" install)' in block
-                   and '"$SASSY_CLI" --help' in block for block in blocks[1:]):
-            fail(f'README: missing standalone bootstrap and help check for {prefix}')
-request = 'Explain how this project runs and show me where you found each command.'
+                   and 'CLI_HELP="$("$SASSY_CLI" --help)"' in block
+                   and 'Reload or restart your coding agent' in block and request in block
+                   for block in blocks[1:]):
+            fail(f'README: missing standalone bootstrap, quiet verification or first prompt for {prefix}')
+help_section = after.split('### Installation help', 1)[-1].split('</details>', 1)[0]
+if not re.search(r'Only after (?:[^\n]*?)reports success\*\*, run `"\$SASSY_CLI" --help`', help_section):
+    fail('README: only offer terminal help after successful verification')
+if not all(term in help_section for term in ('A new link may already exist',
+                                           'earlier registration', 'rerun the block blindly')):
+    fail('README: explain partial registration and stale shell state before any retry')
 if 'Reload or restart' not in after.partition(request)[0] or request not in after:
     fail('README: reload guidance must precede the Overview request')
 for term in ('bootstrap.mjs" install', 'bootstrap.mjs" remove', 'npm install --global --prefix "$HOME/.local" @sassywares/starcrew',
