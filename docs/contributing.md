@@ -50,7 +50,7 @@ This runs the SDK's `loadSkills` in fresh processes with explicit skill paths an
 
 **Release and cutover are blocked.** Require trusted evidence for the target harness: exclusive selection in one isolated upgrade session, no other discovery or sessions, no effective stale native definitions and all dispatch disabled throughout overlap, even across interruptions. After the switch verify normal discovery and enforced native role selection, including child dispatch. Do not edit roles or settings to make the rehearsal pass. SDK results cannot establish these guarantees or support in other harnesses.
 
-Both human checks are pending: rehearse the upgrade and rollback with local artifacts (P4-Q1), then personally review fresh Starcrew permissions in a trusted human interface in an isolated installation (P4-Q2). Confirm actual harness resolution and historical plan, goal and revision handling; structural tests alone cannot establish these. Neither old grants nor upgrade approval authorize configured actions.
+The upgrade and rollback rehearsal with local artifacts (P4-Q1) remains pending. Confirm actual harness resolution and historical plan, goal and revision handling; structural tests alone cannot establish these. The user confirmed both permission reviews (P4-Q2) succeeded. The final comparison file was unavailable for independent verification. This result grants no authorization. Neither old grants nor upgrade approval authorize configured actions.
 
 ## Supervised cutover
 

@@ -198,7 +198,7 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
 | P4-Q1 | Rehearse upgrade and rollback using local artifacts. Confirm existing plans and custom extensions remain usable, with no duplicate skill resolution. | Manual | Pending | |
-| P4-Q2 | In a disposable, isolated installation, confirm the user personally reviews a new permission and that old approvals alone cannot authorize the renamed suite. Confirm old trust records remain unchanged. | Manual | Pending | CLI flow liked; receipt needs R05. Lab started but final comparison file not present at review. Do not infer approval or repeat the run. |
+| P4-Q2 | In a disposable, isolated installation, confirm the user personally reviews a new permission and that old approvals alone cannot authorize the renamed suite. Confirm old trust records remain unchanged. | Manual | Done | User confirmed both reviews finished successfully; final comparison file unavailable for independent verification. No authorization inferred. |
 
 ### P5 — Documentation maintenance and release checks
 
