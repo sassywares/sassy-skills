@@ -6,7 +6,7 @@
 
 ## What you get
 
-The workflow that called Cycle gets the changed files, which checks ran, what was fixed or left open, suggestions for you and any QA checks that need repeating. A completed cycle isn't a shipping decision.
+You can tell which issues the change fixes and which still need a decision. The report your workflow receives lists the changed files, checks that ran, open issues, suggestions and any checks you need to repeat. A completed cycle isn't a shipping decision.
 
 ## What happens
 

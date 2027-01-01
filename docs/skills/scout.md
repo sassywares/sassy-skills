@@ -6,7 +6,7 @@
 
 ## What you get
 
-The calling workflow gets a short gist and the path to a shared grounding brief: relevant files, patterns, constraints and pointers to prior learnings. Other agents can use that evidence without repeating the search. It isn't a design recommendation or a plan.
+The agents working on your request can use the same evidence without each repeating the search. Scout gives them a summary and the path to a shared brief covering relevant files, project patterns, constraints and lessons from earlier work. It isn't a design recommendation or a plan.
 
 ## What happens
 

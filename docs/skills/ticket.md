@@ -6,7 +6,7 @@ Use **Ticket** (`starcrew-ticket`) directly to configure a tracker the project a
 
 ## What you get
 
-In a workflow, you get one primary ticket and a short agreed scope that travels with the work. In setup, you get a preview of the tracker and any needed operation pointers, then the approved config change or a report of why it stopped. Setup doesn't start ticket work.
+In a workflow, you get one primary ticket and a short agreed scope that travels with the work. During setup, you see which tracker the project will use and how it will handle actions like reading or updating a ticket. You get the settings change you approve or an explanation of why setup stopped. Setup doesn't start ticket work.
 
 ## Try it
 

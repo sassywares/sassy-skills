@@ -6,7 +6,7 @@ Use **Worktree** (`starcrew-worktree`) to isolate a second line of work, or to s
 
 ## What you get
 
-A read-only list of managed checkouts, or a verified path, branch and resource namespace for a new one. In a multi-repo workspace, the result names both the repos on the shared feature branch and the supporting repos checked out at their own bases.
+You can see which checkouts already exist without changing them, or get a separate folder for a branch without disturbing your current work. For a new checkout, Worktree confirms the folder path, branch and a name the project can use to keep its resources separate. In a workspace, you can see which repositories share the feature branch and which stay at their starting versions for support.
 
 ## Try it
 
