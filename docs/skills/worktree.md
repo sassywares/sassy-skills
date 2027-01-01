@@ -22,7 +22,9 @@ The agent uses the suite's registered worktree tooling, not a hand-made clone. F
 
 List and workspace resume don't change files. Creation needs an explicit request or accepted offer; enabling worktrees in config is not consent. Creation writes checkout files and local Git state; authorized project scripts may prepare or tear down resources. The primary checkout is not switched. Git may need to fetch for the start point, and workspace removal may need live PR and branch evidence. Worktree itself doesn't commit, push or merge.
 
-Workspace expansion, syncing copied root files and removal start with a read-only preview and need confirmation before applying. Removing several single-repo checkouts also requires confirmation of the named set. Removal keeps the branch. A single-repo removal refuses dirty or unpushed work unless you explicitly ask to force past those checks; it never removes the main checkout. Workspace removal needs proof for the entire group and cannot be forced.
+Workspace expansion, syncing copied root files and removal start with a read-only preview and need confirmation before applying. Removing several single-repo checkouts also requires confirmation of the named set. Agent-run creation, expansion and removal never ask for permissions in a terminal. If a required permission is missing, the agent pauses the affected work. Removal and automatic cleanup check permissions on the primary project or workspace. A CLI command you start independently can still prompt for permission.
+
+Removal keeps the branch. A single-repo removal refuses dirty or unpushed work unless you explicitly ask to force past those checks; it never removes the main checkout. Workspace removal needs proof for the entire group and cannot be forced.
 
 ## If it goes wrong
 

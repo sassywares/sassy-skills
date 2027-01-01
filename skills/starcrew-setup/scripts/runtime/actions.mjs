@@ -68,7 +68,7 @@ function matchesTicket(request, event, { tracker, root }) {
 // not a review. "ready" is a hint to resume gates, never a capability.
 export function reviewAction(options, selection, ask, request) {
   const withheld = reason => ({ status: 'withheld', reason });
-  if (typeof ask !== 'function') return withheld('Use a trusted picker or a foreground human terminal.');
+  if (typeof ask !== 'function') return withheld('Direct human permission review is unavailable. No action ran.');
   try {
     const expected = structuredClone({ options, selection, request });
     const { event, index, id } = expected.selection;

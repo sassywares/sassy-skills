@@ -768,6 +768,53 @@ test('hook review and confirmation both name when each task runs', t => {
   }
 });
 
+const fixturePicker = (...keys) => hostReview(({ choices }) => {
+  const key = keys.shift();
+  return choices.find(c => c.key === key);
+});
+
+test('agent standing review pauses without a picker and resumes only on verified permission', t => {
+  const { start, options, trust } = fixture(t);
+  config(start, 'pr: {merge: true}');
+  const [merge] = selectActions(options, { kind: 'merge' });
+  const unavailable = reviewAction(options, merge, hostReview(undefined));
+  assert.equal(unavailable.status, 'withheld');
+  assert.doesNotMatch(unavailable.reason, /terminal/i);
+  assert.equal(existsSync(trust), false);
+  assert.equal(reviewAction(options, merge, fixturePicker('2', '1')).status, 'ready');
+  assert.equal(useAction(options, merge, () => 'fake merge', hostReview(forbidden)).result, 'fake merge');
+});
+
+test('agent lifecycle suppresses terminal fallback without bypassing fresh permission checks', async t => {
+  const { root, start, trust, record } = fixture(t);
+  const options = { start, scope: 'project', cleanup: true };
+  const source = config(start, 'worktrees: {enabled: true, prune: true}');
+  // Even the direct-command control uses a sentinel, never a live terminal.
+  const copy = join(root, 'scripts');
+  cpSync(fileURLToPath(new URL('../', runtime)), copy, { recursive: true });
+  write(join(copy, 'runtime/terminal-review.mjs'),
+    'export function terminalReview() { throw Error("terminal picker reached"); }');
+  const { withPrune } = await import(pathToFileURL(join(copy, 'runtime/lifecycle.mjs')));
+  const previous = process.env.STARCREW_NO_TERMINAL_REVIEW;
+  t.after(() => {
+    if (previous === undefined) delete process.env.STARCREW_NO_TERMINAL_REVIEW;
+    else process.env.STARCREW_NO_TERMINAL_REVIEW = previous;
+  });
+  delete process.env.STARCREW_NO_TERMINAL_REVIEW;
+  const attempt = () => withPrune(start, 'project', forbidden);
+  assert.throws(attempt, /terminal picker reached/);
+  process.env.STARCREW_NO_TERMINAL_REVIEW = '1';
+  assert.throws(attempt, /needs-review; action withheld/);
+  assert.equal(reviewTrust(options, hostReview(undefined)).reviewed, false);
+  assert.equal(reviewTrust(options, fixturePicker('2', 'Q')).reviewed, false);
+  assert.equal(existsSync(trust), false);
+  assert.throws(attempt, /needs-review; action withheld/);
+  assert.equal(reviewTrust(options, fixturePicker('2', '1')).reviewed, true);
+  assert.equal(withPrune(start, 'project', target => target), start);
+  rmSync(record(source));
+  assert.throws(attempt, /needs-review; action withheld/);
+});
+
 test('trusted picker binds screens, literal action, cancellation and confirmed scope to live use', t => {
   const { start, trust, options, sibling } = fixture(t);
   const source = config(start, 'hooks: {pr: {"feat/*": {before_merge: [lint now]}}}');

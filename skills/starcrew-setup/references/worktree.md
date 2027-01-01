@@ -44,6 +44,8 @@ directly.
 
 ## Standalone commands
 
+For agent runs, follow `harness.md`’s permission review before lifecycle work. Put `STARCREW_NO_TERMINAL_REVIEW=1` and `</dev/null` on the outer command for every create, expand, remove and cleanup invocation, including retries and `--auto`. Keep both protections through all descendants. If either is unavailable, pause the affected operation; never change the user’s shell or independently started CLI.
+
 Invoke the following under `worktree`. Setup does not create runner aliases, forwarding scripts, toolboxes or pins.
 
 | Script | Does | Ends with |
@@ -84,8 +86,8 @@ shared feature branch (untracked, cut from each repo's own base); supporting
 repos are detached at their base. Nothing in the primary checkout moves.
 
 ```bash
-"$SASSY_CLI" workspace create feat/catalog \
-  --working api,web --supporting infra --exclude docs
+STARCREW_NO_TERMINAL_REVIEW=1 "$SASSY_CLI" workspace create feat/catalog \
+  --working api,web --supporting infra --exclude docs </dev/null
 "$SASSY_CLI" workspace list
 "$SASSY_CLI" workspace resume feat/catalog
 ```
@@ -231,7 +233,7 @@ command nor `git worktree prune`: nothing is classified, listed, or swept, and
 the only checkout removed is the one this run took. A merged checkout the run
 never stood in stays where it is.
 
-The skill runs `<starcrew-babysit skill>/scripts/cleanup-worktree <head>`, which is
+The skill runs `STARCREW_NO_TERMINAL_REVIEW=1 <starcrew-babysit skill>/scripts/cleanup-worktree <head> --pr <url> --head <observed-pr-head-sha> --hooks ok </dev/null`, which is
 the identity and refusal boundary:
 
 | Rule | What it does |

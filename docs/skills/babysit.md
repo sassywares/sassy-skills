@@ -20,7 +20,7 @@ The agent uses the GitHub CLI to follow the same PR in the foreground. It reads 
 
 - The watch can reply on GitHub, rerun a flaky check, update a behind branch, edit files, commit fixes and push them. It asks about conflicts or changes beyond the agreed scope.
 - Merge and remote branch deletion have separate permissions. Both default to off unless directed or configured otherwise. A workspace needs explicit merge approval per PR. Deletion requires a confirmed merge and never applies to a fork's branch.
-- An authorized merge requires fresh readiness checks and successful pre-merge hooks. Even if someone else merges, post-merge hooks can run. After they succeed, trusted cleanup settings may remove the eligible managed checkout.
+- An authorized merge requires fresh readiness checks and successful pre-merge hooks. Even if someone else merges, post-merge hooks can run. After they succeed, trusted cleanup settings may remove the eligible managed checkout. Automatic cleanup never prompts in a terminal. If prune or teardown lacks permission on the primary project or workspace, cleanup pauses and reports what remains; the merge stands.
 
 ## If it goes wrong
 

@@ -19,7 +19,9 @@ function use(options, path, expected, action) {
   if (!row || row.permission.target?.path !== expected) {
     throw new Error(`${path.join('.')}: ${issue?.reason ?? 'permission absent or target changed'}`);
   }
-  const result = withPermission(options, row.id, action, terminalReview);
+  // Agent-run command trees can suppress the CLI picker, never the check.
+  const ask = process.env.STARCREW_NO_TERMINAL_REVIEW === '1' ? undefined : terminalReview;
+  const result = withPermission(options, row.id, action, ask);
   if (result.status !== 'used') throw new Error(`${path.join('.')}: ${result.status}; action withheld`);
   return result.result;
 }

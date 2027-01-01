@@ -12,7 +12,7 @@ Read the shared sections in `SKILL.md` first. This file is the create path only.
 2. **Run the registered user CLI once:**
 
    ```bash
-   <CLI> --root <project> worktree create <branch> --from <start-point>
+   STARCREW_NO_TERMINAL_REVIEW=1 <CLI> --root <project> worktree create <branch> --from <start-point> </dev/null
    ```
 
    Only an absent wrapper uses Git alone. A broken or untrusted configured wrapper stops the operation. The script takes the same `--from` and the same refusals as the toolbox: `references/worktree.md`'s Refusals table is the list. It does all the project's prepare work around the git call.

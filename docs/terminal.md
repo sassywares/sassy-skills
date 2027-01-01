@@ -21,6 +21,10 @@ For automation, capture stdout rather than parsing the display. Piped or redirec
 
 ## Permission review
 
+The agent uses direct in-window human input where supported. If a new decision is needed but unavailable, only the affected work pauses. Interactive CLI review is a separate option you start yourself.
+
+For agent-run lifecycle and automatic cleanup commands, scope `STARCREW_NO_TERMINAL_REVIEW=1` to the command and its children and use nonterminal stdin. This suppresses the lifecycle permission prompt, not the permission check. A missing grant withholds the action. It doesn't change the standalone review command.
+
 In `config trust-review`, each question shows the action, its consequences and the project requesting it. Numbered choices are separate from help and navigation. Review the choices before confirming.
 
 Once the setup review is saved and verified, the reviewing terminal confirms that nothing ran. The receipt groups decisions by project and settings source and labels them **Allowed**, **Unchanged**, **Skipped** or **Revoked**. It then explains any blocked permissions and ends with totals for allowed, not allowed and blocked permissions. If you redirect stdout, it still returns the JSON result, not the receipt. Redirecting stdout alone doesn't suppress or answer a permission prompt; use nonterminal stdin for unattended runs.

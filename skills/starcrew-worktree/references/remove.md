@@ -9,17 +9,25 @@ generated_by: sassy-worktree@0.19.16
 Read the shared sections in `SKILL.md` first. This file is the remove path only.
 
 1. **Name one checkout.** A slug or a branch is enough; `remove` accepts both. For a request like "remove the merged ones", run `list` first, confirm once, then run `remove` for each checkout in turn — see the last section.
-2. **Run the registered user CLI once:**
+2. **Run the registered user CLI for the selected topology.** Keep the outer command’s review suppression and nonterminal stdin on every invocation, including each sequential removal.
+
+   Standalone:
 
    ```bash
-   <CLI> --root <project> worktree remove <slug|branch>
+   STARCREW_NO_TERMINAL_REVIEW=1 <CLI> --root <project> worktree remove <slug|branch> </dev/null
    ```
 
    The project script owns the order in one run, and `references/worktree.md` owns
    the steps and the slots. The skill runs that one command and does not sequence
-   the steps itself. In a workspace, run it without `--apply` first for a read-only
-   preflight, show blockers and obtain confirmation, then run `--apply` (or
-   `--apply --auto` only when the primary config has `worktrees.enabled: true` and `worktrees.prune: true`).
+   the steps itself.
+
+   Workspace: run without `--apply` first for a read-only preflight, show blockers and obtain confirmation, then repeat with `--apply`:
+
+   ```bash
+   STARCREW_NO_TERMINAL_REVIEW=1 <CLI> --root <primary-workspace> workspace remove <slug|branch> [--apply] </dev/null
+   ```
+
+   For automatic group prune only, `starcrew-babysit` runs the guarded `cleanup-worktree` recipe with the same protections on the outer script. It supplies the observed delivery evidence to `--apply --auto` only when the primary config has `worktrees.enabled: true` and `worktrees.prune: true`.
    Never pass `--auto` on the user's behalf when prune is off, and never call the
    toolbox directly to bypass a refusal. The workspace remove refuses unless every
    working repo has proven delivery (observed PR URL/head SHA with `--from after_merge` and live PR proof, or clean unchanged at base), supporting repos are clean at base,

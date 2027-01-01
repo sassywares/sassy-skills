@@ -22,13 +22,13 @@ Setup confirms the directory and scope first. With no explicit mode, a file at t
 
 - **Configuration and wiring:** Writes need your approval of the exact target and preview. Check doesn't repair files or wire roles. Init doesn't overwrite existing role definitions or change models as part of wiring; a requested native model edit needs separate approval.
 - **Git:** In a single repo, even check can offer to commit already-dirty, wholly setup-owned files after clean verification. It needs separate approval of the exact whole files; it never stages mixed work or pushes. Other scopes don't get a setup commit. Setup doesn't run hooks, start the app, create checkouts, or install tools.
-- **Trust:** Init can separately offer to review standing permissions for configured project or workspace actions. Only your direct selections in a supported human picker or foreground terminal count; chat replies or an agent acting for you do not. This review writes only private user permission records and runs no action. Declining leaves grants unchanged; a grant never replaces the workflow's own approval.
+- **Trust:** Init can separately offer to review standing permissions for configured project or workspace actions. If your host supports direct human permission choices in the agent window, review them there. Otherwise the agent explains why and pauses the review without opening a terminal or asking you to report back. Chat replies cannot grant permission. You can still start an interactive CLI review yourself. This review writes only private user permission records and runs no action. Declining leaves grants unchanged; a grant never replaces the workflow's own approval.
 
 After a setup review is saved and verified in the terminal, the receipt confirms nothing ran. It lists allowed, unchanged, skipped and revoked permissions by project and settings source, explains any blocked permissions, and ends with totals. See [terminal permission review](../terminal.md#permission-review).
 
 ## If it goes wrong
 
-If the scope is ambiguous, confirm the directory before any write. For drift, request a fresh init and review the proposed fix; existing settings are not silently replaced. Resolve role conflicts or stale definitions in your harness and recheck. If tooling is missing or shadowed, resolve the user installation first. Without a supported human interface, use an interactive permission review instead of treating approval as recorded.
+If the scope is ambiguous, confirm the directory before any write. For drift, request a fresh init and review the proposed fix; existing settings are not silently replaced. Resolve role conflicts or stale definitions in your harness and recheck. If tooling is missing or shadowed, resolve the user installation first. If your host can’t collect a required permission directly, the agent pauses only the affected action and its dependents. It won’t open a terminal for approval. You may independently start an interactive CLI review; the agent checks permissions afresh before acting.
 
 ## Related workflows and skills
 

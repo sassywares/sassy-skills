@@ -48,6 +48,11 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$branch" ] || { usage >&2; exit 2; }
 
+# This post-merge agent route never collects permissions, even on a TTY.
+# Cover both prune paths and every nested teardown, not a user's own CLI.
+export STARCREW_NO_TERMINAL_REVIEW=1
+exec </dev/null || exit 1
+
 parse_env_block() {
   local line key val
   while IFS= read -r line; do
