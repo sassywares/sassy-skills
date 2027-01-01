@@ -81,17 +81,19 @@ export function main([mode, file, key, ...extra]) {
       if (result.reviewed ? display : stdoutTTY) {
         const show = display ? line => writeSync(display, line + '\n') : console.log;
         let status;
-        if (result.reviewed) status = 'Saved and verified';
+        if (result.reviewed) status = 'Permission review saved and verified';
         else if (result.rows.length && display) status = 'No review saved';
         else if (result.rows.length) status = 'Not reviewed — use an interactive terminal to review permissions';
         else if (result.blocked.length) status = 'Review blocked';
         else status = 'No permissions requested';
-        show(`\n${status}. Nothing ran.\n${totals(result, paint)}`);
+        show(`\n${status}. Nothing ran.`);
+        if (!result.reviewed) show(totals(result, paint));
         for (const line of reviewLines(result)) show(line);
         if (result.blocked.length && (result.reviewed || !result.rows.length || !display)) {
           show('');
           for (const line of blockedLines(result.blocked, paint)) show(line);
         }
+        if (result.reviewed) show(`\n${totals(result, paint)}`);
       }
       // A linked copy cannot review primary-only removal. That separate
       // task does not invalidate a verified review of the available rows.

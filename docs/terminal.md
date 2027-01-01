@@ -17,9 +17,15 @@ starcrew --root /path/to/workspace workspace branches
 
 With input, output and errors on the same terminal, commands use your terminal’s standard ANSI colors: magenta for headings and choice numbers, green for success, yellow for warnings and red for errors. Your theme sets the shades. Secondary text uses the default foreground, dimmed where supported. `config check` marks problems to **Fix** separately from **Optional** actions. `config explain KEY` shows the winning source and any overridden values. Use `NO_COLOR=1` for plain text; dumb terminals use it automatically. Permission review still needs a live terminal and an explicit decision and confirmation. Cancelling saves no choices.
 
-`config trust-review` explains blocked permissions below the summary. Each question shows the action, its consequences and the project requesting it. Numbered choices are separate from help and navigation. Review the summary before confirming; saving a setup review does not run the actions.
+For automation, capture stdout rather than parsing the display. Piped or redirected commands retain their script formats (including JSON queries and checkout identity lines), as do list lookups with `--env` or `--path`, version queries and context `--stats`. Diagnostics stay on stderr.
 
-For automation, capture stdout rather than parsing the display. Piped or redirected commands retain their script formats (including JSON queries and checkout identity lines), as do list lookups with `--env` or `--path`, version queries and context `--stats`. Diagnostics stay on stderr. Redirecting stdout alone is not a way to answer or suppress a permission prompt: use nonterminal stdin for unattended runs.
+## Permission review
+
+In `config trust-review`, each question shows the action, its consequences and the project requesting it. Numbered choices are separate from help and navigation. Review the choices before confirming.
+
+Once the setup review is saved and verified, the reviewing terminal confirms that nothing ran. The receipt groups decisions by project and settings source and labels them **Allowed**, **Unchanged**, **Skipped** or **Revoked**. It then explains any blocked permissions and ends with totals for allowed, not allowed and blocked permissions. If you redirect stdout, it still returns the JSON result, not the receipt. Redirecting stdout alone doesn't suppress or answer a permission prompt; use nonterminal stdin for unattended runs.
+
+## Setup and direct commands
 
 For fresh init, add `--settings '{"pr":{"babysit":false}}'` to both preview and approved write for a specific override. Setup rejects out-of-scope declarations before preview or creation. Workspace setup also needs confirmed `repos` and `git.remote`. `config sync` previews, `--write` applies routing and `--no-agents` excludes it. Direct commands are explicit requests: confirm targets, selection and any destructive options before invoking them. Never automate an affirmative answer to trust review. Workspace `pull`, `checkout-bases` and `snapshot` are standalone actions too. Snapshot syncs and pushes to the mirror unless given `--dry-run` or `--no-push`; only request `--create-remote` after approving creation of the named private GitHub repository.
 

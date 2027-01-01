@@ -91,7 +91,7 @@ test('verified review: record loss after rename never reports completion or perm
   const failed = tty([cli, '--root', start, 'config', 'trust-review'], '21', 1).stderr;
   assert.match(failed, /could not verify/i);
   assert.match(failed, /Nothing ran[\s\S]*review again/i);
-  assert.doesNotMatch(failed, /Review complete|Saved and verified|challenge/);
+  assert.doesNotMatch(failed, /Review complete|saved and verified|challenge/i);
   assert.equal(rows(options)[0].allowed, null);
 
   // Other sources commit independently: one surviving grant is not proof
@@ -109,22 +109,29 @@ test('verified review: record loss after rename never reports completion or perm
 
 test('verified review: only the reviewing terminal gets receipts, redirected stdout stays JSON', t => {
   const { home, start } = fixture(t);
-  config(start, 'pr: {merge: true}');
+  const source = config(start, 'pr: {merge: true}');
   const { cli } = install(home);
   const args = [cli, '--root', start, 'config', 'trust-review'];
+  const expected = [
+    `Project: "${start}"`,
+    `  Settings source: "${source}"`,
+    '    Skipped: Merge pull requests',
+    '',
+    '0 allowed · 1 not allowed · 0 blocked',
+  ];
   const split = tty(args, '11', 0, 'split');
   assert.equal(split.stdout, '');
-  assert.match(split.stderr, /Saved and verified\. Nothing ran\.[\s\S]*Skipped: Merge pull requests/);
-  assert.ok(split.stderr.includes(`Project: "${start}"`));
+  assert.deepEqual(receiptLines(split.stderr), expected);
   const cancelled = tty(args, 'Q', 1, 'split');
   assert.equal(cancelled.stdout, '');
   assert.match(cancelled.stderr, /No review saved\. Nothing ran\./);
+  assert.doesNotMatch(cancelled.stderr, /saved and verified|Settings source:|Skipped:/);
   const redirected = tty(args, '11', 0, 'pipe');
   const data = JSON.parse(redirected.stdout);
   assert.deepEqual(Object.keys(data).sort(), ['blocked', 'identity', 'reviewed', 'rows']);
   assert.equal(data.reviewed, true);
   assert.equal(data.rows[0].allowed, null);
-  assert.match(redirected.stderr, /Saved and verified\.[\s\S]*Skipped: Merge pull requests/);
+  assert.deepEqual(receiptLines(redirected.stderr), expected);
 });
 
 test('verified review: registered CLI saves three linked permissions despite original-only cleanup', t => {
@@ -142,8 +149,8 @@ test('verified review: registered CLI saves three linked permissions despite ori
   }
   const { cli, scripts } = install(home);
   const source = config(linked, 'pr: {merge: true}\nhooks: {pr: {"*": {after_merge: [sample-task]}}}\nworktrees: {create: prepare, remove: prepare}');
-  extension(linked, 'sample-task', 'fixture task');
-  write(join(linked, 'prepare'), '#!/bin/sh\ntouch ran\n', 0o700);
+  const task = extension(linked, 'sample-task', 'fixture task');
+  const prepare = write(join(linked, 'prepare'), '#!/bin/sh\ntouch ran\n', 0o700);
   const args = [cli, '--root', linked, 'config', 'trust-review', '--scope', 'project'];
   const fresh = () => {
     const { status, stdout, stderr } = spawnSync(cli, args.slice(1), { input: '', encoding: 'utf8', timeout: 5000 });
@@ -158,19 +165,31 @@ test('verified review: registered CLI saves three linked permissions despite ori
   };
   assert.match(tty(args, '222Q', 1).stderr, /No review saved/);
   assert.deepEqual(fresh(), [null, null, null]);
-  const saved = tty(args, '2221', 0).stderr.split('Saved and verified.').at(-1);
-  assert.match(saved, /Nothing ran\.[\s\S]*3 allowed.*1 blocked/);
-  for (const action of ['Merge pull requests', 'Run a project task after a pull request merges',
-    'Run a script when creating a temporary work folder']) assert.ok(saved.includes(action + ' — this project only'));
-  assert.match(saved, /Review removal from the original project folder/);
+  const expected = (merge, other, counts) => [
+    `Project: "${start}"`,
+    `  Settings source: "${source}"`,
+    `    ${merge}`,
+    `    ${other}: Run a project task after a pull request merges — this project only`,
+    '      Branch pattern: "*" · step 1',
+    `      File: "${task}"`,
+    `    ${other}: Run a script when creating a temporary work folder — this project only`,
+    `      File: "${prepare}"`,
+    '',
+    'Blocked · Remove a temporary work folder',
+    'Review removal from the original project folder, not this temporary copy.',
+    '',
+    `${counts} · 1 blocked`,
+  ];
+  assert.deepEqual(receiptLines(tty(args, '2221', 0).stderr),
+    expected('Allowed: Merge pull requests — this project only', 'Allowed', '3 allowed · 0 not allowed'));
   assert.deepEqual(fresh(), ['project', 'project', 'project']);
   assert.deepEqual(rows({ start }), []);
-  const revoke = tty(args, '2111', 0).stderr;
-  assert.match(revoke, /Revoked: Merge pull requests/);
-  assert.match(revoke, /Kept: Run a project task/);
+  assert.deepEqual(receiptLines(tty(args, '2111', 0).stderr),
+    expected('Revoked: Merge pull requests', 'Unchanged', '2 allowed · 1 not allowed'));
   assert.deepEqual(fresh(), [null, 'project', 'project']);
-  const skip = tty(args, '1111', 0).stderr;
-  assert.match(skip, /Skipped: Merge pull requests/);
+  const detector = ['bash', detect, '--root', linked, '--trust-review', '--scope', 'project'];
+  assert.deepEqual(receiptLines(tty(detector, '1111', 0).stderr),
+    expected('Skipped: Merge pull requests', 'Unchanged', '2 allowed · 1 not allowed'));
   assert.deepEqual(fresh(), [null, 'project', 'project']);
   assert.equal(existsSync(join(linked, 'ran')), false);
 
@@ -621,7 +640,7 @@ test('detector refuses piped approvals and conflicting modes; real terminal requ
   // Separate writes from one prompt: the second byte would confirm the grant.
   const burst = run([['2', '1']], 1, 'burst').stderr;
   assert.match(burst, /Review stopped.*No choices saved\./);
-  assert.doesNotMatch(burst, /Confirm choices|cancelled|Saved and verified/);
+  assert.doesNotMatch(burst, /Confirm choices|cancelled|saved and verified/);
   assert.equal(existsSync(trust), false);
   for (const keys of ['q', '9Q', '2Q', '23Q']) {
     assert.match(run(keys, 1).stderr, /Review cancelled\. No choices saved\./);
@@ -632,7 +651,7 @@ test('detector refuses piped approvals and conflicting modes; real terminal requ
     [['2', '\x1b[200~1\x1b[201~']]]) {
     const output = run(keys, 1).stderr;
     assert.match(output, /Review stopped.*No choices saved\./);
-    assert.doesNotMatch(output, /cancelled|Saved and verified|\x1b\[200~/);
+    assert.doesNotMatch(output, /cancelled|saved and verified|\x1b\[200~/);
     assert.equal(existsSync(trust), false);
   }
   const terminal = run('Db?B3B21', 0, 'pipe');
@@ -645,7 +664,7 @@ test('detector refuses piped approvals and conflicting modes; real terminal requ
   assert.equal(rows(options)[0].allowed, 'project');
   const saved = run('11', 0);
   assert.match(saved.stderr, /Already allowed: this project only/);
-  assert.match(saved.stderr, /Saved and verified\. Nothing ran\.[\s\S]*1 allowed/);
+  assert.match(saved.stderr, /Permission review saved and verified\. Nothing ran\.[\s\S]*1 allowed/);
   assert.doesNotMatch(saved.stderr, /"reviewed"/);
   run('21', 0);
   assert.equal(rows(options)[0].allowed, null);
@@ -661,7 +680,7 @@ test('a delayed unmarked terminal byte at confirmation looks like a keypress', t
   // No prompt synchronization between writes: unlike bracketed paste, a bare
   // byte arriving after the confirmation prompt carries no source information.
   const result = tty(['bash', detect, '--root', start, '--trust-review'], [['2', '1']], 0);
-  assert.match(result.stderr, /Confirm choices[\s\S]*Saved and verified/);
+  assert.match(result.stderr, /Confirm choices[\s\S]*Permission review saved and verified/);
   assert.equal(rows(options)[0].allowed, 'project');
 });
 
@@ -677,13 +696,19 @@ test('terminal permissions advance on bare 3 and retry only the current question
   for (const first of ['3\r', '3\n', '3\r\n', '3\r\n\n', ['3\r', '\n'], ['3', '\r\n\r']]) {
     const output = run([first, '2', ['\r\n\n', 'Q']], 1);
     assert.match(output, /Permissions · 2 of 2[\s\S]*Confirm choices[\s\S]*Review cancelled/);
-    assert.doesNotMatch(output, /not listed|Saved and verified/);
+    assert.doesNotMatch(output, /not listed|saved and verified/);
     assert.equal(existsSync(trust), false);
   }
   const recovered = run(['3', '9', 'x', '2', '3', '1'], 0);
-  assert.match(recovered, /2 of 2[\s\S]*not listed[\s\S]*not listed[\s\S]*Confirm choices[\s\S]*not listed[\s\S]*Saved and verified/);
+  assert.match(recovered, /2 of 2[\s\S]*not listed[\s\S]*not listed[\s\S]*Confirm choices[\s\S]*not listed[\s\S]*Permission review saved and verified/);
   assert.deepEqual(rows(options).map(row => row.allowed), ['inheritors', 'project']);
 });
+
+function receiptLines(stderr) {
+  const parts = stderr.split('Permission review saved and verified. Nothing ran.');
+  assert.equal(parts.length, 2, stderr);
+  return parts[1].replace(/\x1b\[[0-9;]*m/g, '').trim().split(/\r?\n/);
+}
 
 function tty(command, keys, status, mode = 'tty') {
   if (Array.isArray(keys)) keys = JSON.stringify(keys);

@@ -73,16 +73,24 @@ export function blockedLines(blocked, style = unstyled, rows = []) {
 // Keep project text literal and omit task arguments and record internals.
 export function reviewLines({ reviewed, rows, choices }) {
   if (!reviewed) return [];
-  const outcome = { keep: 'Kept', revoke: 'Revoked', deny: 'Skipped', project: 'Allowed', inheritors: 'Allowed' };
-  return rows.flatMap(({ project, source, permission, index, allowed }, i) => {
+  const outcome = { keep: 'Unchanged', revoke: 'Revoked', deny: 'Skipped', project: 'Allowed', inheritors: 'Allowed' };
+  const projects = new Map();
+  rows.forEach(({ project, source, permission, index, allowed }, i) => {
+    const sources = projects.get(project) ?? new Map();
+    projects.set(project, sources);
+    const lines = sources.get(source) ?? [];
+    sources.set(source, lines);
     const { path, target, effect } = permission;
-    const label = action(permission)[0];
-    const lines = [`${outcome[choices[i]]}: ${label}${allowed ? ' — ' + scope[allowed] : ''}`];
-    if (effect === 'hook') lines.push(`  Pattern: ${literal(path[2])} · step ${index + 1}`);
-    if (target) lines.push(`  File: ${literal(target.path)}`);
-    lines.push(`  Project: ${literal(project)} · Source: ${literal(source)}`);
-    return lines;
+    lines.push(`    ${outcome[choices[i]]}: ${action(permission)[0]}${allowed ? ' — ' + scope[allowed] : ''}`);
+    if (effect === 'hook') {
+      const kind = path[1] === 'goal' ? 'Goal' : 'Branch';
+      lines.push(`      ${kind} pattern: ${literal(path[2])} · step ${index + 1}`);
+    }
+    if (effect === 'lifecycle' && path[1] === 'repos') lines.push(`      Repository: ${literal(path[2])}`);
+    if (target) lines.push(`      File: ${literal(target.path)}`);
   });
+  return [...projects].flatMap(([project, sources]) => ['', `Project: ${literal(project)}`,
+    ...[...sources].flatMap(([source, lines]) => [`  Settings source: ${literal(source)}`, ...lines])]);
 }
 
 function identity(row, operation) {
