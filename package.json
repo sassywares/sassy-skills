@@ -1,6 +1,6 @@
 {
   "name": "@sassywares/starcrew",
-  "version": "0.19.16",
+  "version": "1.0.0",
   "description": "Lean, explicit-invocation Agent Skills for shipping fast: plan, work, review, validate, ship.",
   "type": "module",
   "license": "MIT",
