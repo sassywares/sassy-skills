@@ -18,11 +18,25 @@ there, and leave the PR checkout untouched. Internal to this repository.
 - Never switch, stash, reset or clean the PR checkout. Use a clean base holder
   or make a temporary checkout. Fast-forward only; never publish local commits
   ahead of the remote, force a push or manufacture a version or tag.
-- Automatic close-out is disabled. The first Starcrew release is supervised
-  outside this hook. Only after publication, provenance and delivery checks
-  may a separately authorized source review set the empty, immutable
-  `FIRST_STARCREW_RELEASE` pin to its full commit ID. Never set it here.
-  Tags, arguments, environment and retries cannot activate the hook.
+- Automatic close-out is active for PRs following the supervised v1.0.0
+  release. Never change or override the immutable `FIRST_STARCREW_RELEASE`
+  commit pin. Activation alone creates no tag and does not clear future
+  publication. A tag requests the protected workflow; it neither approves
+  the job nor proves npm publication.
+- Before a release-triggering merge or resumed release-producing hook,
+  verify live `starcrew-publish` settings: one required human reviewer,
+  environment-wide **Prevent self-review** off, no admin bypass, and only
+  the tag glob `v*.*.*`, which must admit the expected tag. The glob does
+  not validate SemVer or select a workflow. The standing policy lets that
+  reviewer approve their own release run, but every deployment still needs
+  their explicit approval in GitHub’s protected review UI after they verify
+  the pending run is for the intended release, from
+  `.github/workflows/publish.yml`, with the exact expected tag. Chat and
+  automation do not count. Stop on drift or unverified controls; never
+  bypass them. Policy changes need separate authorization. Hold other
+  updates to `main` through registry verification. The workflow requires tag
+  name `v<package.json version>` and checks that the tag’s commit equals
+  fetched `origin/main`; reruns are read-only.
 - Require that pin to match the origin tag for its Starcrew package version,
   lie in base history and strictly precede run HEAD. Stop on a hold; never
   bootstrap a tag, advance an old checkout or treat a dry run as clearance.

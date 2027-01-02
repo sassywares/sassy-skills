@@ -6,15 +6,12 @@ release by hand.
 
 ## Cutover hold
 
-Automatic close-out is disabled. An empty or invalid `FIRST_STARCREW_RELEASE`
-stops live runs before base detection or fetch. The first release must be
-supervised outside this hook. After independent publication, provenance and
-delivery checks, activation requires separate authorization and a reviewed
-source change setting that immutable pin to the first release’s full commit
-ID. Never update it for later releases. No tag, environment or argument can
-activate the dispatcher.
+Automatic close-out is active. `FIRST_STARCREW_RELEASE` pins the supervised
+v1.0.0 commit, not the annotated tag object. Never update it for later
+releases. No tag, environment variable or argument can replace it. An empty
+or invalid pin stops live runs before base detection or fetch.
 
-After activation the pinned commit must identify `@sassywares/starcrew` and
+The pinned commit must identify `@sassywares/starcrew` and
 match origin’s peeled tag for its package version. It must be in the selected
 base’s history and strictly precede run HEAD. Check before creating or
 advancing a checkout, even with `--base`. The actual run HEAD, fetched tip
@@ -24,11 +21,30 @@ HEAD in its ancestry must identify that package, match their tag versions and be
 the fetched tip. Local-only tags do not count. Missing or conflicting proof
 stops the hook. A dry run only previews routing.
 
-Report the hold and stop. The first release and any alignment of an old base
-checkout require separate supervised maintenance outside this hook. A new tag
-alone cannot clear an old holder or let the original cutover PR replay. Resume
-automatic close-out only after activation on a later PR based on that release. Git tag evidence
-is not a registry publication check or authorization to perform cutover.
+Report the hold and stop. Resolve any history mismatch or old base checkout
+separately under supervision. Never replay the original cutover PR, move a tag
+or bypass the pin. Only a later PR descended from the first release is eligible.
+
+## Publication preflight
+
+Dispatcher activation alone creates no tag and is not publication clearance.
+Before a release-triggering merge or resumed release-producing hook, verify
+that `starcrew-publish` has one required human reviewer, environment-wide
+**Prevent self-review** off, no admin bypass, and only the tag glob `v*.*.*`
+admitting the expected tag. That glob neither validates SemVer nor restricts
+the workflow. Verify npm’s exact trusted publisher binding to
+`sassywares/starcrew`, `publish.yml`, and `starcrew-publish`.
+
+The standing policy is not evidence of live settings or approval for any
+deployment. The sole reviewer may approve a release they triggered, but must
+explicitly approve every deployment in GitHub’s protected review UI after
+verifying the pending run is for the intended release, from
+`.github/workflows/publish.yml`, with the exact expected tag. Chat and
+automation do not count. Stop on drift or unverified controls; never bypass
+them. Further policy changes need separate explicit authorization.
+Hold other updates to `main` through registry verification: the workflow
+requires tag name `v<package.json version>` and checks that the tag’s commit
+equals fetched `origin/main`. Reruns cannot publish.
 
 ## What it decides
 
@@ -60,8 +76,11 @@ is not a registry publication check or authorization to perform cutover.
 | `could not push` | a non-fast-forward, or no access | report verbatim. Never force; never rebase a rewritten remote |
 | `bin/release` missing or not executable | not vendored | FAILURE, not a skip: copy `release.sh` from https://github.com/sassywares/sassy-release to `bin/release` and `chmod +x` it |
 
-The script is idempotent: a re-run finishes what a failed run started, and it
-takes tag state from origin, so a stale local tag never counts.
+A tag push requests the protected `starcrew-publish` job, not approval or
+proof of npm publication. On an uncertain outcome, stop for read-only
+reconciliation of Git, workflow and registry state and a new recovery
+decision. Never retag or republish on assumption; workflow reruns are
+read-only.
 
 ## Refreshing the vendored copy
 
