@@ -29,14 +29,22 @@ or bypass the pin. Only a later PR descended from the first release is eligible.
 
 Dispatcher activation alone creates no tag and is not publication clearance.
 Before a release-triggering merge or resumed release-producing hook, verify
-that `starcrew-publish` admits the exact expected next tag; a `v1.0.0`-only
-rule does not cover a later release. Require human review with self-review
-prevention and no admin bypass. Confirm an eligible required reviewer other
-than the triggering actor; a sole reviewer cannot approve their own
-deployment. Stop if unverified. Never bypass a gate; any policy change needs
-separate explicit authorization. Hold other updates to `main` through
-registry verification: the workflow checks that the tag commit equals the
-fetched `origin/main` tip, and reruns cannot publish.
+that `starcrew-publish` has one required human reviewer, environment-wide
+**Prevent self-review** off, no admin bypass, and only the tag glob `v*.*.*`
+admitting the expected tag. That glob neither validates SemVer nor restricts
+the workflow. Verify npm’s exact trusted publisher binding to
+`sassywares/starcrew`, `publish.yml`, and `starcrew-publish`.
+
+The standing policy is not evidence of live settings or approval for any
+deployment. The sole reviewer may approve a release they triggered, but must
+explicitly approve every deployment in GitHub’s protected review UI after
+verifying the pending run is for the intended release, from
+`.github/workflows/publish.yml`, with the exact expected tag. Chat and
+automation do not count. Stop on drift or unverified controls; never bypass
+them. Further policy changes need separate explicit authorization.
+Hold other updates to `main` through registry verification: the workflow
+requires tag name `v<package.json version>` and checks that the tag’s commit
+equals fetched `origin/main`. Reruns cannot publish.
 
 ## What it decides
 

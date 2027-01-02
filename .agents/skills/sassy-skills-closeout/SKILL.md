@@ -24,14 +24,19 @@ there, and leave the PR checkout untouched. Internal to this repository.
   publication. A tag requests the protected workflow; it neither approves
   the job nor proves npm publication.
 - Before a release-triggering merge or resumed release-producing hook,
-  verify `starcrew-publish` admits the exact expected next tag (`v1.0.0`-only
-  does not admit a later tag). Require human review with self-review
-  prevention, an eligible required reviewer distinct from the triggering
-  actor, and no admin bypass. A sole reviewer cannot approve their own
-  deployment. Stop if unverified; never bypass controls. Policy changes
-  need separate explicit authorization. Hold other updates to `main`
-  through registry verification: the tag commit must equal `origin/main`
-  and workflow reruns are read-only.
+  verify live `starcrew-publish` settings: one required human reviewer,
+  environment-wide **Prevent self-review** off, no admin bypass, and only
+  the tag glob `v*.*.*`, which must admit the expected tag. The glob does
+  not validate SemVer or select a workflow. The standing policy lets that
+  reviewer approve their own release run, but every deployment still needs
+  their explicit approval in GitHub’s protected review UI after they verify
+  the pending run is for the intended release, from
+  `.github/workflows/publish.yml`, with the exact expected tag. Chat and
+  automation do not count. Stop on drift or unverified controls; never
+  bypass them. Policy changes need separate authorization. Hold other
+  updates to `main` through registry verification. The workflow requires tag
+  name `v<package.json version>` and checks that the tag’s commit equals
+  fetched `origin/main`; reruns are read-only.
 - Require that pin to match the origin tag for its Starcrew package version,
   lie in base history and strictly precede run HEAD. Stop on a hold; never
   bootstrap a tag, advance an old checkout or treat a dry run as clearance.
