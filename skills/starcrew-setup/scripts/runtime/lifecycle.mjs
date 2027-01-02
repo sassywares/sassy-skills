@@ -1,4 +1,4 @@
-// generated_by: sassy-setup@0.19.16
+// generated_by: starcrew-setup@1.0.0
 import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

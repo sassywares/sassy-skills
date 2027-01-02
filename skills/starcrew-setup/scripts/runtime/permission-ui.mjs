@@ -1,4 +1,4 @@
-// generated_by: sassy-setup@0.19.16
+// generated_by: starcrew-setup@1.0.0
 import { primaryCleanupReason } from './trust.mjs';
 
 // All project-controlled fields are quoted literal text, including paths and

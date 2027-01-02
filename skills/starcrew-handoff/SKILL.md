@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-handoff@0.19.16
+generated_by: starcrew-handoff@1.0.0
 name: starcrew-handoff
 description: >-
   Hand work between sessions in any harness. mode:write (default) writes a

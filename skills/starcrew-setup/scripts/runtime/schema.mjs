@@ -1,4 +1,4 @@
-// generated_by: sassy-setup@0.19.16
+// generated_by: starcrew-setup@1.0.0
 // A layer has declarations, not effective defaults or grants. Owners describe
 // coordinated runs: project = active root, shared = workspace policy, repo =
 // member policy, workspace = workspace only, layer = source-local metadata.

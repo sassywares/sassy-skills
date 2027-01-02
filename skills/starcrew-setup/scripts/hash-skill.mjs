@@ -1,4 +1,4 @@
-// generated_by: sassy-setup@0.19.16
+// generated_by: starcrew-setup@1.0.0
 // The `skills` CLI's skill-folder hash, as starcrew-setup checks it.
 //
 // Two eras are live in the wild and the lock's `version` says which one wrote

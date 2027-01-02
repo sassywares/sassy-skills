@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# generated_by: sassy-setup@0.19.16
+# generated_by: starcrew-setup@1.0.0
 # Detect project topology and emit a proposed .sassywares/config.yaml.
 #
 # Detection is read-only. --sync --write, workflow contexts and an explicit

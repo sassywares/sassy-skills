@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-debug@0.19.16
+generated_by: starcrew-debug@1.0.0
 name: starcrew-debug
 description: >-
   Diagnose a bug to root cause, get approval for the proposed fix, then fix it

@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-commit-push-pr@0.19.16
+generated_by: starcrew-commit-push-pr@1.0.0
 name: starcrew-commit-push-pr
 description: >-
   Commit, push, and open a PR, then babysit it by default. Use when asked to

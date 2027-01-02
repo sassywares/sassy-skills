@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-strategy@0.19.16
+generated_by: starcrew-strategy@1.0.0
 name: starcrew-strategy
 description: >-
   Write and revise a project's strategy — what the product is for, who it is for,

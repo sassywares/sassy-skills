@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# generated_by: sassy-ticket@0.19.16
+# generated_by: starcrew-ticket@1.0.0
 # ticket-config — preview or write the project's ticket configuration.
 #
 # `starcrew-ticket mode:config` runs this twice: once without --write to show only

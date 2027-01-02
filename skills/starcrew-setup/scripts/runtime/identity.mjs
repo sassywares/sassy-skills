@@ -1,3 +1,4 @@
+// generated_by: starcrew-setup@1.0.0
 // Frozen identity pairs at the Starcrew cutover. Historical references are
 // reader data, never executable aliases or evidence of installation ownership.
 export const historicalNames = Object.freeze({

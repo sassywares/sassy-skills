@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# generated_by: sassy-ship@0.19.16
+# generated_by: starcrew-ship@1.0.0
 # closeout-comment — build the one ticket close-out update ship posts.
 #
 # Deterministic and offline: it renders the comment body and its dedupe key from

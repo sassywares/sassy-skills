@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# generated_by: sassy-setup@0.19.16
+# generated_by: starcrew-setup@1.0.0
 # Compatibility with callers that require an executable path (not shell words).
 set -eu
 exec node "$(cd "$(dirname "$0")" && pwd -P)/command.mjs" worktree remove "$@"

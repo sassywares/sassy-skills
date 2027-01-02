@@ -1,5 +1,5 @@
 ---
-generated_by: sassy-worktree@0.19.16
+generated_by: starcrew-worktree@1.0.0
 suite: sassy-skills
 artifact: reference
 ---

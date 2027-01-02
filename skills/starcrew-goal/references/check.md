@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-goal@0.19.16
+generated_by: starcrew-goal@1.0.0
 ---
 
 # Mode: check — validate a shipped slice and carry it forward

@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-ticket@0.19.16
+generated_by: starcrew-ticket@1.0.0
 ---
 
 # The configured-tracker offer

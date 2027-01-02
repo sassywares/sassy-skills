@@ -1,4 +1,4 @@
-// generated_by: sassy-setup@0.19.16
+// generated_by: starcrew-setup@1.0.0
 import { accessSync, constants } from 'node:fs';
 import { join } from 'node:path';
 import { resolveConfig } from './resolve.mjs';

@@ -1,4 +1,4 @@
-// generated_by: sassy-setup@0.19.16
+// generated_by: starcrew-setup@1.0.0
 // Setup owns one declaration file, not an effective configuration snapshot.
 import { reservedNames } from './identity.mjs';
 import { accessSync, constants, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';

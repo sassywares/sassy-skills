@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-skill@0.19.16
+generated_by: starcrew-skill@1.0.0
 name: starcrew-skill
 description: >-
   Create, retune, or improve an Agent Skill for the user. Places it in the

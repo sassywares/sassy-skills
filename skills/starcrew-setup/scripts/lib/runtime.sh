@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.19.16
+# generated_by: starcrew-setup@1.0.0
 # Loaded only for Node runtime modes. No legacy fallback on a broken install.
 mode_runtime() {
   local entry="$SCRIPT_DIR/runtime/cli.mjs" version

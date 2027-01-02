@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-worktree@0.19.16
+generated_by: starcrew-worktree@1.0.0
 ---
 
 # Mode: remove — delete a checkout, keep its work reachable

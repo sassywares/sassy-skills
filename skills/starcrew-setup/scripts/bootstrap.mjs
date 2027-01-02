@@ -1,4 +1,4 @@
-// generated_by: sassy-setup@0.19.16
+// generated_by: starcrew-setup@1.0.0
 import { bootstrap } from './runtime/install.mjs';
 try {
   const [action, name, ...extra] = process.argv.slice(2);

@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-plan@0.19.16
+generated_by: starcrew-plan@1.0.0
 name: starcrew-plan
 description: >-
   Grill the user relentlessly about a piece of work, walking every branch of

@@ -1,4 +1,4 @@
-// generated_by: sassy-setup@0.19.16
+// generated_by: starcrew-setup@1.0.0
 import { reservedNames } from './identity.mjs';
 import {
   accessSync, closeSync, constants, fstatSync, lstatSync, openSync, readdirSync,

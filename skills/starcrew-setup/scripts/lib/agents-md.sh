@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.19.16
+# generated_by: starcrew-setup@1.0.0
 # lib/agents-md.sh — approved routing block updates only.
 
 # --- AGENTS.md routing block ----------------------------------------------

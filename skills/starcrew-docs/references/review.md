@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-docs@0.19.16
+generated_by: starcrew-docs@1.0.0
 ---
 
 # Mode: review — keep the documents true

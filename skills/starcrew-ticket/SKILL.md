@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-ticket@0.19.16
+generated_by: starcrew-ticket@1.0.0
 name: starcrew-ticket
 description: >-
   Enter ticket-backed work from a ticket the user supplied or from the project's

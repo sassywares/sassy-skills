@@ -1,4 +1,4 @@
-// generated_by: sassy-setup@0.19.16
+// generated_by: starcrew-setup@1.0.0
 // Host API, not a command that turns flags, JSON or a run ID into approval.
 // Only call useAction after the owning workflow approves this exact operation.
 import { isDeepStrictEqual as matches } from 'node:util';

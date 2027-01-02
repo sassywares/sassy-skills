@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-babysit@0.19.16
+generated_by: starcrew-babysit@1.0.0
 name: starcrew-babysit
 description: >-
   Watches an open GitHub PR through pending checks and reviews until it looks

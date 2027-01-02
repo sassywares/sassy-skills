@@ -1,3 +1,4 @@
+// generated_by: starcrew-setup@1.0.0
 // Read-only, one confirmed project instruction file at a time. The trusted host
 // supplies BOTH independently verified release rosters and nonsecret evidence
 // IDs for each resolved suite invocation and any authentic old template. Never

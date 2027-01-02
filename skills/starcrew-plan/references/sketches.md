@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-plan@0.19.16
+generated_by: starcrew-plan@1.0.0
 ---
 
 # Sketches

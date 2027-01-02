@@ -1,4 +1,4 @@
-// generated_by: sassy-setup@0.19.16
+// generated_by: starcrew-setup@1.0.0
 // Private persistence only. A source's entire record is the unit of CAS.
 import { createHash, randomUUID } from 'node:crypto';
 import {

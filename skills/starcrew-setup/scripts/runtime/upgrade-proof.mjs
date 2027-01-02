@@ -1,3 +1,4 @@
+// generated_by: starcrew-setup@1.0.0
 // Read-only comparison, NOT authentication or a capability to modify anything.
 import { createHash } from 'node:crypto';
 import {

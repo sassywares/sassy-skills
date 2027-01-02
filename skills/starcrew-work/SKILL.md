@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-work@0.19.16
+generated_by: starcrew-work@1.0.0
 name: starcrew-work
 description: >-
   Run a Starcrew plan — every phase then ship by default, or one phase at a time

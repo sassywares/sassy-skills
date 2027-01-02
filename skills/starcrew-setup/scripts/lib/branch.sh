@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.19.16
+# generated_by: starcrew-setup@1.0.0
 # lib/branch.sh — the --branch mode: resolve commit.branch into the one
 # decision the entry skills make before they start.
 # Sourced by detect.sh. Never sets shell options; reads the paths it set.

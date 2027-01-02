@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-review@0.19.16
+generated_by: starcrew-review@1.0.0
 name: starcrew-review
 description: >-
   Review a diff, branch, PR, or files for bugs, regressions, security,

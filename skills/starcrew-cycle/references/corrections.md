@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-cycle@0.19.16
+generated_by: starcrew-cycle@1.0.0
 ---
 
 # Focused corrections

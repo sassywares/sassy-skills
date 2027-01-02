@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.19.16
+# generated_by: starcrew-setup@1.0.0
 # Only approved routing changes can write. Existing declarations and comments
 # belong to the user; no proposal text or inherited preferences are merged.
 mode_sync() {

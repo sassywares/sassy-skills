@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-docs@0.19.16
+generated_by: starcrew-docs@1.0.0
 name: starcrew-docs
 description: >-
   Keep a project's documents true after the code moves, and write the team's

@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-setup@0.19.16
+generated_by: starcrew-setup@1.0.0
 name: starcrew-setup
 description: >-
   Configure personal defaults, inheritance-only folders, workspaces or projects:

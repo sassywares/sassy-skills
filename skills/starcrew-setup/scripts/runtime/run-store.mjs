@@ -1,4 +1,4 @@
-// generated_by: sassy-setup@0.19.16
+// generated_by: starcrew-setup@1.0.0
 // The only writers are explicit workflow queries. Static readers don't even
 // create the parent. A lease covers the read, resolution and atomic publish;
 // never steal one, including from an apparently old or interrupted process.

@@ -1,4 +1,4 @@
-// generated_by: sassy-setup@0.19.16
+// generated_by: starcrew-setup@1.0.0
 // Compatibility readout. All policy and base-map data comes from resolveConfig;
 // --policy is a workflow choice only, never a direct-delivery setting.
 import { join } from 'node:path';

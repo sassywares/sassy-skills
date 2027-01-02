@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-simplify@0.19.16
+generated_by: starcrew-simplify@1.0.0
 name: starcrew-simplify
 description: >-
   Find behavior-preserving simplifications in changed code — reuse, quality,

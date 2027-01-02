@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# generated_by: sassy-babysit@0.19.16
+# generated_by: starcrew-babysit@1.0.0
 # Remove this run's managed checkout after its PR merged.
 #
 # The caller owns WHEN: starcrew-babysit runs this only after every `after_merge`

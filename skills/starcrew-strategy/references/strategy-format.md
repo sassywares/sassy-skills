@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: reference
-generated_by: sassy-strategy@0.19.16
+generated_by: starcrew-strategy@1.0.0
 ---
 
 # Strategy format

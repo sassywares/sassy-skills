@@ -1,4 +1,4 @@
-// generated_by: sassy-setup@0.19.16
+// generated_by: starcrew-setup@1.0.0
 import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
 import { parseDocument, LineCounter, isAlias, isMap, isSeq, isScalar } from './vendor/yaml.mjs';
 import { text, validateLayer } from './schema.mjs';

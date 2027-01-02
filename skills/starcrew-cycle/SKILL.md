@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-cycle@0.19.16
+generated_by: starcrew-cycle@1.0.0
 name: starcrew-cycle
 description: >-
   Run one unit of work through the quality path its change needs: initial work

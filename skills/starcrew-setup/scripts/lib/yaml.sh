@@ -1,4 +1,4 @@
-# generated_by: sassy-setup@0.19.16
+# generated_by: starcrew-setup@1.0.0
 # lib/yaml.sh — projection helpers and dogfood procedure lint.
 # Only consume the runtime's validated projection, never parse YAML here.
 yaml_flat() { printf '%s\n' "$SETUP_FLAT"; }

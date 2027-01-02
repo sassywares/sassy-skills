@@ -1,7 +1,7 @@
 ---
 suite: sassy-skills
 artifact: skill
-generated_by: sassy-overview@0.19.16
+generated_by: starcrew-overview@1.0.0
 name: starcrew-overview
 description: >-
   Answers what a project is and how it runs — its stack, install, up, down,
