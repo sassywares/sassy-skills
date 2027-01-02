@@ -91,11 +91,13 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 
 | Phase | Goal | Status |
 |-------|------|--------|
-| P1 | First-run experience | In progress |
-| P2 | Guides by task | In progress |
-| P3 | One guide per public skill | In progress |
+| P1 | First-run experience | Done |
+| P2 | Guides by task | Done |
+| P3 | One guide per public skill | Done |
 | P4 | Rename the public suite safely | In progress |
 | P5 | Documentation maintenance and release checks | In progress |
+
+**Release review — 2027-01-02.** The user accepted the consolidated review and its evidence limits (“all approved, go ahead”). Manual rows record acceptance of that evidence, not additional test runs. P4 and P5 remain open for confirmed publishing access and the new package’s exact publisher binding. The approved GitHub environment was verified for the single release tag `v1.0.0`, with required human review and admin bypass disabled. Restore self-review prevention after this release attempt, even on failure. Recheck controls after rename. The npm placeholder was authorized separately from staging the target version; no authorization here to rename, merge or publish the release.
 
 ## Phases
 
@@ -124,7 +126,7 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P1-Q1 | Starting with only the rendered README, install in a clean fixture and try the example. Verify source-backed answers and no project changes. | Manual | Pending | README reviewed; offline install ran, but output needs R01. Live agent request and revised experience not verified. |
+| P1-Q1 | Starting with only the rendered README, install in a clean fixture and try the example. Verify source-backed answers and no project changes. | Manual | Done | Accepted revised install and sourced Overview evidence. Local-source install and agent simulation, not a personal post-reload request. |
 
 ### P2 — Guides by task
 
@@ -145,7 +147,7 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P2-Q1 | Compare the team-accounts example with a single coordinated change. Follow both links and confirm that boundaries, approvals and outcomes differ clearly. | Manual | Pending | Asked what to change in the two workflow guides; user answered “nothing”. No revision requested. |
+| P2-Q1 | Compare the team-accounts example with a single coordinated change. Follow both links and confirm that boundaries, approvals and outcomes differ clearly. | Manual | Done | Accepted the team-accounts comparison and approval boundaries in the consolidated review. |
 
 ### P3 — One guide per public skill
 
@@ -168,7 +170,7 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P3-Q1 | Pick one read-only, one writing and one coordinating skill. Use only their pages to predict inputs, outputs and approvals; compare with actual disposable runs. | Manual | Pending | Commit fine; Overview and Work need R02 and R03. Disposable comparisons still outstanding. |
+| P3-Q1 | Pick one read-only, one writing and one coordinating skill. Use only their pages to predict inputs, outputs and approvals; compare with actual disposable runs. | Manual | Done | Accepted Overview, controlled local Commit and Work gate evidence. No full disposable Work phase was run. |
 
 ### P4 — Rename the public suite safely
 
@@ -199,7 +201,7 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P4-Q1 | Check both fresh installs. With Sassy installed, check read-only preview and refusal on missing protection. Check the legacy updater against the changed upstream. Verify the installation, CLI and projects stay intact throughout. Rehearse isolated switch, interruption and rollback with local artifacts. Confirm existing plans and custom extensions remain usable, with no duplicate skill resolution. | Manual | Pending | R08: review the evidence for this release, not approval to switch a live installation. |
+| P4-Q1 | Check both fresh installs. With Sassy installed, check read-only preview and refusal on missing protection. Check the legacy updater against the changed upstream. Verify the installation, CLI and projects stay intact throughout. Rehearse isolated switch, interruption and rollback with local artifacts. Confirm existing plans and custom extensions remain usable, with no duplicate skill resolution. | Manual | Done | Accepted both offline fresh installs, unchanged preview/refusal, local upstream update and isolated interruption/rollback evidence. Not a live upgrade or remote redirect test. |
 | P4-Q2 | In a disposable, isolated installation, confirm the user personally reviews a new permission and that old approvals alone cannot authorize the renamed suite. Confirm old trust records remain unchanged. | Manual | Done | User confirmed both reviews finished successfully; final comparison file unavailable for independent verification. No authorization inferred. |
 
 ### P5 — Documentation maintenance and release checks
@@ -223,7 +225,7 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P5-Q1 | Change a sample skill without its guide, then add the guide change; also try a documented internal-only exception. Verify structural checks require an update or explanation, and separately review whether the guide or exception is semantically accurate. | Manual | Pending | User happy with the documentation approach; individual fixture comparisons not attested. |
+| P5-Q1 | Change a sample skill without its guide, then add the guide change; also try a documented internal-only exception. Verify structural checks require an update or explanation, and separately review whether the guide or exception is semantically accurate. | Manual | Done | Accepted missing-guide, updated-guide and internal-only examples with human semantic review still required for future changes. |
 
 ## Revisions
 
