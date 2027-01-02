@@ -217,6 +217,8 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 
 **Done when:** Deliberately broken fixtures fail with an actionable path; accurate docs and justified internal-only edits pass. No consumer installation depends on maintainer-only files.
 
+**Additional criterion (R09):** Reuse `.github/workflows/publish.yml` for the supervised first release. Verify its existing guards, the GitHub review environment and a separate, exact npm publisher binding for the new package. A missing package is a bootstrap decision, not permission to stage, publish manually or bypass the release hold.
+
 #### QA — P5 (Manual)
 
 | ID | Check | Mode | Status | Notes |
@@ -235,3 +237,4 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 | R06 | 2027-01-01 | amend | P4 | Use available trusted in-window tools without harness-specific dependencies. | applied |
 | R07 | 2027-01-01 | amend | P4 | Prepare outside discovery and switch without overlap in either direction. | applied |
 | R08 | 2027-01-02 | amend | P4 | Gate live upgrades separately from fresh installs and safe previews. | applied |
+| R09 | 2027-01-02 | amend | P5 | Reuse the tag workflow with verified GitHub and npm controls. | open |
