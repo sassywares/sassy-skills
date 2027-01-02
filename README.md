@@ -14,7 +14,9 @@ A suite of agent skills that takes software from an idea to a verified release. 
 Upgrade Sassy Skills to Starcrew.
 ```
 
-Approve each change separately. Both suites may be unavailable during the switch. If your agent can’t verify a safe switch and recovery, it stops at the preview.
+**Upgrades are preview-only for now.** No live switch has been verified yet, including on Pi. Keep using Sassy Skills. Don’t rerun its installer or updater or accept deletion prompts after the rename.
+
+If your agent can’t verify a safe switch and recovery, it stops at the preview. On a supported upgrade path, approve each change separately. Both suites may be unavailable during the switch.
 
 The commands below are for a **first install** and follow the current source branch or npm’s latest release. They don’t pin a version. If you need to stay on a specific release, don’t use them.
 
@@ -130,9 +132,13 @@ If a location check fails, confirm the physical path and file ownership. Don't b
 
 Use the same route and the matching `SETUP` assignment above in your current shell. Check it points to the installation you own before making changes.
 
-**Update deliberately.** Preserve local changes first. For the Skills CLI, inspect `npx skills check -g --source sassywares/starcrew` and, if approved, run `npx skills update -g --source sassywares/starcrew -y`. For the package, use `npm install --global --prefix "$HOME/.local" @sassywares/starcrew@latest`. Re-run the matching bootstrap block, refresh the harness and verify resolution. If the update fails, stop; restore the previous known-good user installation and verify it before resuming. Setup and releases never update your installation.
+**Starcrew only.** Don’t use these steps to switch from Sassy Skills. Preserve local changes first.
 
-**Remove in reverse order.** Confirm the installation and command you own. Run `node "$SETUP/scripts/bootstrap.mjs" remove` **before** removing the user suite. It removes only its own link; stop on a mismatch. Use `npx skills remove -g sassywares/starcrew` or `npm uninstall --global --prefix "$HOME/.local" @sassywares/starcrew` for the route you chose. Confirm the proposed selection excludes unrelated skills before approving it. Refresh the harness and confirm the old command and suite are no longer selected. Keep project files, personal config, trust, roles, plans and worktrees intact.
+**Skills CLI:** In the examples below, replace `NAMES` with the full list of installed Starcrew skill names, separated by spaces. Verify ownership and match the [official roster](https://github.com/sassywares/starcrew/blob/main/skills/starcrew-setup/assets/roster) first. Never omit the names, use a wildcard or substitute a repository name. Stop if names changed, the selection includes unrelated skills, or the CLI reports missing or deleted skills. “No matches” can exit successfully without doing anything.
+
+**Update deliberately.** Review `npx skills check -g NAMES`. Only after approving the selection, run `npx skills update -g NAMES`. For the npm route instead, use `npm install --global --prefix "$HOME/.local" @sassywares/starcrew@latest`. Re-run the matching bootstrap block, refresh the harness and verify resolution. If the update fails, stop; restore the previous known-good user installation and verify it before resuming. Setup and releases never update your installation.
+
+**Remove in reverse order.** Confirm the installation and command you own. Run `node "$SETUP/scripts/bootstrap.mjs" remove` **before** removing the user suite. It removes only its own link; stop on a mismatch. Use `npx skills remove -g NAMES` or `npm uninstall --global --prefix "$HOME/.local" @sassywares/starcrew` for your route. Check the exact selection before approving removal. Refresh the harness and confirm the old command and suite are no longer selected. Keep project files, personal config, trust, roles, plans and worktrees intact.
 
 </details>
 
@@ -141,7 +147,7 @@ Use the same route and the matching `SETUP` assignment above in your current she
 
 ### Existing projects
 
-This is a manual **installation** transition. Never run a vendored suite as a fallback. Setup reports legacy files but does not remove, replace or repin them.
+These steps cover old project copies, not an upgrade from Sassy Skills. Never run a vendored suite as a fallback. Setup reports legacy files but does not remove, replace or repin them.
 
 1. Inventory old suite directories, harness links, shared tools, project scripts and active worktrees. Compare the installed roster with the suite source and inspect ownership and local changes, including mixed `skills-lock.json` entries. A name alone is not proof. Back up affected files and link targets privately outside discovery. Preserve custom code and unrelated project skills.
 2. Verify the user installation outside the project. Obtain explicit approval for the exact project changes. If an old copy shadows the user suite, set aside only the identified copy and links after approval. Keep project-owned hooks and ticket adapters. For custom standalone wrappers, delegate Git to `"$SASSY_WORKTREE_GIT" "$@"`; use the supplied `SASSY_ROOT` and `SASSY_CLI`, not paths inside an installation. Preserve retained groups’ approved lifecycle paths until safely retired.

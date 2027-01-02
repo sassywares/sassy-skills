@@ -30,7 +30,9 @@ After a setup review is saved and verified in the terminal, the receipt confirms
 
 If the scope is ambiguous, confirm the directory before any write. For drift, request a fresh init and review the proposed fix; existing settings are not silently replaced. Resolve role conflicts or stale definitions in your harness and recheck. If tooling is missing or shadowed, resolve the user installation first.
 
-For an [upgrade from Sassy Skills](../../README.md#installation), your agent checks first. It stops at the preview if it can’t switch the whole suite safely. You approve backups, private preparation, the switch, command changes and each project edit separately. Sassy Skills goes offline before Starcrew becomes visible. Old permissions don’t carry over.
+For an [upgrade from Sassy Skills](../../README.md#installation), your agent checks first. **Pi (tested with Pi 1.12.0 and dispatcher v0.4.10) and unverified hosts are preview-only.** The agent can show a read-only preview or explain why it can’t proceed. No live switch has been verified yet for any host and installation layout. Keep using Sassy Skills unchanged.
+
+Even with a verified upgrade path, the agent must stop at the preview if it can’t switch the whole suite safely. You approve backups, private preparation, the switch, command changes and each project edit separately. Sassy Skills goes offline before Starcrew becomes visible. Old permissions don’t carry over.
 
 If interrupted, pause workflows even if a command still works. Neither suite may be available. Ask your agent to check what’s active, verify the backups and show how to finish or restore Sassy Skills. Nothing rolls back automatically. Don’t run a fresh install over the interruption.
 

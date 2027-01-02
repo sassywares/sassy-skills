@@ -2,6 +2,7 @@ import pathlib, re, shlex, sys
 
 root, init = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 source = 'sassywares/starcrew'
+name_ops = ('check', 'update', 'remove')
 files = {
     'init': init,
     'README': root / 'README.md',
@@ -24,40 +25,29 @@ def fail(message):
     sys.exit('FAIL: ' + message)
 
 def commands(text):
-    # Both fenced examples and inline commands, with optional npx -y.
-    for match in re.finditer(r'\bnpx\s+(?:-y\s+)?skills\s+(?:add|update|remove|check)\b[^`\n|]*', text):
+    # Both fenced examples and inline commands, including confirmation bypasses.
+    for match in re.finditer(r'\bnpx\s+(?:(?:-y|--yes)\s+)?skills\s+(?:add|update|remove|check)\b[^`\n|]*', text):
         raw = match.group().split('#', 1)[0].strip()
         yield shlex.split(raw)
-
-def normalize(argv):
-    if argv[1:2] == ['-y']:
-        argv = [argv[0]] + argv[2:]
-    return argv[2:]
 
 contents = {name: path.read_text() for name, path in files.items()}
 found = {}
 for name, text in contents.items():
-    found[name] = [normalize(a) for a in commands(text)]
-    for args in found[name]:
+    found[name] = list(commands(text))
+    for argv in found[name]:
+        if '-y' in argv or '--yes' in argv:
+            fail(f'{name}: do not bypass confirmation: {argv!r}')
+        args = argv[2:]
         if '--all' in args:
             fail(f'{name}: broad --all command: {args!r}')
         if '-g' not in args or '-p' in args or '--project' in args:
             fail(f'{name}: only user-level delivery is supported: {args!r}')
-        if args[0] in ('update', 'check'):
-            if args.count('--source') != 1 or args[args.index('--source') + 1:args.index('--source') + 2] != [source]:
-                fail(f'{name}: {args[0]} must select the suite source: {args!r}')
+        if args[0] in name_ops:
+            # Skills CLI 1.9 selects positional names; repository selectors can silently do nothing.
+            if args != [args[0], '-g', 'NAMES']:
+                fail(f'{name}: expected exactly {args[0]} -g NAMES: {args!r}')
         elif source not in args:
             fail(f'{name}: command must select the suite: {args!r}')
-
-def require(name, op, scope, extra=()):
-    matches = [a for a in found[name] if a[0] == op and set(a[1:]) == set(extra) | ({scope} if scope else set())]
-    if not matches:
-        fail(f'{name}: missing {op} {scope} {extra!r}')
-
-require('README', 'add', '-g', (source,))
-require('README', 'update', '-g', ('--source', source, '-y'))
-require('README', 'check', '-g', ('--source', source))
-require('README', 'remove', '-g', (source,))
 setup = contents['setup']
 check = (root / 'skills/starcrew-setup/references/check.md').read_text()
 readme = contents['README']
@@ -82,6 +72,30 @@ for route, installer, prefixes in (
                    and 'Reload or restart your coding agent' in block and request in block
                    for block in blocks[1:]):
             fail(f'README: missing standalone bootstrap, quiet verification or first prompt for {prefix}')
+maintenance = after.partition('### Update or remove\n')[2].split('</details>', 1)[0]
+maintenance_commands = [argv[2:] for argv in commands(maintenance)]
+for op in name_ops:
+    if [op, '-g', 'NAMES'] not in maintenance_commands:
+        fail(f'README: missing npx skills {op} -g NAMES in Update or remove')
+for label, text, terms in (
+    ('Update or remove', maintenance, (
+        'replace `NAMES` with the full list of installed Starcrew skill names, separated by spaces',
+        'Verify ownership',
+        f'[official roster](https://github.com/{source}/blob/main/skills/starcrew-setup/assets/roster)',
+        'Never omit the names, use a wildcard or substitute a repository name',
+        'Stop if names changed, the selection includes unrelated skills, or the CLI reports missing or deleted skills',
+        '“No matches” can exit successfully without doing anything',
+        'Don’t use these steps to switch from Sassy Skills',
+    )),
+    ('upgrade notice', section.split('### Skills CLI', 1)[0], (
+        'Upgrades are preview-only for now', 'Keep using Sassy Skills',
+        'Don’t rerun its installer or updater or accept deletion prompts after the rename',
+    )),
+):
+    prose = ' '.join(text.split())
+    for term in terms:
+        if term not in prose:
+            fail(f'README {label}: missing delivery safeguard: {term}')
 help_section = after.split('### Installation help', 1)[-1].split('</details>', 1)[0]
 if not re.search(r'Only after (?:[^\n]*?)reports success\*\*, run `"\$SASSY_CLI" --help`', help_section):
     fail('README: only offer terminal help after successful verification')
@@ -137,5 +151,5 @@ if re.search(r'sole exception|never stage (?:any )?(?:other )?untouched pre-exis
     fail('setup commit hard rule: conflicting pre-existing eligibility restriction')
 print('PASS: legacy post-backup init and setup commit hard rule')
 print('PASS: setup excludes suite copies and all locks')
-print('PASS: user installation and source-limited update/check/remove examples')
+print('PASS: user installation and explicit-name update/check/remove examples')
 print('LIMIT: structural proof only; no Skills CLI or setup staging executed or behavior verified')

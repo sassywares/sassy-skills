@@ -2,7 +2,7 @@
 type: feat
 status: active
 created: 2026-12-30
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # Starcrew — the suite, its first run and its user guides
@@ -185,7 +185,7 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 - Resolve existing-user transition and rollback before changing identifiers. Rehearse clean and previous-version installations in disposable homes, mixed custom skills and locks, stale links, collision refusal, worktrees and installed CLI discovery. Keep the CLI name and existing home/project state locations stable (D23–D34). Preserve old plans and goals, including readable historical names (D35). Existing trust records are preserved but cannot authorize Starcrew without a fresh direct-human review (D25); prove that separation even though the store remains in place. Preview project updates and suite-owned global replacement, and do not rewrite custom work.
 - Keep proposed future examples out of public instructions until the actual cutover. Obtain explicit authorization for external repository and registry operations.
 
-**Done when:** A clean user and an upgrading user can each discover one consistent suite, retain control of their files and run the documented first task. Block release when names, publishing access, transition or rollback remain unverified.
+**Done when (R08):** Verify names, publishing access, both fresh installation routes and the first task. For existing users verify a read-only preview and a refusal explaining missing protection without changing their working suite. Require isolated interruption and rollback evidence and human review. Under D31 and D41 assess only the supported release scope: a fresh-install release need not enable live upgrades. Pi and other unverified environments remain preview-only. No host/layout is verified for live upgrades yet; require all R07 safeguards and host-specific switch and recovery proof before supporting one.
 
 **Additional criterion (R04):** Keep the README introduction for existing users to the name change and one agent request in place of a fresh install. The upgrade safeguards stay in force.
 
@@ -199,7 +199,7 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 
 | ID | Check | Mode | Status | Notes |
 |----|-------|------|--------|-------|
-| P4-Q1 | Rehearse upgrade and rollback using local artifacts. Confirm existing plans and custom extensions remain usable, with no duplicate skill resolution. | Manual | Pending | |
+| P4-Q1 | Check both fresh installs. With Sassy installed, check read-only preview and refusal on missing protection. Check the legacy updater against the changed upstream. Verify the installation, CLI and projects stay intact throughout. Rehearse isolated switch, interruption and rollback with local artifacts. Confirm existing plans and custom extensions remain usable, with no duplicate skill resolution. | Manual | Pending | R08: review the evidence for this release, not approval to switch a live installation. |
 | P4-Q2 | In a disposable, isolated installation, confirm the user personally reviews a new permission and that old approvals alone cannot authorize the renamed suite. Confirm old trust records remain unchanged. | Manual | Done | User confirmed both reviews finished successfully; final comparison file unavailable for independent verification. No authorization inferred. |
 
 ### P5 — Documentation maintenance and release checks
@@ -234,3 +234,4 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 | R05 | 2027-01-01 | amend | P4 | Clarify the verified permission receipt without changing CLI interaction. | applied |
 | R06 | 2027-01-01 | amend | P4 | Use available trusted in-window tools without harness-specific dependencies. | applied |
 | R07 | 2027-01-01 | amend | P4 | Prepare outside discovery and switch without overlap in either direction. | applied |
+| R08 | 2027-01-02 | amend | P4 | Gate live upgrades separately from fresh installs and safe previews. | open |
