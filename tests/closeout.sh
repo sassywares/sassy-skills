@@ -141,6 +141,32 @@ hold() {
   expect "$label preserves origin" "$remote" "$(git -C "$ORIGIN" show-ref)"
   expect "$label preserves local refs" "$local_refs" "$(git -C "$W" show-ref)"
 }
+# Exercise the unmodified dispatcher first: it must reach the history gate
+# even with an empty caller override, not stop at the inactive-source guard.
+DISPATCHER="$W/.agents/skills/sassy-skills-closeout/scripts/closeout"
+SHIPPED_FIRST=ccf7f426617703a387feff562bd2de8c9352fbfc
+expect 'shipped pin is the supervised v1.0.0 commit' "readonly FIRST_STARCREW_RELEASE='$SHIPPED_FIRST'" \
+  "$(grep '^readonly FIRST_STARCREW_RELEASE=' "$DISPATCHER")"
+FIRST_STARCREW_RELEASE='' hold 'shipped activation without release history' 'no prior release tag on origin' --base main
+
+# Only the disposable copy may simulate an inactive build or pin the local
+# supervised release. No caller-supplied switch exists in the dispatcher.
+fixture_pin() {
+  python3 - "$DISPATCHER" "$1" "$2" <<'PIN' || exit 1
+from pathlib import Path
+import sys
+script = Path(sys.argv[1])
+source = script.read_text()
+old, new = (f"readonly FIRST_STARCREW_RELEASE='{value}'\n" for value in sys.argv[2:])
+if source.count(old) != 1:
+    sys.exit('unexpected fixture pin')
+script.write_text(source.replace(old, new))
+PIN
+  expect "$3" "readonly FIRST_STARCREW_RELEASE='$2'" "$(grep '^readonly FIRST_STARCREW_RELEASE=' "$DISPATCHER")"
+}
+fixture_pin "$SHIPPED_FIRST" invalid 'fixture has malformed pin'
+hold 'malformed fixture pin' 'not activated' --base main
+fixture_pin invalid '' 'fixture is inactive'
 closeout --base main --dry-run
 expect_rc 'unactivated dry run previews routing' 0 "$rc"
 expect 'unactivated dry run does not fetch' no "$([ -e "$W/.git/FETCH_HEAD" ] && echo yes || echo no)"
@@ -180,15 +206,7 @@ hold 'supervised tag alone cannot activate the hook' 'not activated' --base main
 # activation is committed below on the first post-release PR.
 FIRST="$(git -C "$ORIGIN" rev-parse 'v9.9.2^{commit}')" || exit 1
 git_q -C "$W" fetch -q --no-tags origin main || exit 1
-python3 - "$W/.agents/skills/sassy-skills-closeout/scripts/closeout" "$FIRST" <<'PIN' || exit 1
-from pathlib import Path
-import sys
-script = Path(sys.argv[1])
-source = script.read_text()
-empty = "readonly FIRST_STARCREW_RELEASE=''"
-assert source.count(empty) == 1
-script.write_text(source.replace(empty, f"readonly FIRST_STARCREW_RELEASE='{sys.argv[2]}'"))
-PIN
+fixture_pin '' "$FIRST" 'fixture pins its own supervised release commit'
 hold 'new tag but old holder' 'local main' --base main
 expect 'old holder still at previous release' "$OLD" "$(git -C "$PREVIOUS" rev-parse HEAD)"
 expect 'old holder untouched' '' "$(git -C "$PREVIOUS" status --porcelain)"
@@ -208,6 +226,22 @@ ONE_HEAD="$(git -C "$W" rev-parse HEAD)"
 merge_on_remote feat/one
 MERGE="$(git -C "$M" rev-parse HEAD)"
 hold 'base predating supervised release' 'does not contain the pinned first release' --base feat/cutover
+
+# The active dispatcher must reject a valid local witness when origin's
+# corresponding tag is missing or wrong, before advancing the stale base
+# or creating a checkout. Change only the disposable bare origin's tag ref.
+FIRST_REF=refs/tags/v9.9.2
+FIRST_TAG="$(git -C "$ORIGIN" rev-parse "$FIRST_REF")" || exit 1
+git_q -C "$W" fetch --no-tags --no-write-fetch-head origin "$FIRST_REF:$FIRST_REF" || exit 1
+expect 'the local tag peels to the pinned release' "$FIRST" "$(git -C "$W" rev-parse "$FIRST_REF^{commit}")"
+expect 'the local origin/main still trails the merge' "$FIRST" "$(git -C "$W" rev-parse origin/main)"
+git_q -C "$ORIGIN" update-ref -d "$FIRST_REF" "$FIRST_TAG" || exit 1
+hold 'active pin with local tag but missing origin tag' 'origin v9.9.2 does not match the pinned first release' --base main
+git_q -C "$ORIGIN" update-ref "$FIRST_REF" "$INTERMEDIATE" '' || exit 1
+hold 'active pin with local tag but wrong origin tag' 'origin v9.9.2 does not match the pinned first release' --base main
+git_q -C "$ORIGIN" update-ref "$FIRST_REF" "$FIRST_TAG" "$INTERMEDIATE" || exit 1
+git_q -C "$W" tag -d v9.9.2 || exit 1
+
 git_q -C "$M" tag v9.9.3 main || exit 1
 git_q -C "$M" push origin refs/tags/v9.9.3 || exit 1
 hold 'conflicting highest tag version' 'origin v9.9.3' --base main
@@ -299,6 +333,8 @@ expect "the first release preserves parser and license" "$(git -C "$W" rev-parse
 expect_contains "the run says it created a checkout" "(created)" "$out"
 expect "origin/main carries the merge" "yes" \
   "$(git -C "$ORIGIN" merge-base --is-ancestor "$MERGE" main && echo yes || echo no)"
+expect_contains "activation alone earns no release" "nothing to release (only ignored paths changed since v9.9.2)" "$out"
+expect "activation leaves origin/main at the merge" "$MERGE" "$(git -C "$ORIGIN" rev-parse main)"
 expect "the first automatic close-out leaves both release tags intact" "v9.9.1 v9.9.2" \
   "$(git -C "$ORIGIN" tag -l 'v*' | tr '\n' ' ' | sed 's/ $//')"
 expect_contains "the release stamped provenance" "chore: stamp skill provenance" \

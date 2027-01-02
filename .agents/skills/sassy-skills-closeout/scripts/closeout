@@ -97,9 +97,9 @@ MAIN="$(cd "$common/.." && pwd -P)"
 CONFIG="$MAIN/.sassywares/config.yaml"
 [ -f "$CONFIG" ] || usage_err "no .sassywares/config.yaml in $MAIN — this repo is not wired for the suite"
 
-# Populate once, only by separately authorized source review after verifying
-# the supervised publication. Never infer authorization from tags or callers.
-readonly FIRST_STARCREW_RELEASE=''
+# Supervised v1.0.0 publication, independently verified. Never roll this
+# commit forward or infer authorization from tags or callers.
+readonly FIRST_STARCREW_RELEASE='ccf7f426617703a387feff562bd2de8c9352fbfc'
 if [ "$DRY" = 0 ] && ! [[ "$FIRST_STARCREW_RELEASE" =~ ^[0-9a-f]{40}$ ]]; then
   die "Starcrew cutover hold — automatic close-out is not activated; a reviewed first-release commit pin is required"
 fi
