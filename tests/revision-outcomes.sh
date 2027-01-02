@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Offline contract for sassy-work's revision scheduler: one scheduler for
+# Offline contract for starcrew-work's revision scheduler: one scheduler for
 # gate-accepted and resumed revisions, default one revision per worker, tiny
 # ordinary 2-3 exception, hard cap 3, deterministic ready waves and disjoint
 # scopes, dependency eligibility, per-item outcomes, applying commit before a
@@ -156,8 +156,8 @@ skills from this repo against `project/`.
 - git.repo topology: verify none cannot apply, seal, or unblock and preserves
   the no-persistence stop; workspace seals only after every affected repo
   commit plus the root snapshot, naming a missing snapshot script as blocker.
-- Goal revisions are document-only through sassy-goal mode:next/check and slice
-  plans, never dispatched by sassy-work as workers.
+- Goal revisions are document-only through starcrew-goal mode:next/check and slice
+  plans, never dispatched by starcrew-work as workers.
 - Non-revision QA/findings keep their existing safe batching; revision rules do
   not narrow them. No second QA cycle and no extra focused-review budget.
 HARNESS
@@ -183,17 +183,17 @@ not_contains() { # description, file, literal
 # ---------------------------------------------------------------------------
 # Text contract across the scheduler, callers, docs, and project rules.
 # ---------------------------------------------------------------------------
-W=$ROOT/skills/sassy-work/SKILL.md
-R=$ROOT/skills/sassy-work/references/revision-outcomes.md
-C=$ROOT/skills/sassy-cycle/references/corrections.md
-CS=$ROOT/skills/sassy-cycle/SKILL.md
-RF=$ROOT/skills/sassy-plan/references/revision-format.md
-README=$ROOT/README.md
+W=$ROOT/skills/starcrew-work/SKILL.md
+R=$ROOT/skills/starcrew-work/references/revision-outcomes.md
+C=$ROOT/skills/starcrew-cycle/references/corrections.md
+CS=$ROOT/skills/starcrew-cycle/SKILL.md
+RF=$ROOT/skills/starcrew-plan/references/revision-format.md
+GUIDE=$ROOT/docs/reference.md
 CONCEPTS=$ROOT/docs/concepts.md
 AGENTS=$ROOT/AGENTS.md
-GOALREV=$ROOT/skills/sassy-goal/references/revise.md
-GOALNEXT=$ROOT/skills/sassy-goal/references/next.md
-GOALCHECK=$ROOT/skills/sassy-goal/references/check.md
+GOALREV=$ROOT/skills/starcrew-goal/references/revise.md
+GOALNEXT=$ROOT/skills/starcrew-goal/references/next.md
+GOALCHECK=$ROOT/skills/starcrew-goal/references/check.md
 
 contains 'work body points at the one scheduler reference' "$W" 'references/revision-outcomes.md'
 contains 'work scheduler covers accepted and resumed revisions' "$W" 'one scheduler for both newly accepted revisions at a gate and already-open confirmed revisions found on resume'
@@ -231,18 +231,18 @@ contains 'work resume fail closed' "$R" 'fail closed: stop that revision, report
 contains 'work per-revision per-item report' "$R" 'The structured report returns each revision'\''s outcome separately, each item'\''s outcome when the revision has items or shared a worker'
 contains 'work no auto-ship phrasing in body' "$W" 'do not auto-ship'
 contains 'work keeps focused-corrections batch phrase' "$W" 'compatible approved bounded fixes share one worker dispatch while each revision keeps its own record and result'
-contains 'work goal not worker queue wording' "$W" 'never a `sassy-work` worker queue'
+contains 'work goal not worker queue wording' "$W" 'never a `starcrew-work` worker queue'
 contains 'cycle corrections defer revision units to scheduler' "$C" 'Revision units come from the scheduler.'
 contains 'cycle corrections hard cap fix brief' "$C" 'No revision worker brief — implementing or fix — may carry more than three revisions'
 contains 'cycle corrections cap revisions not items' "$C" 'this caps revisions only, so one coherent revision with four or more items remains one unit'
 contains 'cycle corrections non-revision batching unchanged' "$C" 'Non-revision findings and QA corrections keep the batching rules here unchanged,'
 contains 'cycle body owns cap note' "$CS" '3 revisions per revision worker or fix brief, not items'
-contains 'cycle body sole tiny-batch owner' "$CS" 'sassy-work` is the sole tiny-batch grouping owner'
+contains 'cycle body sole tiny-batch owner' "$CS" 'starcrew-work` is the sole tiny-batch grouping owner'
 contains 'revision format dependency applied commit seal' "$RF" 'its `applied` seal, applying commit, and (for an item ID) that item'\''s applied outcome exist'
 contains 'revision format apply then seal checkpoint' "$RF" 'Apply the verified successful revision'\''s exact attributable content first in an applying commit'
 contains 'revision format no self hash' "$RF" 'A file cannot carry the hash of the commit that writes it'
 contains 'revision format resume fail closed' "$RF" 'fail closed and report instead of reapplying or guessing'
-contains 'revision format goal document only' "$RF" 'Goal revisions are document-only through `sassy-goal`'\''s modes and slice plans, never scheduled as a worker queue.'
+contains 'revision format goal document only' "$RF" 'Goal revisions are document-only through `starcrew-goal`'\''s modes and slice plans, never scheduled as a worker queue.'
 contains 'goal revise document-only no queue' "$GOALREV" 'Queue a goal revision as worker work.'
 contains 'goal next routes via slice plan' "$GOALNEXT" 'never `goal.md`'\''s log directly'
 contains 'goal check document-only no queue' "$GOALCHECK" 'never to a `goal.md` worker queue'
@@ -252,17 +252,17 @@ else
   fail 'goal revise prohibition anchored under What it may not do'
 fi
 
-contains 'readme scheduler default and cap' "$README" 'one coherent revision per worker by default, a tiny 2–3 ordinary low-risk same-area exception, and a hard cap of 3 on any revision worker brief'
-contains 'readme apply and seal checkpoint' "$README" 'an applying commit first marked with the artifact path and revision ID, then one seal edit checkpoint referencing its actual hash'
-contains 'readme no auto-ship unresolved selected' "$README" '`mode:ship` never auto-ships over unresolved selected work'
-contains 'readme goal not worker queue' "$README" 'Goal amendments stay document-only through `sassy-goal` and slice plans, never a worker queue.'
+contains 'reference guide scheduler default and cap' "$GUIDE" 'one coherent revision per worker by default, a tiny 2–3 ordinary low-risk same-area exception, and a hard cap of 3 on any revision worker brief'
+contains 'reference guide apply and seal checkpoint' "$GUIDE" 'an applying commit first marked with the artifact path and revision ID, then one seal edit checkpoint referencing its actual hash'
+contains 'reference guide no auto-ship unresolved selected' "$GUIDE" '`mode:ship` never auto-ships over unresolved selected work'
+contains 'reference guide goal not worker queue' "$GUIDE" 'Goal amendments stay document-only through `starcrew-goal` and slice plans, never a worker queue.'
 contains 'concepts revision scheduling term' "$CONCEPTS" '## Revision scheduling'
 contains 'concepts hard cap' "$CONCEPTS" 'A hard cap of 3 revisions applies to every revision worker brief'
 contains 'concepts seal after apply' "$CONCEPTS" 'For code-reaching and plan-only work the applying commit lands first without the seal, then the seal edit names that actual commit as its checkpoint'
 contains 'AGENTS scheduling rule' "$AGENTS" 'Revision scheduling is one deterministic path.'
 contains 'AGENTS hard cap' "$AGENTS" 'with a hard cap of 3 revisions on any revision worker or fix brief'
 contains 'AGENTS apply seal resume' "$AGENTS" 'applying commit first marked with artifact path plus revision ID, then one seal checkpoint naming its actual hash and current confirmed lines'
-contains 'AGENTS goal document-only' "$AGENTS" 'Goal revisions stay document-only through `sassy-goal` and slice plans, never a worker queue.'
+contains 'AGENTS goal document-only' "$AGENTS" 'Goal revisions stay document-only through `starcrew-goal` and slice plans, never a worker queue.'
 contains 'AGENTS names durable test' "$AGENTS" 'bash tests/revision-outcomes.sh'
 # Existing focused-correction and revision contracts still intact.
 contains 'work re-enters after boundary before gate or next phase' "$W" 'Re-enter the scheduler immediately after the boundary commit'
@@ -281,10 +281,10 @@ contains 'scheduler re-enter before mode phase gate or end gate' "$R" 'before an
 contains 'scheduler Done phase selected with pending revision' "$R" 'A `Done` phase is selected for revision work whenever it carries an executable pending revision'
 contains 'scheduler initial phase preserved no double implementation' "$R" 'The initial phase cycle builds that phase'\''s content once and preserves it'
 contains 'scheduler plan-only pending resume persisted' "$R" 'an accepted plan-only pending revision found on resume is persisted there too'
-contains 'scheduler sole tiny-batch owner' "$R" '`sassy-work` is the sole tiny-batch grouping owner'
+contains 'scheduler sole tiny-batch owner' "$R" '`starcrew-work` is the sole tiny-batch grouping owner'
 contains 'scheduler hard cap revisions not items' "$R" 'This caps revisions, not the items inside one revision'
 contains 'scheduler non-revision high-risk batches unaffected' "$R" 'including compatible same-risk high-risk or uncertain batches'
-contains 'scheduler parallel harness reference cited' "$R" 'per the `sassy-setup` skill'\''s `references/harness.md`'
+contains 'scheduler parallel harness reference cited' "$R" 'per the `starcrew-setup` skill'\''s `references/harness.md`'
 contains 'scheduler leaf worker never reviewer' "$R" 'never let an implementing or fix worker act as its reviewer'
 contains 'scheduler reserved scope stage index checked' "$R" 'Before dispatching any worker, verify its reserved write scope has no unowned or pre-existing dirty edits and the stage/index is safe'
 contains 'scheduler scoped review fix while siblings edit' "$R" 'A reviewer or fix brief reviews and fixes only its own unit'\''s scoped paths, hunks, and diff even while unrelated units have edited other scopes.'
@@ -292,7 +292,7 @@ contains 'scheduler failure dirty isolation' "$R" 'While a failed worker'\''s re
 contains 'scheduler global unknown write can stop' "$R" 'An unexpected global change or unknown write can stop that scope or the run when attribution is not proven safe.'
 contains 'scheduler shared metadata no leak' "$R" 'Shared document-only metadata cannot leak unrelated records'
 contains 'scheduler plan-only same order no cycle' "$R" 'Plan-only revisions use the same order.'
-contains 'scheduler plan-only sassy-plan authority' "$R" '`sassy-plan` remains the sole authority for approved document edits'
+contains 'scheduler plan-only starcrew-plan authority' "$R" '`starcrew-plan` remains the sole authority for approved document edits'
 contains 'scheduler none topology no commit no unblock' "$R" 'Never mark a revision `applied`/sealed or unblock a dependent; keep it open and unsealed'
 contains 'scheduler workspace complete attributable delivery' "$R" 'A revision may be sealed only after the complete attributable delivery exists: every affected repo'\''s applying commit and the required root snapshot.'
 contains 'scheduler workspace snapshot blocker named' "$R" 'A missing snapshot script, failed repo commit, or failed snapshot is a named blocker'
@@ -303,19 +303,19 @@ contains 'scheduler holds only inconclusive selected evidence' "$R" 'Hold only w
 contains 'scheduler blocked retains its state' "$R" 'a `blocked` revision retains its `blocked` state and is not sealed by the executor'
 not_contains 'scheduler no blocked-stays-open contradiction' "$R" 'blocked, or held revision stays open and unsealed'
 contains 'revision format plan-only order no cycle' "$RF" 'Plan-only revisions follow the same order without a cycle.'
-contains 'revision format sassy-plan sole authority' "$RF" '`sassy-plan` remains the sole authority for approved document edits'
+contains 'revision format starcrew-plan sole authority' "$RF" '`starcrew-plan` remains the sole authority for approved document edits'
 contains 'revision format shared metadata no leak' "$RF" 'cannot leak another revision'\''s record'
 contains 'revision format path and revision scope' "$RF" 'matching commits to the artifact path plus revision identity, never bare `R<nn>` alone'
 contains 'revision format clean never-started normal' "$RF" 'a clean never-started revision with no applying commit is normal, not a hold'
 contains 'revision format goal apply-before-seal' "$GOALREV" 'seal `applied` in the single follow-up seal checkpoint naming that actual applying commit'
 contains 'revision format plan-only seal no double edit' "$RF" 'the document-body edit itself landed in the applying commit'
-contains 'readme boundary re-entry' "$README" 'Re-enter the scheduler immediately after each phase boundary commit before any gate, next phase, or end gate'
-contains 'readme topology and plan-only resume' "$README" 'Plan-only revisions use the same apply-before-seal ordering without a cycle'
-contains 'readme failure isolation' "$README" 'failed or dirty residue holds only its revision, dependents, and overlapping or unknown scopes without discarding user edits'
-contains 'readme parallel harness reference cited' "$README" '`references/harness.md`'
+contains 'reference guide boundary re-entry' "$GUIDE" 'Re-enter the scheduler immediately after each phase boundary commit before any gate, next phase, or end gate'
+contains 'reference guide topology and plan-only resume' "$GUIDE" 'Plan-only revisions use the same apply-before-seal ordering without a cycle'
+contains 'reference guide failure isolation' "$GUIDE" 'failed or dirty residue holds only its revision, dependents, and overlapping or unknown scopes without discarding user edits'
+contains 'reference guide parallel harness reference cited' "$GUIDE" '`references/harness.md`'
 contains 'concepts boundary re-entry' "$CONCEPTS" 'The scheduler re-enters immediately after every phase boundary commit'
 contains 'concepts topology none and workspace' "$CONCEPTS" '`git.repo: none` never applies, seals, or unblocks and keeps the no-persistence stop'
-contains 'concepts plan-only apply-before-seal' "$CONCEPTS" 'plan-only revisions use the same order without a cycle and sassy-plan remains sole authority for approved document edits'
+contains 'concepts plan-only apply-before-seal' "$CONCEPTS" 'plan-only revisions use the same order without a cycle and starcrew-plan remains sole authority for approved document edits'
 contains 'AGENTS boundary re-entry' "$AGENTS" 're-entering immediately after each phase boundary commit before any gate, next phase, or end gate'
 contains 'AGENTS topology honor' "$AGENTS" '`git.repo` topology is honored: `none` never applies/seals/unblocks and keeps the no-persistence stop'
 contains 'AGENTS plan-only persisted' "$AGENTS" 'accepted plan-only pending revisions on resume persisted too'

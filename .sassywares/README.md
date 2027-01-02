@@ -1,7 +1,7 @@
 # .sassywares
 
 This repository's `config.yaml` holds explicit workflow choices. Omitted
-values inherit; the schema lives in the `sassy-setup` skill's
+values inherit; the schema lives in the `starcrew-setup` skill's
 `references/config.md`. The registered user CLI's `config check` is
 read-only. Its verdict does not grant trust or verify native agents.
 

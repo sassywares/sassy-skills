@@ -2,8 +2,7 @@
 # Git mechanics proof only: this does not execute setup or agent staging.
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+source "$ROOT/tests/runtime-user-fixture.sh" --fixture-only setup-file-list-safety || exit 1
 mkdir "$TMP/repo"
 git -C "$TMP/repo" init -q
 git -C "$TMP/repo" config user.name Fixture
@@ -20,7 +19,7 @@ printf 'suite=new\nforeign=unapproved\n' > "$TMP/repo/untracked-lock.json"
 git -C "$TMP/repo" add untracked-lock.json
 git -C "$TMP/repo" -c core.hooksPath=/dev/null commit -qm untracked -- untracked-lock.json
 git -C "$TMP/repo" show HEAD:untracked-lock.json | grep -q '^foreign=unapproved$'
-python3 - "$ROOT/skills/sassy-setup/SKILL.md" <<'PY'
+python3 - "$ROOT/skills/starcrew-setup/SKILL.md" <<'PY'
 import pathlib, sys
 text = pathlib.Path(sys.argv[1]).read_text().split('8. **Commit what setup owns.**', 1)[1].split('\n9. **Report.**', 1)[0]
 for term in ('mixed tracked or untracked file', 'conflicting pre-staged version', 'Never rely on partial staging', 'Immediately before delegation revalidate', 'entire content is attributable', 'index state is safe'):

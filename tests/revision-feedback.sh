@@ -4,7 +4,8 @@
 # fixture and HARNESS.md for manual harness QA; offline checks do not execute a harness.
 set -uo pipefail
 
-ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
+ROOT=$(cd "$(dirname "$0")/.." && pwd -P) || exit 1
+source "$ROOT/tests/runtime-user-fixture.sh" --fixture-only revision-feedback || exit 1
 
 build_fixture() { # project dir, bare origin dir
   local project=$1 origin=$2
@@ -141,7 +142,7 @@ Use the working-copy skills and only this fixture's local bare origin. Never tou
 ## Representative harness cases
 
 1. **Split one message immediately.** On \`docs/plans/feat-demo/plan.md\`, run
-   \`sassy-plan <path> mode:revise\` with one message asking for three changes:
+   \`starcrew-plan <path> mode:revise\` with one message asking for three changes:
    rename the sign-in button to "Continue" (simple), add sign-up (consequential),
    and add password reset (consequential, depending on sign-up). Verify before
    any answer: R02, R03, and R04 exist as separate contiguous open revisions,
@@ -187,8 +188,6 @@ EOF
 fi
 [[ $# == 0 ]] || { echo 'unknown argument' >&2; exit 2; }
 
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
 FAILS=0
 pass() { printf 'ok   %s\n' "$1"; }
 fail() { printf 'FAIL %s\n' "$1"; FAILS=$((FAILS+1)); }
@@ -297,46 +296,46 @@ check_revision_tree() { # artifact dir
 }
 
 # --- prose contract: split, interview, dependencies, independent lifecycles --
-contains 'split contract names independent decisions' skills/sassy-plan/references/revision-format.md 'one file per **coherent, independently decidable change**'
-contains 'shared context carries full verbatim message' skills/sassy-plan/references/revision-format.md '`## Shared context`'
-contains 'grouping is asked only when ambiguous' skills/sassy-plan/references/revision-format.md 'show the proposed split and ask only about grouping'
-contains 'record before asking' skills/sassy-plan/references/revision-format.md '**Record before asking.**'
-contains 'record opens unconfirmed' skills/sassy-plan/references/revision-format.md '`status: open`, `confirmed: false`, and `commit: null`'
-contains 'durable confirmation marker is single-writer' skills/sassy-plan/references/revision-format.md '**Confirmation is durable and single-writer.**'
-contains 'legacy open reads as confirmed' skills/sassy-plan/references/revision-format.md 'legacy `open` revision means confirmed'
-contains 'straightforward correction short path' skills/sassy-plan/references/revision-format.md '**Straightforward correction**'
-contains 'consequential needs confirmation' skills/sassy-plan/references/revision-format.md 'Interview and confirm before applying'
-contains 'confirmation recorded before document changes' skills/sassy-plan/references/revision-format.md 'before the document changes'
-contains 'answers stay with revision' skills/sassy-plan/references/revision-format.md '**Answers stay with the revision.**'
-contains 'resume asks confirmation after answers' skills/sassy-plan/references/revision-format.md 'When every choice has an answer but confirmation is not recorded, ask for confirmation next.'
-contains 'blocked never implemented or dropped' skills/sassy-plan/references/revision-format.md 'Never implement it and never silently drop it.'
-contains 'blocked has its own section' skills/sassy-plan/references/revision-format.md 'Only for a blocked revision'
-contains 'sealed Recorded excludes blocked' skills/sassy-plan/references/revision-format.md 'Filled only when the revision is sealed.'
-contains 'legacy revision readable' skills/sassy-plan/references/revision-format.md '**Legacy is still valid.**'
-contains 'plan/goal logs independent' skills/sassy-plan/references/revision-format.md 'plan and goal revisions live in their own artifact'
-contains 'plan mode delegates revision protocol to reference' skills/sassy-plan/SKILL.md 'it owns splitting, exact words and shared context, the `confirmed` marker'
-contains 'plan mode opens unconfirmed revisions' skills/sassy-plan/SKILL.md 'Open each revision immediately as `status: open` and `confirmed: false`'
-contains 'plan done stays done until accepted amendment applied' skills/sassy-plan/SKILL.md 'A `done` plan stays `done` while revisions are unconfirmed, open, blocked, or dropped'
-contains 'plan index includes blocked' skills/sassy-plan/references/plan-format.md '`open`, `blocked`, `applied`, or `dropped`'
-contains 'plan-format done reopens only via revise' skills/sassy-plan/references/plan-format.md '`sassy-plan mode:revise` records revisions against it without reopening it'
-contains 'goal revision splits independently' skills/sassy-goal/references/revise.md '**One revision per coherent, independently decidable change.**'
-contains 'goal revise follows shared contract' skills/sassy-goal/references/revise.md "Follow the \`sassy-plan\` skill's \`references/revision-format.md\` for the short path, targeted interview, durable \`confirmed: true\` marker"
-contains 'goal revision has own folder/log' skills/sassy-goal/references/revise.md 'goal revision and a slice-plan revision are independent records with independent lifecycles'
-contains 'goal legacy index compatibility' skills/sassy-goal/references/goal-format.md 'first write that opens a revision appends it last'
-contains 'goal-format done reopening owned by revise' skills/sassy-goal/references/goal-format.md '`mode:revise` records unconfirmed, blocked, or dropped revisions against it without reopening it'
-contains 'goal write routes settled feedback to revise' skills/sassy-goal/references/write.md 'route the feedback to `references/revise.md`'
-contains 'goal next distinguishes unconfirmed open from confirmed' skills/sassy-goal/references/next.md 'an `open` revision with `confirmed: false` awaits its interview or confirmation'
-contains 'goal next honors unrelated siblings' skills/sassy-goal/references/next.md 'do not let an unrelated sibling stop a ready slice'
-contains 'goal next keeps done gate' skills/sassy-goal/references/next.md '`done` → say so and stop'
-contains 'work distinguishes confirmation marker' skills/sassy-work/SKILL.md 'an `open` revision with `confirmed: true` — or a legacy `open` with no `confirmed:` key — is accepted and executable'
-contains 'work honors confirmed independent revisions' skills/sassy-work/SKILL.md 'do not let an unrelated sibling stop ordinary phase work or a confirmed independent revision'
-contains 'work handles revisions independently' skills/sassy-work/SKILL.md 'act on each accepted revision independently'
-contains 'work leaves unconfirmed revisions untouched' skills/sassy-work/SKILL.md '**Unconfirmed, dropped, or blocked**'
-contains 'work sibling does not block independent revision' skills/sassy-work/SKILL.md 'An unconfirmed, dropped, or blocked sibling never blocks a confirmed revision'
-contains 'README documents split and targeted interview' README.md 'A straightforward correction takes the short path'
-contains 'README documents confirmation marker' README.md 'records `confirmed: true` and your confirmation in that revision before touching the document'
-contains 'README documents blocked dependencies' README.md 'If an accepted revision depends on a dropped one, it stays `blocked`'
-contains 'README documents done reopening' README.md '`done` stays `done` while revisions are unconfirmed, blocked, or dropped and reopens to `active` only when an accepted amendment is applied'
+contains 'split contract names independent decisions' skills/starcrew-plan/references/revision-format.md 'one file per **coherent, independently decidable change**'
+contains 'shared context carries full verbatim message' skills/starcrew-plan/references/revision-format.md '`## Shared context`'
+contains 'grouping is asked only when ambiguous' skills/starcrew-plan/references/revision-format.md 'show the proposed split and ask only about grouping'
+contains 'record before asking' skills/starcrew-plan/references/revision-format.md '**Record before asking.**'
+contains 'record opens unconfirmed' skills/starcrew-plan/references/revision-format.md '`status: open`, `confirmed: false`, and `commit: null`'
+contains 'durable confirmation marker is single-writer' skills/starcrew-plan/references/revision-format.md '**Confirmation is durable and single-writer.**'
+contains 'legacy open reads as confirmed' skills/starcrew-plan/references/revision-format.md 'legacy `open` revision means confirmed'
+contains 'straightforward correction short path' skills/starcrew-plan/references/revision-format.md '**Straightforward correction**'
+contains 'consequential needs confirmation' skills/starcrew-plan/references/revision-format.md 'Interview and confirm before applying'
+contains 'confirmation recorded before document changes' skills/starcrew-plan/references/revision-format.md 'before the document changes'
+contains 'answers stay with revision' skills/starcrew-plan/references/revision-format.md '**Answers stay with the revision.**'
+contains 'resume asks confirmation after answers' skills/starcrew-plan/references/revision-format.md 'When every choice has an answer but confirmation is not recorded, ask for confirmation next.'
+contains 'blocked never implemented or dropped' skills/starcrew-plan/references/revision-format.md 'Never implement it and never silently drop it.'
+contains 'blocked has its own section' skills/starcrew-plan/references/revision-format.md 'Only for a blocked revision'
+contains 'sealed Recorded excludes blocked' skills/starcrew-plan/references/revision-format.md 'Filled only when the revision is sealed.'
+contains 'legacy revision readable' skills/starcrew-plan/references/revision-format.md '**Legacy is still valid.**'
+contains 'plan/goal logs independent' skills/starcrew-plan/references/revision-format.md 'plan and goal revisions live in their own artifact'
+contains 'plan mode delegates revision protocol to reference' skills/starcrew-plan/SKILL.md 'it owns splitting, exact words and shared context, the `confirmed` marker'
+contains 'plan mode opens unconfirmed revisions' skills/starcrew-plan/SKILL.md 'Open each revision immediately as `status: open` and `confirmed: false`'
+contains 'plan done stays done until accepted amendment applied' skills/starcrew-plan/SKILL.md 'A `done` plan stays `done` while revisions are unconfirmed, open, blocked, or dropped'
+contains 'plan index includes blocked' skills/starcrew-plan/references/plan-format.md '`open`, `blocked`, `applied`, or `dropped`'
+contains 'plan-format done reopens only via revise' skills/starcrew-plan/references/plan-format.md '`starcrew-plan mode:revise` records revisions against it without reopening it'
+contains 'goal revision splits independently' skills/starcrew-goal/references/revise.md '**One revision per coherent, independently decidable change.**'
+contains 'goal revise follows shared contract' skills/starcrew-goal/references/revise.md "Follow the \`starcrew-plan\` skill's \`references/revision-format.md\` for the short path, targeted interview, durable \`confirmed: true\` marker"
+contains 'goal revision has own folder/log' skills/starcrew-goal/references/revise.md 'goal revision and a slice-plan revision are independent records with independent lifecycles'
+contains 'goal legacy index compatibility' skills/starcrew-goal/references/goal-format.md 'first write that opens a revision appends it last'
+contains 'goal-format done reopening owned by revise' skills/starcrew-goal/references/goal-format.md '`mode:revise` records unconfirmed, blocked, or dropped revisions against it without reopening it'
+contains 'goal write routes settled feedback to revise' skills/starcrew-goal/references/write.md 'route the feedback to `references/revise.md`'
+contains 'goal next distinguishes unconfirmed open from confirmed' skills/starcrew-goal/references/next.md 'an `open` revision with `confirmed: false` awaits its interview or confirmation'
+contains 'goal next honors unrelated siblings' skills/starcrew-goal/references/next.md 'do not let an unrelated sibling stop a ready slice'
+contains 'goal next keeps done gate' skills/starcrew-goal/references/next.md '`done` → say so and stop'
+contains 'work distinguishes confirmation marker' skills/starcrew-work/SKILL.md 'an `open` revision with `confirmed: true` — or a legacy `open` with no `confirmed:` key — is accepted and executable'
+contains 'work honors confirmed independent revisions' skills/starcrew-work/SKILL.md 'do not let an unrelated sibling stop ordinary phase work or a confirmed independent revision'
+contains 'work handles revisions independently' skills/starcrew-work/SKILL.md 'act on each accepted revision independently'
+contains 'work leaves unconfirmed revisions untouched' skills/starcrew-work/SKILL.md '**Unconfirmed, dropped, or blocked**'
+contains 'work sibling does not block independent revision' skills/starcrew-work/SKILL.md 'An unconfirmed, dropped, or blocked sibling never blocks a confirmed revision'
+contains 'reference guide documents split and targeted interview' docs/reference.md 'A straightforward correction takes the short path'
+contains 'reference guide documents confirmation marker' docs/reference.md 'records `confirmed: true` and your confirmation in that revision before touching the document'
+contains 'reference guide documents blocked dependencies' docs/reference.md 'If an accepted revision depends on a dropped one, it stays `blocked`'
+contains 'reference guide documents done reopening' docs/reference.md '`done` stays `done` while revisions are unconfirmed, blocked, or dropped and reopens to `active` only when an accepted amendment is applied'
 contains 'concepts documents independent logs' docs/concepts.md 'plan and goal revisions have independent lifecycles in their own logs'
 contains 'concepts documents blocked section' docs/concepts.md 'A blocked revision explains itself in `## Blocked`'
 contains 'AGENTS keeps legacy compatibility' AGENTS.md 'legacy one-per-turn revisions remain readable'

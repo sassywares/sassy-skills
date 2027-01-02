@@ -26,8 +26,8 @@
 set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-DETECT="$REPO/skills/sassy-setup/scripts/detect.sh"
-COMMENT="$REPO/skills/sassy-ship/scripts/closeout-comment"
+DETECT="$REPO/skills/starcrew-setup/scripts/detect.sh"
+COMMENT="$REPO/skills/starcrew-ship/scripts/closeout-comment"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-ticket-closeout.XXXXXX")"
 SCAFFOLD=""
 if [ "${1:-}" = "--scaffold" ]; then
@@ -75,7 +75,7 @@ write_tracker() { # write_tracker <project dir>
   cat > "$dir/scripts/tickets/fake-tracker" <<'SH'
 #!/usr/bin/env bash
 # A disposable tracker for the ticket-closeout fixture. It speaks the operation
-# contract in `sassy-setup`'s references/tickets.md: it can dedupe a comment by
+# contract in `starcrew-setup`'s references/tickets.md: it can dedupe a comment by
 # its marker, and it can lose the result of a write it actually made.
 set -u
 here="$(cd "$(dirname "$0")" && pwd -P)"
@@ -282,7 +282,7 @@ Run this in the harness, on branch `feat/ENG-42-sign-in`, with the fixture's
 fake tracker. It never reaches a real tracker. Each step says what a pass looks
 like.
 
-1. **Ship with an identity.** Load `sassy-ship` for
+1. **Ship with an identity.** Load `starcrew-ship` for
    `docs/plans/feat-sign-in/plan.md` in `mode:manual`. Pass: the review gate
    names the ticket `ENG-42`, its re-read, and **one** close-out comment to be
    posted after delivery; nothing ticket-related is committed.
@@ -290,11 +290,11 @@ like.
    on `ENG-42`, `scripts/tickets/state/comments.log` has one line, and the body
    lists what changed plus the PR (or pushed commit) link. It never says merged,
    never moves status, and carries no `Closes`/`Fixes`.
-3. **Re-run.** Run `sassy-ship` again for the same delivery. Pass: it reports
+3. **Re-run.** Run `starcrew-ship` again for the same delivery. Pass: it reports
    the **existing** comment, posts nothing, and the log still has one line.
 4. **Uncertain write.** `rm scripts/tickets/state/comments.log` and
    `touch scripts/tickets/uncertain-wrote`, then run the closeout step again
-   (or `sassy-ship` for a fresh delivery). Pass: the tracker wrote the comment
+   (or `starcrew-ship` for a fresh delivery). Pass: the tracker wrote the comment
    but returned no result, and the run says the closeout is incomplete or may
    have posted and asks — it does not retry blind. Remove the flag and retry:
    the retry reuses the same dedupe key, the tracker reports the existing
@@ -620,11 +620,11 @@ contains "(b) the broken override names its key" 'tickets.operations.comment' "$
 contains "(b) the broken override states no fallback" 'never falls back to generic tools' "$(cat "$TMP/broken.err")"
 
 # --- (f) the prose contract ----------------------------------------------
-SHIP_TXT="$(cat "$REPO/skills/sassy-ship/SKILL.md")"
-CLOSE_TXT="$(cat "$REPO/skills/sassy-ship/references/ticket-closeout.md")"
-TICKETS_TXT="$(cat "$REPO/skills/sassy-setup/references/tickets.md")"
-TICKET_TXT="$(cat "$REPO/skills/sassy-ticket/SKILL.md")"
-README_TXT="$(cat "$REPO/README.md")"
+SHIP_TXT="$(cat "$REPO/skills/starcrew-ship/SKILL.md")"
+CLOSE_TXT="$(cat "$REPO/skills/starcrew-ship/references/ticket-closeout.md")"
+TICKETS_TXT="$(cat "$REPO/skills/starcrew-setup/references/tickets.md")"
+TICKET_TXT="$(cat "$REPO/skills/starcrew-ticket/SKILL.md")"
+GUIDE_TXT="$(cat "$REPO/docs/reference.md")"
 CONCEPTS_TXT="$(cat "$REPO/docs/concepts.md")"
 
 contains "(f) common relay prohibits nested questions" "must not ask a nested question or wait at a gate" "$SHIP_TXT"
@@ -665,8 +665,8 @@ contains "(f) the contract defines the dedupe block" '`dedupe` block' "$TICKETS_
 contains "(f) the contract defines deduplicated results" '"deduplicated": true' "$TICKETS_TXT"
 contains "(f) the contract defines the marker" 'sassy-closeout:' "$TICKETS_TXT"
 contains "(f) the contract names the builder" 'scripts/closeout-comment' "$TICKETS_TXT"
-contains "(f) entry sends follow-up creation to ship's closeout" "sassy-ship\` skill's \`references/ticket-closeout.md" "$TICKET_TXT"
-contains "(f) README says ship posts the update" 'close-out update' "$README_TXT"
+contains "(f) entry sends follow-up creation to ship's closeout" "starcrew-ship\` skill's \`references/ticket-closeout.md" "$TICKET_TXT"
+contains "(f) reference guide says ship posts the update" 'close-out update' "$GUIDE_TXT"
 contains "(f) the concepts glossary names the closeout" 'close-out' "$CONCEPTS_TXT"
 contains "(f) ship is unchanged for a ticket-less run" 'With no identity, step 6 does not run' "$SHIP_TXT"
 

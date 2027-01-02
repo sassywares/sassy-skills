@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The AGENTS.md routing block sassy-setup ships and maintains.
+# The AGENTS.md routing block starcrew-setup ships and maintains.
 #
 # An agent that never loads a skill reads AGENTS.md, so the block has to be
 # there, rendered, and current — and it must never cost the project a line of
@@ -11,11 +11,11 @@
 #   * append — a project that already has one keeps every byte it had, and the
 #     block lands after them;
 #   * no-op — a second run changes nothing and says the block is already current;
-#   * stale — an older-versioned block is replaced in place, and every line
-#     outside the markers survives byte for byte;
+#   * conflict — unknown older blocks and same-version blocks that differ from
+#     the rendered template stay byte-identical and require manual resolution;
 #   * newer — a block ahead of the shipped version is reported and left alone;
-#   * unterminated — an opening marker with no closing marker is a note, and
-#     nothing is written;
+#   * malformed markers — unmatched, repeated, and out-of-order markers are
+#     reported, and nothing is written;
 #   * literal characters — an artifact path containing `&` or `\` renders
 #     exactly as configured, with no placeholder left behind (the regression
 #     that a regex `gsub` replacement could not render);
@@ -28,14 +28,11 @@
 # Self-contained, offline, bash 3.2.
 set -u
 
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-DETECT="$REPO/skills/sassy-setup/scripts/detect.sh"
-ASSET="$REPO/skills/sassy-setup/assets/agents-md.md"
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)" || exit 1
+DETECT="$REPO/skills/starcrew-setup/scripts/detect.sh"
+ASSET="$REPO/skills/starcrew-setup/assets/agents-md.md"
 expected_version=v7
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-agents-md.XXXXXX")" || exit 1
-trap 'rm -rf "$TMP"' EXIT
-# The detector resolves the checkout physically; use that same path in shims.
-TMP="$(cd "$TMP" && pwd -P)" || exit 1
+. "$REPO/tests/runtime-user-fixture.sh" --fixture-only sassy-agents-md || exit 1
 fails=0
 pass() { printf 'ok   %s\n' "$1"; }
 fail() { printf 'FAIL %s\n' "$1"; [[ -n "${2:-}" ]] && printf '%s\n' "$2" | sed 's/^/     /'; fails=$((fails + 1)); }
@@ -115,10 +112,10 @@ expect_rc "(a) --sync --write creates it" 0 "$rc"
 if [[ -f "$A/AGENTS.md" ]]; then pass "(a) AGENTS.md exists"; else fail "(a) AGENTS.md exists"; fi
 expect "  (a) the file opens with the shipped marker" "<!-- sassywares:skills ${expected_version} -->" "$(head -n 1 "$A/AGENTS.md")"
 expect_not_contains "(a) no placeholder is left unrendered" "{{" "$(cat "$A/AGENTS.md")"
-for needle in 'DIRECTION.md' 'GLOSSARY.md' 'docs/roadmap' 'docs/boards' 'docs/learnings' 'docs/guides' 'Sassy Skills'; do
+for needle in 'DIRECTION.md' 'GLOSSARY.md' 'docs/roadmap' 'docs/boards' 'docs/learnings' 'docs/guides' 'Starcrew'; do
   expect_contains "(a) names $needle" "$needle" "$(cat "$A/AGENTS.md")"
 done
-expect_contains "(a) the strategy names its writer" "sassy-strategy" "$(cat "$A/AGENTS.md")"
+expect_contains "(a) the strategy names its writer" "starcrew-strategy" "$(cat "$A/AGENTS.md")"
 expect_not_contains "(a) the default strategy path is not hardcoded" "docs/strategy.md" "$(cat "$A/AGENTS.md")"
 expect_not_contains "(a) the default sketches path is not hardcoded" "docs/sketches" "$(cat "$A/AGENTS.md")"
 expect_contains "(a) --check reports the current block" "agents-md: routing block ${expected_version}" "$(check "$A")"
@@ -146,7 +143,7 @@ expect_rc "(c) a second --sync exits 0" 0 "$rc"
 expect "(c) a second --sync changes no byte" "$sum_before" "$sum_after"
 expect_contains "(c) the second run says it is already current" "AGENTS.md is already current" "$(cat "$TMP/err")"
 
-# --- (d) stale: an older block is replaced in place -------------------------
+# --- (d) Old matching markers do not prove ownership of the body ------------
 D="$TMP/stale"; mkproj "$D"
 cat > "$D/AGENTS.md" <<'EOF'
 # Project rules
@@ -162,31 +159,30 @@ OLD-BLOCK-BODY
 KEEP-AFTER-1
 KEEP-AFTER-2
 EOF
+cp "$D/AGENTS.md" "$TMP/d-original"
 outside_before "$D/AGENTS.md" > "$TMP/d-before"
 outside_after "$D/AGENTS.md" > "$TMP/d-after"
 
 out="$(check "$D")"; rc=$?
 expect_rc "(d) --check passes on a stale block" 0 "$rc"
-expect_contains "(d) --check names the stale version" "routing block is v0, this skill ships ${expected_version}" "$out"
+expect_contains "(d) --check flags the unverifiable v0 block as actionable" "action: agents-md — AGENTS.md has an older routing block that cannot be verified" "$out"
+expect_contains "(d) --check gives manual resolution guidance" "resolve the routing block manually" "$out"
+expect_same_file "(d) --check preserves the entire v0 file" "$TMP/d-original" "$D/AGENTS.md"
 expect_not_contains "(d) a stale block is never drift" "drift:" "$out"
 
 sync "$D"; rc=$?
-expect_rc "(d) --sync --write replaces the stale block" 0 "$rc"
-expect_contains "(d) the replacement is the shipped version" "<!-- sassywares:skills ${expected_version} -->" "$(cat "$D/AGENTS.md")"
-expect_not_contains "(d) the old block body is gone" "OLD-BLOCK-BODY" "$(cat "$D/AGENTS.md")"
-expect_not_contains "(d) no old marker survives" "v0" "$(cat "$D/AGENTS.md")"
-expect_contains "(d) the replacement is rendered" "GLOSSARY.md" "$(cat "$D/AGENTS.md")"
-expect_not_contains "(d) no placeholder survives the replacement" "{{" "$(cat "$D/AGENTS.md")"
+expect_rc "(d) --sync --write leaves the v0 conflict nonblocking" 0 "$rc"
+expect_contains "(d) sync explains the v0 conflict" "resolve the routing block manually" "$(cat "$TMP/err")"
+expect_same_file "(d) sync preserves the unknown v0 block and surrounding file" "$TMP/d-original" "$D/AGENTS.md"
 outside_before "$D/AGENTS.md" > "$TMP/d-before-after"
 outside_after "$D/AGENTS.md" > "$TMP/d-after-after"
 expect_same_file "(d) every line before the block is untouched" "$TMP/d-before" "$TMP/d-before-after"
 expect_same_file "(d) every line after the block is untouched" "$TMP/d-after" "$TMP/d-after-after"
 
-# A second run over the replaced block is the no-op again.
-sum_before="$(shasum "$D/AGENTS.md")"
-sync "$D"
-sum_after="$(shasum "$D/AGENTS.md")"
-expect "(d) replacing once is idempotent" "$sum_before" "$sum_after"
+# Repeating sync is not project-upgrade consent.
+sync "$D"; rc=$?
+expect_rc "(d) repeated sync remains nonblocking" 0 "$rc"
+expect_same_file "(d) repeated sync still preserves the original v0 file" "$TMP/d-original" "$D/AGENTS.md"
 
 # --- (e) the asset itself keeps one block and a stated version --------------
 expect_contains "(e) the asset documents its two uses" "One file, two uses" "$(cat "$ASSET")"
@@ -237,6 +233,34 @@ expect_rc "(g) --sync --write exits 0 on an unterminated block" 0 "$rc"
 expect "(g) --sync --write leaves an unterminated block byte-identical" "$sum_before" "$sum_after"
 expect_contains "(g) the write says nothing was written" "nothing written" "$(cat "$TMP/err")"
 
+# Both marker counts matter, even when one side is empty. A single pair must
+# also be ordered opening first. Keep the file intact even without a final newline.
+malformed_markers() { # malformed_markers <case> <diagnostic> <marker lines...>
+  local name="$1" diagnostic="$2" project="$TMP/markers-$1" out rc; shift 2
+  mkproj "$project"
+  printf '%s\n' '# Existing rules' "$@" > "$project/AGENTS.md"
+  printf 'Keep every byte.' >> "$project/AGENTS.md"
+  cp "$project/AGENTS.md" "$TMP/markers-original"
+  out="$(check "$project")"; rc=$?
+  expect_rc "(g) $name: check is nonblocking" 0 "$rc"
+  expect_contains "(g) $name: check diagnoses the malformed markers" "action: agents-md — $diagnostic" "$out"
+  expect_not_contains "(g) $name: check does not offer append" "would append" "$out"
+  expect_same_file "(g) $name: check keeps every byte" "$TMP/markers-original" "$project/AGENTS.md"
+  sync_with "$project" --agents; rc=$?
+  expect_rc "(g) $name: sync leaves it alone without error" 0 "$rc"
+  expect_contains "(g) $name: sync diagnoses the malformed markers" "sync: $diagnostic" "$(cat "$TMP/err")"
+  expect_same_file "(g) $name: sync keeps every byte" "$TMP/markers-original" "$project/AGENTS.md"
+}
+open_marker='<!-- sassywares:skills v1 -->'
+close_marker='<!-- /sassywares:skills v1 -->'
+duplicate_diagnostic='AGENTS.md has duplicate routing blocks or repeated markers'
+malformed_markers zero-open-one-close 'AGENTS.md has a closing sassywares:skills marker with no matching opening marker' "$close_marker"
+malformed_markers zero-open-two-close "$duplicate_diagnostic" "$close_marker" "$close_marker"
+malformed_markers two-open-zero-close "$duplicate_diagnostic" "$open_marker" "$open_marker"
+malformed_markers one-open-two-close "$duplicate_diagnostic" "$open_marker" "$close_marker" "$close_marker"
+malformed_markers two-open-one-close "$duplicate_diagnostic" "$open_marker" "$open_marker" "$close_marker"
+malformed_markers close-before-open 'AGENTS.md has a closing sassywares:skills marker before the opening marker' "$close_marker" "$open_marker"
+
 # --- (h) literal characters: & and + in a configured path ------------------
 H="$TMP/literal"; mkproj "$H"
 # Both are legal in a path, and neither is a substring of a rendered default,
@@ -272,6 +296,7 @@ expect_same_file "(i) a dry --no-agents writes no AGENTS.md" "$TMP/i-agents-befo
 expect_same_file "(i) a dry --no-agents writes no config" "$TMP/i-config-before" "$I/.sassywares/config.yaml"
 bash "$DETECT" --root "$I" --sync --agents >/dev/null 2>"$TMP/i-err-ag-dry"
 expect_contains "(i) a dry --agents says nothing was written" "nothing written" "$(cat "$TMP/i-err-ag-dry")"
+expect_contains "(i) a dry --agents reports the v0 conflict" "resolve the routing block manually" "$(cat "$TMP/i-err-ag-dry")"
 expect_same_file "(i) a dry --agents writes no AGENTS.md" "$TMP/i-agents-before" "$I/AGENTS.md"
 expect_same_file "(i) a dry --agents writes no config" "$TMP/i-config-before" "$I/.sassywares/config.yaml"
 
@@ -285,8 +310,8 @@ cp "$I/.sassywares/config.yaml" "$TMP/i-config-mid"
 sync_with "$I" --agents; rc=$?
 expect_rc "(i) --sync --write --agents exits 0" 0 "$rc"
 expect_same_file "(i) --agents leaves the config byte-identical" "$TMP/i-config-mid" "$I/.sassywares/config.yaml"
-expect_contains "(i) --agents fixes the stale block" "<!-- sassywares:skills ${expected_version} -->" "$(cat "$I/AGENTS.md")"
-expect_not_contains "(i) --agents removes the stale body" "OLD-BLOCK-BODY" "$(cat "$I/AGENTS.md")"
+expect_contains "(i) --agents explains the v0 conflict" "resolve the routing block manually" "$(cat "$TMP/err")"
+expect_same_file "(i) --agents preserves the unknown v0 body and markers" "$TMP/i-agents-before" "$I/AGENTS.md"
 
 bash "$DETECT" --root "$I" --sync --agents --no-agents >/dev/null 2>&1; rc=$?
 expect_rc "(i) --agents with --no-agents fails closed" 2 "$rc"
@@ -318,10 +343,65 @@ expect_contains "(j) --sync does not replace the identical block" "AGENTS.md is 
 expect_same_file "(j) an identical block leaves AGENTS.md unchanged" "$TMP/j-current" "$J/AGENTS.md"
 sed 's/DIRECTION\.md/EDITED.md/g' "$TMP/j-current" > "$J/AGENTS.md"
 out="$(PATH="$TMP/no-dev-fd:$PATH" check "$J")"
-expect_contains "(j) a real same-version edit still offers replacement" "routing block ${expected_version} differs from this skill's copy" "$out"
+expect_contains "(j) a same-version edit reports only a difference" "action: agents-md — AGENTS.md routing block differs from the rendered template" "$out"
+expect_not_contains "(j) check does not infer customization" "customized routing block" "$out"
+sum_before="$(shasum "$J/AGENTS.md")"
 PATH="$TMP/no-dev-fd:$PATH" sync_with "$J" --agents; rc=$?
-expect_rc "(j) an approved real replacement succeeds" 0 "$rc"
-expect_same_file "(j) replacement restores the block and preserves project text" "$TMP/j-current" "$J/AGENTS.md"
+sum_after="$(shasum "$J/AGENTS.md")"
+expect_rc "(j) customized current block is left alone" 0 "$rc"
+expect "(j) customized current block remains byte-identical" "$sum_before" "$sum_after"
+expect_contains "(j) sync explains the non-destructive conflict" "resolve the routing block manually" "$(cat "$TMP/err")"
+expect_contains "(j) sync reports only a difference" "AGENTS.md routing block differs from the rendered template" "$(cat "$TMP/err")"
+expect_not_contains "(j) sync does not infer customization" "customized routing block" "$(cat "$TMP/err")"
+
+# --- (m) Legacy and duplicate blocks are non-destructive conflicts ----------
+M="$TMP/legacy-custom"; mkproj "$M"
+cat > "$M/AGENTS.md" <<'EOF'
+# Project rules
+<!-- sassywares:skills v6 -->
+- Use sassy-plan for planning.
+- Local customization: keep our team workflow.
+<!-- /sassywares:skills v6 -->
+EOF
+cp "$M/AGENTS.md" "$TMP/m-legacy-original"
+out="$(check "$M")"; rc=$?
+expect_rc "(m) customized legacy routing check succeeds" 0 "$rc"
+expect_contains "(m) check reports a non-destructive legacy conflict" "older routing block that cannot be verified against the shipped template" "$out"
+expect_same_file "(m) check preserves the customized legacy file" "$TMP/m-legacy-original" "$M/AGENTS.md"
+sync "$M"; rc=$?
+expect_rc "(m) sync leaves customized legacy block alone" 0 "$rc"
+expect_same_file "(m) customized legacy bytes are unchanged" "$TMP/m-legacy-original" "$M/AGENTS.md"
+expect_contains "(m) sync gives manual resolution guidance" "resolve the routing block manually" "$(cat "$TMP/err")"
+
+# Same matching legacy markers, but no skill name to hint at ownership.
+V="$TMP/legacy-local"; mkproj "$V"
+cat > "$V/AGENTS.md" <<'EOF'
+# Project rules
+<!-- sassywares:skills v6 -->
+- Ask the release captain before changing the build.
+<!-- /sassywares:skills v6 -->
+EOF
+cp "$V/AGENTS.md" "$TMP/v-original"
+out="$(check "$V")"; rc=$?
+expect_rc "(m) local-only legacy check succeeds" 0 "$rc"
+expect_contains "(m) check flags the local-only legacy conflict" "action: agents-md — AGENTS.md has an older routing block that cannot be verified" "$out"
+expect_same_file "(m) check preserves the local-only legacy file" "$TMP/v-original" "$V/AGENTS.md"
+sync "$V"; rc=$?
+expect_rc "(m) local-only legacy sync succeeds" 0 "$rc"
+expect_contains "(m) local-only legacy sync gives manual resolution guidance" "resolve the routing block manually" "$(cat "$TMP/err")"
+expect_same_file "(m) sync preserves the legacy block without a skill name" "$TMP/v-original" "$V/AGENTS.md"
+
+N="$TMP/duplicate-blocks"; mkproj "$N"
+{ cat "$B/AGENTS.md"; printf '\n'; cat "$B/AGENTS.md"; } > "$N/AGENTS.md"
+cp "$N/AGENTS.md" "$TMP/n-duplicate-original"
+out="$(check "$N")"; rc=$?
+expect_rc "(m) duplicate routing check succeeds" 0 "$rc"
+expect_contains "(m) check reports duplicate markers" "duplicate routing blocks" "$out"
+expect_same_file "(m) check preserves duplicate-block bytes" "$TMP/n-duplicate-original" "$N/AGENTS.md"
+sync "$N"; rc=$?
+expect_rc "(m) sync refuses to rewrite duplicate blocks" 0 "$rc"
+expect_same_file "(m) duplicate-block bytes are unchanged" "$TMP/n-duplicate-original" "$N/AGENTS.md"
+expect_contains "(m) duplicate sync provides manual resolution guidance" "resolve the routing block manually" "$(cat "$TMP/err")"
 
 # --- (k) Read or render error: neither current nor replace ----------------
 # Fail after producing output too: comparing a failed command's output is unsafe.
@@ -336,17 +416,21 @@ esac
 exec "$REAL_AWK" "$@"
 EOF
 chmod +x "$TMP/fail-awk/awk"
+# Case (j) intentionally edited the file after taking j-current.
+cp "$J/AGENTS.md" "$TMP/k-before"
 for failed_path in "$J/AGENTS.md" "$ASSET"; do
   out="$(PATH="$TMP/fail-awk:$PATH" FAIL_BLOCK_PATH="$failed_path" check "$J")"; rc=$?
   expect_rc "(k) comparison error is a nonblocking check action (${failed_path##*/})" 0 "$rc"
   expect_contains "(k) --check names the comparison error (${failed_path##*/})" "action: agents-md — could not compare the AGENTS.md routing block" "$out"
-  expect_not_contains "(k) --check does not claim a mismatch (${failed_path##*/})" "differs from this skill's copy" "$out"
+  expect_not_contains "(k) --check does not claim a difference (${failed_path##*/})" "differs from the rendered template" "$out"
   expect_not_contains "(k) --check does not claim the block is current (${failed_path##*/})" "agents-md: routing block ${expected_version}" "$out"
   expect_not_contains "(k) --check does not give a clean verdict (${failed_path##*/})" "verdict: clean" "$out"
+  expect_not_contains "(k) --check does not infer customization (${failed_path##*/})" "customized routing block" "$out"
+  expect_same_file "(k) failed check preserves the edited bytes (${failed_path##*/})" "$TMP/k-before" "$J/AGENTS.md"
   PATH="$TMP/fail-awk:$PATH" FAIL_BLOCK_PATH="$failed_path" sync_with "$J" --agents; rc=$?
   expect_rc "(k) --sync --write --agents fails on comparison error (${failed_path##*/})" 1 "$rc"
   expect_contains "(k) sync names the error and leaves the file alone (${failed_path##*/})" "could not compare the AGENTS.md routing block — AGENTS.md untouched" "$(cat "$TMP/err")"
-  expect_same_file "(k) a comparison error never overwrites AGENTS.md (${failed_path##*/})" "$TMP/j-current" "$J/AGENTS.md"
+  expect_same_file "(k) a comparison error never overwrites AGENTS.md (${failed_path##*/})" "$TMP/k-before" "$J/AGENTS.md"
 done
 K="$TMP/render-error"; mkproj "$K"
 PATH="$TMP/fail-awk:$PATH" FAIL_BLOCK_PATH="$ASSET" sync_with "$K" --agents; rc=$?
@@ -474,6 +558,18 @@ expect_rc "(l) close-marker scan failure refuses sync" 1 "$rc"
 expect_contains "(l) close-marker scan refusal leaves AGENTS.md untouched" "AGENTS.md untouched" "$(cat "$TMP/err")"
 expect_same_file "(l) close-marker scan failure preserves old bytes" "$TMP/q-original" "$Q/AGENTS.md"
 
+# L has no opening marker. Its clean opening scan must not bypass a failed closing scan.
+close_pattern='^<!-- /sassywares:skills v[0-9][0-9]* -->$'
+out="$(PATH="$TMP/fail-scan:$PATH" FAIL_GREP_PATH="$L/AGENTS.md" FAIL_GREP_PAT="$close_pattern" check "$L")"; rc=$?
+expect_rc "(l) close-marker scan failure without an opening marker is nonblocking in check" 0 "$rc"
+expect_contains "(l) check reports a closing scan failure even when no opening marker exists" "action: agents-md — could not compare the AGENTS.md routing block" "$out"
+expect_not_contains "(l) check does not mistake a failed closing scan for safe append" "would append" "$out"
+expect_same_file "(l) check with a failed closing scan preserves the marker-free file" "$TMP/l-original" "$L/AGENTS.md"
+PATH="$TMP/fail-scan:$PATH" FAIL_GREP_PATH="$L/AGENTS.md" FAIL_GREP_PAT="$close_pattern" sync_with "$L" --agents; rc=$?
+expect_rc "(l) a failed closing scan refuses append" 1 "$rc"
+expect_contains "(l) sync reports the closing scan failure instead of appending" "could not compare the AGENTS.md routing block — AGENTS.md untouched" "$(cat "$TMP/err")"
+expect_same_file "(l) sync with a failed closing scan preserves the marker-free file" "$TMP/l-original" "$L/AGENTS.md"
+
 R="$TMP/scan-close-version"; mkproj "$R"
 cp "$B/AGENTS.md" "$R/AGENTS.md"
 cp "$R/AGENTS.md" "$TMP/r-original"
@@ -481,7 +577,7 @@ out="$(PATH="$TMP/fail-scan:$PATH" FAIL_SED_PATH="$R/AGENTS.md" FAIL_SED_SCRIPT=
 expect_rc "(l) close-version scan failure is a nonblocking check action" 0 "$rc"
 expect_contains "(l) close-version scan failure names the agents-md error" "action: agents-md — could not compare the AGENTS.md routing block" "$out"
 expect_not_contains "(l) close-version scan failure is not misread as a mismatch" "markers disagree" "$out"
-expect_not_contains "(l) close-version scan failure is not misread as a difference" "differs from this skill's copy" "$out"
+expect_not_contains "(l) close-version scan failure is not misread as a difference" "differs from the rendered template" "$out"
 expect_not_contains "(l) close-version scan failure is not clean" "verdict: clean" "$out"
 PATH="$TMP/fail-scan:$PATH" FAIL_SED_PATH="$R/AGENTS.md" FAIL_SED_SCRIPT='/sassywares' sync_with "$R" --agents; rc=$?
 expect_rc "(l) close-version scan failure refuses sync" 1 "$rc"

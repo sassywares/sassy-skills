@@ -323,7 +323,7 @@ expect "the project pair runs create, stop, then dispose in order" \
 #     and a failed identity lookup must abort before the tree is touched.
 TPL="$TMP/tpl"
 TPL_HOME="$TMP/tpl-worktrees/tpl"
-TEMPLATES="$REPO/skills/sassy-setup/assets/templates"
+TEMPLATES="$REPO/skills/starcrew-setup/assets/templates"
 git_q init -q --bare "$TMP/tpl-remote.git"
 git_q init -q "$TPL"
 git_q -C "$TPL" remote add origin "$TMP/tpl-remote.git"

@@ -4,8 +4,8 @@ import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { parseConfig, readConfig } from '../skills/sassy-setup/scripts/runtime/config.mjs';
-import { assertSchema, schema } from '../skills/sassy-setup/scripts/runtime/schema.mjs';
+import { parseConfig, readConfig } from '../skills/starcrew-setup/scripts/runtime/config.mjs';
+import { assertSchema, schema } from '../skills/starcrew-setup/scripts/runtime/schema.mjs';
 
 const valid = source => {
   const { declarations, issues } = parseConfig(source);

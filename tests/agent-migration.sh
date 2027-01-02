@@ -42,13 +42,13 @@ for shape in checkout package; do
   for role in scout worker reviewer simplifier validator; do
     destination="$target/$role.md"
     if [ ! -e "$destination" ] && [ ! -L "$destination" ]; then
-      (set -C; cp "$ROOT/skills/sassy-setup/assets/roles/$role.md" "$destination")
+      (set -C; cp "$ROOT/skills/starcrew-setup/assets/roles/$role.md" "$destination")
     fi
   done
   mv "$old" "$old.offline"
   for role in scout worker simplifier validator; do
     [ -f "$target/$role.md" ] && [ ! -L "$target/$role.md" ]
-    cmp "$ROOT/skills/sassy-setup/assets/roles/$role.md" "$target/$role.md"
+    cmp "$ROOT/skills/starcrew-setup/assets/roles/$role.md" "$target/$role.md"
   done
   cmp "$base/custom.before" "$target/reviewer.md"
   cmp "$base/choice.before" "$base/choice"
@@ -63,7 +63,7 @@ for shape in checkout package; do
   mv "$target/scout.md" "$base/trial-scout"
   printf 'replacement to preserve\n' > "$target/scout.md"
   cp "$target/scout.md" "$base/replacement.before"
-  cmp "$ROOT/skills/sassy-setup/assets/roles/worker.md" "$target/worker.md"
+  cmp "$ROOT/skills/starcrew-setup/assets/roles/worker.md" "$target/worker.md"
   mv "$target/worker.md" "$base/trial-worker"
 
   # ln -s is exclusive: an occupied slot must fail without altering either side.

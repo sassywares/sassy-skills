@@ -28,10 +28,10 @@ test('effective compatibility modes, source-only editing, coordinated handoff an
     assert(!existsSync(tmp));
   });
   const suite = join(home, '.agents/skills');
-  for (const name of ['sassy-setup', 'sassy-ticket', 'sassy-sketch', 'sassy-overview']) {
+  for (const name of ['starcrew-setup', 'starcrew-ticket', 'starcrew-sketch', 'starcrew-overview']) {
     cpSync(new URL('../skills/' + name, import.meta.url), join(suite, name), { recursive: true });
   }
-  const scripts = join(suite, 'sassy-setup/scripts');
+  const scripts = join(suite, 'starcrew-setup/scripts');
   const store = join(scripts, 'runtime/run-store.mjs');
   write(store, read(store).replace("realpathSync('/tmp')", JSON.stringify(tmp)));
   const ws = join(tmp, 'org/workspace');
@@ -107,14 +107,14 @@ tickets: {tracker: inner}
   assert.equal(read(local), initial);
   assert.match(read(join(repo, 'AGENTS.md')), /records/);
   const preview = write(join(tmp, 'board.html'), 'board');
-  assert.equal(run('bash', join(suite, 'sassy-sketch/scripts/keep'), preview), join(repo, 'boards/board.html'));
+  assert.equal(run('bash', join(suite, 'starcrew-sketch/scripts/keep'), preview), join(repo, 'boards/board.html'));
   const helper = write(join(dirname(entry), 'references/guide.md'), 'guide');
   const script = write(join(repo, 'adapter'), `#!/bin/sh
 [ "$0" != "$SASSY_SCRIPT" ] || exit 95
 [ "$2" = read ] || exit 96
 printf '{"status":"ok","message":"%s"}' "$(cat current)"
 `, 0o700);
-  const writer = join(suite, 'sassy-ticket/scripts/ticket-config');
+  const writer = join(suite, 'starcrew-ticket/scripts/ticket-config');
   run('bash', writer, '--root', start, '--op', 'read=script:adapter', '--write');
   assert.equal(read(defaults), original);
   assert.doesNotMatch(read(local), /tracker:|artifacts:/);
@@ -203,7 +203,7 @@ printf '{"status":"ok","message":"%s"}' "$(cat current)"
   assert.equal(conflict.status, 1);
   assert.match(conflict.stderr, /conflicts with shared/);
   rmSync(local);
-  assert.match(run('bash', join(suite, 'sassy-overview/scripts/identify.sh'), 'wired'), /wired\tno/);
+  assert.match(run('bash', join(suite, 'starcrew-overview/scripts/identify.sh'), 'wired'), /wired\tno/);
   assert.throws(() => execFileSync('bash', [writer, '--root', start, '--tracker', 'no', '--write'],
     { env, timeout: 8000, stdio: 'pipe' }));
   assert.doesNotMatch(read(join(ws, '.sassywares/config.yaml')), /tickets:/);

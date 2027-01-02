@@ -27,9 +27,9 @@
 set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-ASSETS="$REPO/skills/sassy-setup/assets/worktree"
-CHECK="$REPO/skills/sassy-setup/scripts/worktree-check.mjs"
-DETECT="$REPO/skills/sassy-setup/scripts/detect.sh"
+ASSETS="$REPO/skills/starcrew-setup/assets/worktree"
+CHECK="$REPO/skills/starcrew-setup/scripts/worktree-check.mjs"
+DETECT="$REPO/skills/starcrew-setup/scripts/detect.sh"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-wtcheck.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 . "$REPO/tests/runtime-user-fixture.sh"

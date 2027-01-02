@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { resolveConfig } from '../skills/sassy-setup/scripts/runtime/resolve.mjs';
+import { resolveConfig } from '../skills/starcrew-setup/scripts/runtime/resolve.mjs';
 
-const detector = fileURLToPath(new URL('../skills/sassy-setup/scripts/detect.sh', import.meta.url));
+const detector = fileURLToPath(new URL('../skills/starcrew-setup/scripts/detect.sh', import.meta.url));
 function fixture(t) {
   const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'runtime resolution ')));
   t.after(() => rmSync(tmp, { recursive: true, force: true }));

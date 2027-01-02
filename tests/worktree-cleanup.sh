@@ -13,8 +13,8 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-worktree-cleanup.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 . "$REPO/tests/runtime-user-fixture.sh"
-cp -R "$REPO/skills/sassy-babysit" "$HOME/.agents/skills/"
-CLEANUP="$HOME/.agents/skills/sassy-babysit/scripts/cleanup-worktree"
+cp -R "$REPO/skills/starcrew-babysit" "$HOME/.agents/skills/"
+CLEANUP="$HOME/.agents/skills/starcrew-babysit/scripts/cleanup-worktree"
 fails=0
 pass() { printf 'ok   %s\n' "$1"; }
 fail() { printf 'FAIL %s\n' "$1"; [[ -n "${2:-}" ]] && printf '%s\n' "$2" | sed 's/^/     /'; fails=$((fails + 1)); }

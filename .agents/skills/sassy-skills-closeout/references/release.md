@@ -4,13 +4,39 @@ The first close-out step. `bin/release` decides everything — bump, commit, pus
 tag — and this reference says only what to do when it stops. Never improvise a
 release by hand.
 
+## Cutover hold
+
+Automatic close-out is disabled. An empty or invalid `FIRST_STARCREW_RELEASE`
+stops live runs before base detection or fetch. The first release must be
+supervised outside this hook. After independent publication, provenance and
+delivery checks, activation requires separate authorization and a reviewed
+source change setting that immutable pin to the first release’s full commit
+ID. Never update it for later releases. No tag, environment or argument can
+activate the dispatcher.
+
+After activation the pinned commit must identify `@sassywares/starcrew` and
+match origin’s peeled tag for its package version. It must be in the selected
+base’s history and strictly precede run HEAD. Check before creating or
+advancing a checkout, even with `--base`. The actual run HEAD, fetched tip
+and any local base branch must identify `@sassywares/starcrew`. The highest
+release on origin and the highest origin release strictly preceding the run
+HEAD in its ancestry must identify that package, match their tag versions and be ancestors of
+the fetched tip. Local-only tags do not count. Missing or conflicting proof
+stops the hook. A dry run only previews routing.
+
+Report the hold and stop. The first release and any alignment of an old base
+checkout require separate supervised maintenance outside this hook. A new tag
+alone cannot clear an old holder or let the original cutover PR replay. Resume
+automatic close-out only after activation on a later PR based on that release. Git tag evidence
+is not a registry publication check or authorization to perform cutover.
+
 ## What it decides
 
 - A patch bump when consumer-facing files changed since the highest `v*` tag on
   origin: it bumps `package.json`, commits `chore: release v<version>`, pushes
   the base, creates the annotated tag, and pushes only that tag.
 - A version already above the highest tag is tagged as-is (a hand-written minor
-  or major, an interrupted run, the first release).
+  or major, or an interrupted subsequent release).
 - Nothing to do when no consumer-facing file changed since that tag.
 - Provenance: it stamps `generated_by: <skill>@<version>` into the files it
   ships — YAML frontmatter in Markdown, a `#`/`//` comment elsewhere — in its own

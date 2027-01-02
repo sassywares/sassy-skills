@@ -18,7 +18,8 @@ scratch="$sw/scratch"
 for dir in "$sw" "$scratch"; do [[ ! -L "$dir" ]] || exit 2; done
 mkdir -p "$scratch"
 for dir in "$sw" "$scratch"; do [[ -d "$dir" && -O "$dir" && ! -L "$dir" ]] || exit 2; done
-root=$(cd "$(mktemp -d "$scratch/portability-pi.XXXXXXXX")" && pwd -P)
+. "$fixture/../../runtime-user-fixture.sh" --fixture-only portability-pi "$scratch" || exit 1
+readonly root="$fixture_root"
 cleanup() {
   status=$?
   if [[ "$status" != 0 ]]; then
@@ -37,11 +38,11 @@ if [[ "$#" = 4 ]]; then
   cp "$fixture/exact-model.mjs" "$root/exact-model.mjs"
 fi
 cd "$root"
-export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_OPTIONAL_LOCKS=0
+export GIT_CONFIG_SYSTEM=/dev/null GIT_OPTIONAL_LOCKS=0
 export GIT_AUTHOR_NAME=Fixture GIT_AUTHOR_EMAIL=fixture@example.invalid
 export GIT_COMMITTER_NAME=Fixture GIT_COMMITTER_EMAIL=fixture@example.invalid
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
-roles="$skills/skills/sassy-setup/assets/roles"
+
+roles="$skills/skills/starcrew-setup/assets/roles"
 for mode in fresh existing; do
   mkdir -p "$root/$mode-agent/"{agents,extensions}
   cp "$fixture/provider.ts" "$root/$mode-agent/extensions/provider.ts"
@@ -56,7 +57,7 @@ mkdir -p "$fresh/.pi/agents"
 for role in scout worker reviewer simplifier validator; do
   cp "$roles/$role.md" "$fresh/.pi/agents/$role.md"
 done
-# Use the package's actual bodies. The fixture stages the definitions, not Sassy Setup.
+# Use the package's actual bodies. The fixture stages the definitions, not Starcrew Setup.
 for role in scout reviewer; do
   awk 'n >= 2 { print } /^---$/ { n++ }' "$roles/$role.md" > "$root/expected/$role.md"
 done
@@ -70,8 +71,8 @@ printf '%s\n' 'Existing profiled role. This body must remain unchanged.' > "$roo
 } > "$root/existing-agent/agents/fixture-profiled.md"
 cp -R "$root/existing-agent/agents" "$root/expected/existing-definitions"
 # Existing migration fixture receives bundled role assets, not competing native registrations.
-mkdir -p "$existing/.agents/skills/sassy-setup/assets/roles"
-cp "$roles/"*.md "$existing/.agents/skills/sassy-setup/assets/roles/"
+mkdir -p "$existing/.agents/skills/starcrew-setup/assets/roles"
+cp "$roles/"*.md "$existing/.agents/skills/starcrew-setup/assets/roles/"
 for repo in "$fresh" "$existing"; do
   git -C "$repo" add -- .
   git -C "$repo" commit -qm 'test: seed disposable repo'
@@ -82,7 +83,7 @@ for repo in "$fresh" "$existing"; do
   shasum -a 256 "$repo/.git/index" > "$root/expected/${repo##*/}.index"
 done
 # Mirror the shared grounding directory inside the sandbox. This exercises path
-# transport, not Sassy Setup or the host's canonical grounding directory.
+# transport, not Starcrew Setup or the host's canonical grounding directory.
 key=$(printf '%s' "$fresh" | shasum -a 256 | cut -d ' ' -f 1)
 brief="$root/grounding/$key.md"
 head=$(git -C "$fresh" rev-parse HEAD)

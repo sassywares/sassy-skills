@@ -1,19 +1,21 @@
 // Explicitly loaded only in the offline fixture. No model, prompt or real integration.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export default function rehearsal(pi) {
   pi.on('session_start', async (_event, ctx) => {
-    const { HOME, SCRIPTS, TMPDIR } = process.env;
-    if (!/^\/private\/tmp\/runtime-pi\.[a-zA-Z0-9]+$/.test(TMPDIR) ||
-        !['copy', 'package'].some(form => HOME === join(TMPDIR, form)) ||
+    const { HOME, SCRIPTS, TMPDIR, FIXTURE } = process.env;
+    if (!/^\/private\/tmp\/runtime-pi\.[a-zA-Z0-9]{8}$/.test(FIXTURE) || TMPDIR !== join(FIXTURE, 'tmp') ||
+        !['copy', 'package'].some(form => HOME === join(FIXTURE, form)) ||
         process.cwd() !== join(HOME, 'group/repo') || !SCRIPTS?.startsWith(`${HOME}/`)) return;
     try {
       const skills = pi.getCommands().filter(c => c.source === 'skill').map(c => c.name);
-      for (const name of ['plan', 'work', 'ship', 'setup']) assert(skills.includes(`skill:sassy-${name}`));
+      const roster = readFileSync(join(SCRIPTS, '../assets/roster'), 'utf8').trim().split('\n');
+      assert.equal(roster.length, 24);
+      assert.deepEqual(skills.sort(), roster.map(name => `skill:${name}`).sort());
       const start = process.cwd();
       const call = (root, ...args) => spawnSync('bash', [join(SCRIPTS, 'detect.sh'), '--root', root, ...args],
         { encoding: 'utf8', timeout: 8000 });

@@ -91,13 +91,13 @@ cp "$repo/.sassywares/config.yaml" "$TMP/before"
 "$CLI" --root "$repo" config sync --write --no-agents
 cmp "$TMP/before" "$repo/.sassywares/config.yaml"
 [[ $(<"$repo/skills-lock.json") == '{"skills":{"local":{}}}' && $(<"$repo/.agents/skills/local/SKILL.md") == custom ]]
-cp -R "$SETUP" "$repo/.agents/skills/sassy-setup"
-reject node "$repo/.agents/skills/sassy-setup/scripts/bootstrap.mjs" install shadow
+cp -R "$SETUP" "$repo/.agents/skills/starcrew-setup"
+reject node "$repo/.agents/skills/starcrew-setup/scripts/bootstrap.mjs" install shadow
 grep -q 'not a project copy' "$TMP/err"
 "$CLI" --root "$repo" config check > "$TMP/legacy"
 grep -q 'legacy project suite:' "$TMP/legacy"
-[[ -d "$repo/.agents/skills/sassy-setup" ]]
-reject bash "$repo/.agents/skills/sassy-setup/scripts/detect.sh" --root "$repo" --check
+[[ -d "$repo/.agents/skills/starcrew-setup" ]]
+reject bash "$repo/.agents/skills/starcrew-setup/scripts/detect.sh" --root "$repo" --check
 grep -q 'unsupported project suite copy' "$TMP/err"
 reject "$CLI" --root "$repo" config init --scope defaults --write
 cmp "$TMP/before" "$repo/.sassywares/config.yaml"

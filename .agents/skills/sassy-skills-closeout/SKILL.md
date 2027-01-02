@@ -1,6 +1,6 @@
 ---
 name: sassy-skills-closeout
-description: After a merged PR in this repository, run release and config self-check on the base branch. Use as the sassy-skills after_merge hook.
+description: After a merged PR in this repository, run release and config self-check on the base branch. Use as the starcrew after_merge hook.
 metadata:
   internal: true
 ---
@@ -18,7 +18,15 @@ there, and leave the PR checkout untouched. Internal to this repository.
 - Never switch, stash, reset or clean the PR checkout. Use a clean base holder
   or make a temporary checkout. Fast-forward only; never publish local commits
   ahead of the remote, force a push or manufacture a version or tag.
-- The base's `bin/release` runs first. Only on success run the base's read-only
+- Automatic close-out is disabled. The first Starcrew release is supervised
+  outside this hook. Only after publication, provenance and delivery checks
+  may a separately authorized source review set the empty, immutable
+  `FIRST_STARCREW_RELEASE` pin to its full commit ID. Never set it here.
+  Tags, arguments, environment and retries cannot activate the hook.
+- Require that pin to match the origin tag for its Starcrew package version,
+  lie in base history and strictly precede run HEAD. Stop on a hold; never
+  bootstrap a tag, advance an old checkout or treat a dry run as clearance.
+- After the identity check, the base's `bin/release` runs first. Only on success run the base's read-only
   config check. Never fill in missing overrides or add routing here.
 - Dispose only a checkout this run created, even on failure. Report any failure;
   a failed check does not undo a release.
@@ -33,6 +41,6 @@ there, and leave the PR checkout untouched. Internal to this repository.
 
 | Stop | Recovery |
 |---|---|
-| Base checkout or release | `references/release.md` |
+| Cutover hold, base checkout or release | `references/release.md` |
 | Configuration self-check | `references/selfcheck.md` |
 | Usage or unwired repository (exit 2) | Correct the argument or working directory; no recovery step |

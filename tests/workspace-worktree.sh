@@ -768,8 +768,8 @@ worktrees:
     core: [api, lib]
 YAML
 printf '# second plan\n' > "$WS/docs/plans/b.md"
-cp -R "$REPO/skills/sassy-babysit" "$HOME/.agents/skills/"
-CLEANUP="$HOME/.agents/skills/sassy-babysit/scripts/cleanup-worktree"
+cp -R "$REPO/skills/starcrew-babysit" "$HOME/.agents/skills/"
+CLEANUP="$HOME/.agents/skills/starcrew-babysit/scripts/cleanup-worktree"
 RECONCILE="$ASSETS/reconcile"
 DELIVER="$ASSETS/deliver"
 WREMOVE="$ASSETS/remove"

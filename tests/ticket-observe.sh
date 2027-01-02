@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Ticket probe observations: one local, gitignored, append-only line.
 #
-# RUN — `sassy-ticket`'s bundled `ticket-observe` on a disposable git fixture:
+# RUN — `starcrew-ticket`'s bundled `ticket-observe` on a disposable git fixture:
 # an observation is refused before a write when the session path is not
 # gitignored, when the root is not a checkout (a workspace or other non-repo
 # root, or a nested directory), or when a value is not a plain scoped label or
@@ -25,11 +25,11 @@
 set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-TOOL="$REPO/skills/sassy-ticket/scripts/ticket-observe"
-DETECT="$REPO/skills/sassy-setup/scripts/detect.sh"
-CONFIGURE="$(cat "$REPO/skills/sassy-ticket/references/configure.md")"
-TICKETS_REF="$(cat "$REPO/skills/sassy-setup/references/tickets.md")"
-README="$(cat "$REPO/README.md")"
+TOOL="$REPO/skills/starcrew-ticket/scripts/ticket-observe"
+DETECT="$REPO/skills/starcrew-setup/scripts/detect.sh"
+CONFIGURE="$(cat "$REPO/skills/starcrew-ticket/references/configure.md")"
+TICKETS_REF="$(cat "$REPO/skills/starcrew-setup/references/tickets.md")"
+GUIDE="$(cat "$REPO/docs/configuration.md")"
 AGENTS="$(cat "$REPO/AGENTS.md")"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-ticket-observe.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
@@ -249,7 +249,7 @@ contains "(i) a canonical spaced harness label is part of the contract" 'canonic
 contains "(i) the ticket contract owns the store" '.sassywares/tickets/sessions/observations.jsonl' "$TICKETS_REF"
 contains "(i) the ticket contract names the writer" 'scripts/ticket-observe' "$TICKETS_REF"
 contains "(i) the ticket contract forbids auto re-probe" 'never re-probed automatically' "$TICKETS_REF"
-contains "(i) the README names the local observation" '.sassywares/tickets/sessions/observations.jsonl' "$README"
+contains "(i) the configuration guide names the local observation" '.sassywares/tickets/sessions/observations.jsonl' "$GUIDE"
 contains "(i) the repo testing notes own the fixture" 'ticket-observe.sh' "$AGENTS"
 
 if [ "$fails" -eq 0 ]; then

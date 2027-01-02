@@ -10,7 +10,7 @@ Help people take software work from an idea or bug to a verified delivery while 
 
 ## Positioning
 
-Sassy Skills connects proven software-development practices into workflows that adapt to different projects and work of any size, from a small change to an entire product. It gives each piece of work a fitting level of rigor while keeping the person in control.
+Starcrew connects proven software-development practices into workflows that adapt to different projects and work of any size, from a small change to an entire product. It gives each piece of work a fitting level of rigor while keeping the person in control.
 
 ## Users
 

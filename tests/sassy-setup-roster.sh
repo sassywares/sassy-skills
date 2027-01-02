@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Roster behaviour of sassy-setup's `detect.sh --check`: only names in
-# skills/sassy-setup/assets/roster are "ours". Self-contained, offline, bash 3.2.
+# Roster behaviour of starcrew-setup's `detect.sh --check`: only names in
+# skills/starcrew-setup/assets/roster are "ours". Self-contained, offline, bash 3.2.
 set -u
 
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-roster.XXXXXX")"
-trap 'rm -rf "$TMP"' EXIT
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)" || exit 1
+. "$REPO/tests/runtime-user-fixture.sh" --fixture-only sassy-roster || exit 1
 fails=0
 pass() { printf 'ok   %s\n' "$1"; }
 fail() { printf 'FAIL %s\n' "$1"; [[ -n "${2:-}" ]] && printf '%s\n' "$2" | sed 's/^/     /'; fails=$((fails + 1)); }
@@ -27,7 +26,7 @@ mkproject() { # mkproject <dir> <hooks-yaml-body>
     mkdir -p "$p/.agents/skills/$s"
     printf -- '---\nname: %s\ndescription: project skill\n---\n' "$s" > "$p/.agents/skills/$s/SKILL.md"
   done
-  if [[ -d "$p/.agents/skills/sassy-setup" ]]; then
+  if [[ -d "$p/.agents/skills/starcrew-setup" ]]; then
     lock_for "$p/.agents/skills" $(ls "$REPO/skills") > "$p/skills-lock.json"
   fi
   git -C "$p" init -q 2>/dev/null
@@ -51,7 +50,7 @@ hooks:
 
 # Isolated lock checks: unrelated project pins do not imply a suite install.
 L="$TMP/lock-only"; mkdir -p "$L/home" "$L/project/.agents/skills/other"
-LC="$REPO/skills/sassy-setup/scripts/lockcheck.mjs"
+LC="$REPO/skills/starcrew-setup/scripts/lockcheck.mjs"
 printf '{"version":2,"skills":{"other":{"source":"example","computedHash":"abc"}}}\n' > "$L/project/skills-lock.json"
 lockcheck() { HOME="$L/home" node "$LC" --root "$L/project" --roster sassy-setup,sassy-commit; }
 out="$(lockcheck)"
@@ -117,8 +116,8 @@ out="$(lockcheck)"
 if [[ "$out" == *'drift'*'no skills-lock.json'* ]]; then pass "partial project without lock is drift"; else fail "partial project without lock is drift" "$out"; fi
 rm -rf "$L/project/.agents/skills/sassy-commit"
 
-DETECT="$REPO/skills/sassy-setup/scripts/detect.sh"
-legacy_check() { node "$LC" --root "$1" --roster "$(paste -sd, "$REPO/skills/sassy-setup/assets/roster")"; }
+DETECT="$REPO/skills/starcrew-setup/scripts/detect.sh"
+legacy_check() { node "$LC" --root "$1" --roster "$(paste -sd, "$REPO/skills/starcrew-setup/assets/roster")"; }
 A="$TMP/a"; mkproject "$A" "$CFG_OK"
 out="$(bash "$DETECT" --root "$A" --check 2>&1)"
 if [[ "$out" == *"legacy project suite pins"* && "$out" != *"drift:"* ]] &&
@@ -127,24 +126,23 @@ if [[ "$out" == *"legacy project suite pins"* && "$out" != *"drift:"* ]] &&
 else fail "(a) legacy suite diagnostics" "$out"; fi
 
 # (b) a hook naming a suite skill is drift
-B="$TMP/b"; mkproject "$B" "$(printf '%s' "$CFG_OK" | sed 's/sassy-tmp-release/sassy-commit/')"
+B="$TMP/b"; mkproject "$B" "$(printf '%s' "$CFG_OK" | sed 's/sassy-tmp-release/starcrew-commit/')"
 out="$(bash "$DETECT" --root "$B" --check 2>&1)"
-if printf '%s' "$out" | grep -q "'sassy-commit' is one of our skills"; then pass "(b) suite skill as hook is drift"; else fail "(b) suite skill as hook is drift" "$out"; fi
+if printf '%s' "$out" | grep -q "'starcrew-commit' is one of our skills"; then pass "(b) suite skill as hook is drift"; else fail "(b) suite skill as hook is drift" "$out"; fi
 
 # (c) a suite skill vendored but not pinned is drift
 C="$TMP/c"; mkproject "$C" "$CFG_OK"
 node -e '
   const fs = require("fs"); const f = process.argv[1]; const l = JSON.parse(fs.readFileSync(f, "utf8"));
-  delete l.skills["sassy-commit"]; fs.writeFileSync(f, JSON.stringify(l, null, 2));
+  delete l.skills["starcrew-commit"]; fs.writeFileSync(f, JSON.stringify(l, null, 2));
 ' "$C/skills-lock.json"
 out="$(legacy_check "$C" 2>&1)"
-if printf '%s' "$out" | grep -q 'sassy-commit is installed but not pinned'; then pass "(c) unpinned vendored suite skill is drift"; else fail "(c) unpinned vendored suite skill is drift" "$out"; fi
+if printf '%s' "$out" | grep -q 'starcrew-commit is installed but not pinned'; then pass "(c) unpinned vendored suite skill is drift"; else fail "(c) unpinned vendored suite skill is drift" "$out"; fi
 
 # (d) User copy, disposable HOME. No host checkouts or personal state.
-export HOME="$TMP/home"; mkdir -p "$HOME/.agents/skills"
-cp -R "$REPO/skills/sassy-setup" "$HOME/.agents/skills/"
-HOME="$(cd "$HOME" && pwd -P)"
-DETECT="$HOME/.agents/skills/sassy-setup/scripts/detect.sh"
+mkdir -p "$HOME/.agents/skills" || exit 1
+cp -R "$REPO/skills/starcrew-setup" "$HOME/.agents/skills/" || exit 1
+DETECT="$HOME/.agents/skills/starcrew-setup/scripts/detect.sh"
 D="$TMP/d"; mkproject "$D" "$CFG_OK"
 out="$(bash "$DETECT" --root "$D" --check 2>&1)"
 if [[ "$out" == *"config matches the tree"* && "$out" != *"drift:"* ]]; then
@@ -153,24 +151,27 @@ else fail "(d) user installation" "$out"; fi
 
 # (e) A missing roster must not silently substitute a prefix.
 E="$TMP/e"; mkproject "$E" "$CFG_OK"
-cp -R "$REPO/skills/sassy-setup" "$TMP/damaged"
+cp -R "$REPO/skills/starcrew-setup" "$TMP/damaged"
 rm "$TMP/damaged/assets/roster"
 out="$(bash "$TMP/damaged/scripts/detect.sh" --root "$E" --check 2>&1)"; rc=$?
 if [[ "$rc" != 0 && "$out" == *"roster"* ]]; then pass "(e) missing roster fails closed"
 else fail "(e) missing roster" "$out"; fi
 
 # (f) the roster equals ls skills/
-if diff <(ls "$REPO/skills" | sort) <(sort "$REPO/skills/sassy-setup/assets/roster") >/dev/null; then
+ls "$REPO/skills" > "$TMP/skills.list" || exit 1
+sort "$TMP/skills.list" > "$TMP/skills.sorted" || exit 1
+sort "$REPO/skills/starcrew-setup/assets/roster" > "$TMP/roster.sorted" || exit 1
+if out="$(diff "$TMP/skills.sorted" "$TMP/roster.sorted" 2>&1)"; then
   pass "(f) roster equals ls skills/"
-else fail "(f) roster equals ls skills/" "$(diff <(ls "$REPO/skills" | sort) <(sort "$REPO/skills/sassy-setup/assets/roster"))"; fi
+else fail "(f) roster equals ls skills/" "$out"; fi
 
 # (f2) every roster name appears in the shipped AGENTS.md block. An agent that
 # reads AGENTS.md instead of loading a skill must see the whole suite, and a
 # name added to the roster without a row here would be invisible to it. The
 # haystack is the block between the markers only: the asset's HTML header also
-# names sassy-setup, so grepping the whole file would let a deleted row pass.
-# The boundary keeps sassy-commit from matching inside sassy-commit-push-pr.
-ASSET_MD="$REPO/skills/sassy-setup/assets/agents-md.md"
+# names starcrew-setup, so grepping the whole file would let a deleted row pass.
+# The boundary keeps starcrew-commit from matching inside starcrew-commit-push-pr.
+ASSET_MD="$REPO/skills/starcrew-setup/assets/agents-md.md"
 block="$(awk '/^<!-- sassywares:skills v[0-9][0-9]* -->$/ { f = 1 }
               f { print }
               f && /^<!-- \/sassywares:skills v[0-9][0-9]* -->$/ { exit }' "$ASSET_MD")"
@@ -182,7 +183,7 @@ else
     [[ -n "$name" ]] || continue
     printf '%s\n' "$block" | grep -Eq "(^|[^a-z0-9-])${name}([^a-z0-9-]|$)" \
       || missing_rows="${missing_rows}${missing_rows:+ }${name}"
-  done < "$REPO/skills/sassy-setup/assets/roster"
+  done < "$REPO/skills/starcrew-setup/assets/roster"
   if [[ -z "$missing_rows" ]]; then
     pass "(f2) every roster name appears in agents-md.md"
   else fail "(f2) every roster name appears in agents-md.md" "missing: $missing_rows"; fi
@@ -212,9 +213,9 @@ else pass "(h) a v2 lock with a v1 hash verifies"; fi
 
 # (i) an edited vendored skill is still drift: the fallback cannot hide it
 I="$TMP/i"; mkproject "$I" "$CFG_OK"
-printf '\nlocal edit\n' >> "$I/.agents/skills/sassy-commit/SKILL.md"
+printf '\nlocal edit\n' >> "$I/.agents/skills/starcrew-commit/SKILL.md"
 out="$(legacy_check "$I" 2>&1)"
-if printf '%s' "$out" | grep -q 'sassy-commit does not match the pin'; then
+if printf '%s' "$out" | grep -q 'starcrew-commit does not match the pin'; then
   pass "(i) an edited vendored skill is drift"
 else fail "(i) an edited vendored skill is drift" "$out"; fi
 
@@ -335,9 +336,9 @@ if printf '%s' "$out" | grep -q "after_check: unknown configuration key"; then
 else fail "(l) a bogus goal point is drift" "$out"; fi
 
 # (m) a goal hook naming a suite skill is drift, exactly like hooks.pr
-M="$TMP/m"; mkproject "$M" "$(printf '%s' "$CFG_GOAL" | sed 's/proj-goal-hook/sassy-commit/')"
+M="$TMP/m"; mkproject "$M" "$(printf '%s' "$CFG_GOAL" | sed 's/proj-goal-hook/starcrew-commit/')"
 out="$(bash "$DETECT" --root "$M" --check 2>&1)"
-if printf '%s' "$out" | grep -q "'sassy-commit' is one of our skills"; then
+if printf '%s' "$out" | grep -q "'starcrew-commit' is one of our skills"; then
   pass "(m) a suite skill as a goal hook is drift"
 else fail "(m) a suite skill as a goal hook is drift" "$out"; fi
 
@@ -353,7 +354,7 @@ worktrees:
 mkworktree() { # mkworktree <dir> <config>
   mkproject "$1" "$2"
   mkdir -p "$1/.sassywares/worktree"
-  cp -R "$REPO/skills/sassy-setup/assets/worktree/." "$1/.sassywares/worktree/"
+  cp -R "$REPO/skills/starcrew-setup/assets/worktree/." "$1/.sassywares/worktree/"
   chmod +x "$1"/.sassywares/worktree/*
 }
 N="$TMP/n"; mkworktree "$N" "$CFG_WT"
@@ -362,7 +363,7 @@ out="$(bash "$DETECT" --root "$N" --check 2>&1)"
 if [[ "$out" == *"legacy project tool: .sassywares/worktree/create differs"* && "$out" != *"drift:"* ]]; then
   pass "(n) edited legacy file is named without blocking"
 else fail "(n) edited legacy tool" "$out"; fi
-cp "$REPO/skills/sassy-setup/assets/worktree/create" "$N/.sassywares/worktree/create"
+cp "$REPO/skills/starcrew-setup/assets/worktree/create" "$N/.sassywares/worktree/create"
 chmod +x "$N/.sassywares/worktree/create"
 out="$(bash "$DETECT" --root "$N" --check 2>&1)"
 if printf '%s' "$out" | grep -q 'config matches the tree'; then
@@ -423,8 +424,8 @@ mkworkspace() { # mkworkspace <dir> <config>
   mkdir -p "$1/fe"
   git -C "$1/fe" init -q 2>/dev/null
   mkdir -p "$1/.sassywares/workspace"
-  cp -R "$REPO/skills/sassy-setup/assets/workspace/." "$1/.sassywares/workspace/"
-  cp "$REPO/skills/sassy-setup/assets/snapshot" "$1/.sassywares/workspace/snapshot"
+  cp -R "$REPO/skills/starcrew-setup/assets/workspace/." "$1/.sassywares/workspace/"
+  cp "$REPO/skills/starcrew-setup/assets/snapshot" "$1/.sassywares/workspace/snapshot"
   chmod +x "$1"/.sassywares/workspace/*
   printf '{\n  "name": "fixture",\n  "scripts": {\n    "workspace:branches": "bash .sassywares/workspace/branches",\n    "workspace:pull": "bash .sassywares/workspace/pull"\n  }\n}\n' > "$1/package.json"
 }
@@ -530,7 +531,7 @@ else fail "(y) default paths" "$out"; fi
 Z="$TMP/z"; mkbare "$Z"; printf '# Concepts\n' > "$Z/CONCEPTS.md"
 out="$(bash "$DETECT" --root "$Z" --get artifacts.concepts)"
 printf '%s\nartifacts:\n  concepts: CONCEPTS.md\n' "$CFG_BARE" > "$Z/.sassywares/config.yaml"
-out2="$(bash "$REPO/skills/sassy-setup/scripts/detect.sh" --root "$Z" --check 2>&1)"; rc=$?
+out2="$(bash "$REPO/skills/starcrew-setup/scripts/detect.sh" --root "$Z" --check 2>&1)"; rc=$?
 if [[ "$out" == *"/CONCEPTS.md"* && "$out" != *"/docs/concepts.md"* ]] \
    && [[ "$rc" -eq 0 ]] && ! printf '%s' "$out2" | grep -q 'drift:'; then
   pass "(z) a legacy root CONCEPTS.md is the glossary, and the config naming it passes"
@@ -548,7 +549,7 @@ else fail "(aa) strategy default" "$out"; fi
 
 AB="$TMP/ab"; mkbare "$AB"
 printf '%s\nartifacts:\n  strategy: docs/strategy.md\n' "$CFG_BARE" > "$AB/.sassywares/config.yaml"
-out="$(bash "$REPO/skills/sassy-setup/scripts/detect.sh" --root "$AB" --check 2>&1)"; rc=$?
+out="$(bash "$REPO/skills/starcrew-setup/scripts/detect.sh" --root "$AB" --check 2>&1)"; rc=$?
 if [[ "$rc" -eq 0 ]] && ! printf '%s' "$out" | grep -q 'drift:' \
    && printf '%s' "$out" | grep -q 'artifacts.strategy: docs/strategy.md (created on first write)'; then
   pass "(ab) docs/strategy.md passes, and the missing file is not drift"
@@ -557,7 +558,7 @@ $out"; fi
 
 for bad_path in '../strategy.md' '/tmp/strategy.md'; do
   printf '%s\nartifacts:\n  strategy: %s\n' "$CFG_BARE" "$bad_path" > "$AB/.sassywares/config.yaml"
-  out="$(bash "$REPO/skills/sassy-setup/scripts/detect.sh" --root "$AB" --check 2>&1)"; rc=$?
+  out="$(bash "$REPO/skills/starcrew-setup/scripts/detect.sh" --root "$AB" --check 2>&1)"; rc=$?
   if [[ "$rc" -ne 0 ]] && printf '%s' "$out" | grep -q 'drift:' \
      && ! printf '%s' "$out" | grep -q 'config matches the tree'; then
     pass "(ab) artifacts.strategy '$bad_path' is drift"
@@ -572,7 +573,7 @@ done
 # The discriminator for both is the exit code; only (ad) also checks stdout.
 # Two copies, so each damage stands on its own.
 AC="$TMP/ac"; mkproject "$AC" "$CFG_OK"
-cp -R "$REPO/skills/sassy-setup" "$TMP/broken-AC"
+cp -R "$REPO/skills/starcrew-setup" "$TMP/broken-AC"
 rm "$TMP/broken-AC/scripts/lib/check.sh"
 out="$(bash "$TMP/broken-AC/scripts/detect.sh" --root "$AC" --check 2>"$TMP/ac.err")"; rc=$?
 err="$(cat "$TMP/ac.err")"
@@ -584,7 +585,7 @@ $err
 $out"; fi
 
 AD="$TMP/ad"; mkproject "$AD" "$CFG_OK"
-cp -R "$REPO/skills/sassy-setup" "$TMP/broken-AD"
+cp -R "$REPO/skills/starcrew-setup" "$TMP/broken-AD"
 printf '# truncated for the load guard\n' > "$TMP/broken-AD/scripts/lib/agents-md.sh"
 out="$(bash "$TMP/broken-AD/scripts/detect.sh" --root "$AD" --check 2>"$TMP/ad.err")"; rc=$?
 err="$(cat "$TMP/ad.err")"
@@ -673,7 +674,7 @@ AO="$TMP/ao"; mkdog "$AO"
 printf '# Dogfood — fixture\n\n## catalog — a search returns products\n\n### details\n\n**Capture:** the catalog page\n\n1. **Do** `true`\n   **Expect** exit 0\n\n**Prove it:** step 1\n' > "$AO/docs/dogfood.md"
 dgcheck "(ao) a capture line under a subsection is drift" "$AO" drift 'subsection is never read'
 AP="$TMP/ap"; mkdog "$AP"
-cp "$REPO/skills/sassy-setup/assets/dogfood-recipe.md" "$AP/docs/dogfood.md"
+cp "$REPO/skills/starcrew-setup/assets/dogfood-recipe.md" "$AP/docs/dogfood.md"
 dgcheck "(ap) the shipped scaffold lints clean" "$AP" clean
 AQ="$TMP/aq"; mkdog "$AQ"; writedog "$AQ" '  **Capture:** the browser'
 dgcheck "(aq) a capture line with leading whitespace is still linted" "$AQ" drift 'names a tool ("browser")'
@@ -1007,7 +1008,7 @@ for badoff in '    fe: ""' '    fe: [docs/dogfood/fe.md]' '    fe: /tmp/fe.md' '
 done
 BH="$TMP/bh"; wscfg_off "$BH" '    fe: docs/dogfood/fe.md\n    urs: false'
 bhout="$(bash "$DETECT" --root "$BH" --check 2>&1)"; bhrc=$?
-if [[ "$bhrc" -eq 0 ]] && printf '%s' "$bhout" | grep -q 'dogfood.recipes.fe: docs/dogfood/fe.md (written by the first sassy-dogfood run)' \
+if [[ "$bhrc" -eq 0 ]] && printf '%s' "$bhout" | grep -q 'dogfood.recipes.fe: docs/dogfood/fe.md (written by the first starcrew-dogfood run)' \
    && ! printf '%s' "$bhout" | grep -q 'drift:'; then
   pass "(bh) a missing recipe file is only a note while dogfood is disabled"
 else fail "(bh) a missing recipe file is only a note while dogfood is disabled" "rc=$bhrc
@@ -1099,7 +1100,7 @@ dgcheck "(br) an unmapped repo's bucket is skipped while a mapped one is still n
 # gate's own sentence must say so. Slice that section first — the rules row says
 # the same words, so a grep over the whole file would pass on the row alone and
 # never notice the summary sentence losing its repo.
-shipgate="$(sed -n '/^1\. \*\*Review gate\./,/^2\. \*\*Compound/p' "$REPO/skills/sassy-ship/SKILL.md")"
+shipgate="$(sed -n '/^1\. \*\*Review gate\./,/^2\. \*\*Compound/p' "$REPO/skills/starcrew-ship/SKILL.md")"
 if printf '%s' "$shipgate" | grep -q 'named with its repo'; then
   pass "(bs) the shipping summary names each run with its repo"
 else fail "(bs) the shipping summary names each run with its repo" "the review gate no longer names each run with its repo"; fi

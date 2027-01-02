@@ -8,13 +8,13 @@ TMP=$(cd "$TMP" && pwd -P)
 export HOME="$TMP/home" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 export npm_config_offline=true npm_config_userconfig=/dev/null npm_config_cache="$TMP/cache"
 unset NODE_PATH NODE_OPTIONS CDPATH
-COPY="$HOME/.agents/skills/sassy-setup"
-PACKAGE="$HOME/.local/lib/node_modules/@sassywares/skills"
-PKG="$PACKAGE/skills/sassy-setup"
+COPY="$HOME/.agents/skills/starcrew-setup"
+PACKAGE="$HOME/.local/lib/node_modules/@sassywares/starcrew"
+PKG="$PACKAGE/skills/starcrew-setup"
 PROJECT="$TMP/test repo"
 CONFIG="$PROJECT/.sassywares/config.yaml"
 mkdir -p "$HOME/.agents/skills" "$PROJECT/.sassywares" "$TMP/tools" "$TMP/old"
-cp -R "$ROOT/skills/sassy-setup" "$COPY"
+cp -R "$ROOT/skills/starcrew-setup" "$COPY"
 (cd "$ROOT" && npm pack --silent --offline --ignore-scripts --pack-destination "$TMP" >"$TMP/archive-name")
 mkdir -p "$PACKAGE"
 tar -xzf "$TMP/$(<"$TMP/archive-name")" --strip-components=1 -C "$PACKAGE"
@@ -31,8 +31,15 @@ cmp "$ROOT/README.md" "$PACKAGE/README.md"
 status=0
 grep -riF 'sassy-runtime-dev' "$PACKAGE" || status=$?
 [[ $status == 1 ]] || { echo 'provisional name in archive or scan failed' >&2; exit 1; }
-grep -Fq 'starcrew config explain worktrees.enabled' "$PACKAGE/README.md"
-grep -Fq 'starcrew --root /path/to/workspace workspace branches' "$PACKAGE/README.md"
+# The archive ships the first run. The linked guides live on GitHub, not in npm.
+for page in terminal reference configuration contributing legacy-agents skills/README skills/overview workflows/first-look \
+  workflows/plan-and-deliver workflows/coordinate-an-initiative workflows/investigate-a-bug \
+  workflows/review-changes workflows/resume-work; do
+  grep -Fq "](https://github.com/sassywares/starcrew/blob/main/docs/$page.md" "$PACKAGE/README.md"
+  test -s "$ROOT/docs/$page.md"
+done
+grep -Fq 'starcrew config explain worktrees.enabled' "$ROOT/docs/terminal.md"
+grep -Fq 'starcrew --root /path/to/workspace workspace branches' "$ROOT/docs/terminal.md"
 # Keep the selected Node and Git, but not a maintainer's CLI on PATH.
 mkdir -p "$TMP/bin"
 for tool in node git python3; do ln -s "$(command -v "$tool")" "$TMP/bin/$tool"; done
@@ -58,10 +65,10 @@ reject() {
 }
 
 # Same package bytes, but a dependency of a project under HOME is not a user install.
-dependency="$HOME/project/node_modules/@sassywares/skills"
+dependency="$HOME/project/node_modules/@sassywares/starcrew"
 mkdir -p "$(dirname "$dependency")"
 cp -R "$PACKAGE" "$dependency"
-if node "$dependency/skills/sassy-setup/scripts/bootstrap.mjs" install project-tool >"$TMP/out" 2>"$TMP/err"; then
+if node "$dependency/skills/starcrew-setup/scripts/bootstrap.mjs" install project-tool >"$TMP/out" 2>"$TMP/err"; then
   fail 'project dependency registered a user command'
 fi
 grep -q 'not a project copy' "$TMP/err"
@@ -99,25 +106,41 @@ for skill in "$COPY" "$PKG"; do
   mv "$TMP/updated" "$skill/scripts/command.mjs"
   [[ "$(node "$bootstrap" install)" == "$cmd" ]] || fail 'non-idempotent update'
   (cd "$TMP" && "$cmd" --help) | grep -Fq 'fixture update'
-  cp "$ROOT/skills/sassy-setup/scripts/command.mjs" "$skill/scripts/command.mjs"
+  cp "$ROOT/skills/starcrew-setup/scripts/command.mjs" "$skill/scripts/command.mjs"
   if [[ "$skill" == "$COPY" ]]; then
     if node "$PKG/scripts/bootstrap.mjs" install competing >"$TMP/out" 2>&1; then fail 'second user install shadowed the first'; fi
     [[ ! -L "$HOME/.local/bin/competing" ]] || fail 'competing command left behind'
   fi
   for file in vendor/LICENSE vendor/yaml.mjs cli.mjs schema.mjs config.mjs discovery.mjs resolve.mjs \
-      checkout.mjs context.mjs run-store.mjs trust.mjs actions.mjs callers.mjs branch.mjs; do
-    cmp "$ROOT/skills/sassy-setup/scripts/runtime/$file" "$skill/scripts/runtime/$file"
+      checkout.mjs context.mjs run-store.mjs trust.mjs actions.mjs callers.mjs branch.mjs identity.mjs; do
+    cmp "$ROOT/skills/starcrew-setup/scripts/runtime/$file" "$skill/scripts/runtime/$file"
   done
   run >"$TMP/proposal"
   "$cmd" config init --scope project >"$TMP/preview"
   [[ ! -e "$CONFIG" ]] || fail 'preview wrote project config'
   "$cmd" config init --scope project --write >"$TMP/write"
   cmp "$TMP/preview" "$CONFIG"
+  # Setup must not rename saved plan/goal references or their revision history.
+  history=docs/plans/feat-team/01-login
+  mkdir -p "$history/revisions"
+  printf '%s\n' '---' 'status: active' '---' 'Use sassy-goal to resume.' > "$history/../goal.md"
+  printf '%s\n' '---' 'status: active' '---' 'Started with sassy-plan; continue with sassy-work.' > "$history/plan.md"
+  printf '%s\n' '---' 'status: applied' '---' 'Asked: use sassy-plan' > "$history/revisions/R01-note.md"
+  cp -R docs/plans "$TMP/records"
   "$cmd" config sync --write >"$TMP/sync"
-  grep -Fq 'sassy-setup' AGENTS.md
-  status=0
-  grep -Fi "${cmd##*/}" AGENTS.md || status=$?
-  [[ $status == 1 ]] || fail 'routing embeds the registration or scan failed'
+  diff -r "$TMP/records" docs/plans
+  rm -r "$TMP/records" docs/plans
+  rmdir docs
+  grep -Fq 'starcrew-setup' AGENTS.md
+  # The suite title and exact skill names are legitimate, not CLI invocations.
+  python3 - "$skill/assets/roster" "${cmd##*/}" <<'PY'
+import pathlib, re, sys
+routing = pathlib.Path('AGENTS.md').read_text()
+for name in sorted(pathlib.Path(sys.argv[1]).read_text().split(), key=len, reverse=True):
+    routing = re.sub(r'(?<![\w-])' + re.escape(name) + r'(?![\w-])', '', routing)
+if sys.argv[2] in routing:
+    raise SystemExit('routing embeds the registration')
+PY
   cp AGENTS.md "$TMP/routing"
   "$cmd" config check >"$TMP/default-check"
   grep -Fq "user CLI: $cmd" "$TMP/default-check"
@@ -186,19 +209,19 @@ for skill in "$COPY" "$PKG"; do
     else
       printf 'export function parseConfig() {}\n' >"$file"
     fi
-    reject 2 'reinstall sassy-setup' --validate-config
+    reject 2 'reinstall starcrew-setup' --validate-config
     mv "$TMP/original" "$file"
   done
   for module in discovery resolve checkout context run-store; do
     file="$skill/scripts/runtime/$module.mjs"
     mv "$file" "$TMP/original"
-    reject 2 'reinstall sassy-setup' --explain pr.merge
+    reject 2 'reinstall starcrew-setup' --explain pr.merge
     mv "$TMP/original" "$file"
   done
   node "$bootstrap" remove fixture-alt
   [[ ! -L "$cmd" && ! -e "$cmd" ]] || fail 'bootstrap removal left a command'
   rm "$skill/scripts/runtime/vendor/yaml.mjs"
-  reject 2 'reinstall sassy-setup' --validate-config
+  reject 2 'reinstall starcrew-setup' --validate-config
   rm "$skill/scripts/runtime/cli.mjs"
   reject 2 'missing runtime' --validate-config
   rm "$skill/scripts/lib/runtime.sh"

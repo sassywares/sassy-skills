@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sassy-overview's identify.sh: one sourced answer per key, offline.
+# starcrew-overview's identify.sh: one sourced answer per key, offline.
 #
 # Each fixture is a throwaway project with exactly one manifest, and every
 # assertion expects the real value that manifest implies — not `unknown`. Drop
@@ -9,7 +9,7 @@
 set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-ID="$REPO/skills/sassy-overview/scripts/identify.sh"
+ID="$REPO/skills/starcrew-overview/scripts/identify.sh"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sassy-overview.XXXXXX")"
 trap 'chmod -R u+rw "$TMP" 2>/dev/null; rm -rf "$TMP"' EXIT
 fails=0
