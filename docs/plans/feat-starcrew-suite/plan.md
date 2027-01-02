@@ -1,6 +1,6 @@
 ---
 type: feat
-status: active
+status: done
 created: 2026-12-30
 updated: 2027-01-02
 ---
@@ -94,10 +94,14 @@ Make it easy to choose the right skill for a real job, try it safely and know wh
 | P1 | First-run experience | Done |
 | P2 | Guides by task | Done |
 | P3 | One guide per public skill | Done |
-| P4 | Rename the public suite safely | In progress |
-| P5 | Documentation maintenance and release checks | In progress |
+| P4 | Rename the public suite safely | Done |
+| P5 | Documentation maintenance and release checks | Done |
 
-**Release review — 2027-01-02.** The user accepted the consolidated review and its evidence limits (“all approved, go ahead”). Manual rows record acceptance of that evidence, not additional test runs. P4 and P5 remain open for confirmed publishing access and the new package’s exact publisher binding. The approved GitHub environment was verified for the single release tag `v1.0.0`, with required human review and admin bypass disabled. Restore self-review prevention after this release attempt, even on failure. Recheck controls after rename. The npm placeholder was authorized separately from staging the target version; no authorization here to rename, merge or publish the release.
+**Release review — 2027-01-02.** The user accepted the consolidated review and its evidence limits (“all approved, go ahead”). Manual rows record acceptance of that evidence, not additional test runs. The accepted scope under R08 is fresh installs and guarded preview/refusal, not live upgrades. The chosen release target is `1.0.0`, above all 105 retained release tags at review.
+
+**Cutover preparation — 2027-01-02.** The separately approved rename to `sassywares/starcrew` preserved repository ID 1423775137, all 36 branches and 106 tags (including one snapshot). The repository and PR redirects worked; no live installation was migrated. After rename, the GitHub environment required a human reviewer, allowed only the `v1.0.0` tag and disabled admin bypass. Restore self-review prevention after this release attempt, even on failure.
+
+Verified write access to `@sassywares/starcrew`, public placeholder `0.0.0-stage` and npm trusted publishing for `sassywares/starcrew`, `publish.yml`, environment `starcrew-publish`. The binding allows direct publishing and npm’s mandatory staging permission. The metadata-only bootstrap remains staged, not for approval. Recheck the binding and its two-day first-use limit before release. Plan completion records implementation and review only: merge, release and post-publication verification remain separate. No release tag or `1.0.0` publication is implied.
 
 ## Phases
 
