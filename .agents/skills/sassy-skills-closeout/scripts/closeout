@@ -301,6 +301,8 @@ tip="$(git -C "$MAIN" rev-parse --verify "refs/remotes/origin/$base^{commit}")" 
 
 if [ -z "$FOUND" ]; then
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/sassy-closeout.XXXXXX")"
+  physical_tmp="$(CDPATH= cd -P -- "$tmp" && pwd -P)" || die "cannot resolve temporary directory: $tmp"
+  tmp="$physical_tmp"
   slug="$(printf '%s' "$base" | tr '/' '-')"
   FOUND="$tmp/$slug"
   if git -C "$MAIN" show-ref --verify --quiet "refs/heads/$base"; then

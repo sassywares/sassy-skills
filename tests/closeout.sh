@@ -321,8 +321,10 @@ git_q -C "$W" worktree remove "$PR" || exit 1
 git_q -C "$W" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
 
 # --- the base checked out nowhere: it is created, used, and disposed --------
+# Model macOS /var/.../T/: Git records the physical path, not the TMPDIR alias.
+mkdir "$TMP/physical-tmp" && ln -s "$TMP/physical-tmp" "$TMP/linked-tmp" || exit 1
 out=""; rc=0
-closeout --head feat/one
+TMPDIR="$TMP/linked-tmp/" closeout --head feat/one
 expect_rc "a base checked out nowhere is not a failure" 0 "$rc"
 expect "the only steps run on the base, in order" $'== base main\n== release\n== selfcheck\n== done' \
   "$(printf '%s\n' "$out" | grep '^== ')"
@@ -346,6 +348,11 @@ CREATED_PATH="$(printf '%s' "$out" | sed -n 's/^  ok      checkout  \(.*\) (crea
 expect "the run names where it created the checkout" "yes" "$([ -n "$CREATED_PATH" ] && echo yes || echo no)"
 expect "the created checkout is disposed" "gone" \
   "$([ -e "$CREATED_PATH" ] && echo "still there: $CREATED_PATH" || echo gone)"
+if [ -d "$TMP/physical-tmp" ] && physical_tmp_entries="$(ls -Aq "$TMP/physical-tmp")" && [ -z "$physical_tmp_entries" ]; then
+  pass "the physical temp directory remains empty"
+else
+  fail "the physical temp directory is missing, cannot be inspected, or is not empty"
+fi
 expect "no checkout is left registered" "1" "$(git -C "$W" worktree list --porcelain | grep -c '^worktree ')"
 
 # --- the base held by a linked worktree: reused, never moved by the run -----
